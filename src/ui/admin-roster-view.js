@@ -28,6 +28,7 @@ export function renderAdminRoster(target, payload, { eventId = null, viewerInvit
         item.append(invite);
       }
       const form = target.ownerDocument.createElement('form');
+      form.className = 'form-stack roster-account-verification';
       form.dataset.gameAccountParticipant = participant.participantId;
       const heading = target.ownerDocument.createElement('p');
       heading.textContent = 'World of Warships account verification';
@@ -38,11 +39,12 @@ export function renderAdminRoster(target, payload, { eventId = null, viewerInvit
       form.append(guidance);
       for (const [field, caption, limit] of [['realm', 'Realm (NA, EU, ASIA)', 4], ['accountDbId', 'Game account ID', 24], ['evidenceReference', 'Verification evidence reference', 500], ['reason', 'Reason for revocation (when revoking)', 500]]) {
         const label = target.ownerDocument.createElement('label');
-        label.textContent = caption;
+        const labelText = target.ownerDocument.createElement('span');
+        labelText.textContent = caption;
         const input = target.ownerDocument.createElement('input');
         input.name = field; input.type = 'text'; input.maxLength = limit;
         if (field === 'realm') input.value = 'NA';
-        label.append(input); form.append(label);
+        label.append(labelText, input); form.append(label);
       }
       for (const action of ['verify', 'revoke']) {
         const button = target.ownerDocument.createElement('button');

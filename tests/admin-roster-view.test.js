@@ -49,3 +49,16 @@ test('renders exactly one viewer invite action for an active-roster recipient wh
   const actions = target.children[0].children.filter((child) => child.tagName === 'button');
   assert.equal(actions.length, 0);
 });
+
+test('stacks account-verification fields to prevent label and input overlap', () => {
+  const target = fakeElement('ul');
+  target.ownerDocument = { createElement: (tag) => fakeElement(tag) };
+  renderAdminRoster(target, { participants: [{
+    participantId: 'participant-1', displayName: 'Pilot One', eventRole: 'participant',
+  }] }, { eventId: 'event-1' });
+  const form = target.children[0].children.find((child) => child.tagName === 'form');
+  assert.equal(form.className, 'form-stack roster-account-verification');
+  const labels = form.children.filter((child) => child.tagName === 'label');
+  assert.equal(labels.length, 4);
+  assert.ok(labels.every((label) => label.children.length === 2 && label.children[0].tagName === 'span' && label.children[1].tagName === 'input'));
+});
