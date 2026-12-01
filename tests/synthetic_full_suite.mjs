@@ -50,6 +50,8 @@ const selectedTests = [
   'tests/support-bundle.test.js',
   'tests/rotating-log-writer.test.js',
   'tests/discord-rest-client.test.js',
+  'tests/discord-gateway-sessions-repository.test.js',
+  'tests/participant-viewer-gateway-score.test.js',
   'tests/local-api-routes.test.js',
 ];
 

@@ -1,5 +1,17 @@
 # DWBOT release notes
 
+## Version 0.1.6 — pre-release source update
+
+**Status:** Source revision only. A current package still needs to be built and verified. This is not a production release.
+
+### Changes
+
+- Persist Discord Gateway session checkpoints locally so DWBOT can resume a valid session after an application restart; invalid or stale checkpoints are discarded.
+- Add an administrator Undo window for evidence cleanup. Eligible files are quarantined first, can be restored for five minutes with a fresh backup requested, and are permanently removed only after a later review confirms the window expired.
+- Add synthetic coverage for Gateway checkpoint validation/reopen and the quarantine, restore, and finalization lifecycle.
+- Full test suite: 1,055 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases and 147 passed, 0 failed, 13 skipped.
+- Live Discord sweep was attempted but blocked because this Windows account has no saved bot credential in Credential Manager.
+
 ## Version 0.1.5 — pre-release source update
 
 **Status:** Source revision only. A new package has not been built. This is not a production release.
@@ -40,7 +52,7 @@
 - This repository has a custom PowerShell/.NET Framework self-extracting installer; it does not use Inno Setup or NSIS.
 - The installed uninstaller is a PowerShell script, not a separate generated uninstaller executable. The release build signs that script before embedding it, then signs the final installer executable.
 - The release check is informational only; it does not download or install updates. Updates remain a manually distributed workflow.
-- Discord Gateway session resume can replay events while Discord accepts the in-memory session. DWBOT does not yet persist a durable checkpoint or backfill history after a restart or invalidated session.
+- Discord Gateway session checkpoints now survive restarts for up to 24 hours, subject to Discord accepting the session. DWBOT does not backfill historical Gateway events after a session is invalidated.
 - Live Discord end-to-end verification requires the saved bot credential to be available to the launching Windows account and a reachable Discord API.
 - A signed installer and valid file signatures do not guarantee Smart App Control approval or eliminate SmartScreen reputation warnings. Test the exact signed build on a clean Windows 11 VM with Smart App Control enforcement enabled.
 - Release signing cannot run until a trusted code-signing identity, its private-key access, `signtool.exe`, and an RFC 3161 timestamp endpoint are available.

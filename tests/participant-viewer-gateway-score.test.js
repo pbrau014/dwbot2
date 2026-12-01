@@ -37,6 +37,63 @@ test('Discord Gateway exposes truthful connection lifecycle status without conne
   assert.equal(gateway.getStatus().state, 'stopped');
 });
 
+test('Discord Gateway resumes a saved session and sequence after DWBOT restarts', async () => {
+  class FakeWebSocket {
+    static all = [];
+    readyState = 0;
+    listeners = new Map();
+    sent = [];
+    constructor(url) { this.url = url; FakeWebSocket.all.push(this); }
+    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    send(value) { this.sent.push(JSON.parse(value)); }
+    close() { this.readyState = 3; this.listeners.get('close')?.(); }
+    emit(type, data = {}) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+  }
+  let stored = null;
+  const sessions = {
+    load() { return stored; },
+    save(value) { stored = { sessionId: value.sessionId, resumeGatewayUrl: value.resumeGatewayUrl, sequence: value.sequence, updatedAt: value.updatedAt }; },
+    clear() { stored = null; return true; },
+  };
+  let discoveryRequests = 0;
+  const makeGateway = () => createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests',
+    applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: {
+      events: { findActiveEventByCode() {}, findActiveEventParticipant() {} },
+      discordGatewaySessions: sessions,
+    } },
+    restClient: {}, WebSocketImpl: FakeWebSocket,
+    fetchImpl: async () => { discoveryRequests += 1; return new Response(JSON.stringify({ url: 'wss://gateway.discord.gg' }), { status: 200 }); },
+  });
+
+  const firstGateway = makeGateway();
+  await firstGateway.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  const firstSocket = FakeWebSocket.all[0];
+  firstSocket.readyState = 1;
+  firstSocket.emit('message', { op: 10, d: { heartbeat_interval: 60000 } });
+  firstSocket.emit('message', { op: 0, t: 'READY', s: 41, d: {
+    session_id: 'session-A', resume_gateway_url: 'wss://gateway-us-east1-b.discord.gg',
+  } });
+  firstSocket.emit('message', { op: 0, t: 'MESSAGE_CREATE', s: 42, d: {} });
+  await firstGateway.close();
+  assert.equal(stored.sequence, 42);
+
+  const secondGateway = makeGateway();
+  await secondGateway.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  const resumedSocket = FakeWebSocket.all[1];
+  assert.match(resumedSocket.url, /^wss:\/\/gateway-us-east1-b\.discord\.gg/);
+  assert.equal(discoveryRequests, 1, 'a saved resumable session skips fresh Gateway discovery');
+  resumedSocket.readyState = 1;
+  resumedSocket.emit('message', { op: 10, d: { heartbeat_interval: 60000 } });
+  assert.deepEqual(resumedSocket.sent[0], { op: 6, d: {
+    token: 'synthetic-discord-token-that-is-long-enough-for-local-tests', session_id: 'session-A', seq: 42,
+  } });
+  await secondGateway.close();
+});
+
 test('Discord Gateway reconnect telemetry saturates at a bounded count across a prolonged outage', async () => {
   class FakeWebSocket {
     static current;

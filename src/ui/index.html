@@ -325,11 +325,12 @@
           </div>
           <section class="status-box" aria-labelledby="evidence-retention-title">
           <h3 id="evidence-retention-title">Evidence retention and preservation <span class="beta-availability">Beta · Available</span></h3>
-            <p>Evidence is retained until the event is archived and its selected retention period has passed. Open appeals, unresolved reviews and preservation holds prevent cleanup. Review the current list before confirming any removal.</p>
+            <p>Evidence is retained until the event is archived and its selected retention period has passed. Open appeals, unresolved reviews and preservation holds prevent cleanup. After confirmation, files enter a five-minute quarantine window; use Undo or Ctrl+Z to restore a file during that window. A fresh review is required before permanent removal.</p>
             <button type="button" class="button secondary" id="preview-evidence-retention" disabled>Review evidence retention</button>
             <ul id="evidence-retention-results"></ul>
-            <label><input type="checkbox" id="confirm-evidence-retention"> I reviewed the list. Remove only due evidence and expire its older managed backup copies. Completion permanently removes these expired copies.</label>
+            <label><input type="checkbox" id="confirm-evidence-retention"> I reviewed the list. Quarantine only due evidence and expire its older managed backup copies. Permanent removal requires a second review after the undo window.</label>
             <button type="button" class="button secondary" id="apply-evidence-retention" disabled>Clean up due evidence</button>
+            <button type="button" class="button secondary" id="undo-evidence-retention" disabled>Undo last cleanup (Ctrl+Z)</button>
             <form id="preserve-evidence-form" class="form-stack">
               <label for="preserve-evidence-id">Evidence ID to preserve or release</label><input id="preserve-evidence-id" maxlength="100" required>
               <label for="preserve-evidence-reason">Reason</label><input id="preserve-evidence-reason" maxlength="500" required>

@@ -3038,20 +3038,42 @@ byId('event-list').addEventListener('submit',async event=>{
 
 // Retention uses the same protected local owner session as all administrator operations.
 let retentionPreviewFingerprint = null;
+let undoEvidenceId = null;
 async function previewEvidenceRetention() {
   const result = await requestJson('/api/admin/evidence-retention');
   retentionPreviewFingerprint = result.previewFingerprint;
   const list=byId('evidence-retention-results');list.replaceChildren();
-  for(const row of result.rows){const item=document.createElement('li');item.textContent=`${row.evidenceId}: ${row.status}${row.deletionState==='pending'?' — interrupted cleanup; retained in quarantine':''}${row.reason ? ' — '+row.reason.replaceAll('_',' ') : ''}${row.expiryAt ? ' — expires '+row.expiryAt : ''}`;list.append(item);}
+  const undoable=result.rows.filter(row=>row.status==='quarantined'&&row.undoUntil).sort((a,b)=>String(b.stagedAt||'').localeCompare(String(a.stagedAt||'')));
+  undoEvidenceId=undoable[0]?.evidenceId||null;
+  byId('undo-evidence-retention').disabled=!undoEvidenceId;
+  for(const row of result.rows){
+    const item=document.createElement('li');
+    const label=document.createElement('span');
+    label.textContent=`${row.evidenceId}: ${row.status}${row.deletionState==='pending'?' — retained in quarantine':''}${row.reason ? ' — '+row.reason.replaceAll('_',' ') : ''}${row.expiryAt ? ' — expires '+row.expiryAt : ''}${row.undoUntil ? ' — Undo until '+new Date(row.undoUntil).toLocaleTimeString() : ''}`;
+    item.append(label);
+    if(row.status==='quarantined'&&row.undoUntil){const undo=document.createElement('button');undo.type='button';undo.className='button secondary';undo.dataset.retentionUndo=row.evidenceId;undo.textContent='Undo';undo.setAttribute('aria-label','Undo evidence cleanup for '+row.evidenceId);item.append(undo);}
+    list.append(item);
+  }
   byId('confirm-evidence-retention').checked=false;
   byId('apply-evidence-retention').disabled=true;
-  byId('evidence-retention-status').textContent=`${result.rows.filter(row=>row.status==='due').length} due; ${result.rows.filter(row=>row.status==='held').length} held. ${result.unindexedReplays} replay records need retention indexing.${result.truncated?' More records remain; review again after this batch.':''}`;
+  byId('evidence-retention-status').textContent=`${result.rows.filter(row=>row.status==='due').length} due; ${result.rows.filter(row=>row.status==='quarantined').length} in the undo window; ${result.rows.filter(row=>row.status==='held').length} held. ${result.unindexedReplays} replay records need retention indexing.${result.truncated?' More records remain; review again after this batch.':''}`;
+}
+async function undoEvidenceCleanup(evidenceId=undoEvidenceId) {
+  if(!evidenceId)return;
+  byId('undo-evidence-retention').disabled=true;
+  try {
+    const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({action:'undo',evidenceId})});
+    await previewEvidenceRetention();
+    byId('evidence-retention-status').textContent=result.backupRefresh==='warning'?'Evidence restored. A new backup could not be confirmed; check the backup status before accepting more submissions.':'Evidence restored from quarantine. A fresh local backup was requested.';
+  } catch { undoEvidenceId=null; await previewEvidenceRetention().catch(()=>{}); byId('evidence-retention-status').textContent='Undo was not completed. Review the current quarantine state before taking another action.'; }
 }
 byId('preview-evidence-retention').addEventListener('click',()=>previewEvidenceRetention().catch(()=>{byId('evidence-retention-status').textContent='Retention information is unavailable. Nothing was removed.';}));
+byId('evidence-retention-results').addEventListener('click',event=>{const button=event.target.closest('button[data-retention-undo]');if(button)void undoEvidenceCleanup(button.dataset.retentionUndo);});
+byId('undo-evidence-retention').addEventListener('click',()=>void undoEvidenceCleanup());
 byId('confirm-evidence-retention').addEventListener('change',()=>{byId('apply-evidence-retention').disabled=!retentionPreviewFingerprint||!byId('confirm-evidence-retention').checked;});
 byId('apply-evidence-retention').addEventListener('click',async()=>{
   byId('apply-evidence-retention').disabled=true;
-  try {const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({previewFingerprint:retentionPreviewFingerprint,acknowledgeDeletion:byId('confirm-evidence-retention').checked})});await previewEvidenceRetention();byId('evidence-retention-status').textContent=result.needsNewPreview?'Replay retention entries were indexed. Review the new list and confirm again; no evidence was removed.':`${result.completed.length} expired evidence files removed with audited backup-copy expiry.`;}
+  try {const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({previewFingerprint:retentionPreviewFingerprint,acknowledgeDeletion:byId('confirm-evidence-retention').checked})});await previewEvidenceRetention();byId('evidence-retention-status').textContent=result.needsNewPreview?'Replay retention entries were indexed. Review the new list and confirm again; no evidence was removed.':result.quarantined?.length?`${result.quarantined.length} evidence file(s) moved to quarantine. Undo remains available for five minutes; review again before permanent removal.`:`${result.completed.length} expired evidence file(s) permanently removed after the undo window; managed backup copies were already expired.`;}
   catch {retentionPreviewFingerprint=null;byId('evidence-retention-status').textContent='Cleanup did not finish. Review the current list; staged evidence remains protected until recovery completes.';}
 });
 byId('preserve-evidence-form').addEventListener('submit',async event=>{
@@ -3065,6 +3087,14 @@ byId('download-support-bundle').addEventListener('click', () => { void downloadS
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
+  if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'z') {
+    const undo = byId('undo-evidence-retention');
+    if (undo && !undo.disabled && undo.getClientRects().length) {
+      event.preventDefault();
+      void undoEvidenceCleanup();
+      return;
+    }
+  }
   if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'f') {
     const search = byId('admin-search-query');
     if (search && search.getClientRects().length) {

@@ -4,6 +4,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { calculateEvidenceExpiry } from '../domain/evidence-retention.js';
 
+const UNDO_WINDOW_MS = 5 * 60 * 1000;
+
 // Cleanup is administrator initiated: the reviewed policy does not authorize automatic deletion.
 export function createEvidenceRetentionService({ opened, getBackupScheduler = () => null } = {}) {
   if (!opened?.db || !opened.writeQueue || !opened.artifactsPath) throw new Error('Evidence retention needs local persistence.');
@@ -49,8 +51,11 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
   function candidates() {
     return db.prepare(`SELECT e.*,s.event_id,s.status AS submission_status,v.status AS event_status,v.archived_at,
       (SELECT configuration_json FROM event_configuration_versions c WHERE c.event_id=s.event_id ORDER BY configuration_version DESC LIMIT 1) AS configuration_json,
-      (SELECT MAX(last_published_at) FROM discord_publications p WHERE p.event_id=s.event_id AND p.status='published') AS result_posted_at
+      (SELECT MAX(last_published_at) FROM discord_publications p WHERE p.event_id=s.event_id AND p.status='published') AS result_posted_at,
+      j.quarantined_at AS retention_quarantined_at,j.undo_until AS retention_undo_until,
+      j.undone_at AS retention_undone_at,j.staged_at AS retention_staged_at
       FROM evidence_records e JOIN submissions s USING(submission_id) JOIN events v ON v.event_id=s.event_id
+      LEFT JOIN evidence_retention_jobs j ON j.evidence_id=e.evidence_id
       WHERE e.storage_key IS NOT NULL AND e.deletion_state IN ('present','pending') ORDER BY e.created_at,e.evidence_id`).all();
   }
   function decision(row) {
@@ -95,8 +100,15 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
   }
   async function preview({ actor }) {
     actorRequired(actor);
-    const rows = candidates().map(row => ({ evidenceId:row.evidence_id,eventId:row.event_id,evidenceType:row.evidence_type,
-      deletionState:row.deletion_state,...decision(row) }));
+    const rows = candidates().map(row => {
+      const due = decision(row);
+      const undoAvailable = row.deletion_state === 'pending' && !!row.retention_quarantined_at && !row.retention_undone_at &&
+        Number.isFinite(Date.parse(row.retention_undo_until)) && Date.parse(row.retention_undo_until) > Date.now();
+      return { evidenceId:row.evidence_id,eventId:row.event_id,evidenceType:row.evidence_type,
+        deletionState:row.deletion_state,status:undoAvailable?'quarantined':due.status,reason:undoAvailable?'undo_window':due.reason,
+        ...(due.expiryAt?{expiryAt:due.expiryAt}:{}),...(row.retention_undo_until?{undoUntil:row.retention_undo_until}:{}),
+        ...(row.retention_staged_at?{stagedAt:row.retention_staged_at}:{}) };
+    });
     // Review due/recoverable work first so older held records cannot starve cleanup.
     rows.sort((a,b) => Number(b.status==='due')-Number(a.status==='due') ||
       Number(b.deletionState==='pending')-Number(a.deletionState==='pending'));
@@ -117,6 +129,7 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
     if (!scheduler?.expireEvidenceCopies || !['scheduled','running'].includes(scheduler.getStatus().state) || scheduler.getStatus().backupExists !== true) throw new Error('A healthy verified local backup schedule is required.');
     running = true;
     const completed = [];
+    const quarantinedForUndo = [];
     try {
       await indexReplays(actor);
       if (before.unindexedReplays) return {completed:[],needsNewPreview:true,checkedAt:new Date().toISOString()};
@@ -129,6 +142,16 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
         const source = await safePath(root,row.storage_key,true);
         const quarantined = await safePath(quarantineRoot,row.evidence_id,true);
         let job = db.prepare('SELECT * FROM evidence_retention_jobs WHERE evidence_id=?').get(row.evidence_id);
+        if (job?.undone_at) {
+          const stagedAt = new Date().toISOString();
+          await transaction(()=>{
+            synchronize(row,'pending',evaluated.expiryAt);
+            db.prepare(`UPDATE evidence_retention_jobs SET expiry_at=?,staged_at=?,quarantined_at=NULL,
+              backups_expired_at=NULL,completed_at=NULL,undo_until=NULL,undone_at=NULL WHERE evidence_id=?`).run(evaluated.expiryAt,stagedAt,row.evidence_id);
+            audit(actor,'evidence.retention.pending',row.evidence_id,{expiryAt:evaluated.expiryAt});
+          });
+          job = db.prepare('SELECT * FROM evidence_retention_jobs WHERE evidence_id=?').get(row.evidence_id);
+        }
         if (!job) {
           await verifyFile(source,row.content_sha256);
           await transaction(()=>{
@@ -152,16 +175,61 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
           if (decision(candidates().find(current=>current.evidence_id===row.evidence_id) || row).status !== 'due') throw new Error('Evidence eligibility changed; its quarantined file remains preserved.');
           await scheduler.expireEvidenceCopies({evidenceId:row.evidence_id,storageKey:row.storage_key,sha256:row.content_sha256,deletionCommittedAt:job.staged_at});
           await transaction(()=>{db.prepare('UPDATE evidence_retention_jobs SET backups_expired_at=? WHERE evidence_id=?').run(new Date().toISOString(),row.evidence_id);audit(actor,'evidence.retention.backups_expired',row.evidence_id,{});});
+          job = db.prepare('SELECT * FROM evidence_retention_jobs WHERE evidence_id=?').get(row.evidence_id);
         }
         const latest = candidates().find(current=>current.evidence_id===row.evidence_id);
         if (!latest || decision(latest).status !== 'due') throw new Error('Evidence eligibility changed; its quarantined file remains preserved.');
         if (await fs.lstat(source).catch(e=>{if(e.code==='ENOENT')return null;throw e;})) throw new Error('Evidence source reappeared.');
         const remaining=await fs.lstat(quarantined).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+        if (!job.undo_until) {
+          const undoUntil = new Date(Date.now() + UNDO_WINDOW_MS).toISOString();
+          await transaction(()=>{db.prepare('UPDATE evidence_retention_jobs SET undo_until=? WHERE evidence_id=?').run(undoUntil,row.evidence_id);audit(actor,'evidence.retention.undo_window',row.evidence_id,{undoUntil});});
+          quarantinedForUndo.push({evidenceId:row.evidence_id,undoUntil});
+          continue;
+        }
+        if (Date.parse(job.undo_until) > Date.now()) {
+          quarantinedForUndo.push({evidenceId:row.evidence_id,undoUntil:job.undo_until});
+          continue;
+        }
         if (remaining) {await verifyFile(quarantined,row.content_sha256);await fs.unlink(quarantined);}
         await transaction(()=>{synchronize(row,'deleted',job.expiry_at);db.prepare('UPDATE evidence_retention_jobs SET completed_at=? WHERE evidence_id=?').run(new Date().toISOString(),row.evidence_id);audit(actor,'evidence.retention.deleted',row.evidence_id,{localFileAbsent:true,priorBackupCopiesExpired:true});});
         completed.push(row.evidence_id);
       }
-      return {completed,checkedAt:new Date().toISOString()};
+      return {completed,quarantined:quarantinedForUndo,checkedAt:new Date().toISOString()};
+    } finally {running=false;}
+  }
+  async function undo({actor,evidenceId}={}) {
+    actorRequired(actor);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(evidenceId||'')) throw new Error('Evidence identity is invalid.');
+    if (running) throw new Error('Wait for the current evidence cleanup to finish before undoing it.');
+    const row=candidates().find(item=>item.evidence_id===evidenceId);
+    if (!row || row.deletion_state!=='pending' || !row.retention_quarantined_at || row.retention_undone_at ||
+        !row.retention_undo_until || Date.parse(row.retention_undo_until)<=Date.now()) throw new Error('The evidence undo window has expired or is no longer available.');
+    running=true;
+    try {
+      const source=await safePath(root,row.storage_key,true);
+      const quarantined=await safePath(quarantineRoot,row.evidence_id,true);
+      const sourceInfo=await fs.lstat(source).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+      const quarantineInfo=await fs.lstat(quarantined).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+      if (sourceInfo && quarantineInfo) throw new Error('Evidence recovery state is ambiguous.');
+      if (quarantineInfo) { await verifyFile(quarantined,row.content_sha256); await fs.rename(quarantined,source); }
+      else if (!sourceInfo) throw new Error('The quarantined evidence file is missing.');
+      await verifyFile(source,row.content_sha256);
+      const restoredAt=new Date().toISOString();
+      await transaction(()=>{
+        const current=candidates().find(item=>item.evidence_id===evidenceId);
+        if (!current || current.deletion_state!=='pending' || current.retention_undone_at || Date.parse(current.retention_undo_until)<=Date.now()) throw new Error('The evidence undo window expired during recovery.');
+        synchronize(row,'present',row.retention_expires_at);
+        db.prepare('UPDATE evidence_retention_jobs SET undone_at=? WHERE evidence_id=?').run(restoredAt,evidenceId);
+        audit(actor,'evidence.retention.undo',evidenceId,{restoredAt,localFileRestored:true,priorBackupCopiesExpired:!!row.retention_quarantined_at});
+      });
+      let backupRefresh='not_available';
+      const scheduler=getBackupScheduler();
+      if (typeof scheduler?.runNow==='function') {
+        try { const result=await scheduler.runNow(); backupRefresh=result?.state==='error'?'warning':'refreshed'; }
+        catch { backupRefresh='warning'; }
+      }
+      return {evidenceId,restored:true,backupRefresh};
     } finally {running=false;}
   }
   async function preserve({actor,evidenceId,reason,release=false}) {
@@ -177,5 +245,5 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
       return {evidenceId,preserved:!release};
     });
   }
-  return Object.freeze({preview,apply,preserve,getStatus:()=>({state:typeof getBackupScheduler()?.expireEvidenceCopies==='function'?'available':'backup_required',mode:'administrator_confirmed',running})});
+  return Object.freeze({preview,apply,undo,preserve,getStatus:()=>({state:typeof getBackupScheduler()?.expireEvidenceCopies==='function'?'available':'backup_required',mode:'administrator_confirmed',running})});
 }

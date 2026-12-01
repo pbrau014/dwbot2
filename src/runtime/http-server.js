@@ -1707,7 +1707,10 @@ export async function startLocalServer(options = {}) {
           if (request.method === 'GET') { sendJson(response,200,await apiServices.evidenceRetention.preview({actor:access.actor})); return; }
           if (String(request.headers['content-type']||'').split(';')[0].trim().toLowerCase()!=='application/json') {sendJson(response,415,{error:'unsupported_content_type'});return;}
           const body=await readJsonBody(request,4096);
-          if(body.action==='preserve' || body.action==='release') {
+          if(body.action==='undo') {
+            if(!hasOnlyKeys(body,['action','evidenceId'],['action','evidenceId']))throw new Error('Invalid undo request.');
+            sendJson(response,200,await apiServices.evidenceRetention.undo({actor:access.actor,evidenceId:body.evidenceId}));
+          } else if(body.action==='preserve' || body.action==='release') {
             if(!hasOnlyKeys(body,['action','evidenceId','reason'],['action','evidenceId','reason']))throw new Error('Invalid hold request.');
             sendJson(response,200,await apiServices.evidenceRetention.preserve({actor:access.actor,evidenceId:body.evidenceId,reason:body.reason,release:body.action==='release'}));
           } else {

@@ -20,6 +20,7 @@ import { createEvidenceRetentionRepository } from './evidence-retention-reposito
 import { createSubmissionEvidenceRepository } from './submission-evidence-repository.js';
 import { createReaderRunsRepository } from './reader-runs-repository.js';
 import { createDiscordInteractionsRepository } from './discord-interactions-repository.js';
+import { createDiscordGatewaySessionsRepository } from './discord-gateway-sessions-repository.js';
 import { createReconciliationsRepository } from './reconciliations-repository.js';
 import { createScoreResultsRepository } from './score-results-repository.js';
 import { createReplayArtifactsRepository } from './replay-artifacts-repository.js';
@@ -172,6 +173,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       submissionEvidence: createSubmissionEvidenceRepository({ db }),
       readerRuns: createReaderRunsRepository({ db }),
       discordInteractions: createDiscordInteractionsRepository({ db }),
+      discordGatewaySessions: createDiscordGatewaySessionsRepository({ db }),
       reconciliations: createReconciliationsRepository({ db, adminAudit }),
       scoreResults: createScoreResultsRepository({ db, adminAudit }),
       replayArtifacts,

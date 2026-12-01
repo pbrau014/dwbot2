@@ -301,9 +301,35 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
   }) : null;
 
   let socket = null; let reconnectTimer = null; let heartbeatTimer = null; let heartbeatStartTimer = null; let heartbeatAck = true;
-  let sequence = null; let sessionId = null; let resumeGatewayUrl = null; let reconnectDelayOverride = null;
+  const gatewaySessions = opened.repositories.discordGatewaySessions;
+  const savedSession = typeof gatewaySessions?.load === 'function'
+    ? gatewaySessions.load({ applicationId, guildId }) : null;
+  let sequence = savedSession?.sequence ?? null; let sessionId = savedSession?.sessionId ?? null;
+  let resumeGatewayUrl = savedSession?.resumeGatewayUrl ?? null; let reconnectDelayOverride = null;
+  let lastCheckpointPersistAt = 0; let checkpointWrite = Promise.resolve();
   let stopped = false; let reconnectAttempt = 0; let runPromise = null; let activeDiscoveryController = null;
   let connectionState = 'not_started'; let lastConnectedAt = null;
+
+  function persistGatewayCheckpoint(force = false) {
+    if (typeof gatewaySessions?.save !== 'function' || !sessionId || !resumeGatewayUrl || !Number.isSafeInteger(sequence) || sequence < 0) return checkpointWrite;
+    const now = Date.now();
+    if (!force && now - lastCheckpointPersistAt < 10000) return checkpointWrite;
+    const checkpoint = { applicationId, guildId, sessionId, resumeGatewayUrl, sequence, updatedAt: new Date(now).toISOString() };
+    lastCheckpointPersistAt = now;
+    checkpointWrite = checkpointWrite.then(() => opened.writeQueue?.run
+      ? opened.writeQueue.run(() => gatewaySessions.save(checkpoint))
+      : gatewaySessions.save(checkpoint)).catch(() => { try { logger('gateway_checkpoint_failed'); } catch {} });
+    return checkpointWrite;
+  }
+
+  function clearGatewayCheckpoint() {
+    sequence = null; sessionId = null; resumeGatewayUrl = null; lastCheckpointPersistAt = 0;
+    if (typeof gatewaySessions?.clear !== 'function') return checkpointWrite;
+    checkpointWrite = checkpointWrite.then(() => opened.writeQueue?.run
+      ? opened.writeQueue.run(() => gatewaySessions.clear({ applicationId, guildId }))
+      : gatewaySessions.clear({ applicationId, guildId })).catch(() => { try { logger('gateway_checkpoint_clear_failed'); } catch {} });
+    return checkpointWrite;
+  }
 
   async function handleInteraction(interaction) {
     if (interaction?.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId) return;
@@ -580,6 +606,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           heartbeatTimer = setInterval(() => {
             if (stopped || socket !== heartbeatSocket) return;
             if (!heartbeatAck) { socket?.close(4000, 'heartbeat acknowledgement missed'); return; }
+            void persistGatewayCheckpoint();
             heartbeatAck = false; sendGateway({ op: 1, d: sequence });
           }, interval);
           heartbeatTimer.unref?.();
@@ -598,7 +625,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         else if (packet.op === 7 || packet.op === 9) {
           if (packet.op === 9) {
             reconnectDelayOverride = 1000 + Math.floor(Math.random() * 4000);
-            if (packet.d !== true) { sessionId = null; resumeGatewayUrl = null; sequence = null; }
+            if (packet.d !== true) clearGatewayCheckpoint();
           }
           socket?.close(4001, 'reconnect requested');
         }
@@ -612,12 +639,15 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           if (typeof nextSessionId === 'string' && nextSessionId.length >= 1 && nextSessionId.length <= 256 &&
               isDiscordGatewayUrl(nextResumeUrl)) {
             sessionId = nextSessionId; resumeGatewayUrl = nextResumeUrl;
-          } else { sessionId = null; resumeGatewayUrl = null; }
+          } else clearGatewayCheckpoint();
+          void persistGatewayCheckpoint(true);
           reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
         }
         else if (packet.op === 0 && packet.t === 'RESUMED') {
+          void persistGatewayCheckpoint(true);
           reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
         }
+        if (packet.op === 0) void persistGatewayCheckpoint();
       });
       connectionSocket.addEventListener('close', () => {
         if (socket !== connectionSocket) return;
@@ -671,6 +701,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     async close() {
       stopped = true;
       connectionState = 'stopped';
+      await persistGatewayCheckpoint(true);
       activeDiscoveryController?.abort();
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = null; clearHeartbeat();
