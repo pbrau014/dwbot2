@@ -57,6 +57,11 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(html, /Roster view is limited to event members available to this local administrator/);
     assert.match(html, /href="\/assets\/app\.css"/);
 
+    const stylesheet = await (await fetch(app.origin + '/assets/app.css')).text();
+    assert.match(stylesheet, /@media\s*\(forced-colors:\s*active\)/);
+    assert.match(stylesheet, /background:\s*Canvas/);
+    assert.match(stylesheet, /:focus-visible[\s\S]*outline:\s*3px solid Highlight/);
+
     for (const asset of ['/assets/app.js', '/assets/local-process-health-monitor.js', '/assets/organizer-setup-view.js', '/assets/tournament-questionnaire.js', '/assets/admin-roster-view.js', '/assets/admin-ocr-evidence-view.js', '/assets/admin-python-log-candidate-reconciliation-view.js', '/assets/admin-manual-claim-review-view.js', '/assets/admin-submission-search-view.js', '/assets/admin-health-view.js', '/assets/admin-participant-action-history-view.js', '/assets/admin-operation-relay-health-view.js', '/assets/submission-upload.js', '/assets/submission-evidence-view.js', '/assets/app.css']) {
       const response = await fetch(app.origin + asset);
       assert.equal(response.status, 200);

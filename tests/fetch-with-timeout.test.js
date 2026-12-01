@@ -28,6 +28,16 @@ test('fetchWithTimeout preserves unrelated request failures', async () => {
   await assert.rejects(fetchWithTimeout(async () => { throw failure; }, '/api/setup/questionnaire', {}, 100), (error) => error === failure);
 });
 
+test('fetchWithTimeout forwards caller cancellation and preserves its error', async () => {
+  const caller = new AbortController();
+  const failure = new Error('screen closed');
+  const request = fetchWithTimeout((_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }), '/api/setup/questionnaire', { signal: caller.signal }, 1000);
+  caller.abort(failure);
+  await assert.rejects(request, (error) => error === failure);
+});
+
 test('new organizer entry opens the shared one question tournament format chooser', async () => {
   const app = await readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8');
   const setup = await readFile(new URL('../src/ui/pilot-setup.js', import.meta.url), 'utf8');

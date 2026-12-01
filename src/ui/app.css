@@ -237,3 +237,51 @@ body:has(.pilot-page:not([hidden])) .shell > footer,
 
 body[data-tournament] .beta-route-banner,body[data-tournament="choose"] .view-tabs {display:none!important}
 .pilot-page fieldset:has(> .pilot-check) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; }
+
+/* Keep controls and status meaning legible in Windows High Contrast mode. */
+@media (forced-colors: active) {
+  :root, body { color: CanvasText; background: Canvas; }
+  .masthead, .card, .status-card, .drop-zone, .replay-intake, .image-intake,
+  .event-list li, .status-box, .reader-preview-card, .setup-bundled-screen,
+  .setup-option, .screenshot-review-item, .pilot-page details,
+  .pilot-page #pilot-review, .pilot-page #pilot-attention,
+  .beta-route-banner, .notice {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .tab, .button.secondary, .state-pill, .badge, .secondary-badge,
+  .beta-availability, .beta-unavailable {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+  .tab.is-active, .button.primary {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .form-stack input:not([type=checkbox]):not([type=radio]),
+  .form-stack select, .pilot-page input, .pilot-page select,
+  .pilot-page textarea, .screenshot-review-item textarea,
+  .screenshot-review-item select {
+    color: FieldText;
+    background: Field;
+    border-color: FieldText;
+  }
+  :focus-visible, .pilot-page :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+  .status-card strong[data-state="good"],
+  .status-card strong[data-state="pending"],
+  .status-card strong[data-state="error"],
+  .result-message[data-state="success"],
+  .result-message[data-state="error"], .required-marker,
+  .eyebrow, .beta-route-banner, .notice {
+    color: CanvasText;
+  }
+  .skip-link { color: HighlightText; background: Highlight; border-color: Highlight; }
+  a { color: LinkText; }
+}

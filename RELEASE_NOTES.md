@@ -1,5 +1,17 @@
 # DWBOT release notes
 
+## Version 0.1.8 — pre-release source update
+
+**Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.
+
+### Changes
+
+- Preserve caller cancellation in timed browser requests, while keeping timeout errors distinct and removing abort listeners after completion.
+- Report an administrator's python.log candidate selection as saved even when the follow-up evidence refresh fails, and prevent duplicate submissions after a successful save.
+- Add Windows High Contrast system-color support for primary controls, content surfaces, status cues, and keyboard focus.
+- Full test suite: 1,064 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases; regression subset 154 passed, 0 failed, 13 skipped. Beta gate: 441 passed, 0 failed, 33 skipped.
+- Live Discord verification, SignPath approval, Smart App Control Enforcement testing, and manual high-DPI/multi-monitor inspection remain external release gates.
+
 ## Version 0.1.7 — pre-release source update
 
 **Status:** Local self-signed Track 2 package built and verified. This is not a production release; the signature is not publicly trusted and Smart App Control enforcement was not tested.

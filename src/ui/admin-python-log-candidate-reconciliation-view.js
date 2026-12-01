@@ -63,8 +63,12 @@ export function renderAdminPythonLogCandidateReconciliation(evidence, {
           method: 'POST', body: JSON.stringify({ recordId: record.recordId, fieldName: candidate.fieldCode, reason: reason.value.trim(), sourceComparisonReviewed: acknowledge.checked }),
         });
         status.textContent = result.reused ? 'This candidate was already selected.' : 'Candidate selected. The affected score is stale until the full round is recalculated; publication remains a separate action.';
-        const updated = await requestJson('/api/submissions/' + encodeURIComponent(evidence.submission.submissionId) + '/evidence');
-        await onUpdated(updated);
+        try {
+          const updated = await requestJson('/api/submissions/' + encodeURIComponent(evidence.submission.submissionId) + '/evidence');
+          await onUpdated(updated);
+        } catch {
+          status.textContent += ' The selection was saved, but the evidence view could not refresh. Reload this submission to confirm its current state.';
+        }
       } catch (error) {
         status.textContent = ERROR_LABELS[error?.message] || 'Selection was not saved. Check the event administrator role and candidate mapping.';
         save.disabled = false;

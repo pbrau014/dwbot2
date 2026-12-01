@@ -87,3 +87,24 @@ test('admin reconciliation explains claim conflicts and permits a deliberate ret
   assert.match(form.textContent, /participant claim differs/);
   assert.equal(save.disabled, false);
 });
+
+test('admin reconciliation distinguishes a saved selection from a failed evidence refresh', async () => {
+  const { target, document, evidence } = fixture();
+  await renderAdminPythonLogCandidateReconciliation(evidence, {
+    target, document,
+    requestJson: async (_url, options) => {
+      if (options?.method === 'POST') return { reused: false };
+      throw new Error('temporary refresh failure');
+    },
+  });
+  const form = target.find((node) => node.tagName === 'form');
+  const checkbox = target.find((node) => node.tagName === 'input');
+  const reason = target.find((node) => node.tagName === 'textarea');
+  const save = target.find((node) => node.tagName === 'button');
+  checkbox.checked = true;
+  reason.value = 'Evidence comparison completed.';
+  await form.listeners.get('submit')({ preventDefault() {} });
+  assert.match(form.textContent, /Candidate selected/);
+  assert.match(form.textContent, /selection was saved, but the evidence view could not refresh/);
+  assert.equal(save.disabled, true, 'a saved reconciliation stays protected from a duplicate submission');
+});

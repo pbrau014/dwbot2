@@ -4,11 +4,16 @@ export async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs =
   if (timeoutMs === 0) return fetchImpl(url, options);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const callerSignal = options.signal;
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort(callerSignal.reason);
+  if (callerSignal?.aborted) abortFromCaller();
+  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
   try {
     return await fetchImpl(url, { ...options, signal: controller.signal });
   } catch (error) {
-    if (controller.signal.aborted) {
+    if (timedOut) {
       const timeoutError = new Error('request_timed_out');
       timeoutError.code = 'request_timed_out';
       throw timeoutError;
@@ -16,5 +21,6 @@ export async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs =
     throw error;
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', abortFromCaller);
   }
 }
