@@ -1,5 +1,15 @@
 # DWBOT release notes
 
+## Version 0.1.11 — pre-release source update
+
+**Status:** Source revision only until the rebuilt local development packages are verified. This is not a production release.
+
+### Changes
+
+- Show replay ship-catalog readiness in the Admin health panel. When exact-build game data is missing, the panel now explains that automatic replay ship class and tier mapping is unavailable.
+- Full test suite: 1,065 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 intake cases and 154 passed, 0 failed, 13 skipped. Beta gate: 441 passed, 0 failed, 33 skipped.
+- Live Discord verification, trusted production signing, Smart App Control Enforcement testing, and manual high-DPI/multi-monitor inspection remain release gates.
+
 ## Version 0.1.10 — pre-release source update
 
 **Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.

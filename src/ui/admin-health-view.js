@@ -86,6 +86,11 @@ function formatReplayCatchup(value) {
   const labels = { ready: 'Up to date', syncing: 'Catching up', pending: 'More history queued', blocked: 'Needs attention' };
   return labels[value] || 'Not configured';
 }
+function formatShipCatalogState(value) {
+  if (value === 'ready') return 'Ready';
+  if (value === 'local_game_data_required') return 'Missing; automatic replay ship class and tier mapping is unavailable';
+  return 'Status unavailable';
+}
 function formatDatabaseIntegrity(value) {
   if (value === 'healthy') return 'Healthy';
   if (value === 'problem_detected') return 'Problem detected';
@@ -110,6 +115,7 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
     ['Discord last connected', safeLocalDateTime(discordGateway.lastConnectedAt)],
     ['Discord reconnect attempts', formatDiscordReconnectAttempts(discordGateway.reconnectAttempt)],
     ['Replay intake history', formatReplayCatchup(discordGateway.replayIntakeCatchup)],
+    ['Replay ship mapping', formatShipCatalogState(source.shipCatalogs)],
     ['SQLite version', safeText(source.sqliteVersion)],
     ['Schema version', safeText(source.schemaVersion)],
     ['Journal mode', safeText(source.journalMode ?? persistence.journalMode)],

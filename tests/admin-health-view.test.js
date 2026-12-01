@@ -24,6 +24,7 @@ function getRows(target) {
 test('renders only non-sensitive SQLite, local disk, and write-queue status fields', () => {
   const target = createElement('dl');
   const rendered = renderAdminPersistenceHealth(target, {
+    shipCatalogs: 'local_game_data_required',
     sqliteVersion: '3.52.0', schemaVersion: '0017', journalMode: 'wal',
     persistence: {
       databaseIntegrity: 'healthy',
@@ -35,9 +36,10 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
     },
     databasePath: 'C:\\private\\event.sqlite3',
   }, createElement);
-  assert.equal(rendered, 27);
+  assert.equal(rendered, 28);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Database integrity' && value === 'Healthy'));
+  assert.ok(rows.some(([label, value]) => label === 'Replay ship mapping' && value === 'Missing; automatic replay ship class and tier mapping is unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'SQLite version' && value === '3.52.0'));
   assert.ok(rows.some(([label, value]) => label === 'Database file' && value.includes('2 KiB')));
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value.includes('1 MiB')));
@@ -58,7 +60,7 @@ test('handles incomplete runtime metrics without claiming a backup exists', () =
   const rendered = renderAdminPersistenceHealth(target, {
     persistence: { freeBytes: null, writeQueue: null },
   }, createElement);
-  assert.equal(rendered, 27);
+  assert.equal(rendered, 28);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value === 'Unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Unavailable'));
@@ -72,12 +74,13 @@ test('shows bounded Discord Gateway connection health without exposing endpoint 
     discordGateway: { state: 'connected', lastConnectedAt: '2026-11-14T12:00:00.000Z', reconnectAttempt: 0, replayIntakeCatchup: 'pending',
       endpoint: 'wss://secret.example/?token=do-not-show', botToken: 'do-not-show' },
   }, createElement);
-  assert.equal(rendered, 27);
+  assert.equal(rendered, 28);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Discord Gateway' && value === 'Connected'));
   assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === new Date('2026-11-14T12:00:00.000Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })));
   assert.ok(rows.some(([label, value]) => label === 'Discord reconnect attempts' && value === '0'));
   assert.ok(rows.some(([label, value]) => label === 'Replay intake history' && value === 'More history queued'));
+  assert.ok(rows.some(([label, value]) => label === 'Replay ship mapping' && value === 'Status unavailable'));
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('secret.example'), false);
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('do-not-show'), false);
 });
