@@ -90,6 +90,8 @@ async function applyProductionRuntimeGuards(stageRoot) {
 async function copyRuntimeDependencies(source, destination) {
   await mkdir(destination, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {
+    // npm's root .bin directory contains development command shims, not runtime dependencies.
+    if (entry.name === '.bin' || entry.name === '.cache' || entry.name === '__pycache__') continue;
     if (HELD_READER_PACKAGES.has(entry.name)) continue;
     await copyRegularTree(path.join(source, entry.name), path.join(destination, entry.name), entry.name);
   }

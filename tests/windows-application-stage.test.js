@@ -70,6 +70,7 @@ async function fixture() {
   await put('packaging/windows/runtime-lock.json', JSON.stringify({ lockVersion: 2 }));
   await put('node_modules/tesseract.js/index.js', 'export {};');
   await put('node_modules/tesseract.js-core/index.js', 'export {};');
+  await put('node_modules/.bin/dev-only.ps1', '# development command shim');
   await put('node_modules/safe-runtime/index.js', 'export {};');
   await put('data/private/participant.sqlite', 'must-not-copy');
   await put('.env', 'SECRET=must-not-copy');
@@ -121,6 +122,7 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
     assert.equal(paths.has('config/local-readers.example.json'), false);
     assert.equal(paths.has('node_modules/tesseract.js/index.js'), false);
     assert.equal(paths.has('node_modules/tesseract.js-core/index.js'), false);
+    assert.equal([...paths].some((name) => name.startsWith('node_modules/.bin/')), false);
     assert.equal(paths.has('node_modules/safe-runtime/index.js'), true);
     assert.equal([...paths].some((name) => /(^|\/)(?:models\/tesseract|map-mode-ocr|local-readers)/i.test(name)), false);
     assert.equal([...paths].some((name) => /(^|\/)(data|backups?|screenshots?)(\/|$)|\.sqlite?$|\.env$/i.test(name)), false);
