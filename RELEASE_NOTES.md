@@ -2,7 +2,7 @@
 
 ## Version 0.1.6 — pre-release source update
 
-**Status:** Source revision only. A current package still needs to be built and verified. This is not a production release.
+**Status:** Local self-signed Track 2 package built and verified. This is not a production release; the signature is not publicly trusted and Smart App Control enforcement was not tested.
 
 ### Changes
 
@@ -11,6 +11,7 @@
 - Add synthetic coverage for Gateway checkpoint validation/reopen and the quarantine, restore, and finalization lifecycle.
 - Full test suite: 1,055 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases and 147 passed, 0 failed, 13 skipped.
 - Live Discord sweep was attempted but blocked because this Windows account has no saved bot credential in Credential Manager.
+- The local development package was extracted and checked against its file manifest; its source commit, version, ZIP hash, and signature metadata were verified. Smart App Control and a clean Windows 11 test were not run.
 
 ## Version 0.1.5 — pre-release source update
 
@@ -55,5 +56,5 @@
 - Discord Gateway session checkpoints now survive restarts for up to 24 hours, subject to Discord accepting the session. DWBOT does not backfill historical Gateway events after a session is invalidated.
 - Live Discord end-to-end verification requires the saved bot credential to be available to the launching Windows account and a reachable Discord API.
 - A signed installer and valid file signatures do not guarantee Smart App Control approval or eliminate SmartScreen reputation warnings. Test the exact signed build on a clean Windows 11 VM with Smart App Control enforcement enabled.
-- Release signing cannot run until a trusted code-signing identity, its private-key access, `signtool.exe`, and an RFC 3161 timestamp endpoint are available.
+- Production signing still requires a trusted publisher identity, its private-key access, and a trusted RFC 3161 timestamp service. The local self-signed development certificate is not a substitute.
 - The stage manifest records that the exact-build game catalog is not included; verify the product behavior and redistribution decision before advertising a production release.
