@@ -64,7 +64,7 @@
       <p class="hint">To find events linked to your Discord account, open <code>#tournament-help</code> in the tournament server and run <code>/my-events</code>. Discord replies privately.</p>
     </section>
     <section id="dashboard" hidden>
-      <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved send requests are kept in this browser tab for up to 24 hours so a page refresh can recover them. Uploaded files are not retained; choose them again after a refresh. Signing out clears all drafts; a confirmed request clears its sent text.</p>
+      <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved send requests are kept in this browser tab for up to 24 hours. If you opt in below, selected replay and log files stay in this browser profile on this PC for up to 24 hours; they are not encrypted by this app or uploaded until you retry. Confirmed uploads and sign-out delete them. Clearing browser data or reopening the viewer at a different local address can make them unavailable.</p>
       <aside id="read-only-gateway-notice" class="score-evidence-warning" role="note" hidden>
         <h2>Live tournament view is display-only</h2>
         <p>This connection refreshes the approved public tournament information. It does not send chat, replay files, <code>python.log</code>, screenshots, corrections, or support requests. Use the event’s Discord server and the instructions in the event rules for those actions.</p>
@@ -216,6 +216,8 @@
         </div>
         <input id="replay-file" type="file" accept=".wowsreplay,application/x-world-of-warships-replay" hidden aria-label="Choose a World of Warships replay file">
         <input id="python-log-file" type="file" accept="python.log,.log,text/plain" hidden aria-label="Choose the World of Warships profile python.log file">
+        <label class="hint evidence-recovery-consent"><input id="save-evidence-for-recovery" type="checkbox"> Keep selected battle files in this browser for up to 24 hours so I can retry after a refresh</label>
+        <div class="actions replay-actions"><button id="retry-saved-evidence" type="button" hidden>Retry saved files</button><button id="clear-saved-evidence" class="quiet" type="button" hidden>Delete saved files</button></div>
         <label class="hint" for="battle-log-source-path">If you choose python.log manually, select its location:</label>
         <select id="battle-log-source-path" aria-label="python.log location"><option value="profile/python.log">World of Warships profile folder</option><option value="python.log">World of Warships installation root</option></select>
         <p id="replay-upload-status" class="status" role="status" aria-live="polite">Sign in to submit battle evidence.</p>

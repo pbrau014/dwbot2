@@ -66,3 +66,5 @@ select:focus-visible, input:focus-visible { outline: 3px solid #ffe0a0; outline-
 /* Author rules can override the browser's default hidden styling on forms. */
 #access-form[hidden],#connect-feed[hidden],#signout[hidden],#read-only-gateway-notice[hidden]{display:none!important}
 .skip-link{position:absolute;z-index:20;top:-4rem;left:12px;padding:10px 14px;border:2px solid #ffe0a0;border-radius:6px;background:#0c1420;color:#fff}.skip-link:focus{top:12px}.keyboard-help{display:block;margin:12px 0 0;color:#c7d8e8;font-size:.82rem;line-height:1.5}
+.evidence-recovery-consent { display: flex; align-items: flex-start; gap: .55rem; }
+.evidence-recovery-consent input { flex: 0 0 auto; margin-top: .2rem; }

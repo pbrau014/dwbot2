@@ -1,5 +1,6 @@
 import { allowsPairedReplayUpload, buildEvidencePolicyInstructions, evidenceChecklistEntries, evidenceItemsForOccurrence, hasScreenshotEvidenceChoice } from './evidence-policy.js';
 import { clearParticipantDraft, loadParticipantDraft, saveParticipantDraft } from './session-recovery.js';
+import { clearPendingEvidence, loadPendingEvidence, savePendingEvidence } from './evidence-recovery.js';
 
 const statusNode = document.querySelector('#status');
 const access = document.querySelector('#access');
@@ -13,6 +14,9 @@ const chooseReplayButton = document.querySelector('#choose-replay');
 const battleLogSourcePathSelect = document.querySelector('#battle-log-source-path');
 const replayFileInput = document.querySelector('#replay-file');
 const pythonLogFileInput = document.querySelector('#python-log-file');
+const saveEvidenceForRecovery = document.querySelector('#save-evidence-for-recovery');
+const retrySavedEvidenceButton = document.querySelector('#retry-saved-evidence');
+const clearSavedEvidenceButton = document.querySelector('#clear-saved-evidence');
 const replayStatus = document.querySelector('#replay-upload-status');
 const copyReplayInstructionsButton = document.querySelector('#copy-replay-instructions');
 const copyReplayReceiptButton = document.querySelector('#copy-replay-receipt');
@@ -269,6 +273,7 @@ let currentEvent = '';
 let currentEvidencePolicy = null;
 let lastReplayReceipt = null;
 let selectedGameFiles = null;
+let evidenceRecoveryEvent = '';
 let participantChatEnabled = false;
 let participantChatRequestId = null;
 let participantChatRetryEnvelope = null;
@@ -324,7 +329,7 @@ function restoreParticipantDraft() {
   participantSupportRetryEnvelope = validRetry(retries.support) ? retries.support : null;
   participantCorrectionRetryEnvelope = validRetry(retries.correction) ? retries.correction : null;
   participantRewardRetryEnvelope = validRetry(retries.reward) ? retries.reward : null;
-  if (participantDraftNotice) participantDraftNotice.textContent = 'Drafts and unresolved send requests were restored in this browser tab. Selected files must be chosen again after a refresh. Signing out clears all drafts; a confirmed request clears its sent text.';
+  if (participantDraftNotice) participantDraftNotice.textContent = 'Draft text and unresolved requests were restored in this browser tab. Battle files are restored only if you opted in to browser recovery; otherwise, choose them again. Signing out clears saved drafts and evidence files.';
 }
 
 for (const draftForm of participantDraftForms) {
@@ -388,6 +393,10 @@ function snapshotStatusMessage(stale, source, staleReason) {
 function score(value) { return (value / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
 function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = null) {
   const event = snapshot.event;
+  if (evidenceRecoveryEvent !== event.eventCode) {
+    evidenceRecoveryEvent = event.eventCode;
+    void restorePendingEvidence(event.eventCode);
+  }
   const pages = new Set(snapshot.view.pageIds); const fields = new Set(snapshot.view.publicFieldIds);
   document.querySelectorAll('[data-view-page]').forEach((node) => { node.hidden = !pages.has(node.dataset.viewPage); });
   document.querySelectorAll('[data-view-pages]').forEach((node) => { node.hidden = !node.dataset.viewPages.split(/\s+/).some((page) => pages.has(page)); });
@@ -1085,7 +1094,8 @@ async function selectFilesManually(items) {
   }
   return { replay, log, logSourcePath: battleLogSourcePathSelect.value };
 }
-async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/python.log') {
+async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/python.log', retry = null) {
+  if (replayUploadInProgress) return;
   const items = activeBattleEvidenceItems();
   const statuses = battleEvidenceStatuses(items);
   if (replayFile && !['required', 'optional'].includes(statuses.replay)) { replayStatus.textContent = 'The selected event checklist does not collect a replay file.'; updateEvidencePolicyPresentation(); return; }
@@ -1102,10 +1112,22 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
   }
   const gameId=currentEvidencePolicy?.scope==='per_occurrence_override'?evidenceOccurrence.value:null;
   if(currentEvidencePolicy?.scope==='per_occurrence_override'&&!gameId){replayStatus.textContent='Choose a scheduled game occurrence first.';updateEvidencePolicyPresentation();return;}
+  if (retry?.gameId && retry.gameId !== gameId) { replayStatus.textContent = 'The saved files belong to a different scheduled game. Choose the matching game occurrence before retrying.'; updateEvidencePolicyPresentation(); return; }
+  const submissionId = retry?.submissionId || crypto.randomUUID();
   replayUploadInProgress = true;
+  chooseReplayButton.disabled = true;
+  if (retrySavedEvidenceButton) retrySavedEvidenceButton.disabled = true;
+  if (clearSavedEvidenceButton) clearSavedEvidenceButton.disabled = true;
+  if (saveEvidenceForRecovery?.checked) {
+    const stored = await savePendingEvidence(currentEvent, { replay: replayFile, log: logFile, logSourcePath: sourcePath, submissionId, gameId });
+    if (!stored) participantDraftNotice.textContent = 'This browser could not keep the selected files for recovery. The upload will still be attempted; keep the originals available if you may need to retry.';
+    else {
+      selectedGameFiles = { replay: replayFile, log: logFile, logSourcePath: sourcePath, submissionId, gameId };
+      showSavedEvidenceControls(true);
+    }
+  }
   chooseReplayButton.disabled = true; copyReplayReceiptButton.hidden = true;
   replayStatus.textContent = `Sending ${[replayFile?.name, logFile ? 'python.log' : null].filter(Boolean).join(' and ')} to the private DWBOT intake…`;
-  const submissionId = crypto.randomUUID();
   try {
     const replayBytes = replayFile ? new Uint8Array(await replayFile.arrayBuffer()) : new Uint8Array();
     const logBytes = logFile ? new Uint8Array(await logFile.arrayBuffer()) : new Uint8Array();
@@ -1130,6 +1152,10 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
     });
     let body = {}; try { body = await response.json(); } catch {}
     if (!response.ok) throw new Error(body.error || 'replay_upload_failed');
+    const cleared = await clearPendingEvidence(currentEvent);
+    showSavedEvidenceControls(!cleared && saveEvidenceForRecovery?.checked);
+    if (cleared) selectedGameFiles = null;
+    else if (saveEvidenceForRecovery?.checked && participantDraftNotice) participantDraftNotice.textContent = 'The upload was accepted, but this browser could not delete its saved copy. Use Delete saved files; retrying uses the same request ID.';
     lastReplayReceipt = { ...body, filename: replayFile?.name || 'python.log' };
     participantResultSubmission.value = body.submissionId;
     replayStatus.textContent = `${[replayFile?.name, logFile ? 'python.log' : null].filter(Boolean).join(' and ')} sent to the private intake as separate evidence. A log without a replay cannot be matched automatically; enter required values manually. Follow the checklist for screenshot requirements.`;
@@ -1138,8 +1164,40 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
     replayStatus.textContent = error.message === 'replay_upload_unavailable'
       ? 'Replay upload is not available for this event. Contact the tournament administrator using the support route in the event rules.'
       : 'Replay could not be submitted. Check your connection and viewer session, then try again or use the support route in the event rules.';
-  } finally { replayUploadInProgress = false; updateEvidencePolicyPresentation(); }
+  } finally {
+    replayUploadInProgress = false;
+    if (retrySavedEvidenceButton) retrySavedEvidenceButton.disabled = false;
+    if (clearSavedEvidenceButton) clearSavedEvidenceButton.disabled = false;
+    updateEvidencePolicyPresentation();
+  }
 }
+function showSavedEvidenceControls(available) {
+  if (retrySavedEvidenceButton) retrySavedEvidenceButton.hidden = !available;
+  if (clearSavedEvidenceButton) clearSavedEvidenceButton.hidden = !available;
+}
+async function restorePendingEvidence(eventCode) {
+  const saved = await loadPendingEvidence(eventCode);
+  if (!saved || currentEvent !== eventCode) return;
+  selectedGameFiles = { replay: saved.replay || null, log: saved.log || null, logSourcePath: saved.logSourcePath };
+  selectedGameFiles.submissionId = saved.submissionId;
+  selectedGameFiles.gameId = saved.gameId;
+  if (saved.gameId && [...evidenceOccurrence.options].some((option) => option.value === saved.gameId)) evidenceOccurrence.value = saved.gameId;
+  if (saveEvidenceForRecovery) saveEvidenceForRecovery.checked = true;
+  showSavedEvidenceControls(true);
+  if (participantDraftNotice) participantDraftNotice.textContent = 'Unsent battle files saved in this browser profile were restored. Review the event checklist, then choose Retry saved files to send them. They expire after 24 hours.';
+}
+retrySavedEvidenceButton?.addEventListener('click', () => {
+  if (!selectedGameFiles || !currentEvent) return;
+  void sendReplayAndLog(selectedGameFiles.replay, selectedGameFiles.log, selectedGameFiles.logSourcePath, selectedGameFiles);
+});
+clearSavedEvidenceButton?.addEventListener('click', async () => {
+  if (replayUploadInProgress) return;
+  const cleared = currentEvent ? await clearPendingEvidence(currentEvent) : false;
+  if (!cleared) { if (participantDraftNotice) participantDraftNotice.textContent = 'This browser could not delete the saved files. Clear this browser’s site data or try again.'; return; }
+  selectedGameFiles = null;
+  showSavedEvidenceControls(false);
+  if (participantDraftNotice) participantDraftNotice.textContent = 'Saved battle files were deleted from this browser profile.';
+});
 async function selectGameFilesFromFolder() {
   if (typeof window.showDirectoryPicker !== 'function') return null;
   const root = await window.showDirectoryPicker({ mode: 'read' });
@@ -1314,10 +1372,14 @@ function resetParticipantSession() {
   participantResultStatus.textContent = 'Sign in to check your submission.';
 }
 signoutButton.addEventListener('click', async () => {
-  if (currentEvent) clearParticipantDraft(currentEvent);
+  let evidenceCleared = true;
+  if (currentEvent) { clearParticipantDraft(currentEvent); evidenceCleared = await clearPendingEvidence(currentEvent); }
+  selectedGameFiles = null; showSavedEvidenceControls(false);
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {}
   resetParticipantSession();
-  status('Signed out. Your viewer session and private submission result were cleared. A public event snapshot may still be displayed when you select that tournament.');
+  status(evidenceCleared
+    ? 'Signed out. Your viewer session, private submission result, and saved evidence files were cleared. A public event snapshot may still be displayed when you select that tournament.'
+    : 'Signed out, but this browser could not delete saved evidence files. Clear this browser’s site data or reopen the event and use Delete saved files.');
 });
 
 document.addEventListener('keydown', (event) => {

@@ -18,6 +18,7 @@ const ASSETS = new Map([
   ['/viewer.js', ['viewer.js', 'text/javascript; charset=utf-8']],
   ['/evidence-policy.js', ['evidence-policy.js', 'text/javascript; charset=utf-8']],
   ['/session-recovery.js', ['session-recovery.js', 'text/javascript; charset=utf-8']],
+  ['/evidence-recovery.js', ['evidence-recovery.js', 'text/javascript; charset=utf-8']],
   ['/viewer.css', ['viewer.css', 'text/css; charset=utf-8']],
 ]);
 const SLIDESHOW_CSP = "default-src 'none'; img-src 'self' data: https://wowsp-wows-eu.wgcdn.co https://wows-wowsp-global.gcdn.co https://wows-web-static.wgcdn.co https://shared.fastly.steamstatic.com https://www.4gamer.net; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'";
