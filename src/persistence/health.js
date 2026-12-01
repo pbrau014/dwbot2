@@ -61,6 +61,10 @@ export function getPersistenceHealthSnapshot(opened, { backupScheduler } = {}) {
     journalMode: opened.connection?.journalMode ?? null,
     busyTimeoutMs: opened.connection?.busyTimeoutMs ?? null,
     dataDirectoryPermissions: opened.connection?.dataDirectoryPermissions ?? null,
+    migrationSafetyCopy: Object.freeze({
+      state: opened.migrationBackupPath ? 'created' : 'not_required',
+      cleanupWarning: typeof opened.migrationBackupPruneWarning === 'string' ? opened.migrationBackupPruneWarning : null,
+    }),
     walCheckpoint: readWalCheckpointSnapshot(opened),
     writeQueue: opened.writeQueue?.metrics ?? null,
     backup: Object.freeze({ ...(backupScheduler?.getStatus?.() ?? { state: 'not_configured', credentialStatus: 'not_configured', intervalHours: 6, keepMostRecent: 5, retainedBundleCount: 0, lastAttemptAt: null, lastSuccessAt: null, lastFailureAt: null, nextRunAt: null }), lastRestoreAt: readRestoreActivity(opened.dataDir) }),

@@ -96,6 +96,11 @@ function formatDatabaseIntegrity(value) {
   if (value === 'problem_detected') return 'Problem detected';
   return 'Unavailable';
 }
+function formatMigrationSafetyCopy(value) {
+  if (value?.state === 'created') return 'Created and verified before schema updates';
+  if (value?.state === 'not_required') return 'Not needed on the latest startup';
+  return 'Status unavailable';
+}
 export function renderAdminPersistenceHealth(target, health, createElement = (tag) => document.createElement(tag)) {
   if (!target || typeof target.replaceChildren !== 'function' || typeof createElement !== 'function') {
     throw new Error('A local health display target is required.');
@@ -121,6 +126,8 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
     ['Journal mode', safeText(source.journalMode ?? persistence.journalMode)],
     ['Busy timeout', Number.isSafeInteger(persistence.busyTimeoutMs) && persistence.busyTimeoutMs >= 0 ? persistence.busyTimeoutMs.toLocaleString('en-US') + ' ms' : 'Unavailable'],
     ['Data folder access', formatDataDirectoryPermissions(persistence.dataDirectoryPermissions)],
+    ['Migration safety copy', formatMigrationSafetyCopy(persistence.migrationSafetyCopy)],
+    ['Migration copy cleanup warning', persistence.migrationSafetyCopy?.cleanupWarning ? safeText(persistence.migrationSafetyCopy.cleanupWarning, 240) : 'None'],
     ['Database file', formatBytes(persistence.databaseSizeBytes)],
     ['WAL file', formatBytes(persistence.walSizeBytes)],
     ['WAL checkpoint', formatWalCheckpoint(persistence.walCheckpoint)],

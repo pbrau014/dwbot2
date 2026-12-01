@@ -1,4 +1,5 @@
 import { allowsPairedReplayUpload, buildEvidencePolicyInstructions, evidenceChecklistEntries, evidenceItemsForOccurrence, hasScreenshotEvidenceChoice } from './evidence-policy.js';
+import { clearParticipantDraft, loadParticipantDraft, saveParticipantDraft } from './session-recovery.js';
 
 const statusNode = document.querySelector('#status');
 const access = document.querySelector('#access');
@@ -288,6 +289,48 @@ let participantStatusEnabled = false;
 let screenshotUploadId = null;
 let replayUploadInProgress = false;
 const evidenceInstructionsMarker = '\n\nCURRENT EVENT EVIDENCE CHECKLIST\n';
+const participantDraftNotice = document.querySelector('#participant-draft-notice');
+const participantDraftForms = [participantChatForm, participantSupportForm, participantCorrectionForm, participantRewardForm].filter(Boolean);
+function participantDraftControls() {
+  return participantDraftForms.flatMap((draftForm) => [...draftForm.querySelectorAll('input:not([type="file"]), textarea, select')]);
+}
+
+function persistParticipantDraft() {
+  if (!currentEvent) return false;
+  const fields = Object.fromEntries(participantDraftControls().filter((control) => control.id).map((control) => [
+    control.id, control.type === 'checkbox' ? control.checked : control.value,
+  ]));
+  const saved = saveParticipantDraft(currentEvent, { fields, retries: {
+    chat: participantChatRetryEnvelope, support: participantSupportRetryEnvelope,
+    correction: participantCorrectionRetryEnvelope, reward: participantRewardRetryEnvelope,
+  } });
+  if (!saved && participantDraftNotice) participantDraftNotice.textContent = 'This browser could not save a recovery draft. Keep this tab open and copy any important text before refreshing.';
+  return saved;
+}
+
+function restoreParticipantDraft() {
+  const saved = loadParticipantDraft(currentEvent);
+  if (!saved || !saved.fields || typeof saved.fields !== 'object') return;
+  for (const control of participantDraftControls()) {
+    if (!control.id || !Object.hasOwn(saved.fields, control.id)) continue;
+    const value = saved.fields[control.id];
+    if (control.type === 'checkbox' && typeof value === 'boolean') control.checked = value;
+    else if (typeof value === 'string') control.value = value;
+  }
+  const retries = saved.retries && typeof saved.retries === 'object' ? saved.retries : {};
+  const validRetry = (value) => value && typeof value === 'object' && typeof value.operationId === 'string' &&
+    typeof value.idempotencyKey === 'string' && value.payload && typeof value.payload === 'object';
+  participantChatRetryEnvelope = validRetry(retries.chat) ? retries.chat : null;
+  participantSupportRetryEnvelope = validRetry(retries.support) ? retries.support : null;
+  participantCorrectionRetryEnvelope = validRetry(retries.correction) ? retries.correction : null;
+  participantRewardRetryEnvelope = validRetry(retries.reward) ? retries.reward : null;
+  if (participantDraftNotice) participantDraftNotice.textContent = 'Drafts and unresolved send requests were restored in this browser tab. Selected files must be chosen again after a refresh. Signing out clears all drafts; a confirmed request clears its sent text.';
+}
+
+for (const draftForm of participantDraftForms) {
+  draftForm.addEventListener('input', persistParticipantDraft);
+  draftForm.addEventListener('change', persistParticipantDraft);
+}
 
 function status(message, stale = false) { statusNode.textContent = message; statusNode.classList.toggle('stale', stale); }
 async function api(path, options = {}) {
@@ -547,6 +590,7 @@ participantChatForm.addEventListener('submit', async (event) => {
   try {
     const envelope = participantChatRetryEnvelope || { operationId: 'send-tournament-chat', schemaVersion: 1, idempotencyKey: crypto.randomUUID(), payload: { message } };
     participantChatRetryEnvelope = envelope;
+    persistParticipantDraft();
     const receipt = await api('/api/participant-operations', { method: 'POST', body: JSON.stringify(envelope) });
     participantChatRequestId = receipt.requestId; participantChatCancel.hidden = false;
     participantChatStatus.textContent = 'Waiting for the event owner’s DWBOT to confirm the Discord post…';
@@ -554,12 +598,15 @@ participantChatForm.addEventListener('submit', async (event) => {
     if (completed.status === 'completed') {
       participantChatMessage.value = '';
       participantChatRetryEnvelope = null;
+      persistParticipantDraft();
       participantChatStatus.textContent = 'DWBOT confirmed your message was posted to tournament chat.';
     } else if (completed.status === 'cancelled') {
       participantChatRetryEnvelope = null;
+      persistParticipantDraft();
       participantChatStatus.textContent = 'The pending message was cancelled before the owner’s DWBOT began processing it.';
     } else {
       participantChatRetryEnvelope = null;
+      persistParticipantDraft();
       participantChatStatus.textContent = 'DWBOT did not post the message. Use the normal Discord app or contact the Tournament Administrator.';
     }
   } catch (error) {
@@ -576,7 +623,7 @@ participantChatCancel.addEventListener('click', async () => {
   participantChatCancel.disabled = true;
   try {
     const result = await api('/api/participant-operations/' + encodeURIComponent(participantChatRequestId) + '/cancel', { method: 'POST', body: '{}' });
-    if (result.cancelled) participantChatRetryEnvelope = null;
+    if (result.cancelled) { participantChatRetryEnvelope = null; persistParticipantDraft(); }
     participantChatStatus.textContent = result.cancelled
       ? 'Cancellation confirmed. DWBOT will not post this pending message.'
       : 'DWBOT has already begun processing. Cancellation cannot be guaranteed; wait for the receipt or check tournament chat before retrying.';
@@ -606,18 +653,21 @@ participantSupportForm.addEventListener('submit', async (event) => {
     const envelope = participantSupportRetryEnvelope || { operationId: 'submit-support-request', schemaVersion: 1,
       idempotencyKey: crypto.randomUUID(), payload };
     participantSupportRetryEnvelope = envelope;
+    persistParticipantDraft();
     const receipt = await api('/api/participant-operations', { method: 'POST', body: JSON.stringify(envelope) });
     participantSupportRequestId = receipt.requestId; participantSupportCancel.hidden = false;
     participantSupportStatus.textContent = 'Waiting for the event owner’s DWBOT to confirm private Discord delivery…';
     const completed = await waitForParticipantOperation(receipt.requestId, receipt.expiresAt);
     if (completed.status === 'completed') {
-      participantSupportMessage.value = ''; participantSupportReference.value = ''; participantSupportRetryEnvelope = null;
+      participantSupportMessage.value = ''; participantSupportReference.value = ''; participantSupportRetryEnvelope = null; persistParticipantDraft();
       participantSupportStatus.textContent = 'Your private request was delivered to the tournament administrators.';
     } else if (completed.status === 'cancelled') {
       participantSupportRetryEnvelope = null;
+      persistParticipantDraft();
       participantSupportStatus.textContent = 'The pending request was cancelled before the owner’s DWBOT began processing it.';
     } else {
       participantSupportRetryEnvelope = null;
+      persistParticipantDraft();
       participantSupportStatus.textContent = 'DWBOT could not deliver the request. Use the support route in the event rules.';
     }
   } catch {
@@ -632,7 +682,7 @@ participantSupportCancel.addEventListener('click', async () => {
   participantSupportCancel.disabled = true;
   try {
     const result = await api('/api/participant-operations/' + encodeURIComponent(participantSupportRequestId) + '/cancel', { method: 'POST', body: '{}' });
-    if (result.cancelled) participantSupportRetryEnvelope = null;
+    if (result.cancelled) { participantSupportRetryEnvelope = null; persistParticipantDraft(); }
     participantSupportStatus.textContent = result.cancelled
       ? 'Cancellation confirmed. DWBOT will not send this pending request.'
       : 'DWBOT has already begun processing. Cancellation cannot be guaranteed; wait for the delivery receipt before retrying.';
@@ -870,6 +920,7 @@ participantRewardForm.addEventListener('submit', async (event) => {
     const envelope = participantRewardRetryEnvelope || { operationId: 'submit-manual-reward-values', schemaVersion: 1,
       idempotencyKey: crypto.randomUUID(), payload };
     participantRewardRetryEnvelope = envelope;
+    persistParticipantDraft();
     const receipt = await api('/api/participant-operations', { method: 'POST', body: JSON.stringify(envelope) });
     participantRewardRequestId = receipt.requestId; participantRewardCancel.hidden = false;
     participantRewardStatus.textContent = 'Waiting for the owner’s DWBOT to save your participant-entered claims…';
@@ -880,12 +931,15 @@ participantRewardForm.addEventListener('submit', async (event) => {
       for (const entry of participantDynamicMetricInputs.values()) for (const input of entry.inputs) input.value = '';
       participantRewardReason.value = '';
       participantRewardAcknowledge.checked = false;
+      persistParticipantDraft();
       participantRewardStatus.textContent = 'Saved as unverified participant-entered claims. Required screenshots, if any, remain separate and still need submission.';
     } else if (completed.status === 'cancelled') {
       participantRewardRetryEnvelope = null;
+      persistParticipantDraft();
       participantRewardStatus.textContent = 'The pending request was cancelled before DWBOT saved the claims.';
     } else {
       participantRewardRetryEnvelope = null;
+      persistParticipantDraft();
       participantRewardStatus.textContent = completed.result?.reasonCode === 'not_authorized'
         ? 'That submission reference is not available to your participant account.'
         : 'DWBOT could not save these values. Check the submission reference or use private support.';
@@ -904,7 +958,7 @@ participantRewardCancel.addEventListener('click', async () => {
   participantRewardCancel.disabled = true;
   try {
     const result = await api('/api/participant-operations/' + encodeURIComponent(participantRewardRequestId) + '/cancel', { method: 'POST', body: '{}' });
-    if (result.cancelled) participantRewardRetryEnvelope = null;
+    if (result.cancelled) { participantRewardRetryEnvelope = null; persistParticipantDraft(); }
     participantRewardStatus.textContent = result.cancelled
       ? 'Cancellation confirmed. DWBOT will not save this pending claim request.'
       : 'DWBOT has already begun processing. Cancellation cannot be guaranteed; wait for the receipt before retrying.';
@@ -947,6 +1001,7 @@ participantCorrectionForm.addEventListener('submit', async (event) => {
       operationId: 'correct-own-submission-field', schemaVersion: 1, idempotencyKey: crypto.randomUUID(), payload,
     };
     participantCorrectionRetryEnvelope = envelope;
+    persistParticipantDraft();
     const receipt = await api('/api/participant-operations', { method: 'POST', body: JSON.stringify(envelope) });
     participantCorrectionRequestId = receipt.requestId; participantCorrectionCancel.hidden = false;
     participantCorrectionStatus.textContent = 'Waiting for the owner’s DWBOT to verify and record the correction…';
@@ -954,12 +1009,15 @@ participantCorrectionForm.addEventListener('submit', async (event) => {
     if (completed.status === 'completed' && completed.result?.correctionRecorded === true) {
       participantCorrectionRetryEnvelope = null;
       participantCorrectionSubmission.value = ''; participantCorrectionValue.value = ''; participantCorrectionReason.value = '';
+      persistParticipantDraft();
       participantCorrectionStatus.textContent = 'DWBOT recorded your correction and kept the original evidence. Published standings may need administrator scoring review and refresh before they reflect the change.';
     } else if (completed.status === 'cancelled') {
       participantCorrectionRetryEnvelope = null;
+      persistParticipantDraft();
       participantCorrectionStatus.textContent = 'The pending correction was cancelled before the owner’s DWBOT began processing it.';
     } else {
       participantCorrectionRetryEnvelope = null;
+      persistParticipantDraft();
       participantCorrectionStatus.textContent = 'DWBOT could not apply the correction. The submission may not be yours or may not have a completed reconciled result. Contact the Tournament Administrator through private support.';
     }
   } catch (error) {
@@ -976,7 +1034,7 @@ participantCorrectionCancel.addEventListener('click', async () => {
   participantCorrectionCancel.disabled = true;
   try {
     const result = await api('/api/participant-operations/' + encodeURIComponent(participantCorrectionRequestId) + '/cancel', { method: 'POST', body: '{}' });
-    if (result.cancelled) participantCorrectionRetryEnvelope = null;
+    if (result.cancelled) { participantCorrectionRetryEnvelope = null; persistParticipantDraft(); }
     participantCorrectionStatus.textContent = result.cancelled
       ? 'Cancellation confirmed. DWBOT will not record this pending correction.'
       : 'DWBOT has already begun processing. Cancellation cannot be guaranteed; wait for the receipt before retrying.';
@@ -1177,6 +1235,7 @@ form.addEventListener('submit', async (event) => {
   try {
     const body = await api('/api/exchange', { method: 'POST', body: JSON.stringify({ eventCode, code }) });
     currentEvent = body.eventCode; document.querySelector('#viewer-code').value = '';
+    restoreParticipantDraft();
     form.hidden = true;
     connectFeedButton.hidden = true;
     if (liveGatewayAvailable) void loadParticipantChatCapabilities();
@@ -1255,6 +1314,7 @@ function resetParticipantSession() {
   participantResultStatus.textContent = 'Sign in to check your submission.';
 }
 signoutButton.addEventListener('click', async () => {
+  if (currentEvent) clearParticipantDraft(currentEvent);
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {}
   resetParticipantSession();
   status('Signed out. Your viewer session and private submission result were cleared. A public event snapshot may still be displayed when you select that tournament.');

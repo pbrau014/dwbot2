@@ -69,7 +69,7 @@ test('builds a self-contained participant viewer bundle with only non-secret eve
     assert.ok((await readFile(path.join(f.outputPath, 'Start-DWBOT-Participant.cmd'), 'utf8')).includes('node\\node.exe'));
     assert.equal(JSON.parse(await readFile(path.join(f.outputPath, 'package.json'), 'utf8')).type, 'module');
     const paths = new Set(result.manifest.files.map((entry) => entry.path));
-    for (const required of ['node/node.exe', 'participant-config.json', 'participant-event-profile.json', 'src/runtime/participant-viewer.js', 'src/participant-viewer/viewer.html']) assert.ok(paths.has(required), required);
+    for (const required of ['node/node.exe', 'participant-config.json', 'participant-event-profile.json', 'src/runtime/participant-viewer.js', 'src/participant-viewer/viewer.html', 'src/participant-viewer/session-recovery.js']) assert.ok(paths.has(required), required);
     assert.equal([...paths].some((item) => /(?:discord|credential|database|admin|\.env|one-use)/i.test(item)), false);
     for (const resource of [
       'src/participant-viewer/resources/manifest.json',

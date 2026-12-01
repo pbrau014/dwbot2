@@ -33,6 +33,7 @@ import { buildSignedUpdateRouteMigration, hasHeldParticipantRouteAnswers } from 
 import { fetchWithTimeout } from './fetch-with-timeout.js';
 import { createLocalProcessHealthMonitor } from './local-process-health-monitor.js';
 import { createDiscordAuthorizationFlowGuard } from './discord-authorization-flow-guard.js';
+import { openSavedTournament, savedTournamentOpenMessage } from './saved-tournament-navigation.js';
 const byId = (id) => document.getElementById(id);
 const countLabel = (count, singular, plural = singular + 's') => `${count} ${count === 1 ? singular : plural}`;
 const statusText = (id, message, state = '') => {
@@ -659,12 +660,16 @@ async function chooseReplayFolder() {
 }
 
 let organizerEventScope=null;
-async function loadEvents({ quiet = false } = {}) {
+async function loadEvents({ quiet = false, eventScope = organizerEventScope, requiredEventId = null } = {}) {
   const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
   const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
   if (!quiet) statusText('events-status', 'Loading events for the local role…');
   const payload = await requestJson('/api/events?limit=100');
-  eventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!organizerEventScope || event.eventId===organizerEventScope);
+  const nextEventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!eventScope || event.eventId===eventScope);
+  if (requiredEventId && !nextEventRows.some((event) => event.eventId === requiredEventId)) {
+    throw new Error('saved_tournament_unavailable');
+  }
+  eventRows = nextEventRows;
   const list = byId('event-list'); list.replaceChildren();
   const eventSelect = byId('event-select'); eventSelect.replaceChildren(new Option('Choose an event', ''));
   const adminSearchEvent = byId('admin-search-event'); adminSearchEvent.replaceChildren(new Option('Choose an event', ''));
@@ -733,6 +738,7 @@ async function loadEvents({ quiet = false } = {}) {
   publicationEvent.disabled = !sessionToken || eventRows.length === 0;
   updatePublicationChannelControl();
   updateSubmitState();
+  return eventRows;
 }
 
 async function showAdminRoster(eventId) {
@@ -1970,17 +1976,27 @@ async function loadPilotSetupPage() {
   saved.hidden = true;
   root.replaceChildren(saved, setup);
   const openAdministration = async (eventId,title) => {
-    organizerEventScope=eventId;
-    byId('administrator-title').textContent=title+' administration';
-    byId('event-form').hidden=true;
-    root.hidden = true;
-    document.querySelector('.view-tabs').hidden = false;
-    document.querySelector('[data-view="administrator-view"]').click();
-    setEnabled(true);
-    await loadEvents();
-    for(const id of ['admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event']) {
-      const field=byId(id);field.value=eventId;field.dispatchEvent(new Event('change'));
-    }
+    const previousScope = organizerEventScope;
+    await openSavedTournament({
+      eventId,
+      loadEvents: (requestedEventId) => loadEvents({ quiet: true, eventScope: requestedEventId, requiredEventId: requestedEventId }),
+      commit: () => {
+        organizerEventScope=eventId;
+        byId('administrator-title').textContent=title+' administration';
+        byId('event-form').hidden=true;
+        document.querySelector('.view-tabs').hidden = false;
+        root.hidden = true;
+        document.querySelector('[data-view="administrator-view"]').click();
+        setEnabled(true);
+        for(const id of ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event']) {
+          const field=byId(id);field.value=eventId;field.dispatchEvent(new Event('change'));
+        }
+      },
+    }).catch(async (error) => {
+      organizerEventScope = previousScope;
+      await loadEvents({ quiet: true, eventScope: previousScope }).catch(() => {});
+      throw error;
+    });
   };
   await mountPilotSetup({ root: setup, request: requestJson, openAdministration });
   const { savedEvents = [] } = await requestJson('/api/setup/pilot');
@@ -2008,9 +2024,9 @@ async function loadPilotSetupPage() {
     status.textContent = '';
     try {
       await openAdministration(event.eventId, event.name);
-    } catch {
+    } catch (error) {
       root.hidden = false;
-      status.textContent = 'Could not open the saved tournament. Try again.';
+      status.textContent = savedTournamentOpenMessage(error);
     } finally {
       resume.disabled = false;
     }

@@ -1,0 +1,64 @@
+
+ROADMAP TRACKER: See MASTER_PRODUCTION_ROADMAP_STATUS.md for completed items, remaining work, and verification evidence.
+
+Complete Final Master Production Prompt (Copy & Paste Into Codex)
+
+"Act as a Principal Software Architect, Principal Chaos & Database Reliability Engineer, Lead UI/UX & Technical Editor, and Lead DevOps & Windows Release Engineer with full authorization over design, architecture, testing, and source-code modification inside C:\dwbot2. Do not use encryption or require manual recovery keys/passwords, and do not print code blocks or secret credentials to the screen—implement all code, UI, and infrastructure changes first, execute all test suites second, and reply only with a structured summary table of all changes, failure modes resolved, test pass/fail results, and final build status:
+
+PART I: ALL ARCHITECTURE, UI/UX, RECOVERY & DEVOPS CHANGES (EXECUTE FIRST)
+
+
+Phase 1: Cross-Project Reliability, Crash Safety & DevOps Hardening (dwbot, Admin & Participant Reader)
+
+Directly edit and create all production files on disk inside C:\dwbot2:
+• Crash-Safe Persistence, Zip-Preview Guard & OneDrive Isolation: Add a startup check that warns the user cleanly if launched unextracted from a Windows Temp zip-preview directory and strips lingering Zone.Identifier Mark-of-the-Web streams on first launch. Store all runtime SQLite databases, journals, lock files, caches, and logs strictly inside %LocalAppData%\dwbot2\ (never inside the portable extracted folder, avoiding OneDrive/Dropbox file-lock conflicts). Enforce ACID transactions (SQLite WAL mode + BEGIN IMMEDIATE / rollback), safe concurrent read/write locking across dwbot/Admin/Participant Reader, and atomic temp-file-then-rename (os.replace) writes with automatic recovery from last-known-good journal/backup if a crash occurs mid-write.
+• UTC Clock Normalization: Store and compare all internal event, submission, and sync timestamps strictly in UTC ISO-8601 (anchored to Discord server/snowflake timestamps to prevent local Windows clock skew issues), converting to local timezone strictly for UI display.
+• Watchdog, Anti-Freeze & Resource Hygiene: Add explicit timeouts on all network/Discord calls, thread/task heartbeats with automatic worker restart if any function stalls, deterministic state reconciliation so UI variables never freeze or display stale values, Windows single-instance Mutex protection (bringing the existing window to focus if launched twice), and SetThreadExecutionState sleep prevention during active live intake sessions (releasing cleanly when idle or closed).
+• Disconnect & Premature-Exit Recovery: Implement a persistent outbox/intent journal with idempotency keys so any interrupted publish, edit, or submission resumes or rolls back cleanly on next launch with zero lost or duplicated records.
+• Discord API Compliance & Hardening: Enforce minimum required Gateway Intents, permission checks (403 Forbidden / 50013), HTTP 429 rate-limit handling (Retry-After), 5xx exponential backoff, Discord payload length limits, 3-second interaction acknowledgment (defer()), and @everyone/@here/@role allowed_mentions sanitization on all user-submitted content.
+• Data Retention, Archival & Disk Hygiene: Enforce automated retention policies—rolling state backups (capped at 5 snapshots in %LocalAppData%\dwbot2\backups\), rotating logs (%LocalAppData%\dwbot2\logs\, max 5 MB / 3 files), automatic completed-round archival, periodic SQLite WAL checkpointing + VACUUM compaction, and a one-click 'Purge Old Archive / Reset Workspace' safety control in Admin.
+• Versioned Schema & Forward-Migration Guard: Add an explicit schema_version field to all local config/database files with an automatic startup migration handler that backs up local data before upgrading old schemas cleanly across future versions (v1.0 → v1.1+).
+• DevOps Reproducibility, Telemetry & Release Docs:
+	• Lock exact pinned versions for all third-party dependencies (requirements.txt / lockfiles) for deterministic builds.
+	• Add a structured local health/metrics summary (uptime, sync lag, queue depth, last backup timestamp) surfaced in Admin alongside the one-click redacted 'Export Support Bundle', one-click CSV/JSON participant export (with Controlled Folder Access fallback to %LocalAppData%\dwbot2\Exports\), and non-blocking GitHub Releases version check.
+	• Write a complete, user-friendly README.md in C:\dwbot2 covering app overview, required Discord Developer Portal bot permissions/intents, first-time setup, Admin vs. Participant Reader workflows, backup/restore, and troubleshooting.
+
+Phase 2: Screen Beautification, Priority Reorganization & Editorial/Visual Audit
+
+Upgrade and audit all Admin screens, Participant Reader views, and dwbot interfaces:
+• Priority-First Visual Hierarchy: Reorganize every screen so that required input fields, alerts, validation errors, and items needing immediate user attention always appear pinned at the very top of the screen above the fold, followed by primary actions, while strictly informative, read-only, reference, or metadata fields are grouped cleanly below (or inside collapsible/secondary sections).
+• Modern UI Polish, State Persistence & Safety: Add clean card/section grouping, consistent spacing/padding, required-field * indicators, color-coded status badges, sticky primary action bars, non-destructive Quarantine with one-click Undo (Ctrl+Z), unsaved-changes confirmation on window close (Alt+F4 / X), remembered window/panel states across launches (with multi-monitor off-screen bounds protection), and high-DPI scaling (125%–200%) alignment fixes.
+• Editorial & Microcopy Polish: Fix all spelling, grammar, inconsistent capitalization, and vague error messages across all screens.
+
+Phase 3: Autonomous Interconnectivity & Multi-Month PC-Replacement Recovery (event-profile-store.js, server.js, viewer.js)
+
+Upgrade the Participant Reader (src/participant-viewer/event-profile-store.js, src/participant-viewer/server.js, src/participant-viewer/viewer.js) and its interconnectivity with dwbot and Admin screens:
+• Localhost Security & Dynamic Port Discovery (server.js): Bind server.js strictly to 127.0.0.1 (never 0.0.0.0), restrict CORS to the local viewer origin, require a per-session local token header on mutating endpoints to block cross-site browser requests, and support automatic fallback across a deterministic port range (49152–49162) persisted to %LocalAppData%\dwbot2\runtime-port.json so port collisions never block launch.
+• Auto-Persist Verified Live Snapshots With Sequence Versioning: Tag every tournament/event snapshot across dwbot, Admin, and server.js with a monotonic seq_id and SHA-256 content hash so stale/out-of-order updates are rejected and reconnecting clients automatically catch up on missed state deltas. Atomically persist every newer verified live snapshot to %LocalAppData%\dwbot2\ so closing or restarting server.js never loses live tournament state.
+• Browser Draft, Pending File & Persistent Offline Outbox: Auto-save all in-progress form entries in localStorage on every input change, store selected replay/log file blobs + metadata in browser IndexedDB immediately upon file selection, and maintain a persistent Offline Outbox Queue (in IndexedDB and mirrored on server.js disk) that drains automatically in FIFO order with exponential backoff upon reconnect—purging drafts/blobs only after confirmed receipt. Restore unfinished drafts/files automatically on refresh or hard refresh (Ctrl+Shift+R) with a clear recovery banner and one-click Clear Draft button, and trigger a beforeunload warning if the user closes the tab while an unconfirmed submission is still queued in the outbox.
+• Predictive Heartbeat, Tab-Wake Instant Sync & Multi-Tab Sync: Add a lightweight heartbeat check across viewer.js, server.js, and dwbot displaying a live status pill (Live, Offline Safe Mode — Changes Saved Locally, Reconnected & Synced) that resumes normal operation automatically upon recovery, trigger an immediate delta sync on browser visibilitychange when switching back to a backgrounded tab, and use browser BroadcastChannel synchronization across open tabs to prevent duplicate submissions.
+• Autonomous Multi-Month PC Failure & Replacement Recovery (Zero Encryption / Zero Recovery Keys):
+	• Automatic Zero-Config Discord State Reconstruction: When an Admin or Participant installs the app on a brand-new replacement PC (or clears %LocalAppData%\dwbot2\) and connects to the tournament Discord channel/feed, automatically detect the empty local state and reconstruct the entire multi-month tournament profile, rounds, standings, and submission history in chronological order without passwords, keys, or manual setup.
+	• Plain-Text Portable Backup & One-Click Auto-Import (.dwbot-backup.json): Automatically maintain an unencrypted, human-readable portable backup snapshot on disk (plus one-click 'Save Backup Copy' / 'Load Backup File' buttons in Admin and Participant Reader) for effortless USB/cloud transfer to a replacement PC.
+	• Seamless Device Re-Linking: Automatically recognize and transition an Admin or Participant onto a replacement PC without invalidating prior months of verified tournament history.
+• Rolling Browser Diagnostic Logger: Flush browser errors, disconnect/recovery transitions, and submission lifecycle events from viewer.js to %LocalAppData%\dwbot2\logs\participant-viewer.log (max 2 MB rotating) via server.js, bundled into the redacted Support Bundle.
+
+PART II: ALL TESTS, CHAOS SWEEPS, CLEANUP & FINAL BUILD (EXECUTE SECOND)
+
+
+Phase 4: Synthetic, Interconnectivity & Soak/Leak Test Suites
+
+Build and execute comprehensive automated test suites (tests\synthetic_and_recovery_suite.* and tests\soak_leak_test.*) covering:
+• Interconnectivity, Adversarial Inputs & Browser Resilience: Cold-start empty state, single-instance lock, malformed/adversarial user submissions (0-byte, corrupted, wrong extension, encoding mismatch, injection strings, path traversal), browser refresh/hard-refresh draft & IndexedDB file restoration, visibilitychange tab-wake sync, mid-upload network disconnect + automatic outbox drain, out-of-order seq_id rejection, multi-tab BroadcastChannel deduplication, port-collision fallback, localhost CSRF token enforcement, server.js restart snapshot recovery, plain-JSON backup restore, schema forward-migration (v1.0 → v1.1), and zero-local-data Discord history reconstruction.
+• Accelerated Soak & Resource Leak Test: Run a 5-minute accelerated soak test simulating thousands of UI refresh ticks, Discord gateway heartbeats, log rotations, and file reads/writes while monitoring process RAM (WorkingSet) and open file handles to confirm zero memory or handle leaks.
+
+Phase 5: Live Event Lifecycle & Adversarial Chaos Stress Sweep
+
+Using the credentials saved in Windows Credential Manager, execute a live end-to-end event lifecycle and chaos stress sweep (tests\chaos_event_sweep.*) inside the configured Discord test server/channel:
+• Exhaustive Event Permutations & Mutations: Create, configure, start, save, edit, update, re-order, and re-publish at least one full event for every available option, mode, and toggle across dwbot, Admin screens, and Participant Reader—verifying full state sync after every change.
+• Adversarial Chaos Injection: Force-kill (Stop-Process -Force) the application at random intervals mid-save, mid-publish, and mid-sync; simulate sudden network/gateway severing and API timeouts; and inject concurrent conflicting writes—patching any exposed race condition, freeze, or data loss directly in C:\dwbot2 and re-running recursively until 100% of all synthetic, soak, chaos, and live tests pass.
+
+Phase 6: Live Cleanup, Git Commit & Final Signed Release Build
+
+• Clean up all test events, messages, and temporary test artifacts from the live Discord test environment and local test folders.
+• Commit all finalized changes cleanly to Git, run scripts\inventory-binaries.ps1, scripts\build-portable-zip.ps1, and scripts\verify-signatures.ps1, and confirm C:\dwbot2\dist\ contains the newly hardened, verified, signed production .zip."

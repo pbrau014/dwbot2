@@ -49,7 +49,7 @@ param(
   $uninstallText=Get-Content -LiteralPath $UninstallSource -Raw
   $uninstallText=[regex]::Replace($uninstallText,'(?ms)^param\(\r?\n.*?^\)\r?\n',"param()`r`n")
   $uninstallText=[regex]::Replace($uninstallText,'(?ms)^\$registrySoftwareRoot=''HKCU:\\Software''\r?\nif\(\$TestRegistrySoftwareRoot\)\{.*?^Add-Type -AssemblyName System\.Windows\.Forms\r?\n',"`$registrySoftwareRoot='HKCU:\Software'`r`nAdd-Type -AssemblyName System.Windows.Forms`r`n")
-  $uninstallText=[regex]::Replace($uninstallText,'(?m)^\$choice=if\(\$TestChoice.*\r?\n',"`$choice=[Windows.Forms.MessageBox]::Show('Remove DWBOT program files and all local event records, images, logs, and backups? Choose No to remove program files only.','Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::YesNoCancel,[Windows.Forms.MessageBoxIcon]::Warning)`r`n")
+  $uninstallText=[regex]::Replace($uninstallText,'(?m)^\$choice=if\(\$TestChoice.*\r?\n',"`$choice=[Windows.Forms.MessageBox]::Show('Remove DWBOT program files, local event data, and managed backups? Choose No to remove program files only. Backups saved outside the default DWBOT folder are kept.','Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::YesNoCancel,[Windows.Forms.MessageBoxIcon]::Warning)`r`n")
   $uninstallText=[regex]::Replace($uninstallText,'(?m)^\$desktopDirectory=if\(\$TestDesktopPath\).*\r?\n',"`$desktopDirectory=[Environment]::GetFolderPath('Desktop')`r`n")
   $uninstallText=$uninstallText.Replace('if(-not $TestChoice){','if($true){')
   if($uninstallText -match 'TestRegistrySoftwareRoot|TestDesktopPath|TestChoice'){ throw 'Production installer transformation left a test-only parameter in the uninstall script.' }

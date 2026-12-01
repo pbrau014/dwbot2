@@ -8,6 +8,7 @@ $programRoot=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs\DWBOT
 $expected=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs\DWBOT'))
 if($programRoot -ne $expected -or (Split-Path -Leaf $programRoot) -ne 'DWBOT'){ throw 'Refusing to remove an unexpected program path.' }
 $dataRoot=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\data'))
+$backupsRoot=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\backups'))
 $expectedRuntime=[IO.Path]::GetFullPath((Join-Path $programRoot 'node\node.exe'))
 $instanceLockPath=Join-Path $dataRoot 'run\dwbot-instance.json'
 try { $nodeProcesses=@(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'node.exe'" -ErrorAction Stop) }
@@ -48,9 +49,10 @@ if($TestRegistrySoftwareRoot){
   throw 'Uninstaller test options require a dedicated test registry root.'
 }
 Add-Type -AssemblyName System.Windows.Forms
-$choice=if($TestChoice -eq 'KeepData'){[Windows.Forms.DialogResult]::No}elseif($TestChoice -eq 'RemoveData'){[Windows.Forms.DialogResult]::Yes}else{[Windows.Forms.MessageBox]::Show('Remove DWBOT program files and all local event records, images, logs, and backups? Choose No to remove program files only.','Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::YesNoCancel,[Windows.Forms.MessageBoxIcon]::Warning)}
+$choice=if($TestChoice -eq 'KeepData'){[Windows.Forms.DialogResult]::No}elseif($TestChoice -eq 'RemoveData'){[Windows.Forms.DialogResult]::Yes}else{[Windows.Forms.MessageBox]::Show('Remove DWBOT program files, local event data, and managed backups? Choose No to remove program files only. Backups saved outside the default DWBOT folder are kept.','Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::YesNoCancel,[Windows.Forms.MessageBoxIcon]::Warning)}
 if($choice -eq [Windows.Forms.DialogResult]::Cancel){ exit 0 }
 $removeData=($choice -eq [Windows.Forms.DialogResult]::Yes)
+if($backupsRoot -ne [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\backups'))){ throw 'Refusing to inspect an unexpected backup path.' }
 $menu=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\DWBOT'
 $runCommand=Join-Path $programRoot 'run-dwbot.cmd'
 $stopCommand=Join-Path $programRoot 'stop-dwbot.cmd'
@@ -79,10 +81,27 @@ $uninstallKey=Join-Path $registrySoftwareRoot 'Microsoft\Windows\CurrentVersion\
 Remove-ItemProperty -Path $runKey -Name DWBOT -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue
 if(Test-Path -LiteralPath $programRoot){ Remove-Item -LiteralPath $programRoot -Recurse -Force }
-if($removeData -and (Test-Path -LiteralPath $dataRoot)){
+if($removeData){
   if($dataRoot -ne [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\data'))){ throw 'Refusing to remove an unexpected data path.' }
-  Remove-Item -LiteralPath $dataRoot -Recurse -Force
+  if(Test-Path -LiteralPath $dataRoot){ Remove-Item -LiteralPath $dataRoot -Recurse -Force }
+  if(Test-Path -LiteralPath $backupsRoot -PathType Container){
+    $backupRootItem=Get-Item -LiteralPath $backupsRoot -Force
+    if(-not ($backupRootItem.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+      foreach($bundle in Get-ChildItem -LiteralPath $backupsRoot -Directory -Force){
+        $manifestPath=Join-Path $bundle.FullName 'manifest.json'
+        if(-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)){ continue }
+        $manifest=$null
+        try { if((Get-Item -LiteralPath $manifestPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){ continue }; if((Get-Item -LiteralPath $manifestPath).Length -gt 16MB){ continue }; $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+        $bundlePath=[IO.Path]::GetFullPath($bundle.FullName)
+        if($manifest.format -ne 'DWBOT plaintext data backup v2' -or [string]$manifest.destinationPath -ine $bundlePath){ continue }
+        $reparseItems=@(Get-ChildItem -LiteralPath $bundle.FullName -Force -Recurse | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+        if($reparseItems.Count){ continue }
+        Remove-Item -LiteralPath $bundlePath -Recurse -Force
+      }
+      if(-not (Get-ChildItem -LiteralPath $backupsRoot -Force)){ Remove-Item -LiteralPath $backupsRoot -Force }
+    }
+  }
   $dataParent=Join-Path $env:LOCALAPPDATA 'DWBOT'
   if((Test-Path -LiteralPath $dataParent) -and -not (Get-ChildItem -LiteralPath $dataParent -Force)){ Remove-Item -LiteralPath $dataParent -Force }
 }
-if(-not $TestChoice){ [Windows.Forms.MessageBox]::Show($(if($removeData){'DWBOT and its local data were removed.'}else{'DWBOT program files were removed. Local data was kept.'}),'Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null }
+if(-not $TestChoice){ [Windows.Forms.MessageBox]::Show($(if($removeData){'DWBOT program files, local event data, and managed backups were removed. Backups stored elsewhere were kept.'}else{'DWBOT program files were removed. Local data and backups were kept.'}),'Uninstall DWBOT',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null }

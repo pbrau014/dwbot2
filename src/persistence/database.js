@@ -1,7 +1,7 @@
 import { createEventGamesRepository } from './event-games-repository.js';
 import { createEventConfigurationsRepository } from './event-configurations-repository.js';
 import { createParticipantGameAccountsRepository } from './participant-game-accounts-repository.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -88,9 +88,53 @@ function tableExists(db, name) {
   return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
 }
 
-function applyMigrations(db) {
+function createPreMigrationBackup(db, dataDir) {
+  const backupDirectory = path.join(dataDir, 'migration-backups');
+  const backupPath = path.join(backupDirectory, `dwbot-before-migration-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.sqlite3`);
+  const sqlPath = backupPath.replace(/'/g, "''");
+  try {
+    fs.mkdirSync(backupDirectory, { recursive: true, mode: 0o700 });
+    // VACUUM INTO creates a transactionally consistent copy, including any
+    // committed WAL content, without copying a live database file directly.
+    db.exec(`VACUUM INTO '${sqlPath}'`);
+    const snapshot = new DatabaseSync(backupPath, { readOnly: true });
+    try {
+      const integrity = snapshot.prepare('PRAGMA integrity_check').get()?.integrity_check;
+      if (integrity !== 'ok') throw new Error('The migration safety copy failed its integrity check.');
+    } finally {
+      snapshot.close();
+    }
+    return backupPath;
+  } catch (error) {
+    try { fs.rmSync(backupPath, { force: true }); } catch {}
+    throw new Error(`DWBOT could not create a verified database safety copy before applying schema updates: ${error.message}`, { cause: error });
+  }
+}
+
+function pruneMigrationBackups(dataDir, keep = 5) {
+  const backupDirectory = path.join(dataDir, 'migration-backups');
+  let files;
+  try {
+    files = fs.readdirSync(backupDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /^dwbot-before-migration-\d{4}-\d{2}-\d{2}T.*\.sqlite3$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort()
+      .reverse();
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null;
+    return 'Old migration safety copies could not be checked for cleanup.';
+  }
+  for (const filename of files.slice(keep)) {
+    try { fs.rmSync(path.join(backupDirectory, filename), { force: true }); }
+    catch { return 'Some old migration safety copies could not be removed; the newest five remain available.'; }
+  }
+  return null;
+}
+
+function applyMigrations(db, dataDir) {
   const migrations = readMigrations();
   if (migrations.length === 0) throw new Error('No DWBOT migrations are available.');
+  let initializedFreshDatabase = false;
   if (!tableExists(db, 'schema_migrations')) {
     const existingTables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
     if (existingTables.length > 0) throw new Error('Database has application tables but no migration ledger; refusing implicit adoption.');
@@ -106,6 +150,7 @@ function applyMigrations(db) {
       db.exec('ROLLBACK');
       throw error;
     }
+    initializedFreshDatabase = true;
     migrations.shift();
   }
 
@@ -120,6 +165,8 @@ function applyMigrations(db) {
   }
 
   const appliedIds = new Set(applied.map((row) => row.migration_id));
+  const pendingMigrations = allMigrations.filter((migration) => !appliedIds.has(migration.id));
+  const migrationBackupPath = pendingMigrations.length && !initializedFreshDatabase ? createPreMigrationBackup(db, dataDir) : null;
   for (const migration of allMigrations) {
     if (appliedIds.has(migration.id)) continue;
     const laterApplied = applied.find((row) => row.migration_id > migration.id);
@@ -135,6 +182,7 @@ function applyMigrations(db) {
       throw error;
     }
   }
+  return { migrationBackupPath, migrationBackupPruneWarning: migrationBackupPath ? pruneMigrationBackups(dataDir) : null };
 }
 
 export function openDatabase(options = {}) {
@@ -152,7 +200,7 @@ export function openDatabase(options = {}) {
     const journalMode = db.prepare('PRAGMA journal_mode = WAL').get().journal_mode;
     db.exec('PRAGMA synchronous = FULL');
     db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
-    applyMigrations(db);
+    const { migrationBackupPath, migrationBackupPruneWarning } = applyMigrations(db, dataDir);
     const schemaVersion = db.prepare('SELECT MAX(migration_id) AS version FROM schema_migrations').get().version;
     const adminAudit = createAdminAuditRepository({ db });
     const eventGames = createEventGamesRepository({ db, adminAudit });
@@ -200,7 +248,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       busyTimeoutMs: db.prepare('PRAGMA busy_timeout').get().timeout,
       dataDirectoryPermissions: permissionResult?.applied === true ? 'restricted-to-current-windows-account' : 'not-applied-not-windows',
     };
-    return { db, databasePath, artifactsPath, dataDir, schemaVersion, repositories, connection, writeQueue, close: () => db.close() };
+    return { db, databasePath, artifactsPath, dataDir, schemaVersion, migrationBackupPath, migrationBackupPruneWarning, repositories, connection, writeQueue, close: () => db.close() };
   } catch (error) {
     db.close();
     throw error;

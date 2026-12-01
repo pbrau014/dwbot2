@@ -1,0 +1,71 @@
+# Master production roadmap status
+
+Updated: 2026-12-01
+Source prompt: [MASTER_PRODUCTION_ROADMAP.txt](MASTER_PRODUCTION_ROADMAP.txt)
+
+Completed checklist entries are removed from the active list below and recorded in **Completed** with verification evidence. Items marked **Existing, audit pending** are implemented in some form but have not yet received the full validation the prompt asks for.
+
+## Completed
+
+- Older saved-tournament navigation regression fix: validate the selected event before switching the Admin view; restore the prior event list on failure; show an actionable message. Saved in `src/runtime/http-server.js`, `src/ui/app.js`, `src/ui/saved-tournament-navigation.js`, and associated tests.
+- Focused regression and UI-serving checks: **5 passed, 0 failed** using temporary localhost test ports with elevated test permission.
+- Migration safety: existing databases now get a SQLite-consistent `VACUUM INTO` snapshot before pending migrations; the snapshot must pass `PRAGMA integrity_check` or startup refuses to migrate; retain the newest five safety copies. Synthetic success and failure-gate checks passed.
+- Synthetic migration gate tests: **9 passed, 0 failed** in `tests/persistence.test.js` using elevated Windows permission setup, including the five-copy retention rule.
+- Full existing test suite after the persistence change: **1,089 passed, 0 failed, 34 skipped**.
+- Dedicated adversarial synthetic sweep: **16/16 generated submission fixtures passed**, followed by **156 passed, 0 failed, 13 skipped** in its scoped persistence, concurrency, Discord, export, and recovery regression run.
+- Read-only live Discord connection check: Discord API returned **HTTP 200** for the saved bot credential; the authenticated account is a bot. No messages, channels, or tournament records were changed.
+- Rewrote `README.md` to document verified setup, Discord access, participant-viewer behavior, plaintext local storage, backup/restore limits, health checks, and release status.
+- Manual Admin UI check in explicit no-credential test mode: first-run and saved single-night setup at the current display size; **Save all answers** completed and the draft reappeared after browser refresh. The isolated profile was removed afterward. Other Admin/Reader screens and actual Windows DPI changes remain unreviewed.
+- Focused migration health UI checks: **7 passed, 0 failed**; migration status and snapshot-retention warnings are surfaced in Admin health.
+- Participant Reader regression fallback: **20 passed, 0 failed, 2 skipped** across the feed server, event library, package, and reader-update tests. The initial non-elevated run was blocked by local loopback `EACCES`; the same tests passed in the already-authorized elevated test context.
+- Participant Reader refresh recovery: added event-scoped, 24-hour browser-tab draft and idempotency-envelope recovery for chat, support, correction, and manual reward forms. Added storage-blocked warning, explicit retention notice, sign-out clearing, and package asset inclusion. Focused verification: **20 passed, 0 failed, 2 skipped** across recovery storage, feed serving, and package builder checks. This is same-tab/same-origin recovery only; chosen files still need re-selection and drafts do not follow a restart onto a different ephemeral port.
+- Participant Reader recovery helper and package inclusion checks: **9 passed, 0 failed**; JavaScript syntax checks passed. The browser-level manual check is still blocked: desktop Chrome cannot reach this environment's temporary `127.0.0.1` server (`ERR_CONNECTION_TIMED_OUT`), while Node loopback tests succeed. The temporary server was stopped afterward.
+- Uninstall behavior corrected: selecting Remove data now deletes only manifest-verified DWBOT backup bundles under the default backup folder, preserves unrelated user-added files, and explicitly says custom-location backups are kept. Updated production installer script generation and both-choice test fixtures.
+- Install/uninstall verification: **17 passed, 0 failed** in isolated Windows profiles, covering installation, reinstall preserving synthetic user data, Keep data, Remove data, unrelated files, active-process protection, and invalid process records.
+- Before those uninstall tests, saved and verified the actual local profile using the app's SQLite backup API: `%LOCALAPPDATA%\DWBOT\backups\pre-uninstall-verified-20261201`; its database integrity and all stored-file hashes passed. No real data was deleted. The temporary incomplete copy was removed.
+- Latest full regression suite after the uninstall fix and Reader recovery change: **1,094 passed, 0 failed, 34 skipped**.
+- Participant Reader preview attempt: the temporary loopback preview could not be reached from the Codex browser context; the preview process was stopped. This is an environment/browser-isolation limitation, not a verified Reader failure. Manual Reader visual review remains pending.
+- Current participant-recovery review confirms retry envelopes are held only in page memory and the viewer binds to an ephemeral loopback port by default. A hard refresh loses unresolved retry identity; after an app restart, a fresh origin also prevents browser-origin storage from recovering that state. Selected files are not persisted by the browser. No change is claimed for this pending item yet.
+- Live Discord read-only connectivity: authenticated bot account returned **HTTP 200**; no live messages or records changed.
+- Preserved the full user-provided prompt in this project file.
+
+## Active work
+
+### Phase 1 — Reliability, recovery, and DevOps
+
+- **Existing, audit pending:** SQLite WAL, forward migrations, write queue, transactions, atomic file writes, verified readable backups, rotating logs, single-instance lock/activation, active-session sleep guard, Discord REST retry handling, publication outbox, evidence quarantine/undo, health diagnostics, exports, and update check.
+- **Pending audit:** confirm each requested behavior end to end, including clock normalization, recovery across process interruption, WAL checkpoint/compaction policy, storage locations, and user-facing error behavior. Migration safety copies cover the database file; they do not duplicate evidence artifacts because schema migrations do not rewrite those files.
+- **Pending implementation review:** detect ZIP-preview launch and warn without removing Windows Mark-of-the-Web streams. Do not silently strip `Zone.Identifier` or bypass Windows security warnings.
+- **Pending:** verify README onboarding details against all Admin workflows and complete the screen-by-screen User Interface audit. Only first-run setup has been manually inspected so far.
+
+### Phase 2 — UI and editorial review
+
+- **Pending audit:** review Admin, setup, and Participant Reader screens, priorities, keyboard navigation, unsaved-change handling, display sizing, and all visible copy; update as findings are verified.
+
+### Phase 3 — Participant Reader recovery and interconnectivity
+
+- **Existing, audit pending:** loopback-only viewer server, launch-token checks, signed snapshots, event profile store, reconnect visibility handling, and participant operation relay.
+- **Pending implementation:** persist selected-file recovery with explicit participant consent, establish a stable/recoverable viewer address for app restarts, and validate the entire flow manually in a real browser. Current browser security means files are not restored by the browser file-picker API; current viewer binds port 0 by default, so browser session storage is origin-bound. Automated tests verify storage behavior and asset/package wiring, not the rendered browser interaction.
+- **Capability limit:** Discord cannot reconstruct private local evidence or submission history that was never published to Discord. Recovery must use verified backups or explicitly shared signed records; it must not imply that public Discord content is a complete backup.
+
+### Phase 4 — Automated synthetic, interconnectivity, and soak tests
+
+- **Pending:** add missing deterministic recovery cases and run a sustained memory/resource soak; the full existing suite and current synthetic harness have passed as recorded above.
+
+### Phase 5 — Live event and chaos tests
+
+- **Read-only older-event check completed in the prior turn:** older active event resumed and its Admin view loaded through a temporary local compatibility bridge; no database change or Discord message occurred.
+- **Pending:** live checks against a confirmed test destination. The only visible configured destination on the older active event was an enabled public participant hub, so do not use that destination for chaos tests, mutation loops, or test publication.
+- **Pending:** exercise fault injection and conflicting writes only with disposable synthetic data or an isolated test database; do not force-kill the owner's live process.
+
+### Phase 6 — Cleanup, commit, and release verification
+
+- **Pending:** review exact release scripts and artifacts, commit finalized source, run inventory/build/signature verification only after earlier gates pass.
+- **Release limitation:** a valid, publicly trusted signing certificate and a clean Windows 11 Smart App Control Enforcement test have not been established. Do not describe a self-signed development ZIP as a trusted production release.
+
+## Decisions applied while following the prompt
+
+- Preserve the current `%LOCALAPPDATA%\DWBOT\data` location for compatibility with existing records; do not rename the data directory as part of a generic prompt requirement.
+- Keep user records unencrypted, consistent with the user's explicit preference, while retaining the existing current-account Windows folder permissions.
+- Never remove Mark-of-the-Web streams, trust an unknown root certificate, publish tests to the active public Discord destination, or purge live records as part of routine testing.
+- Do not build or replace an install package until the applicable audit and test gates are complete.

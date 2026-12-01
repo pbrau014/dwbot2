@@ -30,13 +30,14 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
       databaseIntegrity: 'healthy',
       databaseSizeBytes: 2048, walSizeBytes: 512, shmSizeBytes: 128, freeBytes: 1048576,
       busyTimeoutMs: 5000, dataDirectoryPermissions: 'restricted-to-current-windows-account',
+      migrationSafetyCopy: { state: 'created', cleanupWarning: 'Some old migration safety copies could not be removed; the newest five remain available.' },
       walCheckpoint: { mode: 'NOOP', busy: 0, logFrames: 12, checkpointedFrames: 9 },
       writeQueue: { pendingOperations: 1, completedOperations: 24, failedOperations: 2, busyFailures: 1, lastOperationDurationMs: 9, maxOperationDurationMs: 104 },
       databasePath: 'C:\\private\\event.sqlite3',
     },
     databasePath: 'C:\\private\\event.sqlite3',
   }, createElement);
-  assert.equal(rendered, 28);
+  assert.equal(rendered, 30);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Database integrity' && value === 'Healthy'));
   assert.ok(rows.some(([label, value]) => label === 'Replay ship mapping' && value === 'Missing; automatic replay ship class and tier mapping is unavailable'));
@@ -45,6 +46,8 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value.includes('1 MiB')));
   assert.ok(rows.some(([label, value]) => label === 'Busy operations' && value === '1'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Restricted to current Windows account'));
+  assert.ok(rows.some(([label, value]) => label === 'Migration safety copy' && value === 'Created and verified before schema updates'));
+  assert.ok(rows.some(([label, value]) => label === 'Migration copy cleanup warning' && /newest five remain/.test(value)));
   assert.ok(rows.some(([label, value]) => label === 'WAL checkpoint' && /9 of 12/.test(value)));
   assert.ok(rows.some(([label, value]) => label === 'Backup status' && /scheduled every 6 hours; retain up to 5 backups/.test(value)));
   assert.ok(rows.some(([label]) => label === 'Last successful backup'));
@@ -60,10 +63,11 @@ test('handles incomplete runtime metrics without claiming a backup exists', () =
   const rendered = renderAdminPersistenceHealth(target, {
     persistence: { freeBytes: null, writeQueue: null },
   }, createElement);
-  assert.equal(rendered, 28);
+  assert.equal(rendered, 30);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value === 'Unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Unavailable'));
+  assert.ok(rows.some(([label, value]) => label === 'Migration safety copy' && value === 'Status unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'WAL checkpoint' && value === 'Unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'Backup status' && /not configured/.test(value)));
 });
@@ -74,7 +78,7 @@ test('shows bounded Discord Gateway connection health without exposing endpoint 
     discordGateway: { state: 'connected', lastConnectedAt: '2026-11-14T12:00:00.000Z', reconnectAttempt: 0, replayIntakeCatchup: 'pending',
       endpoint: 'wss://secret.example/?token=do-not-show', botToken: 'do-not-show' },
   }, createElement);
-  assert.equal(rendered, 28);
+  assert.equal(rendered, 30);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Discord Gateway' && value === 'Connected'));
   assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === new Date('2026-11-14T12:00:00.000Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })));

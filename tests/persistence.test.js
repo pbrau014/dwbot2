@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../src/persistence/database.js';
 
 async function withDataDir(fn) {
@@ -64,6 +65,83 @@ test('reopening the database does not rerun already applied migrations', async (
     try {
       assert.deepEqual(second.db.prepare('SELECT migration_id, checksum, applied_at FROM schema_migrations ORDER BY migration_id').all(), initial);
     } finally { second.close(); }
+  });
+});
+
+test('creates and verifies a database safety copy before applying pending migrations', async () => {
+  await withDataDir(async (dataDir) => {
+    const migrationsDirectory = new URL('../src/persistence/migrations/', import.meta.url);
+    const lastMigration = (await fs.readdir(migrationsDirectory)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/i.test(name)).sort().at(-1);
+    const migrationId = lastMigration.slice(0, 4);
+    const migrationSql = await fs.readFile(new URL(lastMigration, migrationsDirectory), 'utf8');
+    const createdTable = /CREATE\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)/i.exec(migrationSql)?.[1];
+    assert.ok(createdTable, 'latest migration test fixture should create a table');
+
+    const initial = openDatabase({ dataDir });
+    initial.db.exec(`DROP TABLE "${createdTable}"`);
+    initial.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
+    initial.close();
+
+    const migrated = openDatabase({ dataDir });
+    try {
+      assert.equal(migrated.schemaVersion, migrationId);
+      assert.equal(path.dirname(migrated.migrationBackupPath), path.join(dataDir, 'migration-backups'));
+      const snapshot = new DatabaseSync(migrated.migrationBackupPath, { readOnly: true });
+      try {
+        assert.equal(snapshot.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+        assert.equal(snapshot.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', createdTable), undefined);
+        assert.equal(snapshot.prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?').get(migrationId), undefined);
+      } finally { snapshot.close(); }
+      assert.ok(migrated.db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', createdTable));
+    } finally { migrated.close(); }
+  });
+});
+
+test('refuses pending migrations when a verified safety copy cannot be created', async () => {
+  await withDataDir(async (dataDir) => {
+    const migrationsDirectory = new URL('../src/persistence/migrations/', import.meta.url);
+    const lastMigration = (await fs.readdir(migrationsDirectory)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/i.test(name)).sort().at(-1);
+    const migrationId = lastMigration.slice(0, 4);
+    const migrationSql = await fs.readFile(new URL(lastMigration, migrationsDirectory), 'utf8');
+    const createdTable = /CREATE\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)/i.exec(migrationSql)?.[1];
+    assert.ok(createdTable, 'latest migration test fixture should create a table');
+
+    const initial = openDatabase({ dataDir });
+    initial.db.exec(`DROP TABLE "${createdTable}"`);
+    initial.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
+    initial.close();
+    await fs.writeFile(path.join(dataDir, 'migration-backups'), 'block backup directory creation');
+
+    assert.throws(() => openDatabase({ dataDir }), /could not create a verified database safety copy/i);
+    const unchanged = new DatabaseSync(path.join(dataDir, 'db', 'dwbot.sqlite3'), { readOnly: true });
+    try {
+      assert.equal(unchanged.prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?').get(migrationId), undefined);
+      assert.equal(unchanged.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', createdTable), undefined);
+    } finally { unchanged.close(); }
+  });
+});
+
+test('retains no more than five verified migration safety copies', async () => {
+  await withDataDir(async (dataDir) => {
+    const migrationsDirectory = new URL('../src/persistence/migrations/', import.meta.url);
+    const lastMigration = (await fs.readdir(migrationsDirectory)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/i.test(name)).sort().at(-1);
+    const migrationId = lastMigration.slice(0, 4);
+    const migrationSql = await fs.readFile(new URL(lastMigration, migrationsDirectory), 'utf8');
+    const createdTable = /CREATE\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)/i.exec(migrationSql)?.[1];
+    assert.ok(createdTable, 'latest migration test fixture should create a table');
+
+    for (let index = 0; index < 7; index += 1) {
+      const opened = openDatabase({ dataDir });
+      opened.db.exec(`DROP TABLE "${createdTable}"`);
+      opened.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
+      opened.close();
+      const migrated = openDatabase({ dataDir });
+      assert.ok(migrated.migrationBackupPath);
+      migrated.close();
+    }
+
+    const backups = await fs.readdir(path.join(dataDir, 'migration-backups'));
+    assert.equal(backups.filter((name) => name.endsWith('.sqlite3')).length, 5);
   });
 });
 

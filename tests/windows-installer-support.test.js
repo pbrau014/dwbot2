@@ -473,6 +473,8 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   const temp = path.join(base, 'temp');
   const installRoot = path.join(localAppData, 'Programs', 'DWBOT');
   const dataRoot = path.join(localAppData, 'DWBOT', 'data');
+  const backupsRoot = path.join(localAppData, 'DWBOT', 'backups');
+  const backupBundle = path.join(backupsRoot, 'managed-bundle');
   const menu = path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'DWBOT');
   const registryRoot = `HKCU:\\Software\\DWBOT-Install-Test-${path.basename(base)}`;
   const powershell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
@@ -506,9 +508,11 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   }
 
   async function prepareProfile() {
-    await Promise.all([installRoot, dataRoot, menu, desktop, temp].map((directory) => mkdir(directory, { recursive: true })));
+    await Promise.all([installRoot, dataRoot, backupBundle, menu, desktop, temp].map((directory) => mkdir(directory, { recursive: true })));
     await writeFile(path.join(installRoot, 'program.marker'), 'synthetic program');
     await writeFile(path.join(dataRoot, 'event.marker'), 'synthetic event data');
+    await writeFile(path.join(backupBundle, 'manifest.json'), JSON.stringify({ format: 'DWBOT plaintext data backup v2', destinationPath: backupBundle }));
+    await writeFile(path.join(backupsRoot, 'organizer-notes.txt'), 'keep user-added backup folder content');
     await writeFile(path.join(menu, 'organizer-notes.txt'), 'keep organizer notes');
     await writeFile(path.join(desktop, 'participant-shortcut.lnk'), 'keep unrelated desktop item');
     await makeOwnedShortcuts();
@@ -551,6 +555,8 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   assert.equal(keep.status, 0, keep.stderr || keep.stdout);
   await assert.rejects(stat(installRoot), { code: 'ENOENT' });
   assert.equal((await readFile(path.join(dataRoot, 'event.marker'), 'utf8')), 'synthetic event data');
+  assert.equal((await readFile(path.join(backupBundle, 'manifest.json'), 'utf8')).length > 0, true);
+  assert.equal((await readFile(path.join(backupsRoot, 'organizer-notes.txt'), 'utf8')), 'keep user-added backup folder content');
   for (const name of ['DWBOT.lnk', 'Stop DWBOT.lnk', 'Uninstall DWBOT.lnk']) await assert.rejects(stat(path.join(menu, name)), { code: 'ENOENT' });
   await assert.rejects(stat(path.join(desktop, 'DWBOT.lnk')), { code: 'ENOENT' });
   await assert.rejects(stat(path.join(desktop, 'Stop DWBOT.lnk')), { code: 'ENOENT' });
@@ -564,6 +570,8 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   assert.equal(remove.status, 0, remove.stderr || remove.stdout);
   await assert.rejects(stat(installRoot), { code: 'ENOENT' });
   await assert.rejects(stat(dataRoot), { code: 'ENOENT' });
+  await assert.rejects(stat(backupBundle), { code: 'ENOENT' });
+  assert.equal((await readFile(path.join(backupsRoot, 'organizer-notes.txt'), 'utf8')), 'keep user-added backup folder content');
   assert.deepEqual(await readTestRegistry(), { dwbot: null, preserve: 'unrelated', uninstall: false });
 });
 

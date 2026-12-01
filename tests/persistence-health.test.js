@@ -29,6 +29,7 @@ test('persistence health reports a read-only SQLite quick check', async () => {
     getPersistenceHealthSnapshot(opened));
   assert.deepEqual(queries, ['PRAGMA quick_check(1)']);
   assert.equal(health.databaseIntegrity, 'healthy');
+  assert.deepEqual(health.migrationSafetyCopy, { state: 'not_required', cleanupWarning: null });
 });
 
 test('persistence health reports database issues and unavailable checks without throwing', async () => {

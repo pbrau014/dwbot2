@@ -107,6 +107,7 @@ const STATIC_ASSETS = new Map([
   ['/assets/app.js', { file: '../ui/app.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/discord-authorization-flow-guard.js', { file: '../ui/discord-authorization-flow-guard.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/local-process-health-monitor.js', { file: '../ui/local-process-health-monitor.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/assets/saved-tournament-navigation.js', { file: '../ui/saved-tournament-navigation.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/fetch-with-timeout.js', { file: '../ui/fetch-with-timeout.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/organizer-setup-view.js', { file: '../ui/organizer-setup-view.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/tournament-questionnaire.js', { file: '../domain/tournament-questionnaire-evaluator.js', contentType: 'text/javascript; charset=utf-8' }],
