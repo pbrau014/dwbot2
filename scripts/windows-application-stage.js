@@ -185,7 +185,7 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     await copyRegularTree(path.join(project, 'src'), path.join(temporary, 'src'));
     const productionBuildGuards = await applyProductionRuntimeGuards(temporary);
     await copyRuntimeDependencies(path.join(project, 'node_modules'), path.join(temporary, 'node_modules'));
-    for (const relative of ['LICENSE', 'PRIVACY.md', 'RELEASE_NOTES.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json']) await copyFile(project, temporary, relative);
+    for (const relative of ['LICENSE', 'PRIVACY.md', 'RELEASE_NOTES.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json', 'scripts/launch-location.ps1']) await copyFile(project, temporary, relative);
     // The installed organizer exports signed participant packages locally.
     // Include only these public build tools, never development/live helper scripts.
     for (const relative of ['scripts/build-participant-viewer-package.ps1', 'scripts/participant-viewer-package.js',
@@ -206,6 +206,13 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       "$dataRoot = if ($env:DWBOT_DATA_DIR) { $env:DWBOT_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'DWBOT\\data' }",
       "$logRoot = Join-Path $dataRoot 'logs'",
       'New-Item -ItemType Directory -Path $logRoot -Force | Out-Null',
+      ". (Join-Path $root 'scripts\\launch-location.ps1')",
+      "if (Test-DwbotTemporaryLaunchPath -ApplicationRoot $root -TemporaryRoot ([IO.Path]::GetTempPath())) {",
+      "  Add-Type -AssemblyName System.Windows.Forms",
+      "  $warning = 'Windows reports that DWBOT is running from a temporary folder. This can happen when the app is opened directly from a ZIP preview. Extract the complete ZIP to a folder you control and launch it there; temporary files can be removed by Windows. Your event data remains in %LOCALAPPDATA%\\DWBOT\\data. Continue from this temporary copy?'",
+      "  $choice = [System.Windows.Forms.MessageBox]::Show($warning, 'DWBOT — Temporary launch location', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning, [System.Windows.Forms.MessageBoxDefaultButton]::Button2)",
+      "  if ($choice -ne [System.Windows.Forms.DialogResult]::Yes) { exit 2 }",
+      '}',
       `$process = Start-Process -FilePath $node -ArgumentList @('"' + $entry + '"') -WorkingDirectory $root -WindowStyle Hidden -PassThru`,
       "if (-not $process) { throw 'Windows could not start DWBOT.' }",
       '$process.Dispose()',

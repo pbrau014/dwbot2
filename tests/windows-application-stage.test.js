@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { SCORING_VERSION, SCORING_SOURCE_SHA256 } from '../src/scoring/workbook-scorer.js';
 import { SCORING_GOVERNANCE_VERSION } from '../src/scoring/governance.js';
 let stageWindowsApplication;
@@ -74,6 +75,7 @@ async function fixture() {
   await put('node_modules/safe-runtime/index.js', 'export {};');
   await put('data/private/participant.sqlite', 'must-not-copy');
   await put('.env', 'SECRET=must-not-copy');
+  await put('scripts/launch-location.ps1', await readFile(path.resolve('scripts/launch-location.ps1')));
   return { root, runtime, output, dist, put };
 }
 
@@ -118,6 +120,10 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
     assert.equal(paths.has('PRIVACY.md'), true);
     assert.equal(paths.has('RELEASE_NOTES.md'), true);
     assert.equal(paths.has('launch-dwbot.ps1'), true);
+    assert.equal(paths.has('scripts/launch-location.ps1'), true);
+    assert.match(launchScript, /Test-DwbotTemporaryLaunchPath/);
+    assert.match(launchScript, /ZIP preview/);
+    assert.doesNotMatch(launchScript, /Unblock-File|Zone\.Identifier/);
     assert.equal(paths.has('src/runtime/memory-credential-store.js'), false);
     assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/start.js'), 'utf8'), /DWBOT_TEST_MODE|Synthetic test mode/);
     assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/runtime-credential-store.js'), 'utf8'), /DWBOT_TEST_MODE|createMemoryCredentialStore/);
@@ -139,6 +145,20 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
+});
+
+test('temporary launch detection identifies temp descendants without matching similarly prefixed permanent folders', { skip: process.platform !== 'win32' }, async (t) => {
+  const helper = path.resolve('scripts/launch-location.ps1');
+  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'dwbot-zip-preview-root-'));
+  t.after(() => rm(temporaryRoot, { recursive: true, force: true }));
+  const preview = path.join(temporaryRoot, 'Temp1_DWBOT');
+  const permanentSibling = `${temporaryRoot}-permanent`;
+  const ps = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+  const quote = (value) => String(value).replaceAll("'", "''");
+  const command = `. '${quote(helper)}'; $result = @((Test-DwbotTemporaryLaunchPath -ApplicationRoot '${quote(preview)}' -TemporaryRoot '${quote(temporaryRoot)}'), (Test-DwbotTemporaryLaunchPath -ApplicationRoot '${quote(temporaryRoot)}' -TemporaryRoot '${quote(temporaryRoot)}'), (Test-DwbotTemporaryLaunchPath -ApplicationRoot '${quote(permanentSibling)}' -TemporaryRoot '${quote(temporaryRoot)}')); ConvertTo-Json -InputObject $result -Compress`;
+  const result = spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), [true, true, false]);
 });
 
 test('refuses an existing output and any output outside packaging/windows/dist', async () => {

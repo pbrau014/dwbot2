@@ -4,6 +4,8 @@
 2. Open the extracted `app` folder and double-click `run-dwbot.cmd`.
 3. DWBOT stores local records under `%LOCALAPPDATA%\DWBOT\data` by default. Keep backups of records you need.
 
+If DWBOT warns that it is running from a temporary folder, choose **No**, extract the complete ZIP to a permanent folder, and launch it there. Choose **Yes** only if you understand Windows may clear the temporary copy. The warning does not remove Windows security metadata from downloaded files.
+
 ## Windows security notices
 
 This is a local development package signed with a self-signed certificate. The included `dev-signing.cer` is public-only; it does not contain the signing private key and does not make this publisher trusted on another PC. Do not import this development certificate into Root or Trusted People on a user's PC. Importing a self-signed root weakens local trust and does not guarantee Smart App Control approval.
