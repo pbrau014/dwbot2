@@ -96,15 +96,19 @@ Write-Output ("Package type: {0}; production qualified: {1}; Smart App Control t
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
 if ($gitCommand) {
-  $currentCommit = (& $gitCommand.Source -C $projectRoot rev-parse --verify HEAD 2>$null | Select-Object -First 1)
-  if ($LASTEXITCODE -ne 0 -or -not $currentCommit) {
+  $currentCommitOutput = & $gitCommand.Source -C $projectRoot rev-parse --verify HEAD 2>$null
+  $gitExitCode = $LASTEXITCODE
+  $currentCommit = (@($currentCommitOutput) -join '').Trim()
+  if ($gitExitCode -ne 0 -or -not $currentCommit) {
     throw 'Could not determine the current Git revision to verify the portable ZIP.'
   }
-  if ($currentCommit.Trim() -ne [string]$buildInfo.sourceCommit) {
-    throw ("Portable ZIP source {0} does not match current HEAD {1}. Rebuild before VM testing." -f $buildInfo.sourceCommit,$currentCommit.Trim())
+  if ($currentCommit -ne [string]$buildInfo.sourceCommit) {
+    throw ("Portable ZIP source {0} does not match current HEAD {1}. Rebuild before VM testing." -f $buildInfo.sourceCommit,$currentCommit)
   }
-  $worktreeStatus = (& $gitCommand.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null | Out-String).Trim()
-  if ($LASTEXITCODE -ne 0) { throw 'Could not verify that the current Git worktree is clean.' }
+  $worktreeStatusOutput = & $gitCommand.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null
+  $gitExitCode = $LASTEXITCODE
+  $worktreeStatus = (@($worktreeStatusOutput) -join "`n").Trim()
+  if ($gitExitCode -ne 0) { throw 'Could not verify that the current Git worktree is clean.' }
   if ($worktreeStatus) {
     throw 'The Git worktree has uncommitted changes; the portable ZIP cannot be confirmed as the current build.'
   }

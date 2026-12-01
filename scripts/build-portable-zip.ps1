@@ -29,13 +29,17 @@ $version = ([string]$packageJson.version) -replace '[^A-Za-z0-9._-]',''
 if (-not $version) { throw 'The staged application version is invalid.' }
 $git = Get-Command git.exe -ErrorAction SilentlyContinue
 if (-not $git) { throw 'Git is required to stamp the portable build with its source revision.' }
-$sourceCommit = (& $git.Source -C $projectRoot rev-parse --verify HEAD 2>$null | Select-Object -First 1)
-if ($LASTEXITCODE -ne 0 -or -not $sourceCommit -or $sourceCommit.Trim() -notmatch '^[a-fA-F0-9]{40,64}$') {
+$sourceCommitOutput = & $git.Source -C $projectRoot rev-parse --verify HEAD 2>$null
+$gitExitCode = $LASTEXITCODE
+$sourceCommit = (@($sourceCommitOutput) -join '').Trim()
+if ($gitExitCode -ne 0 -or -not $sourceCommit -or $sourceCommit -notmatch '^[a-fA-F0-9]{40,64}$') {
   throw 'Could not determine the current Git commit for build provenance.'
 }
-$sourceCommit = $sourceCommit.Trim().ToLowerInvariant()
-$gitStatus = (& $git.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0) { throw 'Could not check the source worktree status.' }
+$sourceCommit = $sourceCommit.ToLowerInvariant()
+$gitStatusOutput = & $git.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null
+$gitExitCode = $LASTEXITCODE
+$gitStatus = (@($gitStatusOutput) -join "`n").Trim()
+if ($gitExitCode -ne 0) { throw 'Could not check the source worktree status.' }
 if ($gitStatus) { throw 'Refusing to build from a dirty source worktree; commit the changes and rebuild.' }
 $stageCommit = ([string]$packageManifest.sourceRevision.commitId).ToLowerInvariant()
 if ($stageCommit -ne $sourceCommit -or $packageManifest.sourceRevision.worktreeDirty -ne $false) {
