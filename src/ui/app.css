@@ -225,6 +225,8 @@ label[for="publication-feed-endpoint"], #publication-feed-endpoint, #publication
 .pilot-page fieldset { min-width: 0; border: 1px solid #344354; border-radius: 8px; padding: 8px 12px; }
 .pilot-page .pilot-field { display: grid; gap: 5px; }
 .pilot-page input:not([type=radio]):not([type=checkbox]), .pilot-page select, .pilot-page textarea { width: 100%; min-width: 0; }
+.pilot-page textarea { min-height: 5.5rem; resize: vertical; }
+.pilot-page .pilot-grid > .pilot-field:has(#pilot-generalRuleSet) { grid-column: 1 / -1; }
 .pilot-page .pilot-check { display:flex; align-items: baseline; gap: 8px; padding: 4px 0; }
 .pilot-page .pilot-actions, .pilot-page #pilot-attention { display:flex; flex-wrap:wrap; align-items:center; gap: 8px; }
 .pilot-page #pilot-attention h2 { width:100%; margin:0; }
@@ -237,6 +239,7 @@ body:has(.pilot-page:not([hidden])) .shell > footer,
 
 body[data-tournament] .beta-route-banner,body[data-tournament="choose"] .view-tabs {display:none!important}
 .pilot-page fieldset:has(> .pilot-check) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; }
+.pilot-page fieldset:has(> .pilot-check) > .pilot-field { flex: 1 1 100%; min-width: 0; }
 
 /* Keep controls and status meaning legible in Windows High Contrast mode. */
 @media (forced-colors: active) {
