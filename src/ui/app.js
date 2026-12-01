@@ -104,6 +104,7 @@ let discordWorkspaceAuthorizationReady = false;
 const discordAuthorizationFlowGuard = createDiscordAuthorizationFlowGuard();
 let participantTunnelStartedByThisProcess = false;
 let health = null;
+let updateCheckStarted = false;
 let localProcessHealthMonitor = null;
 let localSessionNeedsRenewal = false;
 let selectedFile = null;
@@ -113,6 +114,8 @@ let previewUrl = null;
 let eventRows = [];
 let eventParticipants = [];
 let activeRosterEventId = null;
+let activeRosterLoaded = false;
+let activeRosterLoadSequence = 0;
 let activeUpload = null;
 let currentEvidenceReport = '';
 let currentEvidenceSubmissionId = '';
@@ -151,15 +154,55 @@ async function requestJson(url, options = {}) {
   return body;
 }
 
+async function maybeCheckForUpdates() {
+  if (!sessionToken || updateCheckStarted) return;
+  updateCheckStarted = true;
+  try {
+    const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000 });
+    if (result.state === 'update_available' && /^\d+\.\d+\.\d+$/.test(result.latestVersion || '')) {
+      byId('update-banner-message').textContent = `DWBOT ${result.latestVersion} is available (you have ${result.currentVersion}).`;
+      byId('update-banner').hidden = false;
+    }
+  } catch {
+    // Update discovery is optional and must never interrupt the organizer flow.
+  }
+}
+
+async function downloadSupportBundle() {
+  const button = byId('download-support-bundle');
+  if (!sessionToken || button.disabled) return;
+  button.disabled = true;
+  statusText('support-bundle-status', 'Preparing a privacy-filtered support diagnostics file…');
+  try {
+    const response = await fetchWithTimeout(fetch, '/api/admin/support-bundle', {
+      method: 'GET', headers: { 'x-dwbot-session-token': sessionToken }, cache: 'no-store',
+    }, 10000);
+    if (!response.ok) throw new Error('support_bundle_unavailable');
+    const name = response.headers.get('content-disposition')?.match(/filename="(DWBOT-Support-\d{8}T\d{6}Z\.zip)"/)?.[1];
+    if (!name || response.headers.get('content-type')?.split(';')[0] !== 'application/zip') throw new Error('support_bundle_invalid');
+    const blob = await response.blob();
+    if (!blob.size || blob.size > 256 * 1024) throw new Error('support_bundle_invalid');
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = objectUrl; link.download = name; link.hidden = true;
+    document.body.append(link); link.click();
+    setTimeout(() => { URL.revokeObjectURL(objectUrl); link.remove(); }, 1000);
+    statusText('support-bundle-status', 'Support diagnostics downloaded. Review the file before sharing it.', 'success');
+  } catch {
+    statusText('support-bundle-status', 'The support file could not be prepared. No data was changed; try again when local storage is available.', 'error');
+  } finally { button.disabled = !sessionToken; }
+}
+
 bindEventSideAwards({ root: byId('event-list'), requestJson });
 
 function setEnabled(enabled) {
   const imageHeld = health?.imageProcessingHold !== false;
   byId('image-intake').hidden = imageHeld;
-  for (const id of ['event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
+  for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
     byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
   }
   updateLocalMapModeControls();
+  byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
+  byId('export-participant-roster').disabled = !enabled || !activeRosterLoaded;
   updateAdminAuditHistoryControls();
   byId('drop-zone').setAttribute('aria-disabled', String(!enabled || imageHeld));
   updateSubmitState();
@@ -687,7 +730,9 @@ async function loadEvents() {
 
 async function showAdminRoster(eventId) {
   const list = byId('admin-roster');
+  const sequence = ++activeRosterLoadSequence;
   activeRosterEventId = eventId;
+  activeRosterLoaded = false;
   const linkForm = byId('admin-roster-link-form');
   linkForm.hidden = false;
   byId('admin-roster-selected-event').textContent = 'Adding a participant to ' + (eventRows.find(item => item.eventId === eventId)?.eventCode || 'the selected event') + '.';
@@ -695,14 +740,39 @@ async function showAdminRoster(eventId) {
   linkForm.reset();
   byId('admin-roster-link-status').textContent = 'Discord user IDs are private account identifiers. Confirm the copied ID before saving.';
   list.replaceChildren();
+  byId('roster-export-format').disabled = true;
+  byId('export-participant-roster').disabled = true;
+  statusText('roster-export-status', 'Exports contain display names and assignments only. Discord account IDs are excluded.');
   statusText('admin-roster-status', 'Loading roster through the authorized local event service…');
   try {
     const payload = await requestJson(`/api/events/${encodeURIComponent(eventId)}`);
+    if (sequence !== activeRosterLoadSequence || activeRosterEventId !== eventId) return;
     const roster = renderAdminRoster(list, payload, { eventId });
+    activeRosterLoaded = true;
+    byId('roster-export-format').disabled = !sessionToken;
+    byId('export-participant-roster').disabled = !sessionToken;
     statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members.');
   } catch (error) {
+    if (sequence !== activeRosterLoadSequence || activeRosterEventId !== eventId) return;
+    byId('roster-export-format').disabled = true;
+    byId('export-participant-roster').disabled = true;
     statusText('admin-roster-status', userFacingError(error.message), 'error');
   }
+}
+
+async function saveParticipantRosterExport() {
+  if (!sessionToken || !activeRosterLoaded || !activeRosterEventId || byId('export-participant-roster').disabled) return;
+  const button = byId('export-participant-roster');
+  button.disabled = true;
+  statusText('roster-export-status', 'Saving the selected participant export…');
+  try {
+    const format = byId('roster-export-format').value;
+    const result = await requestJson(`/api/events/${encodeURIComponent(activeRosterEventId)}/participants/export?format=${encodeURIComponent(format)}`);
+    const destination = result.destination === 'Desktop' ? 'Desktop' : result.destination === 'Documents' ? 'Documents' : 'Local AppData';
+    statusText('roster-export-status', `Saved ${result.fileName} to ${destination}. Review participant data before sharing the file.`, 'success');
+  } catch {
+    statusText('roster-export-status', 'The participant export could not be saved. Check folder access and available disk space, then try again.', 'error');
+  } finally { button.disabled = !sessionToken || !activeRosterLoaded; }
 }
 
 async function issueParticipantViewerInvite(eventId, participantId, button) {
@@ -742,6 +812,7 @@ async function loadEventParticipants() {
 async function refreshStatus() {
   try {
     health = await requestJson('/api/health');
+    void maybeCheckForUpdates();
     setEnabled(Boolean(sessionToken));
     updateAdminAuditHistoryControls();
     statusText('connection-status', 'Connected to the local DWBOT process.');
@@ -764,6 +835,11 @@ async function refreshStatus() {
     statusText('discord-state', discordGatewayLabel,
       discordGatewayState === 'connected' || discordGatewayState === 'ready' ? 'good'
         : discordGatewayState === 'unavailable' ? 'error' : 'pending');
+    const sleepGuard = health.activeSessionSleepGuard || {};
+    const sleepGuardLabel = sleepGuard.active ? 'Active during Discord intake'
+      : sleepGuard.state === 'unsupported' ? 'Not available on this system'
+        : sleepGuard.state === 'unavailable' ? 'Unavailable' : 'Not needed';
+    statusText('sleep-guard-state', sleepGuardLabel, sleepGuard.active ? 'good' : sleepGuard.state === 'unavailable' ? 'error' : 'pending');
     statusText('feed-state', health.participantFeedPublisher === 'configured' ? 'Credentials stored' : 'Not configured', health.participantFeedPublisher === 'configured' ? 'good' : 'pending');
     statusText('discord-publisher-state', health.discordStandingsPublisher === 'configured' ? 'Credentials stored' : 'Not configured', health.discordStandingsPublisher === 'configured' ? 'good' : 'pending');
     const relayStateLabels = {
@@ -793,6 +869,7 @@ async function refreshStatus() {
     statusText('replay-parser-state', 'Status unavailable', 'pending');
     statusText('provider-state', 'Status unavailable', 'pending');
     statusText('discord-state', 'Status unavailable', 'pending');
+    statusText('sleep-guard-state', 'Status unavailable', 'pending');
     statusText('feed-state', 'Status unavailable', 'pending');
     statusText('discord-publisher-state', 'Status unavailable', 'pending');
     statusText('participant-operation-relay-state', 'Status unavailable', 'pending');
@@ -2682,6 +2759,7 @@ byId('publication-event').addEventListener('change', () => {
   updatePublicationChannelControl();
 });
 byId('download-participant-viewer-package').addEventListener('click', downloadParticipantViewerPackage);
+byId('export-participant-roster').addEventListener('click', () => { void saveParticipantRosterExport(); });
 byId('download-participant-event-profile').addEventListener('click', downloadParticipantEventProfile);
 byId('download-signed-viewer-update').addEventListener('click', downloadSignedViewerUpdate);
 byId('copy-signed-viewer-update').addEventListener('click', copySignedViewerUpdate);
@@ -2981,6 +3059,8 @@ byId('preserve-evidence-form').addEventListener('submit',async event=>{
   try {await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({action:event.submitter.value,evidenceId:byId('preserve-evidence-id').value.trim(),reason:byId('preserve-evidence-reason').value.trim()})});await previewEvidenceRetention();}
   catch {byId('evidence-retention-status').textContent='The preservation change was not saved. Check the evidence ID, current state and reason.';}
 });
+
+byId('download-support-bundle').addEventListener('click', () => { void downloadSupportBundle(); });
 
 document.addEventListener('keydown', (event) => {
   const target = event.target;

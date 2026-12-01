@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSupportBundleService, sanitizeSupportDiagnostics } from '../src/runtime/support-bundle.js';
+
+function readStoredZipEntry(bytes) {
+  assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+  assert.equal(bytes.readUInt16LE(8), 0);
+  const nameLength = bytes.readUInt16LE(26);
+  const extraLength = bytes.readUInt16LE(28);
+  const size = bytes.readUInt32LE(22);
+  const name = bytes.subarray(30, 30 + nameLength).toString('utf8');
+  const content = bytes.subarray(30 + nameLength + extraLength, 30 + nameLength + extraLength + size).toString('utf8');
+  return { name, content };
+}
+
+test('support bundle ZIP contains only bounded, allow-listed diagnostics and redacts private fields by omission', async () => {
+  const service = createSupportBundleService({
+    clock: () => new Date('2026-12-01T12:34:56.000Z'),
+    getDiagnostics: async () => ({ applicationVersion: '0.1.2', health: {
+      state: 'ready', database: 'ready', sqliteVersion: '3.52.0', schemaVersion: 62, journalMode: 'wal',
+      databasePath: 'C:\\Users\\secret\\private.db', botToken: 'secret-token', participantName: 'Alice Example',
+      discordGateway: { state: 'connected', reconnectAttempt: 2, lastConnectedAt: '2026-12-01T12:00:00.000Z', endpoint: 'wss://secret' },
+      persistence: { databaseSizeBytes: 4096, freeBytes: 100000, writeQueue: { pendingOperations: 1, failedOperations: 0 },
+        backup: { state: 'scheduled', backupExists: true, retainedBundleCount: 5, lastFailureMessage: 'private path C:\\secret' } },
+    } }),
+  });
+  const bundle = await service.create();
+  assert.equal(bundle.fileName, 'DWBOT-Support-20261201T123456Z.zip');
+  assert.equal(bundle.byteLength, bundle.bytes.length);
+  assert.equal(bundle.sha256.length, 64);
+  assert.equal(bundle.bytes.readUInt32LE(bundle.bytes.length - 22), 0x06054b50);
+  const entry = readStoredZipEntry(bundle.bytes);
+  assert.equal(entry.name, 'support-diagnostics.json');
+  const report = JSON.parse(entry.content);
+  assert.equal(report.application.version, '0.1.2');
+  assert.equal(report.health.schemaVersion, 62);
+  assert.equal(report.health.discordGateway.state, 'connected');
+  assert.equal(report.health.persistence.backupIssuePresent, true);
+  assert.equal(report.includedLogs, false);
+  assert.match(report.privacyNote, /credentials, local paths, and log contents are not included/);
+  for (const secret of ['secret-token', 'Alice Example', 'private.db', 'wss://secret', 'C:\\secret']) assert.equal(entry.content.includes(secret), false);
+});
+
+test('support diagnostics reject an invalid clock and never copy path-like or unrecognized fields', () => {
+  assert.throws(() => sanitizeSupportDiagnostics({ createdAt: 'not-a-date' }), /timestamp is invalid/);
+  const result = sanitizeSupportDiagnostics({ createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    health: { state: 'ready', databasePath: 'C:\\private', discordGateway: { state: 'connected', botToken: 'secret' } } });
+  assert.equal(JSON.stringify(result).includes('private'), false);
+  assert.equal(JSON.stringify(result).includes('secret'), false);
+});

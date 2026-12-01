@@ -1,6 +1,6 @@
 {
   "name": "dwbot-local-client",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Local DWBOT; python.log is the only permitted automatic score-field candidate source, while replay parsing and screenshots are evidence-only and OCR is held.",

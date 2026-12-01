@@ -1,11 +1,16 @@
 # DWBOT release notes
 
-## Version 0.1.2 — development release candidate
+## Version 0.1.3 — local development package
 
 **Status:** Not yet a production release. A trusted code-signing certificate/private key and Windows SDK `signtool.exe` are required to create and verify the signed package.
 
 ### Release preparation
 
+- Added administrator-only participant roster exports in CSV and JSON formats, with formula-injection protection, identifier minimization, create-only saves, and a Local AppData fallback when protected folders reject writes.
+- Added a bounded support diagnostics ZIP containing only allow-listed system and service health fields; it excludes logs, participant records, event names, credentials, and local paths.
+- Added an optional, cached GitHub Releases version check with a fixed destination and a short network timeout; it links to release notes and does not install or download updates.
+- Added an active-intake sleep guard that runs only while an event is active and the Discord Gateway is connected, then releases the Windows execution request when intake ends or DWBOT closes.
+- Corrected the reported application version to read from package metadata instead of a stale hard-coded value and kept the HTTP layer behind the event-service repository boundary.
 - Added a release signing inventory for staged Windows executables, native extensions, and PowerShell scripts.
 - Added SHA-256 Authenticode signing and signature verification steps with RFC 3161 timestamping.
 - Production application stages remove the synthetic credential-store switch and always use Windows Credential Manager.
@@ -19,8 +24,8 @@
 
 - This repository has a custom PowerShell/.NET Framework self-extracting installer; it does not use Inno Setup or NSIS.
 - The installed uninstaller is a PowerShell script, not a separate generated uninstaller executable. The release build signs that script before embedding it, then signs the final installer executable.
-- No automatic updater implementation was found. Updates remain a manually distributed installer workflow; no updater service or unsigned update channel is enabled by these changes.
-- A redacted support-bundle export and an automatic GitHub Releases update check are not implemented in this build.
+- The release check is informational only; it does not download or install updates. Updates remain a manually distributed workflow.
+- Discord Gateway session resume can replay events while Discord accepts the in-memory session. DWBOT does not yet persist a durable checkpoint or backfill history after a restart or invalidated session.
 - Live Discord end-to-end verification requires the saved bot credential to be available to the launching Windows account and a reachable Discord API.
 - A signed installer and valid file signatures do not guarantee Smart App Control approval or eliminate SmartScreen reputation warnings. Test the exact signed build on a clean Windows 11 VM with Smart App Control enforcement enabled.
 - Release signing cannot run until a trusted code-signing identity, its private-key access, `signtool.exe`, and an RFC 3161 timestamp endpoint are available.

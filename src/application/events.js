@@ -199,6 +199,11 @@ export function createEventService({
     return details;
   }
 
+  function hasActiveEvent() {
+    if (typeof repository.hasActiveEvent !== 'function') return false;
+    return repository.hasActiveEvent() === true;
+  }
+
   return Object.freeze({ createEvent, linkDiscordParticipant, resolveDiscordParticipant, enrollParticipant,
-    createAndEnrollDiscordParticipant, listEvents, getEvent, get pendingWrites() { return writeQueue.pending; } });
+    createAndEnrollDiscordParticipant, listEvents, getEvent, hasActiveEvent, get pendingWrites() { return writeQueue.pending; } });
 }

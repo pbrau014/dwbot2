@@ -79,6 +79,7 @@ export function createEventsRepository({ db, adminAudit } = {}) {
   );
   const participantById = db.prepare('SELECT participant_id, display_name, deletion_state FROM participants WHERE participant_id = ?');
   const eventExistsStatement = db.prepare('SELECT 1 AS found FROM events WHERE event_id = ?');
+  const activeEventExistsStatement = db.prepare("SELECT 1 AS found FROM events WHERE status='active' LIMIT 1");
   const insertRoster = db.prepare('INSERT INTO event_participants (event_id, participant_id, roster_assignment, team_assignment, event_role, joined_at) VALUES (?, ?, ?, ?, ?, ?)');
   const eventList = db.prepare('SELECT event_id, event_code, name, format, timezone, starts_at, ends_at, status, rules_version, scoring_rule_set_id, closed_at, appeal_deadline_at, archived_at, created_at, updated_at FROM events ORDER BY created_at DESC, event_id LIMIT ?');
   const eventParticipants = db.prepare(
@@ -201,6 +202,10 @@ export function createEventsRepository({ db, adminAudit } = {}) {
 
   function eventExists({ eventId } = {}) {
     return Boolean(eventExistsStatement.get(identifier(eventId, 'event ID')));
+  }
+
+  function hasActiveEvent() {
+    return Boolean(activeEventExistsStatement.get());
   }
 
   function enrollParticipantWithAudit({ eventId, participantId, rosterAssignment = null, teamAssignment = null, eventRole = 'participant', joinedAt, audit } = {}) {
@@ -371,7 +376,7 @@ export function createEventsRepository({ db, adminAudit } = {}) {
 
   return Object.freeze({
     createEventWithAudit, findParticipantByDiscordUserId, createParticipant,
-    findActiveEventParticipant, findParticipantForEnrollment, eventExists,
+    findActiveEventParticipant, findParticipantForEnrollment, eventExists, hasActiveEvent,
     findActiveEventByCode, findActiveRosterMemberByParticipantId, findAppealEventByParticipant,
     findParticipantEventByCode, listParticipantEventsByDiscordUserId,
     enrollParticipantWithAudit, createAndEnrollDiscordParticipantWithAudit, listEvents, getEventDetails, transitionStatus,

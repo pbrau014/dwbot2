@@ -72,6 +72,10 @@ import { createTesseractJsReader } from '../ocr/adapters/tesseract-js.js';
 import { createLocalMapModeVerifier } from '../ocr/map-mode-verifier.js';
 import { createLocalMapModeCorroborationService } from '../application/local-map-mode-corroboration.js';
 import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
+import { createSupportBundleService } from './support-bundle.js';
+import { createUpdateCheckService } from './update-check.js';
+import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
+import { createActiveSessionSleepGuard } from './active-session-sleep-guard.js';
 
 const MAX_SESSION_BODY_BYTES = 1024;
 const SESSION_COOKIE_NAME = 'dwbot_session';
@@ -391,6 +395,13 @@ function parseMultipart(contentType, bytes, {
 
 export async function startLocalServer(options = {}) {
   options = { ...options };
+  let packageMetadata;
+  try { packageMetadata = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')); }
+  catch { throw new Error('DWBOT package version metadata is unavailable; startup cannot determine its release version.'); }
+  const applicationVersion = options.applicationVersion || packageMetadata.version;
+  if (typeof applicationVersion !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(applicationVersion)) {
+    throw new Error('DWBOT application version metadata is invalid.');
+  }
   if (options.host && options.host !== '127.0.0.1') {
     throw new Error('DWBOT may bind only to the IPv4 loopback address 127.0.0.1.');
   }
@@ -407,6 +418,8 @@ export async function startLocalServer(options = {}) {
   let ownerInterfaceActivation;
   let participantGatewayRouteReadiness;
   let publicationTimer;
+  let activeSessionSleepGuard;
+  let sleepGuardRefreshTimer;
   let publicationPumpPromise = null;
   let closed = false;
   let launchToken = randomBytes(32).toString('hex');
@@ -482,6 +495,9 @@ export async function startLocalServer(options = {}) {
       now: options.now,
     });
   }
+  apiServices.participantRosterExport ||= createParticipantRosterExportService({
+    getEvent: (eventId, actor) => apiServices.events.getEvent(eventId, actor),
+  });
   if (!apiServices.submissionSearch) {
     apiServices.submissionSearch = createSubmissionSearchService({
       searchRepository: opened.repositories.submissionSearch,
@@ -752,11 +768,25 @@ export async function startLocalServer(options = {}) {
         backupDestinationDirectory: options.backupDestinationDirectory,
         env: options.env || process.env,
       }),
-      applicationVersion: options.applicationVersion || '0.1.0',
+      applicationVersion,
       intervalMs: 6 * 60 * 60 * 1000,
       keepMostRecent: 5,
     });
     await backupScheduler.start();
+    apiServices.supportBundle ||= createSupportBundleService({
+      getDiagnostics: () => ({
+        applicationVersion,
+        health: {
+          application: 'DWBOT', state: 'ready', database: 'ready',
+          sqliteVersion: opened.connection.sqliteVersion, schemaVersion: opened.schemaVersion,
+          journalMode: opened.connection.journalMode,
+          discordGateway: publicationRuntime?.discordGatewayStatus || { state: 'not_configured', reconnectAttempt: 0 },
+          persistence: getPersistenceHealthSnapshot(opened, { backupScheduler }),
+          activeSessionSleepGuard: activeSessionSleepGuard?.getStatus?.() || { state: 'not_started', active: false, supported: false },
+        },
+      }),
+    });
+    apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, fetchImpl: options.updateFetchImpl || globalThis.fetch });
     if (options.publicationCredentialStore) {
       publicationRuntime = await createPublicationCredentialRuntime({
         store: options.publicationCredentialStore, env: options.env || process.env, opened,
@@ -776,6 +806,20 @@ export async function startLocalServer(options = {}) {
       publicationTimer = setInterval(() => { void pump(); }, 5000);
       publicationTimer.unref?.();
     }
+    activeSessionSleepGuard = options.activeSessionSleepGuard || createActiveSessionSleepGuard(options.sleepGuardOptions);
+    const refreshActiveSessionSleepGuard = () => {
+      let activeIntake = false;
+      try {
+        const eventIsActive = apiServices.events.hasActiveEvent();
+        activeIntake = eventIsActive && publicationRuntime?.discordGatewayStatus?.state === 'connected';
+      } catch { activeIntake = false; }
+      void activeSessionSleepGuard.setActive(activeIntake).catch(() => {
+        console.warn('DWBOT could not update the active-session sleep guard.', 'sleep_guard_update_failed');
+      });
+    };
+    refreshActiveSessionSleepGuard();
+    sleepGuardRefreshTimer = setInterval(refreshActiveSessionSleepGuard, 15000);
+    sleepGuardRefreshTimer.unref?.();
     if (pilotStarter) {
       const actor = { identity: 'dwbot:owner-authorized-starter', role: 'administrator' };
       if (participantSnapshotSigner?.getPublicKey) await participantSnapshotSigner.getPublicKey();
@@ -825,6 +869,35 @@ export async function startLocalServer(options = {}) {
         return;
       }
 
+      if (url.pathname === '/api/admin/update-check' && request.method === 'GET') {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'check-for-updates', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        try {
+          sendJson(response, 200, await apiServices.updateCheck.check(), { 'cache-control': 'no-store' });
+        } catch { sendJson(response, 503, { error: 'update_check_unavailable' }, { 'cache-control': 'no-store' }); }
+        return;
+      }
+
+      if (url.pathname === '/api/admin/support-bundle' && request.method === 'GET') {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'export-support-bundle', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        try {
+          const bundle = await apiServices.supportBundle.create();
+          response.writeHead(200, {
+            ...securityHeaders(),
+            'cache-control': 'no-store',
+            'content-type': 'application/zip',
+            'content-length': bundle.byteLength,
+            'content-disposition': `attachment; filename="${bundle.fileName}"`,
+            'x-content-type-options': 'nosniff',
+          });
+          response.end(bundle.bytes);
+        } catch { sendJson(response, 503, { error: 'support_bundle_unavailable' }, { 'cache-control': 'no-store' }); }
+        return;
+      }
+
       if (url.pathname === '/api/health' && request.method === 'GET') {
         const version = opened.schemaVersion;
         const discordGateway = publicationRuntime?.discordGatewayStatus || Object.freeze({
@@ -855,6 +928,7 @@ export async function startLocalServer(options = {}) {
             ? options.providerCredentialStatus : 'first_run_setup_required',
           discord: discordGateway.state === 'connected' ? 'ready' : discordGateway.state,
           discordGateway,
+          activeSessionSleepGuard: activeSessionSleepGuard?.getStatus?.() || { state: 'not_started', active: false, supported: false },
           tournamentPublication: publicationRuntime?.status || 'not_configured',
           participantOperationRelay: publicationRuntime?.participantOperationRelayStatus || 'not_configured',
           participantOperationRelayPolling: publicationRuntime?.participantOperationRelayStatus || 'not_configured',
@@ -1122,6 +1196,7 @@ export async function startLocalServer(options = {}) {
       }
 
       const eventItemMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})$/.exec(url.pathname);
+      const eventParticipantExportMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/export$/.exec(url.pathname);
       const eventParticipantsMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants$/.exec(url.pathname);
       const linkEventParticipantMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/link$/.exec(url.pathname);
       const viewerInviteMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/([A-Za-z0-9_-]{1,100})\/viewer-invites$/.exec(url.pathname);
@@ -2270,6 +2345,24 @@ if (publicationTargetMatch && request.method === 'GET') {
         return;
       }
 
+      if (eventParticipantExportMatch && request.method === 'GET') {
+        const eventId = eventParticipantExportMatch[1];
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'export-participant-roster', details: { eventId } });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        if ([...url.searchParams.keys()].some((key) => key !== 'format') || !['csv', 'json'].includes(url.searchParams.get('format'))) {
+          sendJson(response, 400, { error: 'invalid_roster_export_request' }); return;
+        }
+        try {
+          sendJson(response, 200, await apiServices.participantRosterExport.exportRoster({ eventId, format: url.searchParams.get('format'), actor: access.actor }), { 'cache-control': 'no-store' });
+        } catch (error) {
+          if (error?.code === 'participant_roster_export_failed') { sendJson(response, 507, { error: error.code }); return; }
+          const result = routeError(error);
+          sendJson(response, result.status, { error: result.error });
+        }
+        return;
+      }
+
       const gameAccountMatch = /^\/api\/participants\/([A-Za-z0-9_-]{1,80})\/game-account\/(verify|revoke)$/.exec(url.pathname);
       if (gameAccountMatch && request.method === 'POST') {
         const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken, operation: 'manage-game-account', details: { participantId: gameAccountMatch[1] } });
@@ -2921,12 +3014,14 @@ if (publicationTargetMatch && request.method === 'GET') {
         if (closed) return;
         closed = true;
         if (publicationTimer) clearInterval(publicationTimer);
+        if (sleepGuardRefreshTimer) clearInterval(sleepGuardRefreshTimer);
         await closeLocalServerResources({
           ownerInterfaceActivation,
           publicationPumpPromise,
           publicationRuntime,
           participantGatewayServer,
           backupScheduler,
+          activeSessionSleepGuard,
           server,
           opened,
           ownsPersistence,
@@ -2936,6 +3031,7 @@ if (publicationTargetMatch && request.method === 'GET') {
     };
   } catch (error) {
     if (publicationTimer) clearInterval(publicationTimer);
+    if (sleepGuardRefreshTimer) clearInterval(sleepGuardRefreshTimer);
     try {
       await closeLocalServerResources({
         ownerInterfaceActivation,
@@ -2943,6 +3039,7 @@ if (publicationTargetMatch && request.method === 'GET') {
         publicationRuntime,
         participantGatewayServer,
         backupScheduler,
+        activeSessionSleepGuard,
         server,
         opened,
         ownsPersistence,
@@ -2960,6 +3057,7 @@ async function closeLocalServerResources({
   ownerInterfaceActivation,
   publicationPumpPromise,
   publicationRuntime,
+  activeSessionSleepGuard,
   participantGatewayServer,
   backupScheduler,
   server,
@@ -2977,6 +3075,7 @@ async function closeLocalServerResources({
   };
 
   await attempt('Owner interface activation cleanup', () => ownerInterfaceActivation?.close());
+  await attempt('Active session sleep guard cleanup', () => activeSessionSleepGuard?.stop());
   await attempt('Publication worker completion', () => publicationPumpPromise);
   await attempt('Publication runtime cleanup', () => publicationRuntime?.close());
   await attempt('Participant gateway cleanup', () => participantGatewayServer?.close?.());

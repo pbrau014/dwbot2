@@ -62,6 +62,20 @@ test('creates draft events, links verified Discord participants, and enrolls a r
   });
 });
 
+test('event service exposes only whether at least one event is active for runtime lifecycle checks', async () => {
+  await withDatabase(async (opened) => {
+    const service = serviceFor(opened);
+    assert.equal(service.hasActiveEvent(), false);
+    const event = await service.createEvent({ eventCode: 'SLEEP_GUARD', name: 'Sleep Guard', format: 'pilot',
+      timezone: 'UTC', rulesVersion: 'draft', actor: { identity: 'local-admin', role: 'administrator' } });
+    assert.equal(service.hasActiveEvent(), false);
+    opened.db.prepare("UPDATE events SET status='active' WHERE event_id=?").run(event.eventId);
+    assert.equal(service.hasActiveEvent(), true);
+    opened.db.prepare("UPDATE events SET status='closed' WHERE event_id=?").run(event.eventId);
+    assert.equal(service.hasActiveEvent(), false);
+  });
+});
+
 test('participant Discord event reads include scheduled through archived events but never drafts or other rosters', async () => {
   await withDatabase(async (opened) => {
     const service = serviceFor(opened);

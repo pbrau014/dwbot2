@@ -1,6 +1,6 @@
 # DWBOT privacy notice
 
-**Version:** 0.1.1 release candidate  
+**Version:** 0.1.3 local development package
 **Last reviewed:** 2026-12-01
 
 This notice describes the DWBOT Windows local client based on its current source and packaging configuration. It must be reviewed with the release owner and updated with a support contact and applicable legal entity before public distribution.
@@ -15,13 +15,13 @@ Credentials used by configured integrations are stored through Windows Credentia
 
 ## Information sent to other services
 
-DWBOT is local-first. Network transmission depends on the integrations and event features the organizer configures. When enabled, the application may communicate with Discord services to validate or use a bot credential, read configured event/server information, and perform explicitly requested event actions such as publishing. Optional participant access or remote connectivity features can use the organizer-selected local gateway/tunnel or signed-update delivery path. The application makes local loopback requests between its own processes and browser; those requests are not sent to a public service unless the organizer separately configures a remote route.
+DWBOT is local-first. Network transmission depends on the integrations and event features the organizer configures. When enabled, the application may communicate with Discord services to validate or use a bot credential, read configured event/server information, and perform explicitly requested event actions such as publishing. The administrator screen also makes a non-blocking request to the DWBOT GitHub Releases API to check for a newer stable version; that request sends standard network metadata such as the computer’s IP address, but no event data or credentials. Optional participant access or remote connectivity features can use the organizer-selected local gateway/tunnel or signed-update delivery path. The application makes local loopback requests between its own processes and browser; those requests are not sent to a public service unless the organizer separately configures a remote route.
 
 Do not enter participant or event information unless you have permission to process and share it with the selected services. Check the privacy terms of any service to which you choose to send information. The application source does not implement a first-party analytics or advertising feature; this statement is limited to the application code and is not a guarantee about third-party services, dependencies, or Windows itself.
 
 ## Retention and deletion
 
-Event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Backups are retained according to the configured local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
+Event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Requested participant roster exports are saved to Desktop, then Documents, with `%LOCALAPPDATA%\DWBOT\Exports` as the fallback when Windows blocks the first locations. Backups are retained according to the local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
 
 ## Security and access
 

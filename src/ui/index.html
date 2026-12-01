@@ -235,12 +235,14 @@
 
     <section id="administrator-view" class="view admin-action-first" aria-labelledby="administrator-title" hidden>
       <div class="section-heading"><div><p class="eyebrow">Local operator</p><h2 id="administrator-title">Administration and service status <span class="beta-availability">Beta · Available</span></h2></div><span id="admin-state" class="state-pill">Checking setup</span></div>
+      <aside id="update-banner" class="status-box" role="status" aria-live="polite" hidden><strong id="update-banner-message">A DWBOT update is available.</strong> <a href="https://github.com/pbrau014/dwbot2/releases" target="_blank" rel="noopener noreferrer">Review release notes</a></aside>
       <div class="status-grid" id="service-cards" aria-live="polite">
         <article class="status-card"><span>Local API</span><strong id="api-state">Checking</strong></article>
         <article class="status-card"><span>SQLite</span><strong id="database-state">Checking</strong></article>
         <article class="status-card held-route-controls" hidden><span>Replay parser</span><strong id="replay-parser-state">On hold</strong></article>
         <article class="status-card held-route-controls" hidden><span>Image/OCR work</span><strong id="provider-state">Checking</strong></article>
         <article class="status-card"><span>Discord</span><strong id="discord-state">Checking</strong></article>
+        <article class="status-card"><span>Sleep guard</span><strong id="sleep-guard-state">Checking</strong></article>
         <article class="status-card held-route-controls" hidden><span>Participant feed</span><strong id="feed-state">Checking</strong></article>
         <article class="status-card"><span>Discord standings</span><strong id="discord-publisher-state">Checking</strong></article>
         <article class="status-card held-route-controls" hidden><span>Participant action relay</span><strong id="participant-operation-relay-state">Checking</strong></article>
@@ -250,6 +252,8 @@
         <p id="admin-persistence-status" class="help" role="status" aria-live="polite">Loading local SQLite and storage details…</p>
         <dl id="admin-persistence-health" class="metadata"></dl>
         <p class="help">These local counters reset when DWBOT restarts. The backup status below reports whether a verified local copy exists, its age, and the time of the next scheduled copy.</p>
+        <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
+        <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle contains system and service health only. It excludes participant records, event names, credentials, local paths, and log contents.</p>
       </section>
       <div class="two-column admin-columns">
         <form id="event-form" class="card form-stack">
@@ -335,6 +339,7 @@
           <p id="events-status" class="help" role="status" aria-live="polite">Waiting for local role setup.</p>
           <ul id="event-list" class="event-list"></ul>
           <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title">Event roster <span class="beta-availability">Beta · Available</span></h3><p class="help">Roster view is limited to event members available to this local administrator. Remote Discord views require a participant or captain roster entry linked to that person’s Discord account.</p><p id="admin-roster-status" class="help" role="status" aria-live="polite">Choose View roster on an event to load its authorized roster.</p>
+            <div class="action-row"><label for="roster-export-format">Export format</label><select id="roster-export-format" disabled><option value="csv">CSV for spreadsheets</option><option value="json">JSON data</option></select><button type="button" id="export-participant-roster" class="button secondary" disabled>Save participant export</button></div><p id="roster-export-status" class="help" role="status" aria-live="polite">Exports include display names and roster assignments. Discord account IDs are excluded. If Windows blocks Desktop and Documents, DWBOT saves the file under Local AppData.</p>
             <form id="admin-roster-link-form" hidden>
               <h4>Add a participant to the selected event</h4><p id="admin-roster-selected-event" class="help">Choose View roster on an event first.</p>
               <label for="admin-roster-discord-id">Participant’s Discord user ID</label><input id="admin-roster-discord-id" name="discordUserId" inputmode="numeric" pattern="[0-9]{17,24}" maxlength="24" autocomplete="off" required aria-describedby="admin-roster-discord-id-help"><p id="admin-roster-discord-id-help" class="help">In Discord, enable Developer Mode, then right-click the participant and choose Copy User ID. This private ID is sent only to DWBOT on this computer, is not shown in the roster, and is never sent in the public tournament post.</p>
