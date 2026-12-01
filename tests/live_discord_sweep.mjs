@@ -7,6 +7,7 @@ const API = 'https://discord.com/api/v10';
 const createdMessageIds = new Set();
 let testChannelId = null;
 let tokenForCleanup = null;
+let reusedChannel = false;
 
 async function api(method, route, token, body) {
   const response = await fetch(API + route, {
@@ -71,25 +72,34 @@ try {
   results.push({ check: 'registered_commands_read', status: Array.isArray(commands) ? 'PASS' : 'FAIL', count: Array.isArray(commands) ? commands.length : 0 });
   await connectGateway(token);
   results.push({ check: 'gateway_identify_ready_close', status: 'PASS' });
-  const guild = await api('GET', `/guilds/${guildId}`, token);
-  const ownerId = typeof guild.owner_id === 'string' && /^\d{17,24}$/.test(guild.owner_id) ? guild.owner_id : null;
-  if (!ownerId) throw new Error('Discord did not provide a valid server owner identity for a restricted test channel.');
-  const everyone = { id: guildId, type: 0, allow: '0', deny: '1024' };
-  const owner = { id: ownerId, type: 1, allow: '68608', deny: '0' };
-  const bot = { id: me.id, type: 1, allow: '125952', deny: '0' };
-  const channel = await client.createGuildChannel({ guildId, name: `dwbot-live-test-${Date.now()}`, type: 0,
-    topic: 'Temporary private DWBOT integration test channel. Synthetic content only; removed after the test.', permissionOverwrites: [everyone, owner, bot] })
-    .catch((error) => {
-      if (error.status !== 403) throw error;
-      results.push({ check: 'restricted_test_channel_creation', status: 'BLOCKED', reason: 'The Discord bot lacks permission to create a server channel.' });
-      return null;
-    });
-  if (!channel) {
+  let channel = null;
+  if (process.env.DWBOT_DISCORD_TEST_CHANNEL_ID) {
+    const selected = await client.getChannel({ channelId: process.env.DWBOT_DISCORD_TEST_CHANNEL_ID });
+    if (selected.guildId !== guildId || selected.type !== 0) throw new Error('The configured live-test channel is not a text channel in the expected server.');
+    testChannelId = selected.id;
+    reusedChannel = true;
+    results.push({ check: 'configured_test_channel', status: 'PASS' });
+  } else {
+    const guild = await api('GET', `/guilds/${guildId}`, token);
+    const ownerId = typeof guild.owner_id === 'string' && /^\d{17,24}$/.test(guild.owner_id) ? guild.owner_id : null;
+    if (!ownerId) throw new Error('Discord did not provide a valid server owner identity for a restricted test channel.');
+    const everyone = { id: guildId, type: 0, allow: '0', deny: '1024' };
+    const owner = { id: ownerId, type: 1, allow: '68608', deny: '0' };
+    const bot = { id: me.id, type: 1, allow: '125952', deny: '0' };
+    channel = await client.createGuildChannel({ guildId, name: `dwbot-live-test-${Date.now()}`, type: 0,
+      topic: 'Temporary private DWBOT integration test channel. Synthetic content only; removed after the test.', permissionOverwrites: [everyone, owner, bot] })
+      .catch((error) => {
+        if (error.status !== 403) throw error;
+        results.push({ check: 'restricted_test_channel_creation', status: 'BLOCKED', reason: 'The Discord bot lacks permission to create a server channel.' });
+        return null;
+      });
+    testChannelId = channel?.id ?? null;
+  }
+  if (!testChannelId) {
     for (const check of ['synthetic_embed_delivery', 'synthetic_submission_and_attachment_delivery', 'duplicate_delivery_recovery', 'synthetic_message_readback', 'synthetic_messages_and_channel_cleanup']) {
       results.push({ check, status: 'BLOCKED' });
     }
   } else {
-  testChannelId = channel.id;
   results.push({ check: 'restricted_test_channel', status: testChannelId ? 'PASS' : 'FAIL' });
   const syntheticContent = 'DWBOT SYNTHETIC INTEGRATION TEST — no participant data. Do not treat this as a real submission.';
   const embedded = await api('POST', `/channels/${testChannelId}/messages`, token, {
@@ -130,10 +140,15 @@ try {
     try { await api('DELETE', `/channels/${testChannelId}/messages/${messageId}`, tokenForCleanup); } catch { /* Keep cleanup failures visible below. */ }
   }
   if (testChannelId) {
-    try { await api('DELETE', `/channels/${testChannelId}`, tokenForCleanup); } catch {}
-    const channelProbe = await api('GET', `/channels/${testChannelId}`, tokenForCleanup).catch((error) => error.status === 404 ? null : 'unavailable');
-    const removed = channelProbe === null;
-    results.push({ check: 'synthetic_messages_and_channel_cleanup', status: removed ? 'PASS' : 'FAIL' });
+    if (!reusedChannel) {
+      try { await api('DELETE', `/channels/${testChannelId}`, tokenForCleanup); } catch {}
+      const channelProbe = await api('GET', `/channels/${testChannelId}`, tokenForCleanup).catch((error) => error.status === 404 ? null : 'unavailable');
+      results.push({ check: 'synthetic_messages_and_channel_cleanup', status: channelProbe === null ? 'PASS' : 'FAIL' });
+    } else {
+      const remaining = await api('GET', `/channels/${testChannelId}/messages?limit=10`, tokenForCleanup).catch(() => null);
+      const messagesRemoved = Array.isArray(remaining) && ![...createdMessageIds].some((id) => remaining.some((message) => message.id === id));
+      results.push({ check: 'synthetic_message_cleanup', status: messagesRemoved ? 'PASS' : 'FAIL' });
+    }
   }
   client.clear();
   credentialStore.clear?.();

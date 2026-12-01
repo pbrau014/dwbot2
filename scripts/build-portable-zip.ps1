@@ -62,7 +62,8 @@ $appRoot = Join-Path $tempRoot 'app'
 $completed = $false
 try {
   New-Item -ItemType Directory -Path $tempRoot | Out-Null
-  Copy-Item -LiteralPath $sourceStage -Destination $appRoot -Recurse
+  New-Item -ItemType Directory -Path $appRoot | Out-Null
+  Get-ChildItem -LiteralPath $sourceStage -Force | Copy-Item -Destination $appRoot -Recurse -Force
   $signer = Join-Path $PSScriptRoot 'sign-binaries.ps1'
   & $signer -StagePath $appRoot -CertificateThumbprint $thumbprint -SignToolPath $SignToolPath -LocalDevelopmentSigning
   if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'Local development signing failed.' }
