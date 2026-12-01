@@ -93,7 +93,8 @@ if ($failures.Count -gt 0) {
 if ($StageOnly) {
   Write-Output ("PASS: {0} staged executable/PowerShell file(s) have valid trusted Authenticode signatures; {1} manifest-listed files match SHA-256 and byte length; no unexpected files were found." -f $codeFiles.Count,$stageManifest.files.Count)
   if ($AllowLocalDevelopmentSigning) { Write-Output 'Development-only verification: local self-signed signatures are not publisher trust on other PCs and do not qualify this build for Smart App Control.' }
+  Write-Output 'Ordinary files are verified by the staged application manifest hashes; no installer was included in this stage-only check.'
 } else {
   Write-Output ("PASS: installer and {0} installed executable/PowerShell file(s) have valid trusted Authenticode signatures and timestamp certificates; {1} manifest-listed files match SHA-256 and byte length; no unexpected installed files were found." -f $codeFiles.Count,$stageManifest.files.Count)
+  Write-Output 'Ordinary data, JSON, HTML, and other non-signable files are verified by the signed installer plus the stage-manifest hashes, not by standalone Authenticode signatures.'
 }
-Write-Output 'Note: ordinary data, JSON, HTML, and other non-signable files are verified by the signed installer plus the stage-manifest hashes, not by standalone Authenticode signatures.'
