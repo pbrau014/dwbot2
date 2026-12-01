@@ -232,8 +232,13 @@ try {
         Start-Sleep -Milliseconds 250
         $firstLaunchProcess.Refresh()
         if($firstLaunchProcess.HasExited){
-          Write-Warning ('DWBOT was installed, but its first-launch process exited with code '+$firstLaunchProcess.ExitCode+'. Startup output is available at '+$startupStdoutLog+' and '+$startupStderrLog+'.')
-          Write-Host 'DWBOT_FIRST_LAUNCH=EXITED'
+          $launcherOutput=Get-Content -LiteralPath $startupStdoutLog -Raw -ErrorAction SilentlyContinue
+          if($launcherOutput -match '(?m)^DWBOT is already running\. Requested that it reopen the owner interface in your default browser\.\s*$'){
+            Write-Host 'DWBOT_FIRST_LAUNCH=ALREADY_RUNNING'
+          } else {
+            Write-Warning ('DWBOT was installed, but its first-launch process exited with code '+$firstLaunchProcess.ExitCode+'. Startup output is available at '+$startupStdoutLog+' and '+$startupStderrLog+'.')
+            Write-Host 'DWBOT_FIRST_LAUNCH=EXITED'
+          }
           break
         }
       } while([DateTime]::UtcNow -lt $startupDeadline)

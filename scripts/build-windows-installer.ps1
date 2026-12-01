@@ -279,7 +279,8 @@ internal static class DWBOTBootstrapper {
         string firstLaunch = "The installer attempted to start DWBOT and saved separate application startup logs. A running process or browser-launch request does not prove that the questionnaire is visible.";
         try {
           string setupDetails = File.ReadAllText(logPath);
-          if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=EXITED")) firstLaunch = "DWBOT was installed, but its first-launch process exited. Review the application startup logs below before trying again.";
+          if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=ALREADY_RUNNING")) firstLaunch = "DWBOT was already running, and setup asked it to reopen the organizer questionnaire. If it is not visible, use the existing app window or the Desktop or Start menu shortcut.";
+          else if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=EXITED")) firstLaunch = "DWBOT was installed, but its first-launch process exited. Review the application startup logs below before trying again.";
           else if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=START_FAILED")) firstLaunch = "DWBOT was installed, but its first-launch process could not be started. Open it from the Start menu or Desktop shortcut; review the setup log if that also fails.";
           else if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=PROCESS_RUNNING")) firstLaunch = "DWBOT's application process remained active during the startup check. The browser should open the organizer questionnaire; if it is not visible, use the Desktop or Start menu shortcut and consult the startup logs.";
         } catch { }
