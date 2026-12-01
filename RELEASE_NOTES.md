@@ -1,0 +1,22 @@
+# DWBOT release notes
+
+## Version 0.1.1 — release candidate
+
+**Status:** Not yet a production release. A trusted code-signing certificate/private key and Windows SDK `signtool.exe` are required to create and verify the signed package.
+
+### Release preparation
+
+- Added a release signing inventory for staged Windows executables, native extensions, and PowerShell scripts.
+- Added SHA-256 Authenticode signing and signature verification steps with RFC 3161 timestamping.
+- Production application stages remove the synthetic credential-store switch and always use Windows Credential Manager.
+- Added a Smart App Control enforcement-mode test checklist.
+- Added this privacy notice and release verification guidance.
+
+### Known release limitations
+
+- This repository has a custom PowerShell/.NET Framework self-extracting installer; it does not use Inno Setup or NSIS.
+- The installed uninstaller is a PowerShell script, not a separate generated uninstaller executable. The release build signs that script before embedding it, then signs the final installer executable.
+- No automatic updater implementation was found. Updates remain a manually distributed installer workflow; no updater service or unsigned update channel is enabled by these changes.
+- A signed installer and valid file signatures do not guarantee Smart App Control approval or eliminate SmartScreen reputation warnings. Test the exact signed build on a clean Windows 11 VM with Smart App Control enforcement enabled.
+- Release signing cannot run until a trusted code-signing identity, its private-key access, `signtool.exe`, and an RFC 3161 timestamp endpoint are available.
+- The stage manifest records that the exact-build game catalog is not included; verify the product behavior and redistribution decision before advertising a production release.

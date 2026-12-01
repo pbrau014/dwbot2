@@ -1,0 +1,656 @@
+import { createParticipantViewerCodeService } from '../application/participant-viewer-code-service.js';
+import { createHash } from 'node:crypto';
+
+const DISCORD_API = 'https://discord.com/api/v10';
+const MAX_RECONNECT_ATTEMPT_COUNT = 99;
+function isDiscordGatewayUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'wss:' && url.hostname.endsWith('.discord.gg') &&
+      !url.username && !url.password && (!url.port || url.port === '443');
+  } catch { return false; }
+}
+
+async function readBoundedJson(response, limit = 16384) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > limit) throw new Error('Discord response exceeded its limit.');
+  try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('Discord response was invalid.'); }
+}
+
+function fixedScore(value) {
+  const magnitude = Math.abs(value);
+  const whole = Math.floor(magnitude / 1_000_000);
+  const fraction = String(magnitude % 1_000_000).padStart(6, '0');
+  return (value < 0 ? '-' : '') + whole + '.' + fraction;
+}
+
+function safeDiscordLabel(value, max = 120) {
+  return String(value ?? '').replace(/[\r\n\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function discordLocalTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) ? `<t:${Math.floor(milliseconds / 1000)}:f>` : null;
+}
+
+function boundedDiscordReply(lines) {
+  const omission = '… Additional details omitted to fit Discord’s message limit.';
+  const result = [];
+  let omitted = false;
+  for (const line of lines) {
+    const normalized = safeDiscordLabel(line, 1000);
+    if (!normalized) continue;
+    if ([...result, normalized, omission].join('\n').length <= 1900) result.push(normalized);
+    else { omitted = true; break; }
+  }
+  if (omitted) result.push(omission);
+  return result.join('\n');
+}
+
+function participantScoreReply(status) {
+  if (!status) return 'DWBOT could not find a matching participant result. Check the event code and active event registration; if you entered a submission ID, verify it, or contact the Tournament Administrator.';
+  const lines = [];
+  if (status.submissionId) lines.push(`Submission: ${safeDiscordLabel(status.submissionId, 100)}.`);
+  lines.push(`Status: ${safeDiscordLabel(status.submissionStatus, 24)}; result: ${safeDiscordLabel(status.resultStatus, 24)}.`);
+  if (Array.isArray(status.requiredManualMetricLabels) && status.requiredManualMetricLabels.length) {
+    lines.push(`Still required from you: ${status.requiredManualMetricLabels.slice(0, 12).map((label) => safeDiscordLabel(label, 48)).join('; ')}.`);
+  }
+  if (Object.hasOwn(status, 'activeScoring')) {
+    lines.push(status.activeScoring
+      ? `Scoring night ${safeDiscordLabel(status.activeScoring.scoringNightKey, 80)}: ${safeDiscordLabel(status.activeScoring.metricLabel, 50)} · ${safeDiscordLabel(status.activeScoring.formulaFamily.replaceAll('_', ' '), 40)} · version ${safeDiscordLabel(status.activeScoring.formulaVersion, 40)}.`
+      : 'This submission is not yet linked to a confirmed scoring night. Contact the Tournament Administrator if needed.');
+  }
+  if (status.scoreStatus === 'current' && Number.isSafeInteger(status.score?.totalMicrounits)) {
+    lines.push(`Your current score: ${fixedScore(status.score.totalMicrounits)}.`);
+    if (typeof status.score.calculatedAt === 'string') lines.push(`Calculated: ${status.score.calculatedAt} (UTC).`);
+  } else {
+    lines.push(status.scoreStatus === 'needs_review'
+      ? 'A current score is not available because this result needs review.'
+      : 'A score has not been calculated for this result yet.');
+  }
+  return boundedDiscordReply(lines);
+}
+
+function participantSubmissionsReply(submissions) {
+  if (!Array.isArray(submissions)) return 'DWBOT could not find an active participant list for this event. Check the event code or contact the event administrator.';
+  if (submissions.length === 0) return 'No submissions were found for this event.';
+  const lines = [`Your ${submissions.length} most recent submission${submissions.length === 1 ? '' : 's'}:`];
+  for (const item of submissions.slice(0, 10)) {
+    const score = item.scoreStatus === 'current' && Number.isSafeInteger(item.totalMicrounits)
+      ? `score ${fixedScore(item.totalMicrounits)}` : item.scoreStatus === 'needs_review' ? 'score needs review' : 'score not calculated';
+    lines.push(`• ${safeDiscordLabel(item.submissionId, 100)} — ${safeDiscordLabel(item.submissionStatus, 24)} / ${safeDiscordLabel(item.resultStatus, 24)} — ${score} — ${safeDiscordLabel(item.receivedAt, 28)} UTC`);
+  }
+  return boundedDiscordReply(lines);
+}
+
+function participantAppealsReply(eventCode, appeals) {
+  if (!Array.isArray(appeals)) return 'DWBOT could not find your linked appeal records for this event. Check your event code or contact the tournament administrator privately.';
+  if (appeals.length === 0) return `No appeal cases were found for ${safeDiscordLabel(eventCode, 40)}.`;
+  const lines = [`Your appeal cases for ${safeDiscordLabel(eventCode, 40)} (most recent first):`];
+  for (const item of appeals.slice(0, 10)) {
+    lines.push(`• ${safeDiscordLabel(item.appealId, 40)} · ${safeDiscordLabel(item.reference, 100)} · ${safeDiscordLabel(item.status, 24)} · received ${safeDiscordLabel(item.receivedAt, 28)} UTC`);
+    if (item.deadlineAt) lines.push(`  Deadline: ${safeDiscordLabel(item.deadlineAt, 28)} UTC.`);
+    if (item.decidedAt) lines.push(`  Decision recorded: ${safeDiscordLabel(item.decidedAt, 28)} UTC.`);
+    if (item.decisionReason) lines.push(`  Ruling: ${safeDiscordLabel(item.decisionReason, 500)}`);
+  }
+  lines.push('A ruling does not change a score until the administrator completes correction, recalculation, and publication.');
+  return boundedDiscordReply(lines);
+}
+
+function participantEventsReply(events) {
+  if (!Array.isArray(events)) return 'DWBOT could not retrieve your event list. Confirm that your Discord account is on the event roster and try again.';
+  if (events.length === 0) return 'No published DWBOT events are available to your Discord account yet.';
+  const lines = ['Your DWBOT events (up to 10):'];
+  for (const event of events.slice(0, 10)) {
+    const name = safeDiscordLabel(event.name || event.eventCode, 64);
+    const status = safeDiscordLabel(event.status, 16);
+    const startsAt = discordLocalTimestamp(event.startsAt);
+    const timing = startsAt ? ` · ${startsAt}` : '';
+    const timezone = event.timezone ? ` · event time zone ${safeDiscordLabel(event.timezone, 28)}` : '';
+    lines.push(`• ${safeDiscordLabel(event.eventCode, 40)} — ${name} · ${status}${timing}${timezone}`);
+  }
+  lines.push('Use an event code with /event-status, /schedule, /standings, /my-submissions, or /my-score. Event times use your Discord local time zone.');
+  return boundedDiscordReply(lines);
+}
+
+function participantStandingsReply(result) {
+  if (!result) return 'DWBOT could not retrieve published standings for this event. Confirm your active event membership and contact the event administrator if the problem continues.';
+  const lines = [`Approved standings for ${safeDiscordLabel(result.eventCode, 40)} · page ${result.page} of ${result.pageCount} · data as of ${safeDiscordLabel(result.dataAsOf, 28)} UTC`];
+  if (result.standings.length === 0) lines.push(result.page > result.pageCount ? 'No participants are listed on this page.' : 'No standings are available in the approved participant view.');
+  else for (const row of result.standings) {
+    const rank = row.rank ? `#${row.rank}` : '—';
+    const name = safeDiscordLabel(row.displayName || 'Participant', 32);
+    const team = row.team ? ` · ${safeDiscordLabel(row.team, 20)}` : '';
+    const score = Number.isSafeInteger(row.scoreTotalMicrounits) ? ` · ${fixedScore(row.scoreTotalMicrounits)}` : '';
+    lines.push(`${rank} ${name}${team}${score}`);
+  }
+  return boundedDiscordReply(lines);
+}
+
+function participantEventStatusReply(result) {
+  if (!result) return 'DWBOT could not retrieve approved event status. Confirm your active event membership and contact the event administrator if the problem continues.';
+  const lines = [`Event ${safeDiscordLabel(result.eventCode, 40)}`];
+  if (result.name) lines.push(safeDiscordLabel(result.name, 100));
+  if (result.status) lines.push(`Status: ${safeDiscordLabel(result.status, 40)}`);
+  if (result.timezone) lines.push(`Event time zone: ${safeDiscordLabel(result.timezone, 80)}`);
+  const startsAt = discordLocalTimestamp(result.startsAt);
+  const endsAt = discordLocalTimestamp(result.endsAt);
+  if (startsAt) lines.push(`Starts: ${startsAt}`);
+  if (endsAt) lines.push(`Ends: ${endsAt}`);
+  lines.push('Event times are shown in your Discord local time zone.');
+  lines.push(`Data as of: ${safeDiscordLabel(result.dataAsOf, 28)} UTC`);
+  return boundedDiscordReply(lines);
+}
+
+function participantScheduleReply(result) {
+  if (!result) return 'DWBOT could not retrieve the approved event schedule. Confirm your active event membership and contact the event administrator if the problem continues.';
+  const lines = [`Approved schedule for ${safeDiscordLabel(result.eventCode, 40)} · page ${result.page} of ${result.pageCount} · data as of ${safeDiscordLabel(result.dataAsOf, 28)} UTC`,
+    'Event times are shown in your Discord local time zone.'];
+  if (result.entries.length === 0) lines.push('No schedule entries are available in the approved participant view.');
+  else for (const item of result.entries.slice(0, 10)) {
+    const when = discordLocalTimestamp(item.startsAt) || 'Time not published';
+    const title = safeDiscordLabel(item.title || 'Tournament activity', 64);
+    const timezone = item.timezone ? ` (event zone: ${safeDiscordLabel(item.timezone, 32)})` : '';
+    const status = item.status ? ` · ${safeDiscordLabel(item.status, 20)}` : '';
+    lines.push(`• ${when}${timezone} — ${title}${status}`);
+    const endsAt = discordLocalTimestamp(item.endsAt);
+    if (endsAt) lines.push(`  Ends: ${endsAt}`);
+  }
+  if (Array.isArray(result.occurrences) && result.occurrences.length) {
+    lines.push('For per-game uploads, use the matching game ID with /submit-result or /submit-screenshot:');
+    for (const item of result.occurrences.slice(0, 10)) {
+      lines.push(`• Round ${item.roundNumber}, game ${item.gameNumber}: ${safeDiscordLabel(item.gameId, 80)}`);
+    }
+    if (result.occurrences.length > 10) lines.push('Additional game IDs are omitted; use the owner-provided schedule for the remaining games.');
+  }
+  return boundedDiscordReply(lines);
+}
+
+export function createParticipantViewerGateway({ botToken, applicationId, guildId, opened, feedClient, restClient, participantStatusService = null, replayIntakeHandler = null,
+  participantOperationsService = null, scoreCollectionHandler = null, screenshotEvidenceHandler = null, WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {} } = {}) {
+  if (typeof botToken !== 'string' || botToken.length < 40) throw new Error('A protected Discord bot token is required.');
+  if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+  if (!opened?.repositories?.events || !restClient) throw new Error('Local event identity and Discord adapters are required.');
+  if (feedClient && !opened.repositories.discordInteractions) throw new Error('Discord interaction persistence is required for viewer-code requests.');
+  if (typeof WebSocketImpl !== 'function' || typeof fetchImpl !== 'function') throw new Error('The runtime does not provide a Discord Gateway WebSocket.');
+  if (replayIntakeHandler !== null && typeof replayIntakeHandler.handleMessageCreate !== 'function') throw new Error('The replay intake message handler is invalid.');
+  if (participantStatusService !== null && typeof participantStatusService.getMySubmissionStatus !== 'function') throw new Error('The participant status service is invalid.');
+  if (participantOperationsService !== null && typeof participantOperationsService.dispatch !== 'function') throw new Error('The local participant operations service is invalid.');
+  if (scoreCollectionHandler !== null && typeof scoreCollectionHandler.handleScoreCollection !== 'function') throw new Error('The Discord score collection handler is invalid.');
+  if (screenshotEvidenceHandler !== null && typeof screenshotEvidenceHandler.handleScreenshotEvidence !== 'function') throw new Error('The Discord screenshot evidence handler is invalid.');
+
+  async function handleParticipantOperation(interaction) {
+    const command = interaction.data?.name;
+    const userId = interaction.member?.user?.id || interaction.user?.id;
+    const options = interaction.data?.options || [];
+    const value = (name) => options.find((option) => option?.name === name)?.value;
+    const eventCode = value('event_code');
+    const participant = typeof userId === 'string' ? opened.repositories.events.findParticipantByDiscordUserId?.({ discordUserId: userId }) : null;
+    if (!participantOperationsService || !participant || participant.deletionState && participant.deletionState !== 'active' || typeof eventCode !== 'string') {
+      return Object.freeze({ status: 'declined', result: Object.freeze({ reasonCode: 'not_authorized' }) });
+    }
+    let operationId; let payload;
+    if (command === 'report-values') {
+      let values;
+      try { values = JSON.parse(value('values_json')); } catch { values = null; }
+      if (!values || typeof values !== 'object' || Array.isArray(values)) return Object.freeze({ status: 'declined', result: Object.freeze({ reasonCode: 'invalid_request' }) });
+      operationId = 'submit-manual-reward-values';
+      payload = { submissionId: value('submission_id'), values, reason: value('reason'), sourceReviewAcknowledged: value('confirm_source_review') === true };
+    } else if (command === 'correct-result') {
+      const fieldName = value('field_name');
+      let correctedValue = value('corrected_value');
+      if (['credits', 'freeXp', 'damage', 'xp', 'kills'].includes(fieldName)) {
+        if (typeof correctedValue !== 'string' || !/^\d+$/.test(correctedValue)) return Object.freeze({ status: 'declined', result: Object.freeze({ reasonCode: 'invalid_request' }) });
+        correctedValue = Number(correctedValue);
+      }
+      operationId = 'correct-own-submission-field';
+      payload = { submissionId: value('submission_id'), fieldName, correctedValue, reason: value('reason') };
+    } else if (command === 'support-request') {
+      operationId = 'submit-support-request';
+      payload = { category: value('category'), reference: value('reference') || '', message: value('details') };
+      if (payload.category === 'appeal' && !payload.reference.trim()) {
+        return Object.freeze({ status: 'declined', result: Object.freeze({ reasonCode: 'appeal_reference_required' }) });
+      }
+    } else return null;
+    const now = Date.now();
+    const interactionHash = createHash('sha256').update('dwbot-discord-interaction:' + String(interaction.id), 'utf8').digest('hex');
+    return participantOperationsService.dispatch({
+      requestId: 'act_' + interactionHash.slice(0, 32), eventCode: eventCode.trim().toUpperCase(), participantId: participant.participantId,
+      operationId, schemaVersion: 1, idempotencyKey: 'discord-' + interaction.id,
+      payload, createdAt: now, expiresAt: now + 300_000, attempt: 1,
+    });
+  }
+
+  function participantOperationReply(command, result) {
+    if (result?.status === 'completed') {
+      if (command === 'report-values') return 'Your values were saved for administrator review. They are not yet verified or scored. If this event requires screenshots, follow its screenshot submission instructions.';
+      if (command === 'correct-result') return 'Your correction was recorded. Any prior score may need administrator review and recalculation; check /my-score for the updated status.';
+      if (command === 'support-request' && typeof result.result?.appealCaseId === 'string') return result.result.notificationStatus === 'delivered'
+        ? `Your formal appeal was recorded as ${result.result.appealCaseId} and sent privately to the tournament administrators. It does not change your score automatically.`
+        : `Your formal appeal was recorded as ${result.result.appealCaseId}, but its Discord notice is pending. Keep this reference and contact the Tournament Administrator through the event's private support route. The appeal is saved locally and does not change your score automatically.`;
+      return 'Your request was sent privately to the tournament administrator.';
+    }
+    const reason = result?.result?.reasonCode;
+    if (reason === 'appeal_reference_required') return 'An appeal requires a reference. Run /support-request again, choose category appeal, and fill in the reference option with the submission, match, or published rule you want reviewed.';
+    if (reason === 'workspace_unavailable') return 'This Discord operation is not configured for this event. Contact the tournament administrator.';
+    if (reason === 'invalid_request') return 'The request did not match the event’s required fields or rules. Check the event instructions and try again.';
+    if (reason === 'results_not_published') return 'A current tournament result has not been published yet. Wait for the official Discord update, then submit your appeal with the result or submission reference.';
+    if (reason === 'appeal_deadline_expired') return 'The configured appeal deadline has passed. Contact the Tournament Administrator for event-specific guidance.';
+    return 'DWBOT could not complete this request for your event membership. Use /my-events to check your event code or contact the tournament administrator.';
+  }
+
+  async function loadRequiredManualMetricLabels({ interaction, discordUserId, eventCode, submissionId } = {}) {
+    const events = opened.repositories.events;
+    if (!participantOperationsService || typeof events.findParticipantByDiscordUserId !== 'function' ||
+        typeof eventCode !== 'string' || typeof submissionId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(submissionId)) return [];
+    const participant = events.findParticipantByDiscordUserId({ discordUserId });
+    if (!participant || participant.deletionState && participant.deletionState !== 'active' || !/^[A-Za-z0-9_-]{1,80}$/.test(participant.participantId || '')) return [];
+    const interactionHash = createHash('sha256').update('dwbot-discord-score-requirements:' + String(interaction.id), 'utf8').digest('hex');
+    const now = Date.now();
+    const result = await participantOperationsService.dispatch({
+      requestId: 'act_' + interactionHash.slice(0, 32), eventCode: eventCode.trim().toUpperCase(), participantId: participant.participantId,
+      operationId: 'get-my-submission-status', schemaVersion: 1, idempotencyKey: 'discord-score-requirements-' + interaction.id,
+      payload: { submissionId }, createdAt: now, expiresAt: now + 60_000, attempt: 1,
+    });
+    if (result?.status !== 'completed' || !Array.isArray(result.result?.requiredManualMetrics) || !Array.isArray(result.result?.manualMetricDefinitions)) return [];
+    const labels = new Map(result.result.manualMetricDefinitions.filter((item) => typeof item?.id === 'string' && typeof item?.label === 'string')
+      .map((item) => [item.id, safeDiscordLabel(item.label, 48)]));
+    return result.result.requiredManualMetrics.filter((id) => labels.has(id)).map((id) => labels.get(id));
+  }
+
+  function scoreCollectionReply(result) {
+    if (result?.duplicate) return 'DWBOT already received this result submission. Check /my-score or /my-submissions for its current status.';
+    if (['queued', 'review_required', 'received', 'processing'].includes(result?.status)) {
+      const evidence = [result.battleLogStored ? 'python.log' : null, result.replayArtifactId ? 'replay evidence' : null].filter(Boolean).join(' and ');
+      return `DWBOT received ${evidence || 'your selected files'} privately. Replay files are retained as evidence only; they do not supply score values. Log candidates still require the configured review and reconciliation steps. Check /my-score or /my-submissions for status.`;
+    }
+    return 'DWBOT could not accept this result under the current event rules. Check the event evidence instructions or contact the tournament administrator privately.';
+  }
+
+  function screenshotEvidenceReply(result) {
+    if (result?.status === 'review_required') return result.duplicate
+      ? 'DWBOT already received that screenshot. It remains private and is awaiting administrator review.'
+      : 'DWBOT received your screenshot privately. It is evidence only; no OCR was performed. It is awaiting administrator review under the event evidence policy.';
+    return 'DWBOT could not accept this screenshot under the current event evidence policy. Check the category and scheduled game, then try again or contact the Tournament Administrator privately.';
+  }
+
+  function selectedAttachment(interaction, optionName) {
+    const option = interaction.data?.options?.find((item) => item?.name === optionName);
+    if (!option) return null;
+    const attachments = interaction.data?.resolved?.attachments;
+    const found = typeof option.value === 'string' && attachments && typeof attachments === 'object' ? attachments[option.value] : null;
+    if (!found || typeof found !== 'object') return undefined;
+    return Object.freeze({ id: found.id, url: found.url, filename: found.filename,
+      contentType: found.content_type, size: found.size });
+  }
+
+  const viewerCodeService = feedClient ? createParticipantViewerCodeService({
+    eventsRepository: opened.repositories.events,
+    interactionsRepository: opened.repositories.discordInteractions,
+    feedClient,
+    verifyInteraction: async (interaction) => {
+      if (!interaction || interaction.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId ||
+          interaction.data?.name !== 'dwbot-view' || typeof interaction.id !== 'string' || typeof interaction.token !== 'string') return null;
+      const userId = interaction.member?.user?.id || interaction.user?.id;
+      return typeof userId === 'string' ? { isApplicationInteraction: true, userId, interactionId: interaction.id } : null;
+    },
+    sendPrivateResponse: async (interaction, { content }) => restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content }),
+  }) : null;
+
+  let socket = null; let reconnectTimer = null; let heartbeatTimer = null; let heartbeatStartTimer = null; let heartbeatAck = true;
+  let sequence = null; let sessionId = null; let resumeGatewayUrl = null; let reconnectDelayOverride = null;
+  let stopped = false; let reconnectAttempt = 0; let runPromise = null; let activeDiscoveryController = null;
+  let connectionState = 'not_started'; let lastConnectedAt = null;
+
+  async function handleInteraction(interaction) {
+    if (interaction?.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId) return;
+    if (interaction.data?.name === 'submit-result') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const options = interaction.data?.options || [];
+        const option = (name) => options.find((item) => item?.name === name)?.value;
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const battleLogAttachment = selectedAttachment(interaction, 'python_log');
+        const replayAttachment = selectedAttachment(interaction, 'replay');
+        if (battleLogAttachment === undefined || replayAttachment === undefined) {
+          await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+            content: 'Discord did not provide the selected attachment details. Please run /submit-result again and choose the files from the attachment picker.' });
+          return;
+        }
+        if (!scoreCollectionHandler) {
+          await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+            content: 'Private result intake is not configured on this DWBOT installation. Contact the tournament administrator.' });
+          return;
+        }
+        const result = await scoreCollectionHandler.handleScoreCollection({
+          id: interaction.id, userId, eventCode: option('event_code'), gameId: option('game_id') || null,
+          ...(battleLogAttachment ? { battleLogAttachment } : {}), ...(replayAttachment ? { replayAttachment } : {}),
+        });
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: scoreCollectionReply(result) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not accept this result. Confirm the event code, scheduled game, filenames, and evidence requirements, then try again or contact the tournament administrator privately.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'submit-screenshot') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const options = interaction.data?.options || [];
+        const option = (name) => options.find((item) => item?.name === name)?.value;
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const attachment = selectedAttachment(interaction, 'image');
+        if (!attachment || !screenshotEvidenceHandler) {
+          await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+            content: !attachment ? 'Discord did not provide the selected image details. Run /submit-screenshot again and choose the image from the attachment picker.' :
+              'Private screenshot evidence intake is not configured for this DWBOT installation. Contact the Tournament Administrator.' });
+          return;
+        }
+        const result = await screenshotEvidenceHandler.handleScreenshotEvidence({
+          id: interaction.id, userId, eventCode: option('event_code'), screenshotKind: option('screenshot_kind'),
+          gameId: option('game_id') || null, relatedSubmissionId: option('submission_id') || null,
+          privacyAcknowledged: option('private_evidence_acknowledged') === true, attachment,
+        });
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: screenshotEvidenceReply(result) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not accept this screenshot. Check the selected screen category, privacy acknowledgment, event code, and evidence instructions, then try again or contact the Tournament Administrator privately.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'my-score') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const options = interaction.data?.options;
+        const eventCode = options?.find((option) => option.name === 'event_code')?.value;
+        const submissionId = options?.find((option) => option.name === 'submission_id')?.value;
+        let status = participantStatusService && typeof userId === 'string' && typeof eventCode === 'string'
+          ? await participantStatusService.getMySubmissionStatus({ discordUserId: userId, eventCode,
+            ...(typeof submissionId === 'string' ? { submissionId } : {}) }) : null;
+        if (status && typeof userId === 'string' && typeof eventCode === 'string' && status.submissionId) {
+          try { status = { ...status, requiredManualMetricLabels: await loadRequiredManualMetricLabels({ interaction, discordUserId: userId, eventCode, submissionId: status.submissionId }) }; }
+          catch { status = { ...status, requiredManualMetricLabels: [] }; }
+        }
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantScoreReply(status) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve this participant score. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'my-submissions') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
+        const submissions = participantStatusService && typeof userId === 'string' && typeof eventCode === 'string'
+          ? await participantStatusService.getMySubmissions({ discordUserId: userId, eventCode }) : null;
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantSubmissionsReply(submissions) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve your submissions. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'my-appeals') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
+        const appeals = participantStatusService && typeof participantStatusService.getMyAppeals === 'function' &&
+            typeof userId === 'string' && typeof eventCode === 'string'
+          ? await participantStatusService.getMyAppeals({ discordUserId: userId, eventCode }) : null;
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: participantAppealsReply(eventCode, appeals) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve your appeal status. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'my-events') {
+      let stage = 'defer';
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        stage = 'lookup';
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const events = participantStatusService && typeof userId === 'string' && typeof participantStatusService.getMyEvents === 'function'
+          ? await participantStatusService.getMyEvents({ discordUserId: userId }) : null;
+        stage = 'reply';
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantEventsReply(events) });
+      } catch (error) {
+        const errorCode = typeof error?.code === 'string' && /^discord_http_[0-9]{3}$/.test(error.code) ? error.code : 'unclassified';
+        const errorType = ['Error', 'TypeError', 'RangeError', 'SyntaxError'].includes(error?.name) ? error.name : 'Error';
+        try { logger('participant_my_events_failed', { stage, errorType, errorCode }); } catch {}
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve your event list. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (['report-values', 'correct-result', 'support-request'].includes(interaction.data?.name)) {
+      const command = interaction.data.name;
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const result = await handleParticipantOperation(interaction);
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: participantOperationReply(command, result) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not complete that private participant request. Check the event instructions and try again.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'standings') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
+        const pageOption = interaction.data?.options?.find((option) => option.name === 'page')?.value;
+        const page = pageOption === undefined ? 1 : pageOption;
+        const result = participantStatusService && typeof userId === 'string' && typeof eventCode === 'string'
+          ? await participantStatusService.getStandings({ discordUserId: userId, eventCode, page }) : null;
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantStandingsReply(result) });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve standings. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name === 'event-status' || interaction.data?.name === 'schedule') {
+      const commandName = interaction.data.name;
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
+        const pageOption = interaction.data?.options?.find((option) => option.name === 'page')?.value;
+        const page = pageOption === undefined ? 1 : pageOption;
+        const serviceMethod = commandName === 'event-status' ? 'getEventStatus' : 'getSchedule';
+        const result = participantStatusService && typeof participantStatusService[serviceMethod] === 'function' &&
+            typeof userId === 'string' && typeof eventCode === 'string'
+          ? await participantStatusService[serviceMethod]({ discordUserId: userId, eventCode, ...(commandName === 'schedule' ? { page } : {}) }) : null;
+        const content = commandName === 'event-status' ? participantEventStatusReply(result) : participantScheduleReply(result);
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not retrieve the approved event information. Try again or contact the event administrator.' }); } catch {}
+      }
+      return;
+    }
+    if (interaction.data?.name !== 'dwbot-view') return;
+    if (!viewerCodeService) {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'The participant viewer code service is not configured on this DWBOT installation.' });
+      } catch {}
+      return;
+    }
+    const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
+    if (typeof eventCode !== 'string') return;
+    try {
+      await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+      await viewerCodeService.issueViewerCode({ interaction, eventCode });
+    } catch {
+      try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+        content: 'DWBOT could not issue a viewer code. Confirm your event membership and try again, or contact the event administrator.' }); } catch {}
+    }
+  }
+  function sendGateway(payload) {
+    if (socket && socket.readyState === 1) socket.send(JSON.stringify(payload));
+  }
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer) return;
+    connectionState = 'reconnecting';
+    const delay = reconnectDelayOverride ?? Math.min(60000, 1000 * (2 ** Math.min(reconnectAttempt, 6)));
+    reconnectDelayOverride = null;
+    reconnectAttempt = Math.min(MAX_RECONNECT_ATTEMPT_COUNT, reconnectAttempt + 1);
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; void connect(); }, delay);
+    reconnectTimer.unref?.();
+  }
+  function clearHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (heartbeatStartTimer) clearTimeout(heartbeatStartTimer);
+    heartbeatTimer = null; heartbeatStartTimer = null;
+  }
+  async function connect() {
+    if (stopped) return;
+    connectionState = reconnectAttempt === 0 ? 'connecting' : 'reconnecting';
+    const discoveryController = new AbortController();
+    activeDiscoveryController = discoveryController;
+    try {
+      let gatewayUrl = sessionId && resumeGatewayUrl ? resumeGatewayUrl : null;
+      if (!gatewayUrl) {
+        const signal = AbortSignal.any([discoveryController.signal, AbortSignal.timeout(15000)]);
+        const response = await fetchImpl(DISCORD_API + '/gateway/bot', { headers: { authorization: 'Bot ' + botToken }, redirect: 'error', signal });
+        if (!response.ok) throw new Error('Discord Gateway discovery failed.');
+        const discovered = await readBoundedJson(response);
+        if (stopped) return;
+        gatewayUrl = discovered.url;
+      }
+      if (!isDiscordGatewayUrl(gatewayUrl)) throw new Error('Discord Gateway address was invalid.');
+      const socketAddress = new URL(gatewayUrl);
+      socketAddress.searchParams.set('v', '10');
+      socketAddress.searchParams.set('encoding', 'json');
+      const connectionSocket = new WebSocketImpl(socketAddress.toString());
+      socket = connectionSocket;
+      connectionSocket.addEventListener('message', (event) => {
+        if (stopped || socket !== connectionSocket) return;
+        let packet; try { packet = JSON.parse(String(event.data)); } catch { socket?.close(4000, 'invalid gateway payload'); return; }
+        if (Number.isSafeInteger(packet.s)) sequence = packet.s;
+        if (packet.op === 10) {
+          const interval = Number(packet.d?.heartbeat_interval);
+          if (!Number.isFinite(interval) || interval < 1000) { socket?.close(4000, 'invalid heartbeat'); return; }
+          heartbeatAck = true; clearHeartbeat();
+          const jitter = Math.floor(Math.random() * interval);
+          const heartbeatSocket = socket;
+          heartbeatStartTimer = setTimeout(() => {
+            heartbeatStartTimer = null;
+            if (!stopped && socket === heartbeatSocket) sendGateway({ op: 1, d: sequence });
+          }, jitter);
+          heartbeatStartTimer.unref?.();
+          heartbeatTimer = setInterval(() => {
+            if (stopped || socket !== heartbeatSocket) return;
+            if (!heartbeatAck) { socket?.close(4000, 'heartbeat acknowledgement missed'); return; }
+            heartbeatAck = false; sendGateway({ op: 1, d: sequence });
+          }, interval);
+          heartbeatTimer.unref?.();
+          const intents = 1 | (replayIntakeHandler ? (1 << 9) | (1 << 15) : 0);
+          if (sessionId && resumeGatewayUrl) {
+            sendGateway({ op: 6, d: { token: botToken, session_id: sessionId, seq: sequence } });
+          } else {
+            sendGateway({ op: 2, d: { token: botToken, intents, properties: { os: process.platform, browser: 'dwbot', device: 'dwbot' } } });
+          }
+        } else if (packet.op === 1) {
+          if (heartbeatStartTimer) clearTimeout(heartbeatStartTimer);
+          heartbeatStartTimer = null;
+          heartbeatAck = false;
+          sendGateway({ op: 1, d: sequence });
+        } else if (packet.op === 11) heartbeatAck = true;
+        else if (packet.op === 7 || packet.op === 9) {
+          if (packet.op === 9) {
+            reconnectDelayOverride = 1000 + Math.floor(Math.random() * 4000);
+            if (packet.d !== true) { sessionId = null; resumeGatewayUrl = null; sequence = null; }
+          }
+          socket?.close(4001, 'reconnect requested');
+        }
+        else if (packet.op === 0 && packet.t === 'INTERACTION_CREATE') void handleInteraction(packet.d);
+        else if (packet.op === 0 && packet.t === 'MESSAGE_CREATE' && replayIntakeHandler) {
+          void replayIntakeHandler.handleMessageCreate(packet.d).catch(() => logger('replay_intake_failed'));
+        }
+        else if (packet.op === 0 && packet.t === 'READY') {
+          const nextSessionId = packet.d?.session_id;
+          const nextResumeUrl = packet.d?.resume_gateway_url;
+          if (typeof nextSessionId === 'string' && nextSessionId.length >= 1 && nextSessionId.length <= 256 &&
+              isDiscordGatewayUrl(nextResumeUrl)) {
+            sessionId = nextSessionId; resumeGatewayUrl = nextResumeUrl;
+          } else { sessionId = null; resumeGatewayUrl = null; }
+          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
+        }
+        else if (packet.op === 0 && packet.t === 'RESUMED') {
+          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
+        }
+      });
+      connectionSocket.addEventListener('close', () => {
+        if (socket !== connectionSocket) return;
+        clearHeartbeat(); socket = null;
+        if (stopped) connectionState = 'stopped'; else scheduleReconnect();
+      });
+      connectionSocket.addEventListener('error', () => {
+        if (stopped || socket !== connectionSocket) return;
+        connectionState = 'unavailable'; logger('gateway_error');
+      });
+    } catch {
+      if (stopped) return;
+      connectionState = 'unavailable'; logger('gateway_unavailable'); scheduleReconnect();
+    } finally {
+      if (activeDiscoveryController === discoveryController) activeDiscoveryController = null;
+    }
+  }
+  return Object.freeze({
+    async start() {
+      if (stopped) throw new Error('A stopped Discord Gateway cannot be restarted.');
+      if (registerCommand) {
+        const expectedCommands = [];
+        const register = async (name, method) => { await method({ applicationId, guildId }); expectedCommands.push(name); };
+        if (viewerCodeService) await register('dwbot-view', restClient.registerParticipantViewerCommand.bind(restClient));
+        if (participantStatusService) await register('my-score', restClient.registerParticipantScoreCommand.bind(restClient));
+        if (participantStatusService) await register('my-submissions', restClient.registerParticipantSubmissionsCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getMyAppeals === 'function') await register('my-appeals', restClient.registerParticipantAppealsCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getMyEvents === 'function') await register('my-events', restClient.registerParticipantEventsCommand.bind(restClient));
+        if (participantOperationsService) {
+          await register('report-values', restClient.registerParticipantReportValuesCommand.bind(restClient));
+          await register('correct-result', restClient.registerParticipantCorrectionCommand.bind(restClient));
+          await register('support-request', restClient.registerParticipantSupportCommand.bind(restClient));
+        }
+        if (scoreCollectionHandler) await register('submit-result', restClient.registerParticipantResultCommand.bind(restClient));
+        if (screenshotEvidenceHandler) await register('submit-screenshot', restClient.registerParticipantScreenshotCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getStandings === 'function') await register('standings', restClient.registerParticipantStandingsCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getEventStatus === 'function') await register('event-status', restClient.registerParticipantEventStatusCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getSchedule === 'function') await register('schedule', restClient.registerParticipantScheduleCommand.bind(restClient));
+        const availableCommands = await restClient.listGuildCommands({ applicationId, guildId });
+        const availableNames = new Set(availableCommands.filter((command) => command?.type === 1).map((command) => command.name));
+        const missingCommands = expectedCommands.filter((name) => !availableNames.has(name));
+        if (missingCommands.length) {
+          throw Object.assign(new Error('Discord did not confirm every DWBOT slash command in the selected server.'), {
+            code: 'discord_command_registration_incomplete', missingCommands,
+          });
+        }
+      }
+      if (!runPromise) { connectionState = 'connecting'; runPromise = connect(); }
+    },
+    async close() {
+      stopped = true;
+      connectionState = 'stopped';
+      activeDiscoveryController?.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = null; clearHeartbeat();
+      const current = socket; socket = null;
+      if (current && current.readyState < 2) { current.close(1000, 'DWBOT shutdown'); }
+      await runPromise;
+    },
+    getStatus() { return Object.freeze({ state: connectionState, lastConnectedAt, reconnectAttempt }); },
+    async handleInteractionForDevelopment(interaction) { return handleInteraction(interaction); },
+  });
+}

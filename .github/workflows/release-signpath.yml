@@ -1,0 +1,73 @@
+name: Windows candidate for SignPath review
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: signpath-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-candidate:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@v4
+
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Set up pinned Python build host
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.15.2
+
+      - name: Install locked Node dependencies
+        run: npm ci
+
+      - name: Run repository test suite
+        run: npm test
+
+      - name: Prepare pinned runtimes and application stage
+        shell: pwsh
+        run: |
+          ./scripts/prepare-signpath-runtimes.ps1
+          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci"
+          node ./scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
+
+      - name: Inventory staged executable and script files
+        shell: pwsh
+        run: ./scripts/inventory-binaries.ps1 -Root ./packaging/windows/dist/application-stage-ci -OutputPath ./packaging/windows/dist/application-stage-ci.signing-inventory.json
+
+      - name: Build unsigned installer candidate
+        shell: pwsh
+        run: ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+
+      - name: Upload unsigned candidate for SignPath setup/review
+        id: unsigned_candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: dwbot-unsigned-signpath-candidate-${{ github.sha }}
+          path: |
+            packaging/windows/dist/application-stage-ci
+            packaging/windows/dist/application-stage-ci.signing-inventory.json
+            packaging/windows/dist/candidate
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Report onboarding gate
+        shell: pwsh
+        run: |
+          Write-Host "Unsigned candidate uploaded as ${{ steps.unsigned_candidate.outputs['artifact-id'] }}"
+          Write-Host 'No signing request is submitted by this preparatory workflow. Complete SIGNPATH_SETUP.md and configure the approved project policy before signing.'

@@ -1,0 +1,454 @@
+import { CHANNELS, EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
+  pilotDetailDefault, discordTarget, getPilotIssues, localDateTime, pilotOptionAvailable, starterRoster } from '../domain/pilot-setup.js';
+
+const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
+  scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
+const labels = {registration_method:'Registration',ban_categories:'Ship bans',ship_eligibility:'Eligible ships',allowed_mods:'Mod rules',
+  lineup_visibility:'Lineup timing',optional_manual_screenshot_metrics:'Manual metrics',required_score_fields:'Additional score fields',
+  evidence_appeal_window:'Appeal deadline',participant_python_log_retention:'Evidence retention',no_show_restart_faults:'Restart instructions',
+  participant_view_pages:'Participant pages',participant_public_fields:'Public information',signed_update_formats:'Update formats',
+  signed_update_publish_location:'Sharing location'};
+const errorCopy = {
+  pilot_revision_changed:'Setup changed in another window. Load its saved review before starting.',
+  pilot_discord_access:'Check GhostFace’s access to the selected server.',
+  pilot_discord_workspace_conflict:'This installation has a workspace in another server. Select the existing server.',
+  pilot_workspace_pending:'Discord setup is pending. Check the organizer, roles, and category, then retry.',
+  pilot_activation_pending:'Tournament activation is pending. Check the connection and local backup, then retry.',
+  pilot_incomplete:'Complete the highlighted choices before starting.',
+  discord_server_name_ambiguous:'More than one server has that name. Enter the server ID.',
+  discord_server_name_not_found:'GhostFace cannot find that server. Enter its ID or connect it in Discord.',
+};
+function node(tag,text,parent) {
+  const el=document.createElement(tag);
+  if(text)el.textContent=text;
+  if(parent)parent.append(el);
+  return el;
+}
+function button(parent,label,action) {
+  const el=node('button',label,parent);
+  el.type='button';el.className='button secondary';el.addEventListener('click',action);
+  return el;
+}
+
+export async function mountOrganizer({ root, request, openAdministration, initialState, chooseFormat, createNext }) {
+  const post=(url,body)=>request(url,{method:'POST',body:JSON.stringify(body)});
+  let state=initialState;
+  let draft=state.draft;
+
+  let expanded=new Set();
+  try { expanded=new Set(JSON.parse(sessionStorage.getItem('single-night-organizer-sections')||'[]')); } catch {}
+  let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false, accessReady=false;
+  let connection='', grantUrl='', startError='', credentialStatus='', serverName='', serverRoles=[];
+  async function credentials() {
+    const result=await request('/api/setup/credentials').catch(()=>null);
+    credentialStatus=result?.credentials?.find(c=>c.name==='discord-bot-token')?.status||'unavailable';
+  }
+  await credentials();
+
+  function openField(id) {
+    const field=root.querySelector('#pilot-'+CSS.escape(id)) || root.querySelector('#pilot-review');
+    for(let parent=field;parent&&parent!==root;parent=parent.parentElement) if(parent.tagName==='DETAILS') parent.open=true;
+    const control=field.matches('input, select, textarea, button, summary') ? field : field.querySelector('input, select, textarea, button, summary');
+    (control||field).focus();
+    field.scrollIntoView({block:'center'});
+  }
+  function status(text) { const e=root.querySelector('#pilot-save-state'); if(e)e.textContent=text; }
+  function mark(structural=false) {
+    dirty=true;saveError=false;
+    if(structural) render(true);
+    else paintSummary();
+    status('Saving');
+    clearTimeout(timer);
+    timer=setTimeout(()=>{void save().catch(()=>{});},500);
+  }
+  async function save() {
+    clearTimeout(timer);
+    if(saving) await saving;
+    if(!dirty) return;
+    const sent=structuredClone(draft);
+    const run=post('/api/setup/pilot',{revision:state.revision,draft:sent});
+    saving=run;
+    dirty=false;status('Saving');
+    try {
+      state=await run;
+      saveError=false;
+      if(!dirty) paintSummary();
+      status(dirty?'Saving':'Saved');
+    } catch(error) {
+      dirty=true; saveError=true; foreignRevision=error.message==='pilot_revision_changed';
+      status('Couldn’t save · Retry');
+      paintSummary();
+      throw error;
+    } finally { if(saving===run) saving=null; }
+  }
+  async function flush() {
+    do { await save(); } while(dirty||saving);
+  }
+  async function saveAllAnswers() {
+    const defaults=createPilotSetupDefaults();
+    for(const key of Object.values(EXTRA_QUESTIONS).flat()) {
+      if(!Object.hasOwn(draft.extra,key)&&defaults[key]!==undefined) draft.extra[key]=structuredClone(defaults[key]);
+    }
+    dirty=true; saveError=false; status('Saving');
+    try { await flush(); status('All answers saved'); }
+    catch { status('Couldn’t save · Retry'); }
+  }
+  function control(parent,id,label,value,change,opts={}) {
+    const wrap=node('label','',parent);
+    wrap.className=opts.type==='checkbox'?'pilot-check':'pilot-field';
+    if(opts.type!=='checkbox') node('span',label,wrap);
+    const el=node(opts.options?'select':opts.type==='textarea'?'textarea':'input','',wrap);
+    if(id)el.id='pilot-'+id;
+    if(opts.required===true)el.required=true;
+    if(typeof opts.placeholder==='string')el.placeholder=opts.placeholder;
+    if(opts.options) {
+      for(const option of opts.options) {
+        const [v,title]=Array.isArray(option)?option:[option,option];
+        const o=node('option',title,el);o.value=v;
+      }
+      if(![...el.options].some(o=>o.value===String(value))) {const o=node('option',String(value),el);o.value=value;}
+    } else if(el.tagName==='INPUT') el.type=opts.type||'text';
+    for(const key of ['min','max','step','maxLength','list']) if(opts[key]!==undefined)el.setAttribute(key,opts[key]);
+    if(opts.type==='checkbox') {el.checked=Boolean(value);node('span',label,wrap);}
+    else el.value=value??'';
+    if(change) el.addEventListener(opts.type==='checkbox'||opts.options?'change':'input',()=>{
+      change(opts.type==='checkbox'?el.checked:opts.type==='number'?(el.value===''?null:el.valueAsNumber):el.value);
+    });
+    return el;
+  }
+  function field(parent,key,label,opts={}) {
+    return control(parent,key,label,draft[key],value=>{draft[key]=value;mark(opts.structural);},opts);
+  }
+  function radio(parent,key,label,options) {
+    const fieldset=node('fieldset','',parent);fieldset.id='pilot-'+key;node('legend',label,fieldset);
+    for(const [value,title] of options) {
+      const wrap=node('label','',fieldset);wrap.className='pilot-check';
+      const input=node('input','',wrap);input.type='radio';input.name='pilot-'+key;input.id='pilot-choice-'+key+'-'+value;input.checked=draft[key]===value;
+      node('span',title,wrap);
+      input.addEventListener('change',()=>{
+        if(key==='metric') {
+          draft.metricSettings[draft.metric]={pool:draft.pool,multiplier:draft.multiplier,tierPower:draft.tierPower};
+          Object.assign(draft,draft.metricSettings[value]);
+        }
+        draft[key]=value;mark(true);
+      });
+    }
+    return fieldset;
+  }
+  const integer=(min,max)=>({type:'number',min,max,step:1});
+  function detail(parent,key,summary=captions[key]) {
+    const box=node('details','',parent);box.open=expanded.has(key);box.dataset.section=key;
+    node('summary',summary,box);
+    box.addEventListener('toggle',()=>{
+      if(box.open)expanded.add(key); else expanded.delete(key);
+      try { sessionStorage.setItem('single-night-organizer-sections',JSON.stringify([...expanded])); } catch {}
+    });
+    const body=node('div','',box); body.className='pilot-group';return body;
+  }
+  function extra(parent,key) {
+    if(READER_QUESTIONS.has(key)&&!draft.reader || key==='lineup_visibility'&&!draft.training || key==='ban_categories'&&!draft.bans) return;
+    const q=state.catalog.screens.flatMap(s=>s.questions).find(q=>q.id===key);
+    if(!q)return;
+    const defaults=createPilotSetupDefaults();
+    let raw=Object.hasOwn(draft.extra,key)?draft.extra[key]:defaults[key];
+    if(q.answerType==='text') {
+      if(q.description)node('p',q.description,parent).className='help';
+      const missingRequiredAnswer=q.required&&(typeof raw!=='string'||!raw.trim());
+      if(missingRequiredAnswer) { raw='text'; draft.extra[key]=raw; }
+      control(parent,key,q.prompt||labels[key]||'Details',raw??'',v=>{draft.extra[key]=v;mark();},{type:'textarea',maxLength:q.maxLength||1500,required:q.required});
+      if(missingRequiredAnswer) mark();
+      return;
+    }
+    const group=node('fieldset','',parent);group.id='pilot-'+key;node('legend',labels[key],group);
+    const selected=q.answerType==='multi'?(raw||[]):raw?[raw]:[];
+    const options=q.options.filter(o=>pilotOptionAvailable(key,o) &&
+      (key!=='ban_categories'||o.id!=='no_additional_bans') && (key!=='required_score_fields'||!['damage','kills'].includes(o.id)));
+    for(const option of options) {
+      const wrap=node('label','',group);wrap.className='pilot-check';
+      const active=selected.find(x=>x.choiceId===option.id);
+      const el=node('input','',wrap); el.type=q.answerType==='multi'?'checkbox':'radio';el.name='pilot-'+key;el.id='pilot-option-'+key+'-'+option.id;el.checked=Boolean(active);
+      node('span',option.label,wrap);
+      el.addEventListener('change',()=>{
+        const value={choiceId:option.id,...(option.requiresDetail?{detail:pilotDetailDefault(key,option.id)}:{})};
+        draft.extra[key]=q.answerType==='multi'?(el.checked?[...selected,value]:selected.filter(v=>v.choiceId!==option.id)):value;
+        mark(true);
+      });
+      if(active && option.requiresDetail)control(group,null,'Details',active.detail??pilotDetailDefault(key,option.id),v=>{
+        const value={...active,detail:v};
+        const current=Object.hasOwn(draft.extra,key)?draft.extra[key]:raw;
+        draft.extra[key]=q.answerType==='multi'?current.map(item=>item.choiceId===option.id?value:item):value;mark();
+      },{maxLength:1000});
+    }
+  }
+  function createPilotSetupDefaults() {
+    return state.controls || {};
+  }
+  function localTime(iso,zone) { return iso?localDateTime(iso,zone).replace('T',' ')+' '+zone:'Choose a start time'; }
+  function gameSummary() {return 'Game 1 · '+draft.map+' · '+draft.mode+' · '+draft.teamSize+'v'+draft.teamSize+' · '+draft.duration+' min · '+(draft.metric==='kills'?'Kills':'Damage');}
+  function renderEvent(parent,event) {
+    node('h1',event.name,parent);
+    if(createNext) {
+      const status=node('p','',parent);
+      const next=button(parent,'Set up another tournament',async()=>{
+        next.disabled=true;
+        try { await createNext(); }
+        catch { status.textContent='Could not open another setup. Retry from this page.';next.disabled=false; }
+      });
+    }
+    const statusLine=event.status==='active'?'Tournament active':'Tournament '+event.status;
+    node('p',statusLine,parent);
+    const game=event.game;
+    if(game) {
+      node('h2',game.status==='open'?'Game 1 reporting open':'Game 1 · '+game.status,parent);
+      node('p',game.map+' · '+game.mode+' · '+localTime(game.startsAt,event.timezone),parent);
+    }
+    if(!event.nights && event.roomInstructions) node('p',event.roomInstructions,parent);
+    const roster=node('ul','',parent);
+    for(const player of event.roster||[])node('li',[player.name,player.team,player.linkage].filter(Boolean).join(' · '),roster);
+    button(parent,'One-night Pilot administration',()=>openAdministration(event.eventId,'One-night Pilot'));
+  }
+  function paintSummary() {
+    if(!draft||state.complete)return;
+    const game=root.querySelector('#pilot-game-summary'); if(game)game.textContent=gameSummary();
+    const summaryValues={schedule:draft.date+' '+draft.time,teams:'Blue '+draft.teamSize+' · Gold '+draft.teamSize+' · '+draft.roster.filter(p=>p.sample).length+' sample slots',
+      battle:draft.training?(draft.room||'Training Room'):'Standard game setup',scoring:(draft.metric==='kills'?'Kills':'Damage')+' · '+draft.pool+' points',
+      evidence:'Battle log '+draft.evidence.python_log, discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
+    for(const [id,value] of Object.entries(summaryValues)) {
+      const s=root.querySelector('[data-section="'+id+'"] > summary');
+      if(s)s.textContent=captions[id]+' · '+value;
+    }
+    const list=root.querySelector('#pilot-attention');
+    const currentTime=new Date().toISOString();
+    const locally=getPilotIssues(draft,currentTime);
+    const issues=[...(dirty||saving?locally:state.issues||locally)];
+    if(!state.accepted && credentialStatus!=='verified') issues.push({field:'token',label:'Verify bot token'});
+    else if(!state.accepted && draft.discord.server && !accessReady) issues.push({field:'access',label:'Check Discord access'});
+    if(!list)return;
+    list.replaceChildren();
+    list.hidden=issues.length===0;
+    if(issues.length) {
+      node('h2','Needs attention',list);
+      for(const issue of new Map(issues.map(i=>[i.field,i])).values()) button(list,issue.label,()=>openField(issue.field));
+    }
+    const startNow=root.querySelector('#pilot-start-now');
+    if(startNow) startNow.hidden=!locally.some(i=>i.field==='time');
+    const newTime=root.querySelector('#pilot-new-time');
+    if(newTime) newTime.hidden=!locally.some(i=>i.field==='time');
+    const timeHelp=root.querySelector('#pilot-time-help');
+    if(timeHelp)timeHelp.textContent=locally.find(i=>i.field==='time')?.label||'';
+    const preview=root.querySelector('#pilot-review-summary');
+    if(preview)preview.textContent=draft.name+' · '+draft.date+' '+draft.time+' '+draft.timezone+' · '+gameSummary()+
+      (!dirty&&!saving&&state.gameStart?' · Match at '+localTime(state.gameStart,draft.timezone):'');
+    const start=root.querySelector('#pilot-start');
+    if(start)start.disabled=busy||!state.accepted&&(issues.length>0||saveError||foreignRevision||!accessReady);
+    const retry=root.querySelector('#pilot-save-retry');if(retry)retry.hidden=!saveError;
+    const editions=root.querySelector('#pilot-rules');
+    if(editions&&!dirty) {
+      editions.replaceChildren();
+      for(const [key,title] of [['participantEdition','Participant rules'],['administratorEdition','Administrator rules']]) {
+        const edition=state.artifacts?.rulePackage?.[key];
+        if(!edition)continue;
+        const details=node('details','',editions);node('summary',title,details);
+        for(const section of edition.sections||[]) {
+          if(['scoring-governance-fixed','metric_collection_policy','unresolved_items','rule_summary_reviewed',
+            'discord_channel_role_plan','includes_race','side_prizes_enabled','viewer_hosting_details'].includes(section.questionId))continue;
+          node('p',section.ruleStatement||section.text,details);
+        }
+      }
+    }
+  }
+  async function liveAccess(action) {
+    if(busy)return;
+    busy=true;connection=action==='prepare'?'Preparing Discord connection…':'Checking Discord access…';render();
+    try {
+      await flush();
+      const target=discordTarget(draft);
+      const result=await post('/api/setup/discord-authorization',{action,guildId:target.guildId,guildName:target.guildName,existingChannelId:'',includeDetails:action==='check'});
+      if(action==='prepare') {grantUrl=result.url;connection='Open Discord, approve access, then return here.';}
+      else {
+        accessReady=result.ready===true;
+        serverName=result.serverName||''; serverRoles=Array.isArray(result.roles)?result.roles:[];
+        connection=accessReady?'Server access confirmed.': 'Connect GhostFace in Discord, then check again.';
+      }
+    } catch(error) { accessReady=false;connection=errorCopy[error.message]||'Discord access could not be checked. Verify the token and server.';}
+    finally {busy=false;render();}
+  }
+  async function start() {
+    if(busy)return;
+    busy=true;startError='';render();
+    try {
+      await flush();
+      if(!state.accepted && (state.issues.length||!accessReady)) return;
+      const applied=await post('/api/setup/pilot/start',{revision:state.revision,reviewKey:state.reviewKey,retry:state.accepted});
+      state=applied;draft=state.draft;
+    } catch(error) {
+      startError=errorCopy[error.message]||'Start could not be completed. Retry from this page.';
+      if(!saveError) {
+        const latest=await request('/api/setup/pilot').catch(()=>null);
+        if(latest?.revision===state.revision) {state=latest;draft=state.draft;}
+        else if(latest) foreignRevision=true;
+      }
+    } finally {busy=false;render();}
+  }
+  function render(restoreFocus=false) {
+    const prior=document.activeElement;
+    const focus=restoreFocus&&root.contains(prior)?prior.id:null;
+    root.replaceChildren();
+    if(state.event&&(state.complete||!draft)) {renderEvent(root,state.event);return;}
+    node('h1','Single-night Pilot setup',root);
+
+    const head=node('div','',root);head.className='pilot-actions';
+    const saveText=node('span',saveError?'Couldn’t save · Retry':dirty?'Saving':'Saved',head); saveText.id='pilot-save-state';saveText.setAttribute('role','status');
+    const saveAll=button(head,'Save all answers',saveAllAnswers);saveAll.id='pilot-save-all';saveAll.setAttribute('aria-keyshortcuts','Control+S');saveAll.title='Save all answers (Ctrl+S)';
+    const retry=button(head,foreignRevision?'Load saved review':'Retry save',async()=>{if(foreignRevision){state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();}else await save().catch(()=>{});});
+    retry.id='pilot-save-retry';retry.hidden=!saveError;
+    button(head,'Jump to review',()=>openField('review'));
+    if(!state.accepted) button(head,'Change format',async()=>{await flush();document.removeEventListener('visibilitychange',refreshAccess);chooseFormat();});
+    const form=node('div','',root);
+    const attention=node('aside','',form);attention.id='pilot-attention';
+    const top=node('div','',form);top.className='pilot-grid';
+    field(top,'name','Tournament name',{maxLength:160});field(top,'date','Date',{type:'date'});
+    const rules=state.generalRuleSet;
+    if (rules) control(top,'generalRuleSet','General Tournament Rule Set',rules.title+' '+rules.version+' · Accepted',null).readOnly=true;
+    field(top,'time','Start time',{type:'time'});
+    control(top,'timezone','Time zone',draft.timezone,v=>{draft.timezone=v;mark();},{options:Intl.supportedValuesOf('timeZone')});
+
+    const timeHelp=node('p','',form);timeHelp.id='pilot-time-help';
+    button(form,'Start now',()=>{try {const t=localDateTime(new Date().toISOString(),draft.timezone);[draft.date,draft.time]=t.split('T');mark(true);}catch{openField('timezone');}}).id='pilot-start-now';
+    button(form,'Choose new time',()=>openField('time')).id='pilot-new-time';
+    const game=button(form,gameSummary(),()=>openField('map'));game.id='pilot-game-summary';
+    const sched=detail(form,'schedule');
+    field(sched,'windowMinutes','Event length (min)',integer(20,1440));
+    const gameRow=node('div','',sched);gameRow.className='pilot-grid';
+    field(gameRow,'map','Map',{options:KNOWN_MAPS});
+
+    field(gameRow,'mode','Battle mode',{options:MODES});
+    field(gameRow,'duration','Duration (min)',integer(1,60));
+    field(gameRow,'gameOffset','Start after event (min)',integer(0,1440));
+    const teams=detail(form,'teams');
+    control(teams,'teamSize','Players per team',draft.teamSize,v=>{draft.teamSize=v;
+      if(Number.isInteger(v)&&v>=1&&v<=12) {
+        draft.roster=starterRoster(v).map(slot=>draft.roster.find(p=>p.slot===slot.slot)||slot);
+        mark(true);
+      }else mark();
+    },integer(1,12));
+    field(teams,'reserves','Reserve places',integer(0,24));field(teams,'checkIn','Check-in lead (min)',integer(0,120));extra(teams,'registration_method');
+    const roster=node('div','',teams);roster.id='pilot-roster';node('h3','Roster',roster);
+    for(const slot of draft.roster) {
+      const row=node('div','',roster);row.className='pilot-grid pilot-roster-row';
+      const linked=state.participants?.find(p=>p.id===slot.participantId);
+      node('span',slot.team+' · '+(slot.sample?'Sample slot':linked?.linked?'Linked':'Discord unlinked'),row);
+      const name=control(row,null,'Player name',slot.name,v=>{slot.name=v;slot.sample=false;mark();},{maxLength:120});
+      name.disabled=Boolean(linked);
+      control(row,null,'Saved participant',slot.participantId,v=>{
+        slot.participantId=v;const p=state.participants.find(p=>p.id===v);if(p){slot.name=p.name;slot.sample=false;}mark(true);
+      },{options:[['','Local slot'],...(state.participants||[]).map(p=>[p.id,p.name+(p.linked?' · Linked':' · Discord unlinked')])]});
+      control(row,null,'Captain',slot.captain,v=>{if(v)for(const p of draft.roster)if(p.team===slot.team)p.captain=false;slot.captain=v;mark(true);},{type:'checkbox'});
+    }
+    const battle=detail(form,'battle');
+    field(battle,'training','Use Training Room',{type:'checkbox',structural:true});
+    if(draft.training) {field(battle,'room','Room name',{maxLength:100});field(battle,'roomInstructions','Joining instructions',{type:'textarea',maxLength:1000});extra(battle,'lineup_visibility');}
+    field(battle,'bans','Apply additional ship bans',{type:'checkbox',structural:true});
+    for(const key of EXTRA_QUESTIONS.battle.filter(k=>k!=='lineup_visibility'))extra(battle,key);
+    const score=detail(form,'scoring');
+    radio(score,'metric','Primary metric',[['damage','Damage'],['kills','Kills']]);
+    field(score,'pool','Calculation pool (points)',integer(1,1000000));
+    field(score,'multiplier','Score multiplier',{type:'number',min:0.1,max:5,step:0.1});
+    field(score,'tierPower','Tier adjustment',{type:'number',min:0.1,max:5,step:0.1});
+    for(const [i,label] of ['Destroyer','Cruiser','Battleship'].entries())control(score,null,label+' weight',draft.weights[i],v=>{draft.weights[i]=v;mark();},{type:'number',min:0.1,max:5,step:0.1});
+    EXTRA_QUESTIONS.scoring.forEach(k=>extra(score,k));
+    const evidence=detail(form,'evidence');
+    for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
+      {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
+    field(evidence,'perGameEvidence','Override evidence for Game 1',{type:'checkbox',structural:true});
+    if(draft.perGameEvidence)for(const [key,label] of EVIDENCE)control(evidence,'game-'+key,'Game 1 · '+label,draft.gameEvidence[key]||'',value=>{
+      if(value)draft.gameEvidence[key]=value;else delete draft.gameEvidence[key];mark();
+    },{options:[['','Use tournament setting'],['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
+    EXTRA_QUESTIONS.evidence.forEach(k=>extra(evidence,k));
+    node('p',state.backup==='ready'?'Local backup ready.':'Local backup needs attention. Open Details for recovery.',evidence);
+    if(state.backup!=='ready') {const backup=node('details','',evidence);node('summary','Details',backup);
+      node('p','Check that the DWBOT backup folder is writable, then reopen DWBOT and retry.',backup);
+      button(backup,'Retry backup',async()=>{
+        try {const result=await post('/api/setup/pilot/backup',{}); state.backup=result.ready?'ready':'pending';} catch {state.backup='pending';}
+        render();
+      });}
+    const discord=detail(form,'discord');
+    for(const [key,label] of [['server','Server name or ID'],['owner','Organizer username or ID'],['category','Channel category'],['adminRoles','Administrator role IDs'],['playerRoles','Participant role IDs']])
+      control(discord,key,label,draft.discord[key],v=>{draft.discord[key]=v;if(key==='server'){accessReady=false;grantUrl='';connection='';serverName='';serverRoles=[];}mark();},{maxLength:key.endsWith('Roles')?1200:100});
+    if(serverRoles.length) {
+      const rolePanel=detail(discord,'roles','Choose Discord roles');
+      for(const [field,title] of [['adminRoles','Administrator roles'],['playerRoles','Participant roles']]) {
+        const section=node('fieldset','',rolePanel);node('legend',title,section);
+        for(const role of serverRoles) {
+          const selected=draft.discord[field].split(',').map(x=>x.trim()).includes(role.id);
+          control(section,null,role.name,selected,enabled=>{
+            const values=new Set(draft.discord[field].split(',').map(x=>x.trim()).filter(Boolean));
+            if(enabled)values.add(role.id);else values.delete(role.id);
+            draft.discord[field]=[...values].join(', ');
+            mark(true);
+          },{type:'checkbox'});
+        }
+      }
+    }
+    if(credentialStatus!=='verified') {
+      const token=control(discord,'token','Bot token','',null,{type:'password',maxLength:1200});token.autocomplete='off';
+      button(discord,'Verify token',async()=>{if(!token.value)return;const value=token.value;token.value='';
+        try {await post('/api/setup/credentials',{action:'verify-discord',secret:value});await credentials();connection='Bot identity verified.';}
+        catch{connection='Token verification failed. Check the token and retry.';}render();});
+    } else node('p','Bot identity verified.',discord);
+    button(discord,'Check server access',()=>liveAccess('check')).id='pilot-access';
+    if(!accessReady)button(discord,'Connect in Discord',()=>liveAccess('prepare'));
+    if(grantUrl && !accessReady) {
+      const link=node('a','Open Discord approval',discord);link.href=grantUrl;link.target='_blank';link.rel='noopener noreferrer';
+    }
+    const connectionStatus=node('p',connection,discord);connectionStatus.setAttribute('role','status');
+    node('p','DWBOT creates or reuses '+CHANNELS.map(c=>c==='admin-operations'||c==='replay-intake'?'private #'+c:'#'+c).join(', ')+' and registers its commands.',discord);
+    field(discord,'publish','Enable Discord publication',{type:'checkbox',structural:true});
+    if(draft.publish)node('p','Preview and send approved updates in Administration.',discord);
+    field(discord,'reader','Include signed participant viewer',{type:'checkbox',structural:true});
+    EXTRA_QUESTIONS.discord.forEach(k=>extra(discord,k));
+    if(draft.legacy) {
+      const old=node('details','',form);old.id='pilot-legacy';node('summary','Earlier saved choices',old);
+      for(const [key,value] of Object.entries(draft.legacy.answers)) {
+        const q=state.catalog.screens.flatMap(s=>s.questions).find(q=>q.id===key);if(!q)continue;
+        if(key.startsWith('tunnel_')||key.startsWith('direct_')||key.includes('live_')||key==='streaming_enabled')continue;
+        const display=item=>q.options?.find(o=>o.id===item?.choiceId)?.label+(item?.detail?' · '+item.detail:'');
+        const answer=typeof value==='object'?(Array.isArray(value)?value.map(display).join(', '):value?.choiceId?display(value):'') : String(value??'');
+        if(answer)node('p',(labels[key]||q.sourceTopic)+': '+answer,old);
+      }
+      node('p','Included in final review.',old);
+    }
+    const review=node('section','',form);review.id='pilot-review';review.tabIndex=-1;node('h2','Review and start',review);
+    const preview=node('p','',review);preview.id='pilot-review-summary';
+    node('p','Discord: '+(serverName||draft.discord.server||'Choose a server')+' · '+draft.discord.category,review);
+    node('p','Defaults and selected settings count as accepted. Start when setup is ready.',review);
+    if(draft.training)node('p',draft.room+' · '+draft.roomInstructions,review);
+    for(const [label,target] of [['Edit schedule','map'],['Edit roster','roster'],['Edit Discord','server']])button(review,label,()=>openField(target));
+    if(state.canRevise) button(review,'Revise setup',async()=>{
+      if(busy)return;
+      busy=true;render();
+      try {
+        state=await post('/api/setup/pilot/revise',{revision:state.revision,reviewKey:state.reviewKey});
+        draft=state.draft;startError='';
+      } catch(error) { startError=errorCopy[error.message]||'Reload the saved setup before editing.'; }
+      finally {busy=false;render();}
+    });
+    const editions=node('div','',review);editions.id='pilot-rules';
+    if(state.accepted&&state.workspaceReady) node('p','Discord workspace saved. Tournament activation pending.',review);
+    else if(state.accepted) node('p','Setup accepted. Discord workspace setup is pending.',review);
+    const result=node('p',startError,review);result.setAttribute('role','status');
+    if(foreignRevision)button(review,'Load saved review',async()=>{state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();});
+    const apply=button(review,busy?'Working…':state.accepted?'Retry start':'Start tournament',start);
+    apply.id='pilot-start';apply.className='button primary';
+    if(state.accepted||busy)form.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
+    paintSummary();
+    if(focus)root.querySelector('#'+CSS.escape(focus))?.focus({preventScroll:true});
+  }
+  function refreshAccess(){
+    if(document.visibilityState==='visible' && grantUrl && !accessReady && !state.accepted) void liveAccess('check');
+  }
+  document.addEventListener('visibilitychange',refreshAccess);
+  render();
+  if(draft?.discord.server && credentialStatus==='verified' && !state.accepted) void liveAccess('check');
+}
+

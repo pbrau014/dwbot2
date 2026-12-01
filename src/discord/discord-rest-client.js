@@ -1,0 +1,325 @@
+import { createHash } from 'node:crypto';
+import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
+
+const API_ROOT = 'https://discord.com/api/v10';
+async function responseJson(response) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > 64 * 1024) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw Object.assign(new Error('Discord returned invalid JSON.'), { code: 'discord_invalid_response', retryable: false }); }
+}
+
+export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3 } = {}) {
+  let protectedBotToken = botToken;
+  if (typeof protectedBotToken !== 'string' || protectedBotToken.length < 40 || /[\r\n]/.test(protectedBotToken)) throw new Error('A protected Discord bot token is required.');
+  if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5) {
+    throw new Error('Discord REST transport settings are invalid.');
+  }
+  async function request(method, pathname, body) {
+    let rateLimitRetries = 0;
+    while (true) {
+      const response = await fetchImpl(API_ROOT + pathname, {
+        method, redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { authorization: 'Bot ' + protectedBotToken, 'content-type': 'application/json', 'user-agent': 'DWBOT local client' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const result = await responseJson(response);
+      if (!response.ok) {
+        const retryable = response.status === 429 || response.status >= 500;
+        const retryAfter = Number(response.headers.get('retry-after') || result.retry_after || 0);
+        const retryAfterMs = Number.isFinite(retryAfter) ? Math.min(300000, retryAfter * (retryAfter < 100 ? 1000 : 1)) : 0;
+        if (response.status === 429 && rateLimitRetries < maxRateLimitRetries) {
+          rateLimitRetries += 1;
+          await sleepImpl(retryAfterMs > 0 ? retryAfterMs : 1000);
+          continue;
+        }
+        throw Object.assign(new Error('Discord publication request was rejected.'), {
+          code: `discord_http_${response.status}`, status: response.status, retryable, retryAfterMs,
+        });
+      }
+      return result;
+    }
+  }
+  async function interactionRequest(method, pathname, body) {
+    const response = await fetchImpl(API_ROOT + pathname, {
+      method, redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (response.status === 204) return null;
+    const result = await responseJson(response);
+    if (!response.ok) throw Object.assign(new Error('Discord interaction response was rejected.'), { code: `discord_http_${response.status}`, status: response.status, retryable: response.status >= 500 || response.status === 429 });
+    return result;
+  }
+  async function publishMessage({ channelId, messageId = null, content, idempotencyKey } = {}) {
+    if (!/^\d{17,24}$/.test(channelId || '') || (messageId !== null && !/^\d{17,24}$/.test(messageId))) throw new Error('Discord channel or message ID is invalid.');
+    if (typeof content !== 'string' || content.length < 1 || content.length > 2000) throw new Error('Discord message content is invalid.');
+    if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 120) throw new Error('Discord publication idempotency key is invalid.');
+    const body = { content, allowed_mentions: { parse: [], users: [], roles: [], replied_user: false } };
+    if (messageId) {
+      try {
+        const updated = await request('PATCH', `/channels/${channelId}/messages/${messageId}`, body);
+        return Object.freeze({ messageId: updated.id, created: false });
+      } catch (error) { if (error.status !== 404) throw error; }
+    }
+    const nonce = createHash('sha256').update(idempotencyKey, 'utf8').digest('hex').slice(0, 24);
+    const created = await request('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true });
+    if (!/^\d{17,24}$/.test(created.id || '')) throw Object.assign(new Error('Discord did not return a valid message ID.'), { code: 'discord_invalid_response', retryable: false });
+    return Object.freeze({ messageId: created.id, created: true });
+  }
+  async function getCurrentUser() {
+    const result = await request('GET', '/users/@me');
+    if (!/^\d{17,24}$/.test(result.id || '')) throw Object.assign(new Error('Discord returned an invalid bot identity.'), { code: 'discord_invalid_response', retryable: false });
+    return Object.freeze({ id: result.id });
+  }
+  async function getCurrentApplicationId() {
+    const result = await request('GET', '/oauth2/applications/@me');
+    if (!/^\d{17,24}$/.test(result.id || '')) throw Object.assign(new Error('Discord returned an invalid application identity.'), { code: 'discord_invalid_response', retryable: false });
+    return result.id;
+  }
+  async function listGuildCommands({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) {
+      throw new Error('Discord application and guild IDs are required.');
+    }
+    const result = await request('GET', `/applications/${applicationId}/guilds/${guildId}/commands`);
+    if (!Array.isArray(result)) throw Object.assign(new Error('Discord returned an invalid guild command inventory.'), { code: 'discord_invalid_response', retryable: false });
+    return result;
+  }
+  async function listGuildChannels({ guildId } = {}) {
+    if (!/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord guild ID is invalid.');
+    const result = await request('GET', `/guilds/${guildId}/channels`);
+    if (!Array.isArray(result)) throw Object.assign(new Error('Discord returned an invalid channel inventory.'), { code: 'discord_invalid_response', retryable: false });
+    return result;
+  }
+  async function getChannel({ channelId } = {}) {
+    if (!/^\d{17,24}$/.test(channelId || '')) throw new Error('Discord channel ID is invalid.');
+    const result = await request('GET', `/channels/${channelId}`);
+    if (result?.id !== channelId || !/^\d{17,24}$/.test(result.guild_id || '') || !Number.isInteger(result.type)) {
+      throw Object.assign(new Error('Discord returned an invalid channel identity.'), { code: 'discord_invalid_response', retryable: false });
+    }
+    return Object.freeze({ id: result.id, guildId: result.guild_id, type: result.type });
+  }
+  async function searchGuildMembers({ guildId, query, limit = 100 } = {}) {
+    if (!/^\d{17,24}$/.test(guildId || '') || typeof query !== 'string' || query.length < 2 || query.length > 32 ||
+        !/^[a-z0-9_.]+$/i.test(query) || !Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new Error('Discord guild member search settings are invalid.');
+    }
+    const params = new URLSearchParams({ query, limit: String(limit) });
+    const result = await request('GET', `/guilds/${guildId}/members/search?${params}`);
+    if (!Array.isArray(result)) throw Object.assign(new Error('Discord returned an invalid member search result.'), { code: 'discord_invalid_response', retryable: false });
+    return Object.freeze(result.flatMap((member) => {
+      const id = member?.user?.id;
+      const username = member?.user?.username;
+      return /^\d{17,24}$/.test(id || '') && typeof username === 'string'
+        ? [Object.freeze({ id, username })] : [];
+    }));
+  }
+  async function getGuildDetails({ guildId } = {}) {
+    if (!/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord server ID is invalid.');
+    const guild = await request('GET', '/guilds/' + guildId);
+    return { name:typeof guild.name==='string'?guild.name.slice(0,100):null,
+      roles:(Array.isArray(guild.roles)?guild.roles:[]).filter(role=>
+        /^\d{17,24}$/.test(role.id||'') && role.id!==guildId && role.managed!==true && typeof role.name==='string')
+        .slice(0,250).map(role=>({id:role.id,name:role.name.slice(0,100)})) };
+  }
+  async function getGuildMemberPermissions({ guildId, userId } = {}) {
+    if (!/^\d{17,24}$/.test(guildId || '') || !/^\d{17,24}$/.test(userId || '')) {
+      throw new Error('Discord guild and user IDs are required.');
+    }
+    const result = await request('GET', `/guilds/${guildId}/permissions/member/${userId}`);
+    if (typeof result.permissions !== 'string' || !/^\d+$/.test(result.permissions)) {
+      throw Object.assign(new Error('Discord returned an invalid guild permission bitfield.'), { code: 'discord_invalid_response', retryable: false });
+    }
+    return result.permissions;
+  }
+  async function createGuildChannel({ guildId, name, type, parentId = null, topic, permissionOverwrites } = {}) {
+    if (!/^\d{17,24}$/.test(guildId || '') || typeof name !== 'string' || name.length < 1 || name.length > 100 ||
+        !Number.isInteger(type) || ![0, 4].includes(type) || (parentId !== null && !/^\d{17,24}$/.test(parentId)) ||
+        (topic !== undefined && (typeof topic !== 'string' || topic.length > 1024)) ||
+        (permissionOverwrites !== undefined && (!Array.isArray(permissionOverwrites) || permissionOverwrites.length > 100))) {
+      throw new Error('Discord channel creation settings are invalid.');
+    }
+    const body = { name, type };
+    if (parentId) body.parent_id = parentId;
+    if (topic !== undefined) body.topic = topic;
+    if (permissionOverwrites !== undefined) body.permission_overwrites = permissionOverwrites;
+    return request('POST', `/guilds/${guildId}/channels`, body);
+  }
+  async function listChannelWebhooks({ channelId } = {}) {
+    if (!/^\d{17,24}$/.test(channelId || '')) throw new Error('Discord channel ID is invalid.');
+    const result = await request('GET', `/channels/${channelId}/webhooks`);
+    if (!Array.isArray(result)) throw Object.assign(new Error('Discord returned an invalid webhook inventory.'), { code: 'discord_invalid_response', retryable: false });
+    return result;
+  }
+  async function createIncomingWebhook({ channelId, name } = {}) {
+    if (!/^\d{17,24}$/.test(channelId || '') || typeof name !== 'string' || name.length < 1 || name.length > 80) throw new Error('Discord webhook settings are invalid.');
+    return request('POST', `/channels/${channelId}/webhooks`, { name });
+  }
+  async function registerParticipantViewerCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'dwbot-view', description: 'Get a one-use code for the read-only tournament viewer.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantScoreCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'my-score', description: 'Privately check your own DWBOT submission score and status.', type: 1,
+      options: [
+        { name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'submission_id', description: 'Optional: show this submission instead of your latest one.', type: 3, required: false, min_length: 1, max_length: 100 },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantSubmissionsCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'my-submissions', description: 'Privately list your recent DWBOT submissions and score status.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantAppealsCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'my-appeals', description: 'Privately check the status of your own tournament appeals.', type: 1,
+      options: [{ name: 'event_code', description: 'The tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantEventsCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'my-events', description: 'Privately list your DWBOT tournaments and event codes.', type: 1 };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantReportValuesCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'report-values', description: 'Privately submit host-selected manual values for administrator review.', type: 1,
+      options: [
+        { name: 'event_code', description: 'Your event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'submission_id', description: 'The result submission to update.', type: 3, required: true, min_length: 1, max_length: 100 },
+        { name: 'values_json', description: 'Metric IDs and numeric values as a JSON object.', type: 3, required: true, min_length: 2, max_length: 4000 },
+        { name: 'reason', description: 'Briefly describe where the values came from.', type: 3, required: true, min_length: 1, max_length: 500 },
+        { name: 'confirm_source_review', description: 'Confirm you checked these values against the source evidence.', type: 5, required: true },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantCorrectionCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'correct-result', description: 'Privately request a correction to your own result.', type: 1,
+      options: [
+        { name: 'event_code', description: 'Your event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'submission_id', description: 'The result submission to correct.', type: 3, required: true, min_length: 1, max_length: 100 },
+        { name: 'field_name', description: 'The field to correct.', type: 3, required: true, choices: ['result','player','map','mode','battleStart','credits','freeXp','damage','xp','kills'].map((value) => ({ name: value, value })) },
+        { name: 'corrected_value', description: 'The corrected value.', type: 3, required: true, min_length: 1, max_length: 500 },
+        { name: 'reason', description: 'Briefly explain the correction.', type: 3, required: true, min_length: 1, max_length: 500 },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantSupportCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'support-request', description: 'Privately send a structured request to the tournament administrator.', type: 1,
+      options: [
+        { name: 'event_code', description: 'Your event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'category', description: 'The type of help you need.', type: 3, required: true,
+          choices: ['submission','score','schedule','rules','appeal','technical','other'].map((value) => ({ name: value, value })) },
+        { name: 'details', description: 'Describe the issue. Do not include passwords or tokens.', type: 3, required: true, min_length: 1, max_length: 800 },
+        { name: 'reference', description: 'Required for appeals: submission, match, or rule reference. Optional for other help.', type: 3, required: false, max_length: 100 },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantResultCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'submit-result', description: 'Privately submit your battle log and optional replay evidence.', type: 1,
+      options: [
+        { name: 'event_code', description: 'Your tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'game_id', description: 'Scheduled game ID when this event uses per-game evidence rules.', type: 3, required: false, min_length: 1, max_length: 80 },
+        { name: 'python_log', description: 'Attach the game python.log file when required or allowed.', type: 11, required: false },
+        { name: 'replay', description: 'Attach the matching .wowsreplay file when required or allowed.', type: 11, required: false },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantScreenshotCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'submit-screenshot', description: 'Privately attach a selected result-screen screenshot as evidence.', type: 1,
+      options: [
+        { name: 'event_code', description: 'Your tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'screenshot_kind', description: 'Choose the screen shown in your image.', type: 3, required: true, choices: [
+          { name: 'Personal Score', value: 'personal_score' }, { name: 'Team Score', value: 'team_score' },
+          { name: 'Detailed Report', value: 'detailed_report' }, { name: 'Credits and XP', value: 'credits_xp' },
+        ] },
+        { name: 'image', description: 'Attach the screenshot from the game.', type: 11, required: true },
+        { name: 'private_evidence_acknowledged', description: 'Confirm this image is stored privately for event review, without OCR.', type: 5, required: true },
+        { name: 'game_id', description: 'Scheduled game ID when this event uses per-game evidence rules.', type: 3, required: false, min_length: 1, max_length: 80 },
+        { name: 'submission_id', description: 'Your related result submission when attaching to a scheduled game.', type: 3, required: false, min_length: 1, max_length: 100 },
+      ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantStandingsCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'standings', description: 'Privately view the approved current tournament standings.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'page', description: `Standings page (${PARTICIPANT_STANDINGS_PAGE_SIZE} participants per page).`, type: 4, required: false, min_value: 1, max_value: PARTICIPANT_VIEW_MAX_PAGE }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantEventStatusCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'event-status', description: 'Privately view the approved current event status.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantScheduleCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'schedule', description: 'Privately view the approved event schedule.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
+        { name: 'page', description: `Schedule page (${PARTICIPANT_SCHEDULE_PAGE_SIZE} items per page).`, type: 4, required: false, min_value: 1, max_value: PARTICIPANT_VIEW_MAX_PAGE }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function deferViewerInteraction({ interactionId, interactionToken } = {}) {
+    if (!/^\d{17,24}$/.test(interactionId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048) throw new Error('Discord interaction credentials are invalid.');
+    return interactionRequest('POST', `/interactions/${encodeURIComponent(interactionId)}/${encodeURIComponent(interactionToken)}/callback`, { type: 5, data: { flags: 64 } });
+  }
+  async function editViewerInteractionReply({ applicationId, interactionToken, content } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048 || typeof content !== 'string' || content.length > 2000) throw new Error('Discord interaction reply is invalid.');
+    return interactionRequest('PATCH', `/webhooks/${applicationId}/${encodeURIComponent(interactionToken)}/messages/@original`, { content, allowed_mentions: { parse: [], users: [], roles: [] } });
+  }
+  return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
+    registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
+    registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,
+    registerParticipantResultCommand,
+    registerParticipantScreenshotCommand,
+    registerParticipantEventStatusCommand, registerParticipantScheduleCommand, deferViewerInteraction, editViewerInteractionReply, clear() { protectedBotToken = ''; } });
+}

@@ -1,0 +1,128 @@
+function safeText(value, maxLength = 80) {
+  return typeof value === 'string' && value.trim()
+    ? value.trim().slice(0, maxLength)
+    : 'Unavailable';
+}
+
+function safeCount(value) {
+  return Number.isSafeInteger(value) && value >= 0
+    ? value.toLocaleString('en-US')
+    : 'Unavailable';
+}
+
+function safeDuration(value) {
+  return Number.isFinite(value) && value >= 0
+    ? Math.round(value).toLocaleString('en-US') + ' ms'
+    : 'Unavailable';
+}
+
+function formatDataDirectoryPermissions(value) {
+  if (value === 'restricted-to-current-windows-account') return 'Restricted to current Windows account';
+  if (value === 'not-applied-not-windows') return 'Windows ACL not applied on this platform';
+  return 'Unavailable';
+}
+function formatWalCheckpoint(value) {
+  if (!value || value.mode !== 'NOOP' ||
+      !Number.isSafeInteger(value.busy) ||
+      !Number.isSafeInteger(value.logFrames) || value.logFrames < 0 ||
+      !Number.isSafeInteger(value.checkpointedFrames) || value.checkpointedFrames < 0) {
+    return 'Unavailable';
+  }
+  const busy = value.busy === 0 ? 'clear' : 'busy';
+  return value.checkpointedFrames.toLocaleString('en-US') + ' of ' +
+    value.logFrames.toLocaleString('en-US') + ' WAL frames checkpointed; ' +
+    'read-only NOOP snapshot, ' + busy;
+}
+function formatBytes(value) {
+  if (!Number.isFinite(value) || value < 0) return 'Unavailable';
+  const bytes = Math.floor(value);
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let scaled = bytes;
+  let unit = 0;
+  while (scaled >= 1024 && unit < units.length - 1) {
+    scaled /= 1024;
+    unit += 1;
+  }
+  const readable = unit === 0
+    ? bytes.toLocaleString('en-US') + ' B'
+    : scaled.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ' + units[unit];
+  return readable + ' (' + bytes.toLocaleString('en-US') + ' bytes)';
+}
+
+function formatBackupStatus(value) {
+  const backup = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const state = new Set(['scheduled', 'running', 'error', 'stopped', 'not_configured', 'first_run_setup_required', 'unavailable', 'invalid_credential']).has(backup.state)
+    ? backup.state.replaceAll('_', ' ')
+    : 'not configured';
+  const present = backup.backupExists === true ? 'backup found' : backup.backupExists === false ? 'no backup found' : 'presence unknown';
+  const age = Number.isFinite(backup.backupAgeMs) && backup.backupAgeMs >= 0
+    ? Math.floor(backup.backupAgeMs / 3600000).toLocaleString('en-US') + (Math.floor(backup.backupAgeMs / 3600000) === 1 ? ' hour old' : ' hours old')
+    : 'age unavailable';
+  const invalid = Number.isSafeInteger(backup.invalidManagedCount) && backup.invalidManagedCount > 0
+    ? '; ' + backup.invalidManagedCount.toLocaleString('en-US') + (backup.invalidManagedCount === 1 ? ' backup folder needs review' : ' backup folders need review')
+    : '';
+  return state + '; ' + present + '; ' + age + '; scheduled every 6 hours; retain 3 backups' + invalid;
+}
+function formatDiscordGatewayState(value) {
+  const labels = {
+    connected: 'Connected', connecting: 'Connecting', reconnecting: 'Reconnecting', unavailable: 'Unavailable',
+    stopped: 'Stopped', not_started: 'Not started', not_enabled: 'Not enabled', configuration_required: 'Setup required',
+    not_configured: 'Not configured', status_unavailable: 'Status unavailable',
+  };
+  return labels[value] || 'Status unavailable';
+}
+function formatDiscordReconnectAttempts(value) {
+  if (!Number.isSafeInteger(value) || value < 0) return 'Unavailable';
+  return value >= 99 ? '99+' : value.toLocaleString('en-US');
+}
+export function renderAdminPersistenceHealth(target, health, createElement = (tag) => document.createElement(tag)) {
+  if (!target || typeof target.replaceChildren !== 'function' || typeof createElement !== 'function') {
+    throw new Error('A local health display target is required.');
+  }
+  const source = health && typeof health === 'object' && !Array.isArray(health) ? health : {};
+  const persistence = source.persistence && typeof source.persistence === 'object' && !Array.isArray(source.persistence)
+    ? source.persistence
+    : {};
+  const queue = persistence.writeQueue && typeof persistence.writeQueue === 'object' && !Array.isArray(persistence.writeQueue)
+    ? persistence.writeQueue
+    : {};
+  const discordGateway = source.discordGateway && typeof source.discordGateway === 'object' && !Array.isArray(source.discordGateway)
+    ? source.discordGateway : {};
+  const rows = [
+    ['Discord Gateway', formatDiscordGatewayState(discordGateway.state)],
+    ['Discord last connected', safeText(discordGateway.lastConnectedAt, 40)],
+    ['Discord reconnect attempts', formatDiscordReconnectAttempts(discordGateway.reconnectAttempt)],
+    ['SQLite version', safeText(source.sqliteVersion)],
+    ['Schema version', safeText(source.schemaVersion)],
+    ['Journal mode', safeText(source.journalMode ?? persistence.journalMode)],
+    ['Busy timeout', Number.isSafeInteger(persistence.busyTimeoutMs) && persistence.busyTimeoutMs >= 0 ? persistence.busyTimeoutMs.toLocaleString('en-US') + ' ms' : 'Unavailable'],
+    ['Data folder access', formatDataDirectoryPermissions(persistence.dataDirectoryPermissions)],
+    ['Database file', formatBytes(persistence.databaseSizeBytes)],
+    ['WAL file', formatBytes(persistence.walSizeBytes)],
+    ['WAL checkpoint', formatWalCheckpoint(persistence.walCheckpoint)],
+    ['Shared memory file', formatBytes(persistence.shmSizeBytes)],
+    ['Free local disk', formatBytes(persistence.freeBytes)],
+    ['Pending writes', safeCount(queue.pendingOperations)],
+    ['Completed writes', safeCount(queue.completedOperations)],
+    ['Failed writes', safeCount(queue.failedOperations)],
+    ['Busy operations', safeCount(queue.busyFailures)],
+    ['Last / longest write duration', safeDuration(queue.lastOperationDurationMs) + ' / ' + safeDuration(queue.maxOperationDurationMs)],
+    ['Backup status', formatBackupStatus(persistence.backup)],
+    ['Latest backup file', safeText(persistence.backup?.latestBackupName, 100)],
+    ['Last successful backup', safeText(persistence.backup?.lastSuccessAt, 40)],
+    ['Last restore recorded', safeText(persistence.backup?.lastRestoreAt, 40)],
+    ['Next scheduled backup', safeText(persistence.backup?.nextRunAt, 40)],
+    ['Retained backup bundles', safeCount(persistence.backup?.retainedBundleCount)],
+    ['Backup check warning', safeText(persistence.backup?.lastFailureMessage, 240)],
+  ];
+  const nodes = [];
+  for (const [label, value] of rows) {
+    const term = createElement('dt');
+    term.textContent = label;
+    const detail = createElement('dd');
+    detail.textContent = value;
+    nodes.push(term, detail);
+  }
+  target.replaceChildren(...nodes);
+  return rows.length;
+}

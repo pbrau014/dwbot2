@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { openDatabase } from '../src/persistence/database.js';
+
+async function withDataDir(fn) {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-persistence-'));
+  try { await fn(parent); } finally { await fs.rm(parent, { recursive: true, force: true }); }
+}
+
+test('opens a local SQLite database, applies immutable migrations, and records local connection settings', async () => {
+  await withDataDir(async (dataDir) => {
+    const opened = openDatabase({ dataDir });
+    try {
+      assert.equal(opened.databasePath, path.join(dataDir, 'db', 'dwbot.sqlite3'));
+      assert.equal(opened.artifactsPath, path.join(dataDir, 'artifacts'));
+      assert.match(opened.schemaVersion, /^\d{4}$/);
+      assert.equal(typeof opened.repositories.submissionSearch.findSubmissions, 'function');
+      assert.equal(opened.connection.journalMode.toLowerCase(), 'wal');
+      assert.equal(opened.connection.foreignKeys, 1);
+      assert.equal(opened.connection.synchronous, 2);
+      assert.ok(opened.connection.busyTimeoutMs > 0);
+      assert.equal(opened.connection.dataDirectoryPermissions, process.platform === 'win32' ? 'restricted-to-current-windows-account' : 'not-applied-not-windows');
+
+      const tables = opened.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
+      for (const table of [
+        'schema_migrations', 'participants', 'events', 'event_participants', 'submissions', 'image_artifacts',
+        'provider_requests', 'ocr_runs', 'reader_results', 'field_candidates', 'reconciled_records',
+        'reconciled_fields', 'human_corrections', 'scoring_rule_sets', 'score_coefficients', 'score_results',
+        'discord_interactions', 'admin_audit_events', 'evidence_records',
+      ]) assert.ok(tables.includes(table), `missing table ${table}`);
+
+      const migrations = opened.db.prepare('SELECT migration_id, checksum FROM schema_migrations ORDER BY migration_id').all();
+      assert.ok(migrations.length >= 2);
+      assert.ok(migrations.every((row) => /^[a-f0-9]{64}$/.test(row.checksum)));
+    } finally { opened.close(); }
+  });
+});
+
+test('fresh databases apply every numbered migration in contiguous dependency order', async () => {
+  const migrationFiles = (await fs.readdir(new URL('../src/persistence/migrations/', import.meta.url)))
+    .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/i.test(name))
+    .sort();
+  const expectedIds = migrationFiles.map((name) => name.slice(0, 4));
+  assert.deepEqual(expectedIds.map(Number), Array.from({ length: expectedIds.length }, (_, index) => index + 1));
+  await withDataDir(async (dataDir) => {
+    const opened = openDatabase({ dataDir });
+    try {
+      const appliedIds = opened.db.prepare('SELECT migration_id FROM schema_migrations ORDER BY rowid').all().map((row) => row.migration_id);
+      assert.deepEqual(appliedIds, expectedIds);
+      assert.equal(opened.schemaVersion, expectedIds.at(-1));
+    } finally { opened.close(); }
+  });
+});
+
+test('reopening the database does not rerun already applied migrations', async () => {
+  await withDataDir(async (dataDir) => {
+    const first = openDatabase({ dataDir });
+    const initial = first.db.prepare('SELECT migration_id, checksum, applied_at FROM schema_migrations ORDER BY migration_id').all();
+    first.close();
+    const second = openDatabase({ dataDir });
+    try {
+      assert.deepEqual(second.db.prepare('SELECT migration_id, checksum, applied_at FROM schema_migrations ORDER BY migration_id').all(), initial);
+    } finally { second.close(); }
+  });
+});
+
+test('rejects a database path under a OneDrive-synchronized root', async () => {
+  await withDataDir(async (parent) => {
+    const syncedRoot = path.join(parent, 'OneDrive', 'DWBOT', 'data');
+    assert.throws(() => openDatabase({ dataDir: syncedRoot }), /OneDrive|synchronized/i);
+  });
+});
+
+test('persists submissions idempotently and preserves foreign-key constraints', async () => {
+  await withDataDir(async (dataDir) => {
+    const opened = openDatabase({ dataDir });
+    try {
+      const db = opened.db;
+      const now = '2026-11-08T12:00:00.000Z';
+      db.prepare(`INSERT INTO participants (participant_id, discord_user_id, display_name, created_at, updated_at, deletion_state)
+        VALUES (?, ?, ?, ?, ?, 'active')`).run('p1', 'discord-u1', 'Pilot One', now, now);
+      db.prepare(`INSERT INTO scoring_rule_sets (rule_set_id, version, source_authority_ref, source_sha256, status)
+        VALUES (?, ?, ?, ?, 'draft')`).run('rules1', 'unselected', 'pending-authority', 'a'.repeat(64));
+      db.prepare(`INSERT INTO events (event_id, event_code, name, format, timezone, status, rules_version, scoring_rule_set_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`)
+        .run('e1', 'EVT1', 'Synthetic Event', 'pilot', 'UTC', 'unselected', 'rules1', now, now);
+      db.prepare(`INSERT INTO event_participants (event_id, participant_id, roster_assignment, event_role, joined_at)
+        VALUES (?, ?, ?, ?, ?)`)
+        .run('e1', 'p1', 'Blue', 'participant', now);
+
+      const insert = db.prepare(`INSERT INTO submissions (submission_id, event_id, participant_id, idempotency_key, status, received_at, event_metadata_json)
+        VALUES (?, ?, ?, ?, 'received', ?, '{}') ON CONFLICT(idempotency_key) DO NOTHING`);
+      insert.run('s1', 'e1', 'p1', 'discord-interaction-1', now);
+      insert.run('s2', 'e1', 'p1', 'discord-interaction-1', now);
+      const rows = db.prepare('SELECT submission_id FROM submissions WHERE idempotency_key = ?').all('discord-interaction-1');
+      assert.deepEqual(rows.map((row) => row.submission_id), ['s1']);
+      assert.throws(() => db.prepare(`INSERT INTO submissions (submission_id, event_id, participant_id, idempotency_key, status, received_at, event_metadata_json)
+        VALUES ('bad', 'missing-event', 'p1', 'key2', 'received', ?, '{}')`).run(now), /FOREIGN KEY/);
+    } finally { opened.close(); }
+  });
+});
+
+
+test('rejects a migration ledger whose checksum was changed', async () => {
+  await withDataDir(async (dataDir) => {
+    const first = openDatabase({ dataDir });
+    first.db.prepare("UPDATE schema_migrations SET checksum = ? WHERE migration_id = '0001'").run('0'.repeat(64));
+    first.close();
+    assert.throws(() => openDatabase({ dataDir }), /changed|forward migration/i);
+  });
+});

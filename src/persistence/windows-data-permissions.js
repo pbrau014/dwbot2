@@ -1,0 +1,220 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+function inventoryDataTree(dataDir) {
+  const root = path.win32.normalize(dataDir);
+  const pending = [root];
+  const items = [];
+  while (pending.length > 0) {
+    const itemPath = pending.pop();
+    const info = fs.lstatSync(itemPath);
+    if (info.isSymbolicLink()) {
+      throw new Error('DWBOT data tree contains a symbolic link; refusing ACL changes.');
+    }
+    if (!info.isDirectory() && itemPath === root) {
+      throw new Error('DWBOT data path must be a directory.');
+    }
+    items.push({ path: itemPath, isDirectory: info.isDirectory() });
+    if (info.isDirectory()) {
+      const children = fs.readdirSync(itemPath, { withFileTypes: true });
+      for (const child of children) pending.push(path.win32.join(itemPath, child.name));
+    }
+  }
+  return items;
+}
+
+function verifyDataDirectoryRestricted(dataDir, sid, systemRoot, run) {
+  const powershellPath = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+  const script = [
+    `$root = ${quote(dataDir)}`,
+    `$expectedSid = ${quote(sid)}`,
+    "$items = @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath $root -Force -Recurse)",
+    "foreach ($item in $items) {",
+    "  $acl = Get-Acl -LiteralPath $item.FullName",
+    "  $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))",
+    "  $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value",
+    "  if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }",
+    "}",
+    "exit 0",
+  ].join('; ');
+
+  try {
+    run(powershellPath, ['-NoProfile', '-NonInteractive', '-Command', script], {
+      shell: false,
+      windowsHide: true,
+      encoding: 'utf8',
+      timeout: 15000,
+      env: { SystemRoot: systemRoot },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return true;
+  } catch (error) {
+    if (error?.status === 2) return false;
+    throw error;
+  }
+}
+
+function verifyDataFilesRestricted(filePaths, sid, systemRoot, run) {
+  const powershellPath = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+  const roots = filePaths.map((filePath) => quote(filePath)).join(', ');
+  const script = [
+    `$expectedSid = ${quote(sid)}`,
+    `$paths = @(${roots})`,
+    'foreach ($target in $paths) {',
+    '  $item = Get-Item -LiteralPath $target -Force -ErrorAction Stop',
+    '  $acl = Get-Acl -LiteralPath $item.FullName',
+    '  $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))',
+    '  $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value',
+    "  if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }",
+    '}',
+    'exit 0',
+  ].join('; ');
+
+  try {
+    run(powershellPath, ['-NoProfile', '-NonInteractive', '-Command', script], {
+      shell: false,
+      windowsHide: true,
+      encoding: 'utf8',
+      timeout: 15000,
+      env: { SystemRoot: systemRoot },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return true;
+  } catch (error) {
+    if (error?.status === 2) return false;
+    throw error;
+  }
+}
+
+/**
+ * Restrict the DWBOT data tree to the Windows account running DWBOT.
+ * Non-Windows platforms report the limitation without claiming protection.
+ * @param {string} dataDir Absolute local data directory.
+ * @param {{platform?: string, systemRoot?: string, execFileSyncImpl?: typeof execFileSync, isDataDirectoryRestrictedImpl?: Function}} [options]
+ * @returns {{applied: true} | {applied: false, reason: 'not-windows'}}
+ */
+export function secureWindowsDataDirectory(dataDir, options = {}) {
+  const platform = options.platform ?? process.platform;
+  if (platform !== 'win32') return { applied: false, reason: 'not-windows' };
+  if (typeof dataDir !== 'string' || !path.win32.isAbsolute(dataDir)) {
+    throw new Error('DWBOT data directory must be an absolute Windows path before ACL setup.');
+  }
+
+  const systemRoot = options.systemRoot ?? process.env.SystemRoot ?? process.env.WINDIR;
+  if (typeof systemRoot !== 'string' || !path.win32.isAbsolute(systemRoot)) {
+    throw new Error('Windows system directory is unavailable for ACL setup.');
+  }
+
+  const items = inventoryDataTree(dataDir);
+  const normalizedSystemRoot = path.win32.normalize(systemRoot);
+  const system32 = path.win32.join(normalizedSystemRoot, 'System32');
+  const whoamiPath = path.win32.join(system32, 'whoami.exe');
+  const icaclsPath = path.win32.join(system32, 'icacls.exe');
+  const run = options.execFileSyncImpl ?? execFileSync;
+  const commandOptions = {
+    shell: false,
+    windowsHide: true,
+    encoding: 'utf8',
+    timeout: 15000,
+    env: { SystemRoot: normalizedSystemRoot },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  };
+
+  try {
+    const identityOutput = run(whoamiPath, ['/user', '/fo', 'csv', '/nh'], commandOptions);
+    const sid = String(identityOutput).match(/\bS-1-(?:\d+-)+\d+\b/)?.[0];
+    if (!sid) throw new Error('The current Windows account SID could not be read.');
+
+    const isRestricted = options.isDataDirectoryRestrictedImpl
+      ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
+      : verifyDataDirectoryRestricted(dataDir, sid, normalizedSystemRoot, run);
+    if (isRestricted) return { applied: true };
+
+    for (const item of items) {
+      const grant = item.isDirectory ? `*${sid}:(OI)(CI)F` : `*${sid}:F`;
+      run(icaclsPath, [item.path, '/reset', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [item.path, '/inheritance:r', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [item.path, '/grant:r', grant, '/Q', '/L'], commandOptions);
+    }
+    const isRestrictedAfter = options.isDataDirectoryRestrictedImpl
+      ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
+      : verifyDataDirectoryRestricted(dataDir, sid, normalizedSystemRoot, run);
+    if (!isRestrictedAfter) throw new Error('The final DWBOT data ACL check found additional access entries.');
+  } catch {
+    throw new Error('Failed to restrict DWBOT data directory permissions to the current Windows account.');
+  }
+
+  return { applied: true };
+}
+/**
+ * Restrict newly created backup files to the Windows account running DWBOT.
+ * This helper does not change the selected destination directory's ACL.
+ * @param {string[]} filePaths Absolute paths to existing regular files.
+ * @param {{platform?: string, systemRoot?: string, execFileSyncImpl?: typeof execFileSync, isDataFilesRestrictedImpl?: Function}} [options]
+ * @returns {{applied: true, protectedFileCount: number} | {applied: false, reason: 'not-windows', protectedFileCount: 0}}
+ */
+export function secureWindowsDataFiles(filePaths, options = {}) {
+  const platform = options.platform ?? process.platform;
+  if (platform !== 'win32') return { applied: false, reason: 'not-windows', protectedFileCount: 0 };
+  if (!Array.isArray(filePaths) || filePaths.length === 0) {
+    throw new Error('At least one backup file path is required for ACL setup.');
+  }
+
+  const normalizedPaths = [];
+  for (const filePath of filePaths) {
+    if (typeof filePath !== 'string' || !path.win32.isAbsolute(filePath)) {
+      throw new Error('Backup file paths must be absolute Windows paths before ACL setup.');
+    }
+    const info = fs.lstatSync(filePath);
+    if (info.isSymbolicLink()) throw new Error('Backup ACL setup refuses symbolic links.');
+    if (!info.isFile()) throw new Error('Backup ACL setup accepts regular files only.');
+    normalizedPaths.push(path.win32.normalize(filePath));
+  }
+
+  const systemRoot = options.systemRoot ?? process.env.SystemRoot ?? process.env.WINDIR;
+  if (typeof systemRoot !== 'string' || !path.win32.isAbsolute(systemRoot)) {
+    throw new Error('Windows system directory is unavailable for backup ACL setup.');
+  }
+
+  const normalizedSystemRoot = path.win32.normalize(systemRoot);
+  const system32 = path.win32.join(normalizedSystemRoot, 'System32');
+  const whoamiPath = path.win32.join(system32, 'whoami.exe');
+  const icaclsPath = path.win32.join(system32, 'icacls.exe');
+  const run = options.execFileSyncImpl ?? execFileSync;
+  const commandOptions = {
+    shell: false,
+    windowsHide: true,
+    encoding: 'utf8',
+    timeout: 15000,
+    env: { SystemRoot: normalizedSystemRoot },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  };
+
+  try {
+    const identityOutput = run(whoamiPath, ['/user', '/fo', 'csv', '/nh'], commandOptions);
+    const sid = String(identityOutput).match(/\bS-1-(?:\d+-)+\d+\b/)?.[0];
+    if (!sid) throw new Error('The current Windows account SID could not be read.');
+
+    const isRestricted = options.isDataFilesRestrictedImpl
+      ? options.isDataFilesRestrictedImpl(normalizedPaths, sid, normalizedSystemRoot, run)
+      : verifyDataFilesRestricted(normalizedPaths, sid, normalizedSystemRoot, run);
+    if (isRestricted) return { applied: true, protectedFileCount: normalizedPaths.length };
+
+    for (const filePath of normalizedPaths) {
+      run(icaclsPath, [filePath, '/reset', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [filePath, '/inheritance:r', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [filePath, '/grant:r', '*' + sid + ':F', '/Q', '/L'], commandOptions);
+    }
+    const isRestrictedAfter = options.isDataFilesRestrictedImpl
+      ? options.isDataFilesRestrictedImpl(normalizedPaths, sid, normalizedSystemRoot, run)
+      : verifyDataFilesRestricted(normalizedPaths, sid, normalizedSystemRoot, run);
+    if (!isRestrictedAfter) throw new Error('The final backup ACL check found additional access entries.');
+  } catch {
+    throw new Error('Failed to restrict DWBOT backup-file permissions to the current Windows account.');
+  }
+
+  return { applied: true, protectedFileCount: normalizedPaths.length };
+}

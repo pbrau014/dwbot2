@@ -1,0 +1,3004 @@
+import { mountPilotSetup } from './pilot-setup.js';
+import { renderAdminGames, renderTimingInputs, renderScoringCoefficientControls, renderTournamentPrizePoolSummary, renderTournamentPhasePoolEditor } from './admin-game-view.js';
+import { createPilotStarterAnswers, getPilotStarterEventTimes } from '../domain/pilot-starter-defaults.js';
+import { bindEventSideAwards } from './event-side-awards-controller.js';
+import { createSubmissionUploadController } from './submission-upload.js';
+import { formatSubmissionEvidenceReport, renderSubmissionEvidence } from './submission-evidence-view.js';
+import { renderAdminRoster } from './admin-roster-view.js';
+import { isBetaEventAvailable } from './admin-event-availability.js';
+import { renderAdminOcrEvidence } from './admin-ocr-evidence-view.js';
+import { renderAdminPythonLogCandidateReconciliation } from './admin-python-log-candidate-reconciliation-view.js';
+import { renderAdminManualClaimReview } from './admin-manual-claim-review-view.js';
+import { renderAdminAppealCases } from './admin-appeal-cases-view.js';
+import { adminCorrectionTargets } from './admin-correction-targets.js';
+import { renderAdminSubmissionSearch } from './admin-submission-search-view.js';
+import { renderAdminPersistenceHealth } from './admin-health-view.js';
+import { renderAdminParticipantActionHistory } from './admin-participant-action-history-view.js';
+import { renderAdminOperationRelayHealth } from './admin-operation-relay-health-view.js';
+import { renderAdminAuditHistory } from './admin-audit-history-view.js';
+import { renderPublicationRefreshPreview, renderPublicProjectionPreview } from './admin-publication-refresh-view.js';
+import { publicationTargetStatus, renderAdminPublicationTargets } from './admin-publication-targets-view.js';
+import { listReplayFilesFromDirectory, listReplayFilesFromFileList } from './replay-folder-picker.js';
+import {
+  collectQuestionnaireBundleAnswers,
+  firstIncompleteScreenIndex,
+  groupQuestionnaireScreens,
+  pruneQuestionnaireAnswers,
+  renderQuestionnaireReview,
+  renderQuestionnaireBundle,
+  renderQuestionnaireDerivedArtifacts,
+} from './organizer-setup-view.js';
+import { evaluateQuestionnaireAnswers } from './tournament-questionnaire.js';
+import { buildSignedUpdateRouteMigration, hasHeldParticipantRouteAnswers } from '../domain/participant-update-route-policy.js';
+import { fetchWithTimeout } from './fetch-with-timeout.js';
+import { createLocalProcessHealthMonitor } from './local-process-health-monitor.js';
+import { createDiscordAuthorizationFlowGuard } from './discord-authorization-flow-guard.js';
+const byId = (id) => document.getElementById(id);
+const countLabel = (count, singular, plural = singular + 's') => `${count} ${count === 1 ? singular : plural}`;
+const statusText = (id, message, state = '') => {
+  const element = byId(id);
+  element.textContent = message;
+  if (state) element.dataset.state = state;
+  else delete element.dataset.state;
+};
+const userFacingError = (code, fallback = 'DWBOT could not complete that action. Check that the app is running and your local session is active, then try again.') => ({
+  local_role_mapping_not_configured: 'Local user and administrator roles are not configured. Complete the first-run setup, then try again.',
+  discord_workspace_setup_unavailable: 'Store the Discord bot token in Windows Credential Manager and confirm the bot has the requested server permission before creating channels.',
+  discord_manage_channels_required: 'Discord blocked channel creation. Give the DWBOT bot server-level Manage Channels permission (channel view/send access is not enough), then retry setup. DWBOT did not adopt or alter unrelated channels.',
+  discord_bot_credentials_required: 'Verify and store the GhostFace bot token in Windows Credential Manager, then retry the Discord approval check.',
+  discord_authorization_permission_denied: 'Discord would not let DWBOT check the selected server. Confirm GhostFace is installed there and can view that server, then retry.',
+  discord_authorization_check_unavailable: 'DWBOT could not confirm GhostFace permissions with Discord. Check the connection and retry; channel setup remains blocked until verified.',
+  invalid_discord_authorization_request: 'Enter a 17–24 digit server ID, the exact server name, or a text-channel ID GhostFace can view.',
+  discord_server_name_invalid: 'Enter a 17–24 digit server ID or the exact server name.',
+  discord_server_name_not_found: 'That exact server name was not found among servers where GhostFace is installed. Use the approval link to install it there, then check again, or enter the server ID.',
+  discord_server_name_ambiguous: 'More than one connected server has that exact name. Enter the server ID to select the right one.',
+  discord_server_lookup_unavailable: 'DWBOT could not look up connected servers. Enter the server ID or a visible channel ID instead.',
+  discord_server_lookup_multiple_shards: 'This Discord bot uses multiple server connections. Enter the server ID or a visible channel ID instead.',
+  discord_server_lookup_incomplete: 'Discord did not return a complete server list. Try again, or enter its 17–24 digit server ID or a visible channel ID.',
+  discord_server_lookup_timeout: 'Discord server lookup took too long. Enter the server ID or a visible channel ID instead.',
+  discord_workspace_permission_or_credential_required: 'Discord rejected the setup. Check the bot token and the selected Manage Channels permission, then retry.',
+  invalid_discord_workspace_request: 'Check the server or visible channel ID, organizer ID or unique username, optional role IDs, and category name.',
+  discord_organizer_username_invalid: 'Enter the organizer’s numeric Discord user ID or unique Discord username, such as @captain_planet_earth. Display names and server nicknames are not supported.',
+  discord_organizer_username_lookup_unavailable: 'DWBOT could not look up that username. Enter the organizer’s numeric Discord user ID instead.',
+  discord_organizer_username_not_found: 'That exact Discord username was not found in the selected server. Check the spelling or enter the numeric user ID.',
+  discord_organizer_username_ambiguous: 'Discord returned more than one exact username match. Enter the organizer’s numeric user ID instead.',
+  discord_workspace_setup_failed: 'Discord setup could not be completed. DWBOT will not change existing channels; correct the issue and retry.',
+  discord_workspace_not_configured: 'Create and save the Discord channel set first, then select this event and try again.',
+  discord_workspace_selection_required: 'More than one Discord server is saved. Select the event information channel manually in the publication form.',
+  discord_information_channel_unavailable: 'The saved tournament-information channel is missing or is not public. Check the saved Discord workspace before publishing.',
+  questionnaire_review_conflict: 'The questionnaire or generated preview changed, or this revision already has a decision. Reload the latest draft and review that exact version.',
+  organizer_review_blocked: 'Resolve the displayed source or rule blockers before approving this draft.',
+  organizer_readiness_blocked: 'Some required setup checks are still incomplete. Review the list and finish those steps first.',
+  organizer_readiness_changed: 'Setup changed after the final checks were displayed. Refresh the checklist and review it again.',
+  organizer_readiness_already_confirmed: 'This exact setup version has already been confirmed.',
+  setup_readiness_unavailable: 'The local setup checklist is unavailable. DWBOT remains in setup mode.',
+  request_timed_out: 'The local setup service did not respond in time. Check that DWBOT is still running, then choose Try again.',
+  setup_credentials_unavailable: 'Windows Credential Manager is unavailable. DWBOT did not show or save a secret.',
+  select_supported_tunnel_provider_for_command_guidance: 'Select Tailscale Funnel or Cloudflare named Tunnel in the saved setup questionnaire before preparing provider instructions.',
+  cloudflare_tunnel_id_required: 'For Cloudflare named Tunnel, enter the tunnel name or UUID in the setup questionnaire, save it, and prepare the command again.',
+  invalid_cloudflare_tunnel_id: 'Use only letters, numbers, hyphens, and underscores for the Cloudflare tunnel name or UUID, starting with a letter or number.',
+  setup_incomplete: 'Complete the selected provider setup steps and acknowledge the provider privacy and cost review before starting the tunnel.',
+  confirmation_required: 'Confirm the exact public exposure acknowledgement before starting the tunnel.',
+  start_failed: 'DWBOT could not start Tailscale Funnel. Confirm that Tailscale is installed, signed in, and approved; no route was marked ready.',
+  already_started_by_this_process: 'This DWBOT process already started Funnel. Stop that route before requesting another start.',
+  not_started_by_this_process: 'This DWBOT process did not start Funnel, so it will not stop a route that may belong to another service. Use the reviewed stop command manually only if you confirm it is safe.',
+  stop_failed: 'DWBOT could not stop its Funnel request. Use the displayed stop command only after confirming that it will not stop another service’s Funnel route.',
+  invalid_setup_credential_request: 'That credential was not accepted. Check the selected credential and the value format.',
+  discord_token_invalid: 'Discord did not accept this as a valid bot token. The active stored token was left unchanged.',
+  discord_token_validation_unavailable: 'DWBOT could not verify the token with Discord. The active stored token was left unchanged; check the internet connection and try again.',
+  event_service_not_configured: 'Event setup is not complete on this installation. Finish the required setup checks, then try again.',
+  event_format_unavailable_in_beta: 'This beta creates pilot events only. Other tournament formats are preserved but cannot be created or operated in this beta.',
+  consent_notice_not_configured: 'The event consent notice must be configured before image intake.',
+  session_required: 'This page session has expired. Close DWBOT and open it again from the launcher.',
+  submission_not_authorized: 'This session cannot access that event or participant, or the required image consent is missing. Check the selected event and consent record, then try again.',
+  not_authorized: 'Your current DWBOT role cannot perform this action. Sign in with an authorized administrator account.',
+  publication_preview_stale: 'Tournament information or publication destinations changed after this preview. Load the preview again and review it before confirming.',
+  publication_target_conflict: 'That channel and message purpose are already configured. Choose another destination or edit the existing one.',
+  invalid_publication_target_update: 'The destination change was not accepted. Check the channel or feed address and the selected destination fields.',
+  invalid_request: 'The request could not be accepted. Check the entered values and try again.',
+  request_too_large: 'A selected file is larger than its configured upload limit.',
+  idempotency_conflict: 'This submission identifier was already used with different evidence.',
+}[code] || fallback);
+let sessionToken = null;
+let discordWorkspaceAuthorizationReady = false;
+const discordAuthorizationFlowGuard = createDiscordAuthorizationFlowGuard();
+let participantTunnelStartedByThisProcess = false;
+let health = null;
+let localProcessHealthMonitor = null;
+let localSessionNeedsRenewal = false;
+let selectedFile = null;
+let selectedReplayFile = null;
+let replayCandidates = [];
+let previewUrl = null;
+let eventRows = [];
+let eventParticipants = [];
+let activeRosterEventId = null;
+let activeUpload = null;
+let currentEvidenceReport = '';
+let currentEvidenceSubmissionId = '';
+let publicationChannelLoadBusy = false;
+let savedOriginalPreviewUrl = null;
+let adminInputPreviewUrls = [];
+let questionnaireCatalog = null;
+let questionnaireAnswers = {};
+let questionnaireDraftId = null;
+let questionnaireRevision = null;
+let questionnaireScreens = [];
+let questionnaireScreenIndex = 0;
+let questionnaireBundles = [];
+let questionnaireDerivedArtifacts = null;
+let questionnaireAdministrator = null;
+let questionnaireReviewState = null;
+let organizerReadinessStatus = null;
+let publicationPreview = null;
+let publicationRefreshBusy = false;
+let adminAuditHistoryCursor = null;
+let adminAuditHistoryBusy = false;
+const setupCredentialVerifications = new Map();
+const adminScreenshotPreviewUrls = new Set();
+const uploadController = createSubmissionUploadController();
+
+async function requestJson(url, options = {}) {
+  const defaultTimeoutMs = ['/api/health', '/api/session', '/api/session/resume'].includes(url) ? 10000 : url === '/api/setup/questionnaire' ? 20000 : 0;
+  const { timeoutMs = defaultTimeoutMs, ...requestOptions } = options;
+  const headers = new Headers(options.headers || {});
+  if (sessionToken) headers.set('x-dwbot-session-token', sessionToken);
+  if (requestOptions.body && !(requestOptions.body instanceof FormData)) headers.set('content-type', 'application/json');
+  const response = await fetchWithTimeout(fetch, url, { ...requestOptions, headers, cache: 'no-store' }, timeoutMs);
+  let body = {};
+  try { body = await response.json(); } catch { body = {}; }
+  if (!response.ok) throw new Error(body.error || 'request_failed');
+  return body;
+}
+
+bindEventSideAwards({ root: byId('event-list'), requestJson });
+
+function setEnabled(enabled) {
+  const imageHeld = health?.imageProcessingHold !== false;
+  byId('image-intake').hidden = imageHeld;
+  for (const id of ['event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
+    byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
+  }
+  updateLocalMapModeControls();
+  updateAdminAuditHistoryControls();
+  byId('drop-zone').setAttribute('aria-disabled', String(!enabled || imageHeld));
+  updateSubmitState();
+  updatePublicationRefreshControls();
+  updateParticipantPackageControls();
+  updatePublicationChannelControl();
+}
+function updatePublicationChannelControl() {
+  byId('load-discord-information-channel').disabled = !sessionToken || !byId('publication-event').value ||
+    publicationChannelLoadBusy || Boolean(byId('publication-target-key').value);
+}
+function updateParticipantPackageControls() {
+  const button = byId('download-participant-viewer-package');
+  button.disabled = !sessionToken || !health || health.database !== 'ready' || !byId('publication-event').value || participantPackageBusy;
+  byId('download-participant-event-profile').disabled = !sessionToken || !health || health.database !== 'ready' || !byId('publication-event').value || participantPackageBusy;
+  updateSignedViewerUpdateControls();
+}
+let participantPackageBusy = false;
+async function downloadParticipantViewerPackage() {
+  const eventId = byId('publication-event').value;
+  if (!eventId || participantPackageBusy) return;
+  participantPackageBusy = true;
+  updateParticipantPackageControls();
+  statusText('participant-viewer-package-status', 'Building and verifying the event-specific participant package.');
+  try {
+    const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/participant-viewer-package`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: '{}',
+    });
+    if (!response.ok) {
+      let code = '';
+      try { code = (await response.json()).error || ''; } catch {}
+      throw new Error(code);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') || '';
+    const name = /^attachment; filename="(participant-viewer-[A-Z0-9][A-Z0-9_-]{0,39}-[a-f0-9-]{36}\.zip)"$/i.exec(disposition)?.[1]
+      || `participant-viewer-${eventId}.zip`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = name; link.hidden = true; document.body.append(link); link.click();
+    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
+    statusText('participant-viewer-package-status', 'Package downloaded with the public event profile and verification key. Share it through your approved tournament channel.', 'success');
+  } catch (error) {
+    const message = error.message === 'participant_package_not_available'
+      ? 'Choose a configured scheduled, active, paused, closed or archived event with protected signing setup before building its participant package.'
+      : 'The package could not be built. Check the local Windows runtime and package build files, then try again.';
+    statusText('participant-viewer-package-status', message, 'error');
+  } finally { participantPackageBusy = false; updateParticipantPackageControls(); }
+}
+async function downloadParticipantEventProfile() {
+  const eventId = byId('publication-event').value;
+  if (!eventId || !sessionToken) return;
+  const button = byId('download-participant-event-profile'); button.disabled = true;
+  statusText('participant-event-profile-status', 'Creating a public profile file for this event. It does not contain a one-use invitation code.');
+  try {
+    const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/participant-event-profile`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: '{}',
+    });
+    if (!response.ok) { let code = ''; try { code = (await response.json()).error || ''; } catch {} throw new Error(code); }
+    const blob = await response.blob();
+    const name = response.headers.get('content-disposition')?.match(/filename="(participant-event-profile-[A-Z0-9][A-Z0-9_-]{0,39}\.json)"/)?.[1]
+      || `participant-event-profile-${eventId}.json`;
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name; link.hidden = true;
+    document.body.append(link); link.click(); setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
+    statusText('participant-event-profile-status', 'Event profile downloaded. Share this public file with participants who already use a DWBOT viewer; send their one-use invitation separately when live access is enabled.', 'success');
+  } catch (error) {
+    statusText('participant-event-profile-status', error.message === 'participant_event_profile_not_available'
+      ? 'Choose a configured scheduled, active, paused, closed or archived event with its protected signing key before exporting its profile.'
+      : 'The event profile could not be created. Check the event and signing/feed setup, then try again.', 'error');
+  } finally { updateParticipantPackageControls(); }
+}
+let signedViewerUpdateBusy = false;
+let signedViewerCompactText = '';
+function updateSignedViewerUpdateControls() {
+  const ready = Boolean(sessionToken && health?.database === 'ready' && byId('publication-event')?.value && !signedViewerUpdateBusy);
+  byId('download-signed-viewer-update').disabled = !ready;
+  byId('copy-signed-viewer-update').disabled = !ready || !signedViewerCompactText;
+}
+async function downloadSignedViewerUpdate() {
+  const eventId = byId('publication-event').value;
+  if (!eventId || signedViewerUpdateBusy) return;
+  signedViewerUpdateBusy = true; signedViewerCompactText = ''; byId('signed-viewer-update-text').value = '';
+  updateSignedViewerUpdateControls(); statusText('signed-viewer-update-status', 'Creating and signing the current participant-safe update…');
+  try {
+    const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/participant-viewer-update`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: '{}',
+    });
+    if (!response.ok) { let code = ''; try { code = (await response.json()).error || ''; } catch {} throw new Error(code); }
+    const update = await response.json();
+    if (!/^dwbot-update-[A-Z0-9][A-Z0-9_-]{0,39}-v\d+\.json$/.test(update.fileName || '') || !/^[a-f0-9]{64}$/.test(update.sha256 || '') ||
+        !Number.isSafeInteger(update.sourceVersion) || !update.envelope || update.envelope.snapshot?.event?.eventCode !== update.eventCode) throw new Error('invalid_signed_update');
+    const fileText = JSON.stringify(update.envelope, null, 2) + '\n';
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fileText)).then((digest) => [...new Uint8Array(digest)].map((part) => part.toString(16).padStart(2, '0')).join(''));
+    if (hash !== update.sha256) throw new Error('invalid_signed_update_hash');
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([fileText], { type: 'application/json' })); link.download = update.fileName; link.hidden = true; document.body.append(link); link.click();
+    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
+    signedViewerCompactText = typeof update.compactText === 'string' ? update.compactText : '';
+    byId('signed-viewer-update-text').value = signedViewerCompactText;
+    statusText('signed-viewer-update-status', signedViewerCompactText
+      ? `Signed update v${update.sourceVersion} downloaded. Attach the JSON file or copy the compact text for the public tournament-information channel. Nothing was sent or published.`
+      : `Signed update v${update.sourceVersion} downloaded. Compact text is too long for safe Discord message delivery; attach the JSON file in the public tournament-information channel. Nothing was sent or published.`, 'success');
+  } catch (error) {
+    statusText('signed-viewer-update-status', error.message === 'participant_update_not_available'
+      ? 'Choose an active event with a valid public projection.'
+      : 'The signed update could not be created or verified. Check the event and protected signing setup, then try again.', 'error');
+  } finally { signedViewerUpdateBusy = false; updateSignedViewerUpdateControls(); }
+}
+async function copySignedViewerUpdate() {
+  if (!signedViewerCompactText) return;
+  try { await navigator.clipboard.writeText(signedViewerCompactText); statusText('signed-viewer-update-status', 'Compact signed update copied. Paste it only into the public tournament-information channel; this does not send it.', 'success'); }
+  catch { statusText('signed-viewer-update-status', 'Clipboard access is unavailable. The signed JSON update file was downloaded and can be attached in the public tournament-information channel.', 'error'); }
+}
+function updateAdminAuditHistoryControls() {
+  const ready = Boolean(sessionToken && health?.database === 'ready');
+  byId('admin-audit-history-refresh').disabled = !ready || adminAuditHistoryBusy;
+  byId('admin-audit-history-load-older').disabled = !ready || adminAuditHistoryBusy || !adminAuditHistoryCursor;
+  byId('admin-audit-history-action').disabled = !ready || adminAuditHistoryBusy;
+  byId('admin-audit-history-target').disabled = !ready || adminAuditHistoryBusy;
+}
+async function loadAdminAuditHistory({ older = false } = {}) {
+  if (adminAuditHistoryBusy || !sessionToken) return;
+  if (older && !adminAuditHistoryCursor) return;
+  const params = new URLSearchParams({ limit: '25' });
+  const actionPrefix = byId('admin-audit-history-action').value.trim();
+  const targetType = byId('admin-audit-history-target').value.trim();
+  if (actionPrefix) params.set('actionPrefix', actionPrefix);
+  if (targetType) params.set('targetType', targetType);
+  if (older) {
+    params.set('beforeAt', adminAuditHistoryCursor.occurredAt);
+    params.set('beforeId', adminAuditHistoryCursor.auditEventId);
+  }
+  adminAuditHistoryBusy = true;
+  updateAdminAuditHistoryControls();
+  statusText('admin-audit-history-status', older ? 'Loading the next older audit page…' : 'Loading the newest audit page…');
+  try {
+    const payload = await requestJson('/api/admin/audit-history?' + params.toString());
+    const result = renderAdminAuditHistory(byId('admin-audit-history-results'), payload);
+    adminAuditHistoryCursor = result.nextCursor;
+    statusText('admin-audit-history-status', result.displayedCount
+      ? 'Showing ' + countLabel(result.displayedCount, 'redacted audit record') + ' from ' + (older ? 'an older page.' : 'the newest page.') + (result.hasMore ? ' Older records are available.' : ' No older records match these filters.')
+      : 'No administrative changes match these filters.');
+  } catch (error) {
+    adminAuditHistoryCursor = null;
+    byId('admin-audit-history-results').replaceChildren();
+    statusText('admin-audit-history-status', error.message === 'not_authorized'
+      ? 'Audit history is limited to the event administrator and authorized technical operator.'
+      : 'Audit history is unavailable to this local role or service.', 'error');
+  } finally {
+    adminAuditHistoryBusy = false;
+    updateAdminAuditHistoryControls();
+  }
+}
+function updatePublicationRefreshControls() {
+  const eventId = byId('publication-event').value;
+  const hasPreview = Boolean(sessionToken && publicationPreview && publicationPreview.eventId === eventId && publicationPreview.enabledCount > 0);
+  const confirm = byId('publication-refresh-confirm');
+  confirm.disabled = !hasPreview || publicationRefreshBusy;
+  if (!hasPreview) confirm.checked = false;
+  byId('queue-publication-refresh').disabled = !hasPreview || !confirm.checked || publicationRefreshBusy;
+  byId('preview-publication-refresh').disabled = !sessionToken || !eventId || publicationRefreshBusy;
+}
+function clearPublicationPreview() {
+  publicationPreview = null;
+  byId('publication-preview').replaceChildren();
+  byId('publication-content-preview').replaceChildren();
+  byId('publication-refresh-confirm').checked = false;
+  updatePublicationRefreshControls();
+}
+async function loadPublicationTargets() {
+  const eventId = byId('publication-event').value;
+  const targetList = byId('publication-target-list');
+  targetList.replaceChildren();
+  if (!eventId) { statusText('publication-targets-status', 'Choose an event first.', 'error'); return; }
+  statusText('publication-targets-status', 'Loading configured publication destinations…');
+  byId('refresh-publication-targets').disabled = true;
+  try {
+    const payload = await requestJson('/api/events/' + encodeURIComponent(eventId) + '/publication-targets');
+    const count = renderAdminPublicationTargets(targetList, payload);
+    statusText('publication-targets-status', count ? 'Loaded ' + countLabel(count, 'active Discord destination') + '.' : 'No active Discord publication destinations are configured for this event. Held feed destinations are not displayed or used.');
+    const hasEnabledDestination = payload.targets.some((item) => item?.destination === 'discord' && item.enabled === true);
+    statusText('publication-status', publicationTargetStatus(payload), hasEnabledDestination ? 'success' : '');
+  } catch (error) {
+    statusText('publication-targets-status', userFacingError(error.message), 'error');
+  } finally {
+    byId('refresh-publication-targets').disabled = !sessionToken;
+  }
+}
+async function loadSavedDiscordInformationChannel() {
+  const eventId = byId('publication-event').value;
+  if (!eventId) { statusText('publication-status', 'Choose an event before selecting its Discord information channel.', 'error'); return; }
+  if (byId('publication-target-key').value) { statusText('publication-status', 'Cancel the current destination edit before adding the saved information channel.', 'error'); return; }
+  publicationChannelLoadBusy = true;
+  updatePublicationChannelControl();
+  statusText('publication-status', 'Loading the saved public tournament-information channel from local DWBOT settings…');
+  try {
+    const payload = await requestJson('/api/setup/discord-information-channel');
+    const channel = payload?.channel;
+    if (payload?.configured !== true || channel?.purpose !== 'tournament-information' || channel.visibility !== 'public' ||
+        typeof channel.name !== 'string' || channel.name !== 'tournament-information' || !/^\d{17,24}$/.test(channel.channelId || '')) {
+      throw new Error('discord_information_channel_unavailable');
+    }
+    byId('publication-discord-channel').value = channel.channelId;
+    byId('publication-discord-purpose').value = 'participant_hub';
+    byId('publication-discord-visibility').value = 'public';
+    byId('publication-enabled').checked = false;
+    clearPublicationPreview();
+    statusText('publication-status', 'Selected #tournament-information for this event. Review the event, choose Enable outbound publication, enter a reason, and save. No Discord message is sent by this selection. Preview and queue an update separately.', 'success');
+    byId('publication-enabled').focus();
+  } catch (error) {
+    statusText('publication-status', userFacingError(error.message), 'error');
+  } finally {
+    publicationChannelLoadBusy = false;
+    updatePublicationChannelControl();
+  }
+}
+function clearPublicationTargetEdit() {
+  byId('publication-target-key').value = '';
+  byId('publication-feed-endpoint').value = '';
+  byId('publication-discord-channel').value = '';
+  byId('publication-discord-purpose').value = 'participant_hub';
+  byId('publication-discord-visibility').value = 'public';
+  byId('publication-enabled').checked = true;
+  byId('publication-reason').value = '';
+  byId('save-publication').textContent = 'Add publication destination';
+  byId('cancel-publication-edit').hidden = true;
+  byId('cancel-publication-edit').disabled = true;
+  updatePublicationChannelControl();
+}
+function updateSubmitState() {
+  const hasEvidence = Boolean(selectedFile || selectedReplayFile);
+  const imageReady = !selectedFile || (health?.imageProcessingHold === false && Boolean(health?.consentNoticeVersion && byId('consent-confirmation').checked));
+  const canSubmit = Boolean(sessionToken && hasEvidence && imageReady && byId('event-select').value && byId('participant-select').value);
+  byId('submit-image').disabled = !canSubmit || Boolean(activeUpload);
+  byId('retry-upload').disabled = !canSubmit || Boolean(activeUpload);
+  byId('cancel-upload').disabled = !activeUpload;
+  byId('intake-state').textContent = !sessionToken ? 'Session unavailable' : health?.imageProcessingHold !== false ? 'Replay-only mode · image/OCR on hold' : selectedFile && !imageReady ? 'Image consent required' : 'Local intake ready';
+}
+function releasePreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  byId('image-preview').removeAttribute('src');
+  byId('image-preview').hidden = true;
+  byId('image-empty').hidden = false;
+  byId('image-metadata').hidden = true;
+  byId('image-metadata').replaceChildren();
+  selectedFile = null;
+  byId('consent-confirmation').checked = false;
+  statusText('submission-status', '');
+  updateSubmitState();
+}
+function releaseSavedOriginalPreview() {
+  if (savedOriginalPreviewUrl) URL.revokeObjectURL(savedOriginalPreviewUrl);
+  savedOriginalPreviewUrl = null;
+  byId('saved-original-preview').removeAttribute('src');
+  byId('saved-original-preview').hidden = true;
+}
+function releaseAdminInputPreviews() {
+  for (const objectUrl of adminInputPreviewUrls) URL.revokeObjectURL(objectUrl);
+  adminInputPreviewUrls = [];
+  byId('admin-reader-input-previews').replaceChildren();
+}async function loadAdminReaderInputPreviews(evidence) {
+  releaseAdminInputPreviews();
+  const target = byId('admin-reader-input-previews');
+  const artifacts = new Map((Array.isArray(evidence.artifacts) ? evidence.artifacts : [])
+    .filter((artifact) => typeof artifact?.artifactId === 'string')
+    .map((artifact) => [artifact.artifactId, artifact]));
+  const inputs = new Map();
+  for (const run of Array.isArray(evidence.readerRuns) ? evidence.readerRuns : []) {
+    const artifactId = run.input?.artifactId;
+    if (typeof artifactId !== 'string') continue;
+    if (!inputs.has(artifactId)) inputs.set(artifactId, new Set());
+    inputs.get(artifactId).add(String(run.reader || 'reader'));
+  }
+  for (const run of Array.isArray(evidence.mapModeOcrRuns) ? evidence.mapModeOcrRuns : []) {
+    const artifactId = run.inputArtifactId;
+    if (typeof artifactId !== 'string') continue;
+    if (!inputs.has(artifactId)) inputs.set(artifactId, new Set());
+    inputs.get(artifactId).add('local Map/Mode corroboration for replay run ' + String(run.replayRunId || 'not recorded'));
+  }
+  if (!inputs.size) {
+    statusText('admin-reader-input-preview-status', 'No source images are recorded for this review yet.');
+    return;
+  }
+  const entries = [...inputs.entries()].slice(0, 20);
+  statusText('admin-reader-input-preview-status', 'Loading the source image for each review item…');
+  const results = await Promise.all(entries.map(async ([artifactId, readerNames]) => {
+    const artifact = artifacts.get(artifactId);
+    const figure = document.createElement('figure');
+    figure.className = 'reader-preview-card';
+    const caption = document.createElement('figcaption');
+    caption.textContent = 'Source record ' + artifactId + '; SHA-256 ' + String(artifact?.sha256 || 'not recorded') +
+      '; used by: ' + [...readerNames].join(', ');
+    const image = document.createElement('img');
+    image.alt = 'Source image used by ' + [...readerNames].join(', ');
+    image.hidden = true;
+    const state = document.createElement('p');
+    state.className = 'help';
+    state.setAttribute('role', 'status');
+    state.setAttribute('aria-live', 'polite');
+    state.textContent = 'Loading source image…';
+    figure.append(caption, image, state);
+    target.append(figure);
+    try {
+      const response = await fetch('/api/artifacts/' + encodeURIComponent(artifactId) + '/content', {
+        headers: { 'x-dwbot-session-token': sessionToken },
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('image_unavailable');
+      const mediaType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!['image/png', 'image/jpeg'].includes(mediaType)) throw new Error('image_unavailable');
+      const blob = await response.blob();
+      if (blob.size < 1 || blob.size > 1_000_000) throw new Error('image_unavailable');
+      const objectUrl = URL.createObjectURL(blob);
+      adminInputPreviewUrls.push(objectUrl);
+      image.src = objectUrl;
+      image.hidden = false;
+      state.textContent = 'Source image loaded from local evidence storage.';
+      return true;
+    } catch {
+      state.textContent = 'Could not load this source image. Check your administrator access or local evidence storage.';
+      return false;
+    }
+  }));
+  statusText('admin-reader-input-preview-status',
+    'Loaded ' + results.filter(Boolean).length + ' of ' + entries.length + ' source ' + (entries.length === 1 ? 'image' : 'images') + '.');
+}
+
+
+async function loadSavedOriginalImage(artifactId) {
+  releaseSavedOriginalPreview();
+  const response = await fetch(`/api/artifacts/${encodeURIComponent(artifactId)}/content`, {
+    headers: { 'x-dwbot-session-token': sessionToken },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('image_unavailable');
+  const mediaType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!['image/png', 'image/jpeg'].includes(mediaType)) throw new Error('image_unavailable');
+  const blob = await response.blob();
+  savedOriginalPreviewUrl = URL.createObjectURL(blob);
+  byId('saved-original-preview').src = savedOriginalPreviewUrl;
+  byId('saved-original-preview').hidden = false;
+  statusText('saved-original-status', 'Original image loaded from the local artifact store through the authorized loopback route.');
+}
+function setImage(file) {
+  if (!file) return;
+  if (health?.imageProcessingHold !== false) {
+    byId('image-file').value = '';
+    statusText('submission-status', 'Screenshot intake and image processing are on hold. Submit a World of Warships replay instead.', 'error');
+    return;
+  }
+  if (!['image/png', 'image/jpeg'].includes(file.type)) {
+    releasePreview();
+    byId('image-file').value = '';
+    statusText('submission-status', 'Choose a PNG or JPEG screenshot.', 'error');
+    return;
+  }
+  if (file.size > 1_000_000) {
+    releasePreview();
+    byId('image-file').value = '';
+    statusText('submission-status', 'The image is larger than 1,000,000 bytes.', 'error');
+    return;
+  }
+  selectedFile = file;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  const image = byId('image-preview');
+  image.src = previewUrl;
+  image.hidden = false;
+  byId('image-empty').hidden = true;
+  const metadata = byId('image-metadata');
+  const rows = [['Filename', file.name], ['Type', file.type], ['Size', `${file.size.toLocaleString()} bytes`]];
+  const probe = new Image();
+  probe.onload = () => { rows.push(['Dimensions', `${probe.naturalWidth} × ${probe.naturalHeight} pixels`]); renderMetadata(rows); };
+  probe.onerror = () => renderMetadata(rows);
+  probe.src = previewUrl;
+  function renderMetadata(values) {
+    metadata.replaceChildren();
+    for (const [term, value] of values) {
+      const dt = document.createElement('dt'); dt.textContent = term;
+      const dd = document.createElement('dd'); dd.textContent = value;
+      metadata.append(dt, dd);
+    }
+    metadata.hidden = false;
+  }
+  byId('consent-confirmation').checked = false;
+  statusText('submission-status', 'Image selected. The application has not uploaded it.');
+  updateSubmitState();
+}
+
+function renderReplayCandidates() {
+  const select = byId('replay-candidates');
+  select.replaceChildren();
+  if (!replayCandidates.length) select.add(new Option('No replay files found', ''));
+  for (const [index, candidate] of replayCandidates.entries()) {
+    const modified = candidate.lastModified ? new Date(candidate.lastModified).toLocaleString() : 'date unavailable';
+    const reason = candidate.selectable ? '' : ` · unavailable: ${candidate.reason}`;
+    const option = new Option(`${candidate.filename} · ${modified} · ${candidate.byteLength.toLocaleString()} bytes${reason}`, String(index));
+    option.disabled = !candidate.selectable;
+    select.add(option);
+  }
+  select.disabled = !sessionToken || replayCandidates.length === 0;
+  byId('confirm-replay').disabled = !sessionToken || select.value === '' || !replayCandidates[Number(select.value)]?.selectable;
+}
+
+function setReplay(file) {
+  if (!file) return;
+  if (typeof file.name !== 'string' || !file.name.toLowerCase().endsWith('.wowsreplay')) {
+    statusText('replay-folder-status', 'Choose a .wowsreplay file.', 'error');
+    return;
+  }
+  if (!Number.isSafeInteger(file.size) || file.size <= 4 || file.size > 64 * 1024 * 1024) {
+    statusText('replay-folder-status', 'The replay is empty or larger than the 64 MiB local limit.', 'error');
+    return;
+  }
+  selectedReplayFile = file;
+  const modified = file.lastModified ? new Date(file.lastModified).toLocaleString() : 'not available';
+  const rows = [['Filename', file.name], ['Size', `${file.size.toLocaleString()} bytes`], ['Last modified', modified]];
+  const metadata = byId('replay-metadata');
+  metadata.replaceChildren();
+  for (const [term, value] of rows) {
+    const dt = document.createElement('dt'); dt.textContent = term;
+    const dd = document.createElement('dd'); dd.textContent = value;
+    metadata.append(dt, dd);
+  }
+  metadata.hidden = false;
+  statusText('replay-folder-status', 'Replay selected. It remains on this computer until you submit it to the local DWBOT service.');
+  updateSubmitState();
+}
+
+function clearReplaySelection() {
+  selectedReplayFile = null;
+  byId('replay-file').value = '';
+  byId('replay-metadata').replaceChildren();
+  byId('replay-metadata').hidden = true;
+  statusText('replay-folder-status', replayCandidates.length ? 'Choose a listed replay, then confirm it.' : 'No replay selected.');
+  updateSubmitState();
+}
+
+async function chooseReplayFolder() {
+  if (typeof window.showDirectoryPicker !== 'function') {
+    byId('replay-folder-fallback').click();
+    return;
+  }
+  try {
+    const directoryHandle = await window.showDirectoryPicker({ mode: 'read' });
+    replayCandidates = await listReplayFilesFromDirectory(directoryHandle);
+    renderReplayCandidates();
+    statusText('replay-folder-status', replayCandidates.length
+      ? `Found ${countLabel(replayCandidates.length, 'replay file')}, newest first. Choose one and confirm it.`
+      : 'No .wowsreplay files were found in that folder.');
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    statusText('replay-folder-status', 'The folder could not be read. Use Browse for a replay or the folder-selection fallback.', 'error');
+  }
+}
+
+let organizerEventScope=null;
+async function loadEvents() {
+  statusText('events-status', 'Loading events for the local role…');
+  const payload = await requestJson('/api/events?limit=100');
+  eventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!organizerEventScope || event.eventId===organizerEventScope);
+  const list = byId('event-list'); list.replaceChildren();
+  const eventSelect = byId('event-select'); eventSelect.replaceChildren(new Option('Choose an event', ''));
+  const adminSearchEvent = byId('admin-search-event'); adminSearchEvent.replaceChildren(new Option('Choose an event', ''));
+  const actionHistoryEvent = byId('admin-action-history-event'); actionHistoryEvent.replaceChildren(new Option('Choose an event', ''));
+  const appealsEvent=byId('admin-appeals-event');appealsEvent.replaceChildren(new Option('Choose an event',''));
+  const operationHealthEvent = byId('admin-operation-health-event'); operationHealthEvent.replaceChildren(new Option('Choose an event', ''));
+  const publicationEvent = byId('publication-event'); publicationEvent.replaceChildren(new Option('Choose an event', ''));
+  for (const event of eventRows) {
+    const betaAvailable = isBetaEventAvailable(event.format);
+    const availabilityNote = betaAvailable ? 'Beta · Available' : 'Not available in this beta';
+    const adminOption = (label) => { const option = new Option(label, event.eventId); option.disabled = !betaAvailable; return option; };
+    adminSearchEvent.add(adminOption(event.eventCode + ' · ' + event.name));
+    actionHistoryEvent.add(adminOption(event.eventCode + ' · ' + event.name));
+    appealsEvent.add(adminOption(event.eventCode + ' · ' + event.name + ' · ' + event.status));
+    operationHealthEvent.add(adminOption(event.eventCode + ' · ' + event.name));
+    publicationEvent.add(adminOption(event.eventCode + ' · ' + event.name));
+    eventSelect.add(adminOption(`${event.name} · ${event.status}`));
+    const li = document.createElement('li');
+    const strong = document.createElement('strong'); strong.textContent = `${event.eventCode} — ${event.name}`;
+    const small = document.createElement('small'); small.textContent = `${event.format} · ${event.timezone} · ${event.status} · rules ${event.rulesVersion}`;
+    const betaBadge = document.createElement('span'); betaBadge.className = `beta-availability${betaAvailable ? '' : ' beta-unavailable'}`; betaBadge.textContent = availabilityNote;
+    const rosterButton = document.createElement('button');
+    rosterButton.type = 'button';
+    rosterButton.className = 'button secondary';
+    rosterButton.textContent = 'View roster';
+    rosterButton.disabled = !betaAvailable;
+    rosterButton.setAttribute('aria-label', `View roster for ${event.eventCode}`);
+    rosterButton.dataset.rosterEvent = event.eventId;
+    li.append(strong, small, betaBadge, rosterButton);
+    const configForm = document.createElement('form');
+    configForm.dataset.activateEventConfiguration = event.eventId;
+    const configLabel = document.createElement('label');
+    configLabel.textContent = 'Reason for applying the confirmed setup to this event';
+    const reason = document.createElement('input'); reason.name = 'reason'; reason.required = true; reason.maxLength = 500;
+    configLabel.append(reason);
+    const activate = document.createElement('button'); activate.type = 'submit'; activate.textContent = 'Apply confirmed tournament setup';
+    activate.disabled = !organizerReadinessStatus?.eventReady || !questionnaireDerivedArtifacts;
+    activate.disabled ||= !betaAvailable;
+    const configStatus = document.createElement('p'); configStatus.setAttribute('role', 'status');
+    configStatus.textContent = activate.disabled ? 'Complete setup confirmation, then refresh events to apply it.' : 'Applies the reviewed rules and reporting requirements to this event.';
+    configForm.append(configLabel, activate, configStatus); li.append(configForm);
+    const loadGames=document.createElement('button');loadGames.type='button';loadGames.textContent=betaAvailable ? 'View rounds and games · Beta · Available' : 'View rounds and games · Not available in this beta';loadGames.disabled=!betaAvailable;loadGames.dataset.loadEventGames=event.eventId;
+    const loadPools=document.createElement('button');loadPools.type='button';loadPools.textContent=betaAvailable ? 'View score-pool totals · Beta · Available' : 'View score-pool totals · Not available in this beta';loadPools.disabled=!betaAvailable;loadPools.dataset.loadTournamentScoringPools=event.eventId;
+    const loadSideAwards=document.createElement('button');loadSideAwards.type='button';loadSideAwards.textContent='Manage side awards · Not available in this beta';loadSideAwards.disabled=true;loadSideAwards.dataset.loadEventSideAwards=event.eventId;
+    const sideAwards=document.createElement('section');sideAwards.dataset.eventSideAwardsFor=event.eventId;
+    const poolSummary=document.createElement('section');poolSummary.dataset.tournamentScoringPoolsFor=event.eventId;
+    const gameList=document.createElement('ul');gameList.dataset.eventGamesList=event.eventId;li.append(loadGames,loadPools,poolSummary,loadSideAwards,sideAwards,gameList);list.append(li);
+  }
+  statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
+  byId('event-select').disabled = !sessionToken;
+  adminSearchEvent.disabled = !sessionToken || eventRows.length === 0;
+  actionHistoryEvent.disabled = !sessionToken || eventRows.length === 0;
+  byId('admin-action-history-refresh').disabled = !sessionToken || eventRows.length === 0;
+  appealsEvent.disabled=!sessionToken||eventRows.length===0;
+  byId('admin-appeals-refresh').disabled=!sessionToken||eventRows.length===0;
+  byId('admin-event-closeout-status').disabled=!sessionToken||eventRows.length===0;
+  byId('admin-event-closeout-reason').disabled=!sessionToken||eventRows.length===0;
+  byId('admin-event-closeout-submit').disabled=!sessionToken||eventRows.length===0;
+  operationHealthEvent.disabled = !sessionToken || eventRows.length === 0;
+  byId('admin-operation-health-refresh').disabled = !sessionToken || eventRows.length === 0;
+  publicationEvent.disabled = !sessionToken || eventRows.length === 0;
+  updatePublicationChannelControl();
+  updateSubmitState();
+}
+
+async function showAdminRoster(eventId) {
+  const list = byId('admin-roster');
+  activeRosterEventId = eventId;
+  const linkForm = byId('admin-roster-link-form');
+  linkForm.hidden = false;
+  byId('admin-roster-selected-event').textContent = 'Adding a participant to ' + (eventRows.find(item => item.eventId === eventId)?.eventCode || 'the selected event') + '.';
+  byId('admin-roster-link-submit').disabled = !sessionToken;
+  linkForm.reset();
+  byId('admin-roster-link-status').textContent = 'Discord user IDs are private account identifiers. Confirm the copied ID before saving.';
+  list.replaceChildren();
+  statusText('admin-roster-status', 'Loading roster through the authorized local event service…');
+  try {
+    const payload = await requestJson(`/api/events/${encodeURIComponent(eventId)}`);
+    const roster = renderAdminRoster(list, payload, { eventId });
+    statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members.');
+  } catch (error) {
+    statusText('admin-roster-status', userFacingError(error.message), 'error');
+  }
+}
+
+async function issueParticipantViewerInvite(eventId, participantId, button) {
+  const panel = byId('viewer-invite-result'); panel.hidden = true;
+  button.disabled = true;
+  statusText('admin-roster-status', 'Creating a one-use invite for the selected active event participant…');
+  try {
+    const endpoint = '/api/events/' + encodeURIComponent(eventId) + '/participants/' + encodeURIComponent(participantId) + '/viewer-invites';
+    const invite = await requestJson(endpoint, { method: 'POST', body: '{}' });
+    byId('viewer-invite-code').textContent = invite.code;
+    statusText('viewer-invite-status', 'Event ' + invite.eventCode + ' · ' + invite.participantName + ' · expires ' + new Date(invite.expiresAt).toLocaleString() + '.');
+    statusText('viewer-invite-copy-status', 'This code is shown once in this protected local admin session. Do not paste it into a public channel.');
+    panel.hidden = false;
+    statusText('admin-roster-status', 'One-use invitation created. Send it privately to the selected participant.', 'success');
+  } catch (error) {
+    statusText('admin-roster-status', error.message === 'viewer_invite_not_available'
+      ? 'This invite requires an active roster entry and an enabled participant feed. Check the event and publication setup.'
+      : 'A viewer invitation could not be created. Confirm local administrator access and participant-feed setup.', 'error');
+  } finally { button.disabled = false; }
+}
+
+async function loadEventParticipants() {
+  const eventId = byId('event-select').value;
+  const select = byId('participant-select');
+  select.replaceChildren(new Option(eventId ? 'Loading event participants…' : 'Choose an event first', ''));
+  eventParticipants = [];
+  updateSubmitState();
+  if (!eventId) return;
+  const payload = await requestJson(`/api/events/${encodeURIComponent(eventId)}`);
+  eventParticipants = Array.isArray(payload.participants) ? payload.participants : [];
+  select.replaceChildren(new Option('Choose a participant', ''));
+  for (const participant of eventParticipants) select.add(new Option(participant.displayName, participant.participantId));
+  select.disabled = !sessionToken || eventParticipants.length === 0;
+  if (!eventParticipants.length) statusText('submission-status', 'This event has no active roster members.');
+}
+
+async function refreshStatus() {
+  try {
+    health = await requestJson('/api/health');
+    setEnabled(Boolean(sessionToken));
+    updateAdminAuditHistoryControls();
+    statusText('connection-status', 'Connected to the local DWBOT process.');
+    statusText('api-state', 'Ready', 'good');
+    statusText('database-state', health.database === 'ready' ? `Ready · SQLite ${health.sqliteVersion}` : 'Not ready', health.database === 'ready' ? 'good' : 'error');
+    const replayParser = health.replayParser || { state: 'unknown' };
+    const replayParserLabel = replayParser.state === 'ready'
+      ? `Ready · Python ${replayParser.pythonVersion} · parser ${replayParser.parserVersion}`
+      : replayParser.state === 'version_mismatch' ? 'Version mismatch'
+        : replayParser.state === 'unavailable' ? 'Unavailable' : 'Not checked';
+    statusText('replay-parser-state', replayParserLabel, replayParser.state === 'ready' ? 'good' : 'pending');
+    statusText('provider-state', 'On hold · OCR providers are not used', 'pending');
+    const discordGatewayLabels = {
+      ready: 'Connected', connected: 'Connected', connecting: 'Connecting', reconnecting: 'Reconnecting',
+      unavailable: 'Unavailable', stopped: 'Stopped', not_started: 'Not started', not_enabled: 'Not enabled',
+      configuration_required: 'Setup required', not_configured: 'Not configured', status_unavailable: 'Status unavailable',
+    };
+    const discordGatewayState = health.discordGateway?.state || health.discord || 'status_unavailable';
+    const discordGatewayLabel = discordGatewayLabels[discordGatewayState] || 'Status unavailable';
+    statusText('discord-state', discordGatewayLabel,
+      discordGatewayState === 'connected' || discordGatewayState === 'ready' ? 'good'
+        : discordGatewayState === 'unavailable' ? 'error' : 'pending');
+    statusText('feed-state', health.participantFeedPublisher === 'configured' ? 'Credentials stored' : 'Not configured', health.participantFeedPublisher === 'configured' ? 'good' : 'pending');
+    statusText('discord-publisher-state', health.discordStandingsPublisher === 'configured' ? 'Credentials stored' : 'Not configured', health.discordStandingsPublisher === 'configured' ? 'good' : 'pending');
+    const relayStateLabels = {
+      not_enabled: 'Not enabled',
+      configuration_required: 'Setup required',
+      owner_discord_service_unavailable: 'Discord setup required',
+      configured_not_checked: 'Waiting for owner poll',
+      stale: 'Poll status is stale',
+      available: 'Available',
+      unavailable: 'Unavailable',
+    };
+    const relayState = health.participantOperationRelay;
+    statusText('participant-operation-relay-state', relayStateLabels[relayState] || 'Status unavailable',
+      relayState === 'available' ? 'good' : relayState === 'unavailable' || relayState === 'stale' ? 'error' : 'pending');
+    const metricCount = renderAdminPersistenceHealth(byId('admin-persistence-health'), health);
+    statusText('admin-persistence-status', 'Showing ' + metricCount + ' local storage and SQLite metrics. Record contents and local paths are not displayed.');
+    const notice = byId('privacy-notice').querySelector('p');
+    notice.textContent = 'Participants submit results through the supported private Discord command. Organizers review submissions before scoring and publication. The participant viewer displays signed updates after import.';
+    statusText('session-state', sessionToken ? 'Protected local session active' : 'Session not established');
+    statusText('admin-state', sessionToken ? 'Local session active' : 'Open from launcher');
+    statusText('intake-state', health.consentNoticeVersion ? 'Consent setup available' : 'Consent setup required');
+    updateSubmitState();
+  } catch {
+    statusText('connection-status', 'Local DWBOT status could not be loaded.');
+    statusText('api-state', 'Unavailable', 'error');
+    statusText('database-state', 'Unavailable', 'error');
+    statusText('replay-parser-state', 'Status unavailable', 'pending');
+    statusText('provider-state', 'Status unavailable', 'pending');
+    statusText('discord-state', 'Status unavailable', 'pending');
+    statusText('feed-state', 'Status unavailable', 'pending');
+    statusText('discord-publisher-state', 'Status unavailable', 'pending');
+    statusText('participant-operation-relay-state', 'Status unavailable', 'pending');
+    renderAdminPersistenceHealth(byId('admin-persistence-health'), {});
+    statusText('admin-persistence-status', 'Local storage and SQLite metrics are unavailable.');
+  }
+}
+
+function currentQuestionnaireEvaluation(answers = questionnaireAnswers) {
+  return evaluateQuestionnaireAnswers(answers, questionnaireCatalog);
+}
+
+function paintParticipantRouteMigration() {
+  const section = byId('setup-route-migration');
+  const required = Boolean(questionnaireDraftId && hasHeldParticipantRouteAnswers(questionnaireAnswers));
+  section.hidden = !required;
+  if (!required) {
+    section.dataset.draftRevision = '';
+    byId('setup-route-migration-confirm').checked = false;
+    byId('setup-route-migration-submit').disabled = true;
+    return false;
+  }
+  const revisionKey = `${questionnaireDraftId}:${questionnaireRevision ?? 0}`;
+  if (section.dataset.draftRevision !== revisionKey) {
+    const readerEnabled = questionnaireAnswers.wants_participant_viewer?.choiceId === 'yes';
+    const currentFormats = Array.isArray(questionnaireAnswers.signed_update_formats)
+      ? questionnaireAnswers.signed_update_formats.map((item) => item?.choiceId) : [];
+    const location = questionnaireAnswers.signed_update_publish_location?.choiceId;
+    byId('setup-route-migration-file').checked = currentFormats.length ? currentFormats.includes('signed_file') : true;
+    byId('setup-route-migration-text').checked = currentFormats.length ? currentFormats.includes('signed_text') : true;
+    byId('setup-route-migration-location').value = ['public_information_channel', 'admin_download_manual_share'].includes(location)
+      ? location : 'public_information_channel';
+    byId('setup-route-migration-reader-options').hidden = !readerEnabled;
+    byId('setup-route-migration-detail').textContent = readerEnabled
+      ? 'This saved setup needs review to use the current beta update method. Earlier setup history remains saved.'
+      : 'This saved setup needs review before it can use the current beta update method. Earlier setup history remains saved.';
+    byId('setup-route-migration-confirm').checked = false;
+    section.dataset.draftRevision = revisionKey;
+  }
+  const hasFormat = byId('setup-route-migration-reader-options').hidden ||
+    byId('setup-route-migration-file').checked || byId('setup-route-migration-text').checked;
+  byId('setup-route-migration-submit').disabled = !sessionToken || !byId('setup-route-migration-confirm').checked || !hasFormat;
+  return true;
+}
+
+async function saveParticipantRouteMigration() {
+  if (!questionnaireCatalog || !sessionToken || !questionnaireDraftId) return;
+  if (!byId('setup-route-migration-confirm').checked) {
+    statusText('setup-route-migration-status', 'Confirm that you reviewed the saved route change before saving.', 'error');
+    return;
+  }
+  const formats = [
+    ...(byId('setup-route-migration-file').checked ? ['signed_file'] : []),
+    ...(byId('setup-route-migration-text').checked ? ['signed_text'] : []),
+  ];
+  try {
+    const migrated = buildSignedUpdateRouteMigration(questionnaireAnswers, {
+      formats,
+      publishLocation: byId('setup-route-migration-location').value,
+    });
+    const evaluation = evaluateQuestionnaireAnswers(migrated, questionnaireCatalog);
+    const activeScreens = questionnaireCatalog.screens.filter((screen) => evaluation.screenIds.includes(screen.id));
+    const safeAnswers = pruneQuestionnaireAnswers(migrated, activeScreens);
+    if (hasHeldParticipantRouteAnswers(safeAnswers)) throw new Error('The saved setup still contains a held participant route.');
+    byId('setup-route-migration-submit').disabled = true;
+    statusText('setup-route-migration-status', 'Saving a new setup revision with the selected Discord and signed-update route…');
+    const saved = await requestJson('/api/setup/questionnaire', { method: 'POST', body: JSON.stringify({
+      draftId: questionnaireDraftId,
+      expectedRevision: questionnaireRevision,
+      registryVersion: questionnaireCatalog.registryVersion,
+      answers: safeAnswers,
+    }) });
+    questionnaireDraftId = saved.draft.draftId;
+    questionnaireRevision = saved.draft.revision;
+    questionnaireAnswers = saved.draft.answers;
+    questionnaireDerivedArtifacts = saved.derivedArtifacts || null;
+    questionnaireReviewState = saved.reviewState || null;
+    questionnaireScreenIndex = 0;
+    questionnaireScreens = questionnaireCatalog.screens.filter((screen) => saved.evaluation.screenIds.includes(screen.id));
+    questionnaireBundles = groupQuestionnaireScreens(questionnaireScreens);
+    byId('setup-approval-confirm').checked = false;
+    byId('setup-approval-reason').value = '';
+    paintQuestionnaire();
+    statusText('setup-route-migration-status', 'Saved the Discord and signed-update route in the new revision. Older setup history remains available. No update was published.', 'success');
+    await loadOrganizerSetupCredentials();
+    await loadOrganizerSetupReadiness();
+  } catch (error) {
+    statusText('setup-route-migration-status', error.message === 'questionnaire_conflict'
+      ? 'This setup changed in another local session. Reload it and review the latest revision.'
+      : 'The route change could not be saved. Check your local session, reload the saved setup, and retry; the earlier revision is unchanged.', 'error');
+  } finally {
+    paintParticipantRouteMigration();
+  }
+}
+
+function paintQuestionnaire() {
+  if (!questionnaireCatalog) return;
+  const evaluation = currentQuestionnaireEvaluation();
+  const routeMigrationRequired = paintParticipantRouteMigration();
+  questionnaireScreens = questionnaireCatalog.screens.filter((screen) => evaluation.screenIds.includes(screen.id));
+  questionnaireBundles = groupQuestionnaireScreens(questionnaireScreens);
+  questionnaireScreenIndex = Math.max(0, Math.min(questionnaireScreenIndex, questionnaireBundles.length - 1));
+  const bundle = questionnaireBundles[questionnaireScreenIndex];
+  byId('discord-workspace-setup').hidden = evaluation.status !== 'complete_for_host_review';
+  renderQuestionnaireBundle(byId('setup-questions'), bundle, questionnaireCatalog, questionnaireAnswers);
+  renderDirectForwardingTools(bundle);
+  renderQuestionnaireReview(byId('setup-review-summary'), questionnaireCatalog, questionnaireAnswers, questionnaireScreens);
+  renderQuestionnaireDerivedArtifacts(byId('setup-derived-preview'), questionnaireDerivedArtifacts, questionnaireCatalog, questionnaireAdministrator, questionnaireReviewState);
+  const reviewControls = byId('setup-admin-approval');
+  const completeForReview = evaluation.status === 'complete_for_host_review' && Boolean(questionnaireDerivedArtifacts);
+  reviewControls.hidden = !completeForReview || routeMigrationRequired;
+  paintQuestionnaireReviewState();
+  byId('setup-progress').max = questionnaireBundles.length;
+  byId('setup-progress').value = questionnaireScreenIndex + 1;
+  statusText('setup-progress-label', `Setup step ${questionnaireScreenIndex + 1} of ${questionnaireBundles.length} · ${bundle.title}`);
+  byId('setup-back').disabled = questionnaireScreenIndex === 0;
+  byId('setup-save').disabled = !sessionToken || bundle.type === 'intro' || routeMigrationRequired;
+  byId('setup-next').disabled = !sessionToken || routeMigrationRequired;
+  byId('setup-next').textContent = bundle.type === 'intro'
+    ? `Continue to ${bundle.title}`
+    : questionnaireScreenIndex === questionnaireBundles.length - 1 ? 'Finish for host review' : 'Continue';
+  const missingCount = evaluation.missingQuestionIds.length;
+  const invalidCount = evaluation.invalidAnswers.length;
+  const eventReady = organizerReadinessStatus?.eventReady === true;
+  statusText('setup-state', evaluation.status === 'complete_for_host_review' ? 'Complete for host review' : 'Draft in progress');
+  statusText('setup-review-status', (evaluation.status === 'complete_for_host_review'
+    ? `All required questionnaire answers are present. ${countLabel(evaluation.reviewFlags.filter(flag => flag.status === 'host_defined').length, 'explicit organizer selection')}; ${countLabel(evaluation.reviewFlags.filter(flag => /conflict|unapproved/i.test(flag.status)).length, 'unresolved source conflict')}.`
+    : `${countLabel(missingCount, 'required answer')} remain${missingCount === 1 ? 's' : ''}${invalidCount ? `; ${countLabel(invalidCount, 'answer')} need${invalidCount === 1 ? 's' : ''} correction` : ''}.`) + ` Event readiness: ${eventReady ? 'ready' : 'checklist incomplete'}.`);
+  if (evaluation.status === 'complete_for_host_review') {
+    statusText('setup-readiness-detail', organizerReadinessStatus?.eventReady
+      ? 'The current setup checklist and administrator confirmation are complete. Creating and starting an event remain separate administrator actions.'
+      : 'Questionnaire completion is only one setup stage. The checklist below also requires current approved rules, configured credentials, technical setup, and your final confirmation.');
+  }
+}
+
+function renderDirectForwardingTools(bundle) {
+  if (!bundle.screens?.some((screen) => screen.id === 'viewer-direct-connection')) return;
+  const hasManualDetails = bundle.screens.some((screen) => screen.id === 'viewer-direct-port-forward-steps');
+  const section = document.createElement('section');
+  section.className = 'status-box setup-direct-tools';
+  const heading = document.createElement('h3'); heading.textContent = 'Local network check and port-forwarding guide';
+  const intro = document.createElement('p');
+  intro.textContent = 'This check reads local adapter information only. It does not contact the internet, inspect your router, change Windows settings, install Caddy, or prove that participants can connect.';
+  const preflightButton = document.createElement('button');
+  preflightButton.type = 'button'; preflightButton.className = 'button secondary'; preflightButton.id = 'check-direct-network-details';
+  preflightButton.textContent = 'Check local network details';
+  const preflightStatus = document.createElement('p'); preflightStatus.id = 'direct-network-details-status'; preflightStatus.className = 'result-message';
+  const preflightOutput = document.createElement('div'); preflightOutput.id = 'direct-network-details-output'; preflightOutput.className = 'setup-direct-output';
+  const guidanceLabel = document.createElement('label'); guidanceLabel.htmlFor = 'direct-guidance-hostname';
+  guidanceLabel.textContent = 'Public DNS hostname you control';
+  const host = document.createElement('input'); host.id = 'direct-guidance-hostname'; host.type = 'text'; host.maxLength = 253;
+  host.placeholder = 'scores.example.org';
+  host.value = questionnaireAnswers.direct_public_hostname || '';
+  const guideButton = document.createElement('button');
+  guideButton.type = 'button'; guideButton.className = 'button secondary'; guideButton.id = 'prepare-direct-port-forward-guide';
+  guideButton.textContent = 'Prepare Caddy and router instructions';
+  const guideStatus = document.createElement('p'); guideStatus.id = 'direct-guidance-status'; guideStatus.className = 'result-message';
+  const caddy = document.createElement('textarea'); caddy.id = 'direct-guidance-caddyfile'; caddy.readOnly = true; caddy.rows = 4; caddy.hidden = true;
+  const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'button secondary'; copy.id = 'copy-direct-guidance-caddyfile';
+  copy.textContent = 'Copy Caddy configuration'; copy.hidden = true;
+  const links = document.createElement('div'); links.id = 'direct-guidance-links'; links.className = 'action-row';
+  const steps = document.createElement('ol'); steps.id = 'direct-guidance-steps'; steps.className = 'steps';
+  steps.hidden = true;
+  section.append(heading, intro, preflightButton, preflightStatus, preflightOutput);
+  if (hasManualDetails) section.append(guidanceLabel, host, guideButton, guideStatus, caddy, copy, links, steps);
+  byId('setup-questions').append(section);
+}
+
+async function checkDirectNetworkDetails() {
+  const button = byId('check-direct-network-details');
+  button.disabled = true;
+  statusText('direct-network-details-status', 'Reading local adapter details only…');
+  byId('direct-network-details-output').replaceChildren();
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/local-network-preflight');
+    const output = byId('direct-network-details-output');
+    if (!result.interfaces?.length) {
+      const empty = document.createElement('p'); empty.textContent = 'No private IPv4 adapter details were available. You can continue later or choose another connection method.'; output.append(empty);
+    } else {
+      for (const item of result.interfaces) {
+        const card = document.createElement('dl'); card.className = 'metadata setup-adapter';
+        for (const [label, value] of [['Adapter', item.name], ['Private IPv4 address', item.address], ['Subnet mask', item.netmask || 'Not available'], ['Hardware address (MAC)', item.macAddress || 'Not available']]) {
+          const term = document.createElement('dt'); term.textContent = label;
+          const detail = document.createElement('dd'); detail.textContent = value;
+          card.append(term, detail);
+        }
+        output.append(card);
+      }
+    }
+    const note = document.createElement('p'); note.textContent = `DWBOT’s participant gateway remains bound to ${result.gatewayBinding === 'loopback_only' ? 'this computer only (loopback)' : 'a private local interface'} on port ${result.gatewayPort}. Direct route readiness is ${result.directRouteStatus}; this local check cannot confirm public reachability.`; output.append(note);
+    statusText('direct-network-details-status', 'Local check complete. Use the adapter details to reserve this computer’s address in your router.', 'success');
+  } catch {
+    statusText('direct-network-details-status', 'The local check was unavailable or this route is not selected in the saved setup. No external request was made.', 'error');
+  } finally { button.disabled = false; }
+}
+
+async function prepareDirectPortForwardGuide() {
+  const button = byId('prepare-direct-port-forward-guide');
+  const hostname = byId('direct-guidance-hostname').value.trim();
+  button.disabled = true;
+  statusText('direct-guidance-status', 'Preparing instructions from the hostname you entered…');
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/direct-guidance', {
+      method: 'POST', body: JSON.stringify({ hostname }),
+    });
+    byId('direct-guidance-caddyfile').value = result.caddyfile;
+    byId('direct-guidance-caddyfile').hidden = false;
+    byId('copy-direct-guidance-caddyfile').hidden = false;
+    const list = byId('direct-guidance-steps'); list.replaceChildren();
+    for (const text of result.requiredManualSteps || []) { const item = document.createElement('li'); item.textContent = text; list.append(item); }
+    list.hidden = false;
+    const links = byId('direct-guidance-links');
+    links.replaceChildren();
+    for (const [label, href] of [['Caddy for Windows', result.officialCaddyUrl], ['Caddy reverse proxy', result.officialReverseProxyUrl], ['Caddy automatic HTTPS', result.officialAutomaticHttpsUrl]]) {
+      const link = document.createElement('a'); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = label; links.append(link);
+    }
+    statusText('direct-guidance-status', 'Instructions are ready. The route remains pending until you finish the manual steps and pass separate owner and external participant checks.', 'success');
+  } catch (error) {
+    const message = error?.message === 'invalid_hostname_or_port'
+      ? 'Enter a valid public DNS hostname that you control. “Not set yet,” a local name, an IP address, or a URL cannot be used to prepare HTTPS configuration.'
+      : 'Save the questionnaire with Direct connection and “I will configure the router port forward myself” selected, then try again.';
+    statusText('direct-guidance-status', message, 'error');
+  } finally { button.disabled = false; }
+}
+
+async function copyDirectGuidanceCaddyfile() {
+  const text = byId('direct-guidance-caddyfile').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    statusText('direct-guidance-status', 'Caddy configuration copied. Review it before saving or starting Caddy.', 'success');
+  } catch {
+    const textarea = byId('direct-guidance-caddyfile'); textarea.focus(); textarea.select();
+    statusText('direct-guidance-status', 'Clipboard access is unavailable. The configuration is selected so you can copy it with Ctrl+C.', 'warning');
+  }
+}
+
+function renderFinalReadiness(payload) {
+  organizerReadinessStatus = payload;
+  const administrationAvailable = payload?.eventReady === true && questionnaireAdministrator?.role === 'administrator';
+  document.querySelector('.view-tabs').hidden = !administrationAvailable;
+  byId('administrator-view').hidden = !administrationAvailable;
+  byId('participant-view').hidden = true;
+  document.querySelector('[data-view="participant-view"]').hidden = true;
+  const list = byId('setup-readiness-checks');
+  list.replaceChildren();
+  const labels = { ready: 'Ready', pending: 'Needs setup', blocked: 'Blocked', unavailable: 'Not verified', not_applicable: 'Not needed' };
+  for (const check of payload?.checks || []) {
+    const item = document.createElement('li');
+    item.dataset.state = check.status;
+    const requirement = check.required ? 'Required' : 'Optional (does not block setup)';
+    item.textContent = `${check.label} · ${requirement}: ${labels[check.status] || 'Not verified'}${check.detail ? ` — ${check.detail}` : ''}`;
+    list.append(item);
+  }
+  const confirmed = payload?.eventReady === true;
+  statusText('setup-readiness-title', confirmed
+    ? 'Setup confirmed — administration is available'
+    : 'Event setup is not ready');
+  const canConfirm = payload?.canConfirm === true && !confirmed && Boolean(sessionToken);
+  statusText('setup-final-readiness-status', confirmed
+    ? 'This exact setup version is confirmed and current.'
+    : canConfirm ? 'Every required check is ready. Read the final confirmation before continuing.'
+      : 'DWBOT remains in setup mode until every required check is ready.');
+  byId('setup-final-readiness-confirm').checked = confirmed;
+  byId('setup-final-readiness-confirm').disabled = !canConfirm;
+  byId('setup-final-readiness-submit').disabled = !canConfirm;
+  if (confirmed) statusText('setup-final-readiness-message', 'Setup confirmation is saved. Event creation, Discord submissions, evidence review, and score operations are separate actions.');
+  else statusText('setup-final-readiness-message', canConfirm
+    ? 'Final confirmation is tied to this exact questionnaire revision, reviewed rules, and prerequisite snapshot.'
+    : 'Final confirmation stays unavailable until every required setup check is complete.');
+  if (payload?.status === 'setup_incomplete') statusText('setup-state', 'Setup incomplete');
+  else if (payload?.status === 'ready_for_final_confirmation') statusText('setup-state', 'Ready for final confirmation');
+  else if (confirmed) statusText('setup-state', 'Setup confirmed');
+  if (confirmed) statusText('setup-review-status', 'The current questionnaire revision has approved rules and confirmed setup. Open Administration for event operations; event status and publication are recorded separately.');
+}
+
+let pilotStarterEnabled = false;
+let pilotStarterRefresh;
+async function loadOrganizerSetupReadiness() {
+  let payload;
+  try {
+    if (pilotStarterEnabled) {
+      const { starter } = await requestJson('/api/setup/pilot-starter/complete', { method: 'POST', body: '{}' });
+      const line = byId('pilot-starter-status');
+      line.hidden = !starter;
+      if (starter) {
+        line.textContent = starter.status === 'changed_by_organizer'
+          ? 'The prepared pilot was edited. Review and confirm the current choices through the normal controls.'
+          : `${starter.event.name}: ${starter.status === 'first_match_open' ? 'Setup confirmed; first-match reporting is open.' : starter.status === 'organizer_managed' ? 'Starter setup completed; the organizer now controls the event status.' : 'Tournament selections saved and approved under the owner’s starter authorization; waiting for the remaining connection checks.'} Scheduled ${new Date(starter.event.startsAt).toLocaleString()} (your local time). Eight sample roster slots and saved Training Room instructions are included. No played results are created.`;
+        clearTimeout(pilotStarterRefresh);
+        if (['waiting_for_discord', 'waiting_for_prerequisites'].includes(starter.status))
+          pilotStarterRefresh = setTimeout(() => { void loadOrganizerSetupReadiness(); }, 10000);
+      }
+    }
+    payload = await requestJson('/api/setup/readiness');
+  } catch {
+    payload = {
+      status: 'setup_incomplete', eventReady: false, canConfirm: false,
+      checks: [{ id: 'local-readiness-service', label: 'Local setup checklist', status: 'unavailable', required: true,
+        detail: 'The local readiness service could not be checked. Event operations remain locked.' }],
+    };
+  }
+  renderFinalReadiness(payload);
+  statusText('setup-readiness-detail', payload.eventReady
+    ? 'The current setup checklist and administrator confirmation are complete. Creating and starting an event remain separate administrator actions.'
+    : 'Complete the listed prerequisite checks and confirm the current setup before DWBOT enables event operations.');
+  return payload;
+}
+
+async function verifyParticipantGatewayRoute() {
+  const button = byId('verify-participant-gateway-route');
+  const status = byId('participant-gateway-route-status');
+  button.disabled = true;
+  resetParticipantGatewayExternalCheckControls();
+  status.textContent = 'Checking the configured HTTPS gateway now…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/verify-route', { method: 'POST', body: '{}' });
+    if (result.routeState === 'ready') {
+      status.textContent = `The HTTPS route at ${result.routeHost} is ready after owner and separate-network checks. Readiness resets when DWBOT restarts.`;
+      status.dataset.state = 'success';
+    } else if (result.reason === 'external_check_required') {
+      status.textContent = `The organizer-side HTTPS check reached this DWBOT instance at ${result.routeHost}. Create a one-use check link, open it from a separate network, then return and confirm.`;
+      status.dataset.state = 'pending';
+    } else if (result.reason === 'gateway_url_not_configured') {
+      status.textContent = 'No HTTPS gateway URL is configured. Set DWBOT_PARTICIPANT_GATEWAY_PUBLIC_URL, restart DWBOT, and run this check again.';
+      status.dataset.state = 'error';
+    } else if (result.reason === 'health_check_mismatch') {
+      status.textContent = 'The HTTPS address responded, but it did not reach this DWBOT gateway instance. Check the tunnel or forwarding target, then retry.';
+      status.dataset.state = 'error';
+    } else {
+      status.textContent = 'The configured HTTPS route could not be verified. Check that the owner machine, DWBOT, and selected route are running, then retry.';
+      status.dataset.state = 'error';
+    }
+    await loadOrganizerSetupReadiness();
+  } catch {
+    status.textContent = 'Route verification could not be completed. Confirm the administrator session and local DWBOT status, then retry.';
+    status.dataset.state = 'error';
+  } finally {
+    button.disabled = !sessionToken;
+  }
+}
+
+function resetParticipantGatewayExternalCheckControls() {
+  const field = byId('participant-gateway-external-check-url');
+  if (field) { field.value = ''; field.hidden = true; }
+  const copy = byId('copy-participant-gateway-external-check');
+  if (copy) copy.disabled = true;
+  const confirm = byId('confirm-participant-gateway-external-check');
+  if (confirm) confirm.disabled = true;
+}
+
+async function prepareParticipantGatewayExternalCheck() {
+  const status = byId('participant-gateway-route-status');
+  const button = byId('prepare-participant-gateway-external-check');
+  button.disabled = true;
+  resetParticipantGatewayExternalCheckControls();
+  status.textContent = 'Creating a one-use outside-network check link…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/prepare-external-check', { method: 'POST', body: '{}' });
+    const field = byId('participant-gateway-external-check-url');
+    field.value = result.checkUrl;
+    field.hidden = false;
+    byId('copy-participant-gateway-external-check').disabled = false;
+    byId('confirm-participant-gateway-external-check').disabled = false;
+    status.textContent = `Open this link from a separate network before ${new Date(result.expiresAt).toLocaleTimeString()}. The link is one-use and carries no tournament data.`;
+    status.dataset.state = 'pending';
+  } catch {
+    status.textContent = 'Create the outside-network link only after the organizer-side HTTPS check has passed. Check that route first, then try again.';
+    status.dataset.state = 'error';
+  } finally {
+    button.disabled = !sessionToken;
+  }
+}
+
+async function copyParticipantGatewayExternalCheck() {
+  const field = byId('participant-gateway-external-check-url');
+  const status = byId('participant-gateway-route-status');
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable');
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = 'One-use check link copied. Open it on a separate participant network, then return and confirm.';
+    status.dataset.state = 'pending';
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = 'Clipboard access is unavailable. Select and copy the displayed one-use link manually.';
+    status.dataset.state = 'error';
+  }
+}
+
+async function confirmParticipantGatewayExternalCheck() {
+  const button = byId('confirm-participant-gateway-external-check');
+  const status = byId('participant-gateway-route-status');
+  button.disabled = true;
+  status.textContent = 'Checking whether the one-use link reached this DWBOT instance…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/confirm-external-check', {
+      method: 'POST', body: JSON.stringify({ usedSeparateNetwork: true }),
+    });
+    status.textContent = `Outside-network route check confirmed for ${result.routeHost}. Live package export and invitations are available until DWBOT restarts.`;
+    status.dataset.state = 'success';
+    resetParticipantGatewayExternalCheckControls();
+    await loadOrganizerSetupReadiness();
+  } catch {
+    status.textContent = 'DWBOT has not yet received the one-use link, or it expired. Open the link from a separate network, create a fresh link if needed, then confirm again.';
+    status.dataset.state = 'pending';
+    button.disabled = !sessionToken;
+  }
+}
+
+async function configureParticipantGatewayRoute() {
+  const button = byId('configure-participant-gateway-route');
+  const status = byId('participant-gateway-route-status');
+  button.disabled = true;
+  resetParticipantGatewayExternalCheckControls();
+  status.textContent = 'Saving the HTTPS address locally…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/configure-route', {
+      method: 'POST', body: JSON.stringify({ publicUrl: byId('participant-gateway-public-url').value.trim() }),
+    });
+    status.textContent = `Saved ${result.routeHost}. The route is still pending; use the connection check only after your provider or direct route is active.`;
+    status.dataset.state = 'success';
+    await loadOrganizerSetupReadiness();
+  } catch {
+    status.textContent = 'Could not save this address. Enter a public HTTPS root address without a path, port, login, query, or fragment.';
+    status.dataset.state = 'error';
+  } finally {
+    button.disabled = !sessionToken;
+  }
+}
+
+async function prepareParticipantTunnelCommands() {
+  const status = byId('participant-tunnel-command-status');
+  status.textContent = 'Preparing a local command for the selected provider…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/tunnel-command');
+    const dwbotControlled = result.activationMode === 'dwbot_controlled';
+    byId('participant-tunnel-start-command').value = result.startCommand;
+    byId('participant-tunnel-stop-command').value = result.stopCommand;
+    byId('participant-tunnel-start-command').hidden = false;
+    byId('participant-tunnel-stop-command').hidden = false;
+    byId('copy-participant-tunnel-start').disabled = false;
+    byId('copy-participant-tunnel-stop').disabled = false;
+    byId('participant-tunnel-public-exposure-confirm-row').hidden = !dwbotControlled;
+    byId('start-participant-tunnel').hidden = !dwbotControlled;
+    byId('stop-participant-tunnel').hidden = !dwbotControlled;
+    byId('cloudflared-local-check').hidden = result.provider !== 'cloudflare_tunnel';
+    byId('tailscale-local-check').hidden = result.provider !== 'tailscale_funnel';
+    participantTunnelStartedByThisProcess = result.control?.startedByThisProcess === true;
+    byId('stop-participant-tunnel').disabled = !participantTunnelStartedByThisProcess;
+    byId('participant-tunnel-public-exposure-confirm').checked = false;
+    byId('start-participant-tunnel').disabled = participantTunnelStartedByThisProcess;
+    status.textContent = dwbotControlled
+      ? `Prepared for the isolated local gateway on port ${result.port}. DWBOT did not contact the provider or run either command. Review the public-exposure implications before copying.`
+      : `Cloudflare command prepared for tunnel ${result.tunnelId}. Run it yourself from the Windows account configured for this named tunnel, keep that terminal open, and stop it there with Ctrl+C. DWBOT did not contact Cloudflare or run the command.`;
+    status.dataset.state = 'success';
+  } catch (error) {
+    byId('participant-tunnel-start-command').hidden = true;
+    byId('participant-tunnel-stop-command').hidden = true;
+    byId('copy-participant-tunnel-start').disabled = true;
+    byId('copy-participant-tunnel-stop').disabled = true;
+    byId('participant-tunnel-public-exposure-confirm-row').hidden = true;
+    byId('start-participant-tunnel').hidden = true;
+    byId('stop-participant-tunnel').hidden = true;
+    byId('cloudflared-local-check').hidden = true;
+    byId('tailscale-local-check').hidden = true;
+    status.textContent = error?.message === 'cloudflare_tunnel_id_required'
+      ? 'For Cloudflare named Tunnel, enter the tunnel name or UUID in the setup questionnaire, save it, and prepare the command again.'
+      : error?.message === 'invalid_cloudflare_tunnel_id'
+        ? 'The Cloudflare tunnel name or UUID has unsupported characters. Use only letters, numbers, hyphens, and underscores, starting with a letter or number.'
+        : error?.message === 'select_supported_tunnel_provider_for_command_guidance'
+          ? 'Select Tailscale Funnel or Cloudflare named Tunnel in the saved questionnaire before preparing provider instructions.'
+      : 'Could not prepare the command. Confirm the administrator session and saved provider selection.';
+    status.dataset.state = 'error';
+  }
+}
+
+async function checkCloudflaredAvailability() {
+  const button = byId('check-cloudflared-installed');
+  const status = byId('cloudflared-local-status');
+  button.disabled = true;
+  status.textContent = 'Checking whether cloudflared is discoverable in this Windows account’s PATH…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/cloudflared-availability');
+    status.textContent = result.status === 'installed'
+      ? 'cloudflared.exe was found. DWBOT only checked that the executable is discoverable; it did not run it or verify Cloudflare sign-in, tunnel credentials, DNS, or configuration.'
+      : result.status === 'not_found'
+        ? 'cloudflared.exe was not found in this Windows account’s PATH. Follow the official Cloudflare setup instructions, then check again. DWBOT did not install or run it.'
+        : 'DWBOT could not confirm that cloudflared.exe is available. Check its official installation and PATH setup, then try again.';
+    status.dataset.state = result.status === 'installed' ? 'success' : 'warning';
+  } catch (error) {
+    status.textContent = error?.message === 'select_cloudflare_tunnel_for_local_check'
+      ? 'Select Cloudflare named Tunnel in the saved questionnaire before checking for its local command-line tool.'
+      : 'DWBOT could not check for cloudflared. No provider or network connection was attempted.';
+    status.dataset.state = 'error';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function checkTailscaleAvailability() {
+  const button = byId('check-tailscale-installed');
+  const status = byId('tailscale-local-status');
+  button.disabled = true;
+  status.textContent = 'Checking for the Tailscale command-line tool in the standard install location and this account’s PATH…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/tailscale-availability');
+    status.textContent = result.status === 'installed'
+      ? 'The Tailscale CLI was found. DWBOT only checked local command availability; it did not contact Tailscale or verify sign-in, Funnel permission, MagicDNS, HTTPS certificates, or tailnet policy.'
+      : result.status === 'not_found'
+        ? 'The Tailscale CLI was not found in the standard Windows install location through this account’s PATH. Install Tailscale from its official Windows instructions and make the CLI available in PATH, then check again. This check does not install or sign in.'
+        : 'DWBOT could not confirm the Tailscale CLI location. Check the official Windows installation and PATH instructions, then try again.';
+    status.dataset.state = result.status === 'installed' ? 'success' : 'warning';
+  } catch (error) {
+    status.textContent = error?.message === 'select_tailscale_funnel_for_local_check'
+      ? 'Select Tailscale Funnel in the saved questionnaire before checking for its local command-line tool.'
+      : 'DWBOT could not check for Tailscale. No provider or network connection was attempted.';
+    status.dataset.state = 'error';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function startParticipantTunnel() {
+  const status = byId('participant-tunnel-command-status');
+  const startButton = byId('start-participant-tunnel');
+  let started = false;
+  resetParticipantGatewayExternalCheckControls();
+  startButton.disabled = true;
+  status.textContent = 'DWBOT is requesting the explicitly approved Tailscale command…';
+  try {
+    const result = await requestJson('/api/setup/participant-gateway/tunnel/start', {
+      method: 'POST', body: JSON.stringify({ acknowledgePublicExposure: true }),
+    });
+    started = true;
+    participantTunnelStartedByThisProcess = true;
+    byId('stop-participant-tunnel').disabled = false;
+    if (result.publicUrl) byId('participant-gateway-public-url').value = result.publicUrl;
+    status.textContent = result.publicUrl
+      ? `Tailscale accepted the start command for the isolated gateway on port ${result.gatewayPort}. ${result.addressSaved ? 'DWBOT saved the returned public address locally.' : 'The returned public address could not be saved automatically; use the address field and Save connection address.'} Route reachability is still unverified; run the separate check and confirm from an external participant network.`
+      : `Tailscale accepted the start command for the isolated gateway on port ${result.gatewayPort}, but its public address was not included in the command output. Run “tailscale funnel status” on the owner machine, enter the HTTPS address, save it, and run the separate check.`;
+    status.dataset.state = 'success';
+  } catch (error) {
+    status.textContent = userFacingError(error?.message, 'The tunnel could not be started, and DWBOT did not mark the route ready. Check the selected provider and connection, then retry.');
+    status.dataset.state = 'error';
+  } finally {
+    startButton.disabled = started || participantTunnelStartedByThisProcess || !sessionToken || !byId('participant-tunnel-public-exposure-confirm').checked;
+  }
+}
+
+async function stopParticipantTunnel() {
+  const status = byId('participant-tunnel-command-status');
+  const stopButton = byId('stop-participant-tunnel');
+  resetParticipantGatewayExternalCheckControls();
+  stopButton.disabled = true;
+  try {
+    await requestJson('/api/setup/participant-gateway/tunnel/stop', { method: 'POST', body: '{}' });
+    participantTunnelStartedByThisProcess = false;
+    byId('start-participant-tunnel').disabled = !sessionToken || !byId('participant-tunnel-public-exposure-confirm').checked;
+    status.textContent = 'DWBOT asked Tailscale to stop the Funnel route it started in this process. Route verification is cleared.';
+    status.dataset.state = 'success';
+  } catch (error) {
+    status.textContent = userFacingError(error?.message, 'DWBOT could not stop the tunnel. Review the displayed stop command and verify what it would affect before using it manually.');
+    status.dataset.state = 'error';
+    stopButton.disabled = true;
+  }
+}
+
+async function copyParticipantTunnelCommand(which) {
+  const id = which === 'start' ? 'participant-tunnel-start-command' : 'participant-tunnel-stop-command';
+  const status = byId('participant-tunnel-command-status');
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable');
+    await navigator.clipboard.writeText(byId(id).value);
+    status.textContent = `${which === 'start' ? 'Start' : 'Stop'} command copied. It was not executed.`;
+    status.dataset.state = 'success';
+  } catch {
+    status.textContent = 'Clipboard access is unavailable. Select and copy the displayed command manually; DWBOT will not execute it.';
+    status.dataset.state = 'error';
+  }
+}
+
+function renderSetupCredentials(payload) {
+  const container = byId('setup-credentials-list');
+  container.replaceChildren();
+  byId('setup-credentials').hidden = !questionnaireDraftId;
+  statusText('setup-credentials-state', payload.status === 'available' ? 'Protected store available' : 'Store unavailable',
+    payload.status === 'available' ? 'success' : 'error');
+  for (const credential of payload.credentials || []) {
+    if (credential.name === 'participant-feed-publisher-token') continue;
+    const card = document.createElement('article');
+    card.className = 'setup-credential-card';
+    const heading = document.createElement('h3');
+    heading.textContent = credential.label + (credential.required ? ' · required for selected setup' : ' · optional');
+    const purpose = document.createElement('p');
+    purpose.className = 'help';
+    purpose.textContent = credential.purpose;
+    const state = document.createElement('p');
+    state.className = 'setup-credential-status';
+    state.dataset.state = credential.status === 'stored_unverified' ? 'stored' : credential.status;
+    state.textContent = credential.name === 'discord-bot-token' && setupCredentialVerifications.has(credential.name)
+      ? 'Discord confirmed during this setup session · runtime connection not checked'
+      : credential.status === 'verified' ? 'Stored and verified with Discord · runtime connection shown separately'
+      : credential.status === 'stored_unverified' ? 'Stored · not validated by this setup session' :
+      credential.status === 'unavailable' ? 'Credential Manager unavailable' : 'Not configured';
+    const input = document.createElement('input');
+    input.type = 'password';
+    input.autocomplete = 'new-password';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+    input.maxLength = 1200;
+    input.placeholder = 'Enter a new value to store or replace';
+    input.setAttribute('aria-label', credential.label + ' value');
+    input.disabled = !sessionToken || credential.status === 'unavailable';
+    const actions = document.createElement('div');
+    actions.className = 'setup-credential-actions';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'button primary';
+    const verifyDiscord = credential.name === 'discord-bot-token';
+    save.textContent = verifyDiscord ? 'Verify with Discord & store' : 'Store securely';
+    save.disabled = input.disabled;
+    save.addEventListener('click', async () => {
+      const secret = input.value;
+      if (!secret) { statusText('setup-credentials-message', 'Enter the value before storing it.', 'error'); input.focus(); return; }
+      save.disabled = true;
+      statusText('setup-credentials-message', 'Storing the value in Windows Credential Manager…');
+      try {
+        const result = await requestJson('/api/setup/credentials', { method: 'POST', body: JSON.stringify(verifyDiscord
+          ? { action: 'verify-discord', secret }
+          : { action: 'store', name: credential.name, secret }) });
+        input.value = '';
+        if (verifyDiscord && result.credential?.botId) setupCredentialVerifications.set(credential.name, result.credential.botId);
+        const verifiedMessage = verifyDiscord && result.credential?.botId
+          ? `Discord confirmed bot ID ${result.credential.botId}. The token is stored securely and will not be shown again. Restart DWBOT before expecting runtime services to reload it.`
+          : 'Stored. DWBOT will not display the value again. It remains unverified until its service check is implemented and completed; restart DWBOT before expecting runtime services to reload it.';
+        statusText('setup-credentials-message', verifiedMessage, 'success');
+        await loadOrganizerSetupCredentials();
+        await loadOrganizerSetupReadiness();
+      } catch (error) {
+        input.value = '';
+        statusText('setup-credentials-message', userFacingError(error.message), 'error');
+      } finally { save.disabled = !sessionToken; }
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button secondary';
+    remove.textContent = 'Remove stored value';
+    remove.disabled = !sessionToken || !['stored_unverified', 'verified'].includes(credential.status);
+    remove.addEventListener('click', async () => {
+      if (!window.confirm('Remove this DWBOT credential from Windows Credential Manager?')) return;
+      remove.disabled = true;
+      try {
+        await requestJson('/api/setup/credentials', { method: 'POST', body: JSON.stringify({ action: 'remove', name: credential.name }) });
+        setupCredentialVerifications.delete(credential.name);
+        statusText('setup-credentials-message', 'The credential was removed from Windows Credential Manager. DWBOT operations that depend on it remain unavailable.', 'success');
+        await loadOrganizerSetupCredentials();
+        await loadOrganizerSetupReadiness();
+      } catch (error) {
+        statusText('setup-credentials-message', userFacingError(error.message), 'error');
+        remove.disabled = false;
+      }
+    });
+    actions.append(save, remove);
+    card.append(heading, purpose, state, input, actions);
+    container.append(card);
+  }
+}
+
+async function loadOrganizerSetupCredentials() {
+  if (!sessionToken || !questionnaireDraftId) {
+    byId('setup-credentials').hidden = true;
+    return;
+  }
+  try { renderSetupCredentials(await requestJson('/api/setup/credentials')); }
+  catch (error) {
+    byId('setup-credentials').hidden = false;
+    byId('setup-credentials-list').replaceChildren();
+    statusText('setup-credentials-state', 'Unavailable', 'error');
+    statusText('setup-credentials-message', userFacingError(error.message), 'error');
+  }
+}
+
+async function confirmOrganizerSetupReadiness() {
+  const current = organizerReadinessStatus;
+  if (!current?.canConfirm || !current.readinessFingerprint || !byId('setup-final-readiness-confirm').checked) return;
+  byId('setup-final-readiness-submit').disabled = true;
+  statusText('setup-final-readiness-message', 'Saving your confirmation for the displayed setup version…');
+  try {
+    const result = await requestJson('/api/setup/readiness/confirm', { method: 'POST', body: JSON.stringify({
+      expectedFingerprint: current.readinessFingerprint, acknowledgeReadiness: true,
+    }) });
+    renderFinalReadiness(result);
+    statusText('setup-final-readiness-message', result.eventReady
+      ? 'Setup confirmation is saved. Event creation, Discord submissions, evidence review, and score operations are separate actions.'
+      : 'The local checks changed while saving. Review the refreshed checklist before continuing.', result.eventReady ? 'success' : 'error');
+  } catch (error) {
+    statusText('setup-final-readiness-message', userFacingError(error.message), 'error');
+    try { renderFinalReadiness(await requestJson('/api/setup/readiness')); } catch {}
+  }
+}
+
+function paintQuestionnaireReviewState() {
+  const state = questionnaireReviewState;
+  const review = state?.review;
+  const labels = {
+    not_ready: 'Complete the questionnaire before reviewing the generated artifacts.',
+    pending: 'No decision is recorded for this questionnaire revision. Review both rule editions and the participant-view pages and fields below.',
+    approved_for_prerequisites: `Reviewed for prerequisite setup by ${review?.reviewerIdentity || 'the administrator'} on ${review?.reviewedAt || 'an unknown date'}. This does not publish rules or make the event ready.`,
+    changes_requested: `Changes requested by ${review?.reviewerIdentity || 'the administrator'} on ${review?.reviewedAt || 'an unknown date'}: ${review?.reason || 'No reason recorded.'} Save a new questionnaire revision before recording another decision.`,
+    stale: `A prior review applies to revision ${review?.draftRevision ?? 'unknown'}, while the current draft is revision ${state?.draftRevision ?? 'unknown'}. Save the questionnaire as a new revision, then review and approve its current generated artifacts.`,
+  };
+  statusText('setup-approval-state', labels[state?.status] || labels.not_ready, state?.status === 'approved_for_prerequisites' ? 'success' : '');
+  const blockers = questionnaireDerivedArtifacts?.rulePackage?.blockers || [];
+  const currentDecision = state?.status === 'approved_for_prerequisites' || state?.status === 'changes_requested';
+  const available = Boolean(sessionToken && questionnaireDraftId && state?.artifactSha256 && !currentDecision);
+  const acknowledged = byId('setup-approval-confirm').checked;
+  byId('setup-approval-confirm').disabled = !available;
+  byId('setup-approval-reason').disabled = !available;
+  byId('setup-approve-rules').disabled = !available || !acknowledged || blockers.length > 0;
+  byId('setup-request-changes').disabled = !available || !acknowledged || !byId('setup-approval-reason').value.trim();
+}
+
+async function loadOrganizerSetup() {
+  let payload = await requestJson('/api/setup/questionnaire', { timeoutMs: 20000 });
+  pilotStarterEnabled = payload.pilotStarterEnabled === true;
+  let createdStarterDraft = false;
+  if (!payload.draft) {
+    const starter = await requestJson('/api/setup/questionnaire', {
+      method: 'POST',
+      body: JSON.stringify({
+        registryVersion: payload.catalog.registryVersion,
+        answers: createPilotStarterAnswers(),
+      }),
+    });
+    payload = { ...payload, ...starter, catalog: payload.catalog, administrator: payload.administrator };
+    createdStarterDraft = true;
+  }
+  questionnaireCatalog = payload.catalog;
+  questionnaireAdministrator = payload.administrator || null;
+  questionnaireDerivedArtifacts = payload.derivedArtifacts || null;
+  questionnaireReviewState = payload.reviewState || null;
+  byId('setup-approval-confirm').checked = questionnaireReviewState?.status === 'approved_for_prerequisites';
+  questionnaireAnswers = payload.draft?.answers || {};
+  questionnaireDraftId = payload.draft?.draftId || null;
+  questionnaireRevision = payload.draft?.revision ?? null;
+  if (!byId('rules-version').value && payload.reviewState?.status === 'approved_for_prerequisites')
+    byId('rules-version').value = payload.reviewState.sourceRuleCatalogVersion;
+  const starterTimes = getPilotStarterEventTimes();
+  if (!byId('event-code').value) byId('event-code').value = 'YOLO_PILOT_DRAFT_01';
+  if (!byId('event-name').value) byId('event-name').value = 'YOLO Pilot Night (Draft)';
+  if (!byId('event-format').value) byId('event-format').value = 'pilot';
+  if (!byId('event-timezone').value) byId('event-timezone').value = 'America/New_York';
+  if (!byId('event-start').value) byId('event-start').value = starterTimes.start;
+  if (!byId('event-end').value) byId('event-end').value = starterTimes.end;
+  const evaluation = payload.evaluation || currentQuestionnaireEvaluation();
+  questionnaireScreens = questionnaireCatalog.screens.filter((screen) => evaluation.screenIds.includes(screen.id));
+  questionnaireBundles = groupQuestionnaireScreens(questionnaireScreens);
+  const firstMissingScreen = createdStarterDraft ? 0 : payload.draft ? firstIncompleteScreenIndex(questionnaireScreens, evaluation) : 0;
+  const firstMissingId = questionnaireScreens[firstMissingScreen]?.id;
+  questionnaireScreenIndex = Math.max(0, questionnaireBundles.findIndex((bundle) => bundle.screens.some((screen) => screen.id === firstMissingId)));
+  paintQuestionnaire();
+  await loadOrganizerSetupCredentials();
+  await loadSavedDiscordWorkspace();
+  statusText('setup-status', payload.draft
+    ? `Resumed the saved local draft (revision ${questionnaireRevision}).`
+    : 'Choose the broad event shape first. Your answers are saved only when you choose Save for later or Continue.');
+  await loadOrganizerSetupReadiness();
+}
+
+async function saveQuestionnaire({ advance = false } = {}) {
+  if (!questionnaireCatalog || !sessionToken) return;
+  const bundle = questionnaireBundles[questionnaireScreenIndex];
+  if (bundle.type === 'intro') {
+    if (advance && questionnaireScreenIndex < questionnaireBundles.length - 1) {
+      questionnaireScreenIndex += 1;
+      paintQuestionnaire();
+      statusText('setup-status', `Opening ${questionnaireBundles[questionnaireScreenIndex].title}.`);
+    }
+    return;
+  }
+  const collected = collectQuestionnaireBundleAnswers(byId('setup-questions'), bundle);
+  if (collected.errors.length) {
+    statusText('setup-status', collected.errors.map((item) => item.message).join(' '), 'error');
+    return;
+  }
+  const nextAnswers = { ...questionnaireAnswers };
+  for (const question of bundle.screens.flatMap((screen) => screen.questions)) delete nextAnswers[question.id];
+  Object.assign(nextAnswers, collected.values);
+  const previousShape = questionnaireAnswers.event_shape?.choiceId;
+  const nextShape = nextAnswers.event_shape?.choiceId;
+  if (previousShape && nextShape && previousShape !== nextShape) {
+    for (const candidateScreen of questionnaireCatalog.screens.filter((item) => item.stage === 'specific')) {
+      for (const question of candidateScreen.questions) delete nextAnswers[question.id];
+    }
+  }
+  let evaluation = evaluateQuestionnaireAnswers(nextAnswers, questionnaireCatalog);
+  const activeScreens = questionnaireCatalog.screens.filter((item) => evaluation.screenIds.includes(item.id));
+  const safeAnswers = pruneQuestionnaireAnswers(nextAnswers, activeScreens);
+  evaluation = evaluateQuestionnaireAnswers(safeAnswers, questionnaireCatalog);
+  const currentBundleQuestionIds = new Set(bundle.screens.flatMap((screen) => screen.questions.map((question) => question.id)));
+  const currentBundleMissing = evaluation.missingQuestionIds.some((id) => currentBundleQuestionIds.has(id));
+  const currentBundleInvalid = evaluation.invalidAnswers.some((item) => currentBundleQuestionIds.has(item.questionId));
+  if (advance && (currentBundleMissing || currentBundleInvalid)) {
+    statusText('setup-status', 'Complete the required choices in this setup step before continuing. Use Save for later if you need to stop and gather information.', 'error');
+    return;
+  }
+  byId('setup-save').disabled = true;
+  byId('setup-next').disabled = true;
+  statusText('setup-status', 'Saving this questionnaire revision on the local DWBOT computer…');
+  try {
+    const body = {
+      ...(questionnaireDraftId ? { draftId: questionnaireDraftId, expectedRevision: questionnaireRevision } : {}),
+      registryVersion: questionnaireCatalog.registryVersion,
+      answers: safeAnswers,
+    };
+    const saved = await requestJson('/api/setup/questionnaire', { method: 'POST', body: JSON.stringify(body) });
+    questionnaireDraftId = saved.draft.draftId;
+    questionnaireRevision = saved.draft.revision;
+    questionnaireAnswers = saved.draft.answers;
+    questionnaireDerivedArtifacts = saved.derivedArtifacts || null;
+    questionnaireReviewState = saved.reviewState || null;
+    byId('setup-approval-confirm').checked = false;
+    byId('setup-approval-reason').value = '';
+    evaluation = saved.evaluation;
+    questionnaireScreens = questionnaireCatalog.screens.filter((item) => evaluation.screenIds.includes(item.id));
+    questionnaireBundles = groupQuestionnaireScreens(questionnaireScreens);
+    if (advance && questionnaireScreenIndex < questionnaireBundles.length - 1) questionnaireScreenIndex += 1;
+    paintQuestionnaire();
+    statusText('setup-status', saved.draft.status === 'complete_for_host_review'
+      ? 'Questionnaire saved for host review. Installation and event readiness are still incomplete.'
+      : advance ? `Saved revision ${questionnaireRevision}. Continue with the next setup screen.` : `Saved revision ${questionnaireRevision}. You can close DWBOT and resume this draft later.`,
+    saved.draft.status === 'complete_for_host_review' ? 'success' : '');
+    await loadOrganizerSetupCredentials();
+    await loadOrganizerSetupReadiness();
+  } catch (error) {
+    statusText('setup-status', error.message === 'questionnaire_conflict'
+      ? 'This draft changed in another local session. Reload DWBOT to resume the latest revision.'
+      : 'The draft could not be saved. Your current answers remain on this screen; try again.', 'error');
+  } finally {
+    byId('setup-save').disabled = !sessionToken;
+    byId('setup-next').disabled = !sessionToken;
+  }
+}
+
+async function submitQuestionnaireReview(decision) {
+  if (!sessionToken || !questionnaireDraftId || !questionnaireReviewState?.artifactSha256) return;
+  if (!byId('setup-approval-confirm').checked) {
+    statusText('setup-approval-status', 'Confirm that you reviewed this exact displayed revision first.', 'error');
+    return;
+  }
+  const reason = byId('setup-approval-reason').value.trim();
+  if (decision === 'changes_requested' && !reason) {
+    statusText('setup-approval-status', 'Add a brief reason before requesting changes.', 'error');
+    return;
+  }
+  const body = {
+    draftId: questionnaireDraftId,
+    expectedRevision: questionnaireRevision,
+    registryVersion: questionnaireReviewState.registryVersion,
+    sourceRuleCatalogVersion: questionnaireReviewState.sourceRuleCatalogVersion,
+    artifactSha256: questionnaireReviewState.artifactSha256,
+    decision,
+    acknowledgeReview: true,
+    ...(decision === 'changes_requested' ? { reason } : {}),
+  };
+  byId('setup-approve-rules').disabled = true;
+  byId('setup-request-changes').disabled = true;
+  statusText('setup-approval-status', 'Recording the administrator decision for this exact local draft…');
+  try {
+    const result = await requestJson('/api/setup/questionnaire/review', { method: 'POST', body: JSON.stringify(body) });
+    questionnaireReviewState = result.reviewState;
+    await loadOrganizerSetup();
+    byId('setup-approval-confirm').checked = false;
+    byId('setup-approval-reason').value = '';
+    paintQuestionnaire();
+    statusText('setup-approval-status', decision === 'approved_for_prerequisites'
+      ? 'Review recorded. The draft may proceed to separate prerequisite setup; no event has been activated and nothing has been published.'
+      : 'Changes requested. Update and save the questionnaire to create a new revision before review.', 'success');
+    statusText('setup-readiness-detail', 'Administrator review is recorded for this exact draft only. Credential collection, source decisions, technical checks, final event confirmation, and activation remain separate; event readiness is false.');
+    await loadOrganizerSetupReadiness();
+  } catch (error) {
+    statusText('setup-approval-status', userFacingError(error.message), 'error');
+    paintQuestionnaireReviewState();
+  }
+}
+
+async function loadSavedDiscordWorkspace() {
+  if (!sessionToken) return;
+  try {
+    const payload = await requestJson('/api/setup/discord-workspace');
+    const workspaces = payload.workspaces || [];
+    if (workspaces.length !== 1) {
+      statusText('discord-workspace-state', workspaces.length ? 'Select a saved server by ID' : 'No saved workspace');
+      return;
+    }
+    const workspace = workspaces[0];
+    for (const [id, value] of [['discord-workspace-guild', workspace.guildId], ['discord-workspace-owner', workspace.ownerDiscordUserId], ['discord-workspace-category', workspace.categoryName]]) {
+      if (!byId(id).value || id === 'discord-workspace-category') byId(id).value = value || '';
+    }
+    statusText('discord-workspace-state', 'Saved workspace loaded · live access not checked');
+    statusText('discord-workspace-status', `Saved ${Object.keys(workspace.channels || {}).length} channels. Check existing workspace access before continuing. DWBOT reuses matching resources. Token verification, server permissions, runtime connection, and participant command delivery are separate checks.`);
+    updateDiscordWorkspaceButtonState();
+  } catch (error) { statusText('discord-workspace-status', userFacingError(error.message), 'error'); }
+}
+
+function parseDiscordRoleIds(value) {
+  const values = value.split(',').map((item) => item.trim()).filter(Boolean);
+  if (values.length > 50 || values.some((item) => !/^\d{17,24}$/.test(item))) throw new Error('invalid_discord_workspace_request');
+  return [...new Set(values)];
+}
+
+function discordServerTarget() {
+  const value = byId('discord-workspace-guild').value.trim();
+  return /^\d{17,24}$/.test(value) ? { guildId: value, guildName: '' } : { guildId: '', guildName: value };
+}
+
+function selectedDiscordAuthorizationTarget() {
+  const { guildId, guildName } = discordServerTarget();
+  return {
+    guildId,
+    guildName,
+    existingChannelId: byId('discord-workspace-existing-channel').value.trim(),
+  };
+}
+
+function discordAuthorizationInput() {
+  const { guildId, guildName, existingChannelId } = selectedDiscordAuthorizationTarget();
+  if ((!/^\d{17,24}$/.test(guildId) && !/^\d{17,24}$/.test(existingChannelId) && !(guildName.length > 0 && guildName.length <= 100)) ||
+      (guildId && !/^\d{17,24}$/.test(guildId)) || (existingChannelId && !/^\d{17,24}$/.test(existingChannelId)) ||
+      (guildId && guildName)) {
+    throw new Error('invalid_discord_authorization_request');
+  }
+  return { guildId, guildName, existingChannelId };
+}
+
+function updateDiscordWorkspaceButtonState() {
+  const { guildId, guildName } = discordServerTarget();
+  const channelId = byId('discord-workspace-existing-channel').value.trim();
+  const targetValid = (/^\d{17,24}$/.test(guildId) || /^\d{17,24}$/.test(channelId) || (guildName.length > 0 && guildName.length <= 100)) &&
+    (!guildId || /^\d{17,24}$/.test(guildId)) && (!channelId || /^\d{17,24}$/.test(channelId)) && (!guildId || !guildName);
+  byId('prepare-discord-authorization').disabled = !sessionToken || !targetValid;
+  byId('check-discord-authorization').disabled = !sessionToken || !targetValid;
+  byId('create-discord-workspace').disabled = !sessionToken || !byId('discord-workspace-confirm').checked || !discordWorkspaceAuthorizationReady;
+}
+
+function resetDiscordWorkspaceAuthorization() {
+  discordAuthorizationFlowGuard.invalidate();
+  discordWorkspaceAuthorizationReady = false;
+  byId('open-discord-authorization').hidden = true;
+  byId('open-discord-authorization').removeAttribute('href');
+  updateDiscordWorkspaceButtonState();
+  statusText('discord-authorization-status', 'Server selection changed. Prepare a new approval link and check access for this server.');
+}
+
+async function prepareDiscordAuthorization() {
+  if (!sessionToken) return;
+  const button = byId('prepare-discord-authorization');
+  button.disabled = true;
+  let request;
+  try {
+    const input = discordAuthorizationInput();
+    request = discordAuthorizationFlowGuard.begin(input);
+    const result = await requestJson('/api/setup/discord-authorization', { method: 'POST', body: JSON.stringify({
+      action: 'prepare', ...input,
+    }) });
+    if (!discordAuthorizationFlowGuard.isCurrent(request, selectedDiscordAuthorizationTarget())) return;
+    const link = byId('open-discord-authorization');
+    link.href = result.url;
+    link.hidden = false;
+    byId('check-discord-authorization').disabled = false;
+    statusText('discord-authorization-status', result.guildSelectionRequired
+      ? `The approval link lets you choose the matching Discord server. It requests: ${result.requestedPermissions.join(', ')}. Select that server in Discord, approve the request, then return and check access by name.`
+      : `Discord approval link is ready for server ${result.guildId}. It requests: ${result.requestedPermissions.join(', ')}. Open it, review the permissions, approve in Discord, then return and check access.`);
+  } catch (error) {
+    if (request && !discordAuthorizationFlowGuard.isCurrent(request, selectedDiscordAuthorizationTarget())) return;
+    statusText('discord-authorization-status', userFacingError(error.message), 'error');
+  } finally { updateDiscordWorkspaceButtonState(); }
+}
+
+async function checkDiscordAuthorization() {
+  if (!sessionToken) return;
+  const button = byId('check-discord-authorization');
+  button.disabled = true;
+  let request;
+  statusText('discord-authorization-status', 'Checking GhostFace’s current permissions in the selected server…');
+  try {
+    const input = discordAuthorizationInput();
+    request = discordAuthorizationFlowGuard.begin(input);
+    const result = await requestJson('/api/setup/discord-authorization', { method: 'POST', body: JSON.stringify({
+      action: 'check', ...input,
+    }) });
+    if (!discordAuthorizationFlowGuard.isCurrent(request, selectedDiscordAuthorizationTarget())) return;
+    discordWorkspaceAuthorizationReady = result.installed === true && result.ready === true;
+    updateDiscordWorkspaceButtonState();
+    if (!result.installed) {
+      statusText('discord-authorization-status', 'GhostFace is not installed in that server yet. Open the approval link, approve the install, then check again.', 'error');
+    } else if (!result.ready) {
+      statusText('discord-authorization-status', `GhostFace is installed, but Discord has not confirmed these required permissions: ${result.missingPermissions.join(', ')}. Use the approval link or update the bot role, then check again. DWBOT does not request Administrator or Manage Roles.`, 'error');
+    } else {
+      const excess = result.hasAdministrator ? ' GhostFace currently has Administrator, which is more access than DWBOT needs; DWBOT will not request it.' : '';
+      statusText('discord-authorization-status', `Discord confirmed GhostFace has the permissions needed for DWBOT’s selected channel setup.${excess} You can now review and authorize channel creation below.`, 'success');
+    }
+  } catch (error) {
+    if (request && !discordAuthorizationFlowGuard.isCurrent(request, selectedDiscordAuthorizationTarget())) return;
+    discordWorkspaceAuthorizationReady = false;
+    updateDiscordWorkspaceButtonState();
+    statusText('discord-authorization-status', userFacingError(error.message), 'error');
+  } finally { updateDiscordWorkspaceButtonState(); }
+}
+
+async function createDiscordWorkspace() {
+  if (!sessionToken) return;
+  if (!discordWorkspaceAuthorizationReady) {
+    statusText('discord-workspace-status', 'Check GhostFace’s permissions for the selected server before creating channels.', 'error'); return;
+  }
+  const confirmed = byId('discord-workspace-confirm').checked;
+  if (!confirmed) { statusText('discord-workspace-status', 'Review the channel plan and check the authorization box before creating anything.', 'error'); return; }
+  const { guildId, guildName } = discordServerTarget();
+  const existingChannelId = byId('discord-workspace-existing-channel').value.trim();
+  const ownerUserId = byId('discord-workspace-owner').value.trim();
+  const categoryName = byId('discord-workspace-category').value.trim();
+  const validOwnerReference = /^\d{17,24}$/.test(ownerUserId) || /^@?[a-z0-9_.]{2,32}$/i.test(ownerUserId) && !ownerUserId.includes('..');
+  if ((!/^\d{17,24}$/.test(guildId) && !/^\d{17,24}$/.test(existingChannelId) && !(guildName.length > 0 && guildName.length <= 100)) ||
+      (guildId && !/^\d{17,24}$/.test(guildId)) || (existingChannelId && !/^\d{17,24}$/.test(existingChannelId)) ||
+      (guildId && guildName) ||
+      !validOwnerReference || !categoryName || categoryName.length > 100) {
+    statusText('discord-workspace-status', 'Enter a 17–24 digit server ID or exact server name (or a visible text-channel ID), your numeric Discord user ID or unique @username, and a category name.', 'error'); return;
+  }
+  let administratorRoleIds; let participantRoleIds;
+  try {
+    administratorRoleIds = parseDiscordRoleIds(byId('discord-workspace-admin-roles').value);
+    participantRoleIds = parseDiscordRoleIds(byId('discord-workspace-player-roles').value);
+  } catch {
+    statusText('discord-workspace-status', userFacingError('invalid_discord_workspace_request'), 'error'); return;
+  }
+  // Direct slash-command attachments are the pilot intake route. The separate
+  // replay-forwarding channel is held and is not provisioned by this setup.
+  const includeReplayIntake = true;
+  const enableParticipantCommands = true;
+  const button = byId('create-discord-workspace');
+  button.disabled = true;
+  statusText('discord-workspace-status', 'Checking the selected server for existing DWBOT channels and slash commands, then creating or registering missing DWBOT resources…');
+  try {
+    const result = await requestJson('/api/setup/discord-workspace', { method: 'POST', body: JSON.stringify({
+      guildId, guildName, existingChannelId, ownerUserId, categoryName, administratorRoleIds, participantRoleIds,
+      includeReplayIntake, enableReplayRelay: false, enableParticipantCommands, confirmCreate: true,
+    }) });
+    const createdChannels = Object.entries(result.workspace.channels).map(([purpose, item]) => `#${item.name} (${purpose}): ${item.channelId}`).join(' · ');
+    statusText('discord-workspace-state', 'Created');
+    const commandStatus = result.participantView?.state || 'configuration_required';
+    const commandMessage = commandStatus === 'connected' || commandStatus === 'connecting'
+      ? `Discord participant slash commands are ${commandStatus}; DWBOT registered them in this server.`
+      : `Discord participant slash commands need attention (${commandStatus}). Check the bot’s application.commands scope and connection status.`;
+    statusText('discord-workspace-status', `Discord category “${result.workspace.categoryName}” is set up. ${createdChannels}. ${commandMessage} Event readiness remains subject to the remaining setup steps.`,
+      commandStatus === 'connected' || commandStatus === 'connecting' ? 'success' : 'error');
+    await loadOrganizerSetupReadiness();
+  } catch (error) {
+    statusText('discord-workspace-status', userFacingError(error.message), 'error');
+  } finally { updateDiscordWorkspaceButtonState(); }
+}
+
+async function loadPilotSetupPage() {
+  const root = byId('pilot-setup-view');
+  const setup = document.createElement('div');
+  const saved = document.createElement('section');
+  saved.hidden = true;
+  root.replaceChildren(saved, setup);
+  const openAdministration = async (eventId,title) => {
+    organizerEventScope=eventId;
+    byId('administrator-title').textContent=title+' administration';
+    byId('event-form').hidden=true;
+    root.hidden = true;
+    document.querySelector('.view-tabs').hidden = false;
+    document.querySelector('[data-view="administrator-view"]').click();
+    setEnabled(true);
+    await loadEvents();
+    for(const id of ['admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event']) {
+      const field=byId(id);field.value=eventId;field.dispatchEvent(new Event('change'));
+    }
+  };
+  await mountPilotSetup({ root: setup, request: requestJson, openAdministration });
+  const { savedEvents = [] } = await requestJson('/api/setup/pilot');
+  if (!savedEvents.length) return;
+  const label = document.createElement('label');
+  label.textContent = 'Resume a saved tournament ';
+  const events = document.createElement('select');
+  for (const event of savedEvents) {
+    const option = document.createElement('option');
+    option.value = event.eventId;
+    option.textContent = event.name + ' · ' + event.eventCode;
+    events.append(option);
+  }
+  label.append(events);
+  const resume = document.createElement('button');
+  resume.type = 'button';
+  resume.className = 'button secondary';
+  resume.textContent = 'Open administration';
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  resume.addEventListener('click', async () => {
+    const event = savedEvents.find(item => item.eventId === events.value);
+    if (!event) return;
+    resume.disabled = true;
+    status.textContent = '';
+    try {
+      await openAdministration(event.eventId, event.name);
+    } catch {
+      root.hidden = false;
+      status.textContent = 'Could not open the saved tournament. Try again.';
+    } finally {
+      resume.disabled = false;
+    }
+  });
+  saved.append(label, resume, status);
+  saved.hidden = false;
+}
+async function bootstrap() {
+  try {
+    health = await requestJson('/api/health', { timeoutMs: 10000 });
+    const launchToken = new URLSearchParams(location.hash.slice(1)).get('launch');
+    if (launchToken) {
+      history.replaceState(null, '', location.pathname + location.search);
+      try {
+        await requestJson('/api/session', { method: 'POST', body: JSON.stringify({ launchToken, sessionMode: 'cookie' }), timeoutMs: 10000 });
+      } catch (error) {
+        if (error.message !== 'invalid_launch_token') throw error;
+        await requestJson('/api/session/resume', { method: 'POST', body: '{}', timeoutMs: 10000 });
+      }
+    } else {
+      await requestJson('/api/session/resume', { method: 'POST', body: '{}', timeoutMs: 10000 });
+    }
+    // The bearer secret is kept in an HttpOnly same-origin cookie, not JS storage.
+    // This sentinel only drives UI gating; server authorization uses the cookie.
+    sessionToken = 'cookie-session';
+    updateDiscordWorkspaceButtonState();
+    statusText('session-state', 'Protected local session active');
+    await refreshStatus();
+    try { await loadPilotSetupPage(); }
+    catch (error) {
+      byId('pilot-setup-view').textContent = 'Pilot setup is unavailable. Reload the page or reopen DWBOT.';
+      statusText('setup-state', 'Questionnaire unavailable', 'error');
+      statusText('setup-status', error.message === 'request_timed_out'
+        ? userFacingError(error.message)
+        : 'The local setup questionnaire is unavailable. No event controls have been opened.');
+      byId('setup-retry').hidden = false;
+      byId('setup-retry').disabled = !sessionToken;
+    }
+  } catch (error) {
+    setEnabled(false);
+    byId('pilot-setup-view').textContent = 'Open DWBOT from its Windows shortcut.';
+    statusText('connection-status', error.message === 'launcher_required' ? 'Open this page from the DWBOT launcher on this computer.' : 'Local session setup is not available.');
+    statusText('session-state', 'Session not established');
+    statusText('setup-state', 'Protected local session required', 'error');
+    statusText('setup-status', error.message === 'request_timed_out'
+      ? 'DWBOT did not become ready in time. Close this page and reopen DWBOT from its Start menu shortcut.'
+      : 'Open this page from the DWBOT launcher on this computer.');
+    await refreshStatus();
+  }
+}
+
+function handleLocalProcessStatus(status) {
+  if (status === 'disconnected') {
+    sessionToken = '';
+    localSessionNeedsRenewal = true;
+    statusText('connection-status', 'DWBOT is not responding. Saved data stays on this computer.', 'error');
+    statusText('api-state', 'Unavailable', 'error');
+    statusText('session-state', 'Reopen DWBOT to restore protected access', 'error');
+    statusText('setup-state', 'Local connection lost', 'error');
+    statusText('setup-status', 'The local DWBOT process stopped responding. Any unsaved answers remain visible on this page but were not saved. Reopen DWBOT from its Desktop or Start menu shortcut to continue.');
+    byId('setup-back').disabled = true;
+    byId('setup-save').disabled = true;
+    byId('setup-next').disabled = true;
+    byId('setup-retry').disabled = true;
+    document.querySelectorAll('#setup-questions input, #setup-questions select, #setup-questions textarea').forEach(control => { control.disabled = true; });
+    setEnabled(false);
+    return;
+  }
+  if (status === 'connected' && localSessionNeedsRenewal) {
+    void (async () => {
+      try {
+        await requestJson('/api/session/resume', { method: 'POST', body: '{}', timeoutMs: 10000 });
+        sessionToken = 'cookie-session';
+        localSessionNeedsRenewal = false;
+        setEnabled(true);
+        statusText('connection-status', 'Protected local session restored.');
+        statusText('api-state', 'Ready', 'good');
+        statusText('session-state', 'Protected local session active', 'good');
+        statusText('setup-state', 'Session restored', 'good');
+        statusText('setup-status', 'DWBOT reconnected and renewed protected browser access.');
+        await refreshStatus();
+        if (!byId('pilot-setup-view').querySelector('h1')) await loadPilotSetupPage();
+      } catch {
+        statusText('connection-status', 'DWBOT is running again. Reopen it from its shortcut to continue.');
+        statusText('api-state', 'Ready', 'good');
+        statusText('session-state', 'Protected access must be renewed', 'pending');
+        statusText('setup-state', 'Reopen DWBOT to continue', 'pending');
+        statusText('setup-status', 'This session expired or DWBOT restarted. Reopen DWBOT from its Desktop or Start menu shortcut. Unsaved answers on this page were not saved.');
+      }
+    })();
+  }
+}
+
+function startLocalProcessHealthMonitor() {
+  if (localProcessHealthMonitor || !sessionToken) return;
+  localProcessHealthMonitor = createLocalProcessHealthMonitor({
+    check: () => requestJson('/api/health', { timeoutMs: 10000 }),
+    onStatusChange: handleLocalProcessStatus,
+    intervalMs: 15000,
+    initialStatus: 'connected',
+  });
+}
+
+byId('setup-form').addEventListener('submit', (event) => event.preventDefault());
+byId('refresh-setup-status').addEventListener('click', async () => {
+  if (!window.confirm('Reload saved setup and status? Unsaved answers on this page will be discarded.')) return;
+  try { await loadOrganizerSetup(); await refreshStatus(); }
+  catch (error) { statusText('setup-status', userFacingError(error.message), 'error'); }
+});
+byId('setup-route-migration-confirm').addEventListener('change', paintParticipantRouteMigration);
+byId('setup-route-migration-file').addEventListener('change', paintParticipantRouteMigration);
+byId('setup-route-migration-text').addEventListener('change', paintParticipantRouteMigration);
+byId('setup-route-migration-location').addEventListener('change', paintParticipantRouteMigration);
+byId('setup-route-migration-submit').addEventListener('click', () => { void saveParticipantRouteMigration(); });
+byId('setup-back').addEventListener('click', () => {
+  if (questionnaireScreenIndex > 0) { questionnaireScreenIndex -= 1; paintQuestionnaire(); }
+});
+byId('setup-save').addEventListener('click', () => { void saveQuestionnaire({ advance: false }); });
+byId('setup-next').addEventListener('click', () => { void saveQuestionnaire({ advance: true }); });
+byId('setup-retry').addEventListener('click', async () => {
+  const button = byId('setup-retry');
+  button.disabled = true;
+  button.hidden = true;
+  statusText('setup-state', 'Loading questionnaire');
+  statusText('setup-status', 'Trying the local DWBOT setup service again…');
+  try { await loadOrganizerSetup(); }
+  catch (error) {
+    statusText('setup-state', 'Questionnaire unavailable', 'error');
+    statusText('setup-status', error.message === 'request_timed_out' ? userFacingError(error.message) : 'The local setup questionnaire is unavailable. No event controls have been opened.');
+    button.hidden = false;
+  } finally { button.disabled = !sessionToken; }
+});
+byId('setup-questions').addEventListener('click', (event) => {
+  if (event.target?.id === 'check-direct-network-details') void checkDirectNetworkDetails();
+  if (event.target?.id === 'prepare-direct-port-forward-guide') void prepareDirectPortForwardGuide();
+  if (event.target?.id === 'copy-direct-guidance-caddyfile') void copyDirectGuidanceCaddyfile();
+});
+byId('setup-approval-confirm').addEventListener('change', paintQuestionnaireReviewState);
+byId('setup-approval-reason').addEventListener('input', paintQuestionnaireReviewState);
+byId('setup-approve-rules').addEventListener('click', () => { void submitQuestionnaireReview('approved_for_prerequisites'); });
+byId('setup-request-changes').addEventListener('click', () => { void submitQuestionnaireReview('changes_requested'); });
+byId('setup-final-readiness-confirm').addEventListener('change', () => {
+  byId('setup-final-readiness-submit').disabled = !(organizerReadinessStatus?.canConfirm && byId('setup-final-readiness-confirm').checked);
+});
+byId('setup-final-readiness-submit').addEventListener('click', () => { void confirmOrganizerSetupReadiness(); });
+byId('verify-participant-gateway-route').addEventListener('click', () => { void verifyParticipantGatewayRoute(); });
+byId('prepare-participant-gateway-external-check').addEventListener('click', () => { void prepareParticipantGatewayExternalCheck(); });
+byId('copy-participant-gateway-external-check').addEventListener('click', () => { void copyParticipantGatewayExternalCheck(); });
+byId('confirm-participant-gateway-external-check').addEventListener('click', () => { void confirmParticipantGatewayExternalCheck(); });
+byId('configure-participant-gateway-route').addEventListener('click', () => { void configureParticipantGatewayRoute(); });
+byId('prepare-participant-tunnel-command').addEventListener('click', () => { void prepareParticipantTunnelCommands(); });
+byId('check-cloudflared-installed').addEventListener('click', () => { void checkCloudflaredAvailability(); });
+byId('check-tailscale-installed').addEventListener('click', () => { void checkTailscaleAvailability(); });
+byId('copy-participant-tunnel-start').addEventListener('click', () => { void copyParticipantTunnelCommand('start'); });
+byId('copy-participant-tunnel-stop').addEventListener('click', () => { void copyParticipantTunnelCommand('stop'); });
+byId('participant-tunnel-public-exposure-confirm').addEventListener('change', () => {
+  byId('start-participant-tunnel').disabled = participantTunnelStartedByThisProcess || !sessionToken || !byId('participant-tunnel-public-exposure-confirm').checked || byId('participant-tunnel-start-command').hidden;
+});
+byId('start-participant-tunnel').addEventListener('click', () => { void startParticipantTunnel(); });
+byId('stop-participant-tunnel').addEventListener('click', () => { void stopParticipantTunnel(); });
+byId('create-discord-workspace').addEventListener('click', () => { void createDiscordWorkspace(); });
+byId('prepare-discord-authorization').addEventListener('click', () => { void prepareDiscordAuthorization(); });
+byId('check-discord-authorization').addEventListener('click', () => { void checkDiscordAuthorization(); });
+byId('discord-workspace-confirm').addEventListener('change', updateDiscordWorkspaceButtonState);
+byId('discord-workspace-guild').addEventListener('input', resetDiscordWorkspaceAuthorization);
+byId('discord-workspace-existing-channel').addEventListener('input', resetDiscordWorkspaceAuthorization);
+
+for (const tab of document.querySelectorAll('[data-view]')) {
+  tab.addEventListener('click', () => {
+    for (const candidate of document.querySelectorAll('[data-view]')) {
+      const active = candidate === tab;
+      candidate.classList.toggle('is-active', active);
+      candidate.setAttribute('aria-pressed', String(active));
+    }
+    for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== tab.dataset.view;
+  });
+}
+byId('image-file').addEventListener('change', (event) => setImage(event.target.files?.[0]));
+byId('clear-image').addEventListener('click', () => { byId('image-file').value = ''; releasePreview(); });
+byId('choose-replay-folder').addEventListener('click', chooseReplayFolder);
+byId('choose-replay-file').addEventListener('click', () => byId('replay-file').click());
+byId('replay-file').addEventListener('change', (event) => setReplay(event.target.files?.[0]));
+byId('replay-folder-fallback').addEventListener('change', (event) => {
+  try {
+    replayCandidates = listReplayFilesFromFileList(event.target.files || []);
+    renderReplayCandidates();
+    statusText('replay-folder-status', replayCandidates.length
+      ? `Found ${countLabel(replayCandidates.length, 'replay file')}, newest first. Choose one and confirm it. Folder paths remain in this browser only.`
+      : 'No .wowsreplay files were found in that folder.');
+  } catch {
+    replayCandidates = [];
+    renderReplayCandidates();
+    statusText('replay-folder-status', 'The selected folder contains too many files to list safely.', 'error');
+  }
+});
+byId('replay-candidates').addEventListener('change', () => {
+  const candidate = replayCandidates[Number(byId('replay-candidates').value)];
+  byId('confirm-replay').disabled = !candidate?.selectable || !sessionToken;
+});
+byId('confirm-replay').addEventListener('click', () => {
+  const candidate = replayCandidates[Number(byId('replay-candidates').value)];
+  if (candidate?.selectable) setReplay(candidate.file);
+});
+byId('clear-replay').addEventListener('click', clearReplaySelection);
+byId('consent-confirmation').addEventListener('change', updateSubmitState);
+byId('event-select').addEventListener('change', async () => {
+  try { await loadEventParticipants(); }
+  catch (error) { statusText('submission-status', userFacingError(error.message), 'error'); }
+});
+byId('participant-select').addEventListener('change', updateSubmitState);
+byId('refresh-events').addEventListener('click', async () => {
+  try { await loadEvents(); }
+  catch (error) { statusText('events-status', userFacingError(error.message)); }
+});
+byId('admin-submission-search').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const eventId = byId('admin-search-event').value;
+  const query = byId('admin-search-query').value.trim();
+  const params = new URLSearchParams({ eventId, query, limit: '50' });
+  byId('admin-search-results').replaceChildren();
+  statusText('admin-search-status', 'Searching authorized submissions for this event…');
+  try {
+    const payload = await requestJson('/api/submissions/search?' + params.toString());
+    const result = renderAdminSubmissionSearch(byId('admin-search-results'), payload);
+    statusText('admin-search-status', 'Found ' + countLabel(result.displayedCount, 'matching submission') +
+      (result.hasMore ? '; refine the search to see more.' : '.') + ' No records were changed.');
+  } catch {
+    statusText('admin-search-status', 'Search is unavailable to this local role or service.');
+  }
+});
+byId('admin-action-history-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const eventId = byId('admin-action-history-event').value;
+  const target = byId('admin-action-history-results');
+  target.replaceChildren();
+  if (!eventId) {
+    statusText('admin-action-history-status', 'Choose an event to view its action history.');
+    return;
+  }
+  statusText('admin-action-history-status', 'Loading recent processed participant requests…');
+  try {
+    const params = new URLSearchParams({ eventId, limit: '50' });
+    const payload = await requestJson('/api/participant-action-receipts?' + params.toString());
+    const result = renderAdminParticipantActionHistory(target, payload);
+    statusText('admin-action-history-status', result.displayedCount
+      ? 'Showing ' + countLabel(result.displayedCount, 'recent processed request') + (result.hasMore ? '; older results are available but not shown.' : '.') + ' Request contents are excluded.'
+      : 'No processed participant requests are recorded for this event.');
+  } catch {
+    statusText('admin-action-history-status', 'Action history is unavailable to this local role or service.');
+  }
+});
+async function loadAdminAppealCases(){
+  const eventId=byId('admin-appeals-event').value;const target=byId('admin-appeals-list');target.replaceChildren();
+  if(!eventId){statusText('admin-appeals-status','Choose an event to load its formal appeal cases.');return;}
+  statusText('admin-appeals-status','Loading the private local appeal queue…');
+  try{
+    const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/appeals`);
+    const count=renderAdminAppealCases(target,result.items,{document,requestJson,onSaved:loadAdminAppealCases});
+    statusText('admin-appeals-status',count?`${countLabel(count, 'appeal case')} loaded. Decisions are append-only; upheld cases still require separate correction and scoring steps.`:'No formal appeal cases are recorded for this event.');
+  }catch{statusText('admin-appeals-status','The local appeal queue is unavailable to this administrator session.');}
+}
+byId('admin-appeals-form').addEventListener('submit',async(event)=>{event.preventDefault();await loadAdminAppealCases();});
+byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
+  event.preventDefault();const eventId=byId('admin-appeals-event').value;const nextStatus=byId('admin-event-closeout-status').value;const reason=byId('admin-event-closeout-reason').value.trim();
+  if(!eventId||!nextStatus||!reason){statusText('admin-event-closeout-status-message','Choose an event and next status, then enter the reason.','error');return;}
+  const button=byId('admin-event-closeout-submit');button.disabled=true;statusText('admin-event-closeout-status-message','Saving the audited event status…');
+  try{
+    const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/status`,{method:'POST',body:JSON.stringify({nextStatus,reason})});
+    statusText('admin-event-closeout-status-message',`${result.event.eventCode} is now ${result.event.status}. ${result.event.appealDeadlineAt?`Appeals remain open until ${result.event.appealDeadlineAt}.`:''}`,'success');
+    byId('admin-event-closeout-reason').value='';await loadEvents();await loadAdminAppealCases();
+  }catch(error){
+    const code=error?.message;
+    statusText('admin-event-closeout-status-message',code==='appeal_window_open'?'The configured appeal window has not expired yet.':code==='unresolved_appeals'?'Resolve all open formal appeal cases before archiving.':code==='participant_hub_not_current'?'Publish the current public tournament-information message before changing the event to closed or archived.':code==='event_schedule_not_ready'?'Scheduling requires a current approved rules review, event start and end times, and at least one planned game that fits the event window.':code==='games_not_closed'?'Close or void each scheduled game and record its actual end before closing the event.':code==='event_status_transition_rejected'?'The current event status does not allow that transition.':'Event status was not changed. Check current game, publication, and appeal readiness.','error');
+  }finally{button.disabled=!sessionToken;}
+});
+byId('admin-operation-health-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const eventId = byId('admin-operation-health-event').value;
+  const target = byId('admin-operation-health-details');
+  target.replaceChildren();
+  if (!eventId) {
+    statusText('admin-operation-health-status', 'Choose an event to view its participant relay health.');
+    return;
+  }
+  statusText('admin-operation-health-status', 'Loading event-scoped relay health from the owner installation…');
+  try {
+    const params = new URLSearchParams({ eventId });
+    const payload = await requestJson('/api/participant-operation-health?' + params.toString());
+    const rowCount = renderAdminOperationRelayHealth(target, payload);
+    statusText('admin-operation-health-status', 'Showing ' + rowCount + ' bounded relay health fields. Request text and relay credentials are excluded.');
+  } catch {
+    statusText('admin-operation-health-status', 'Relay health is unavailable to this local role or service.');
+  }
+});
+byId('admin-audit-history-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  adminAuditHistoryCursor = null;
+  void loadAdminAuditHistory();
+});
+for (const id of ['admin-audit-history-action', 'admin-audit-history-target']) {
+  byId(id).addEventListener('input', () => {
+    adminAuditHistoryCursor = null;
+    byId('admin-audit-history-results').replaceChildren();
+    statusText('admin-audit-history-status', 'Filters changed. Refresh the newest page to load matching records.');
+    updateAdminAuditHistoryControls();
+  });
+}
+byId('admin-audit-history-load-older').addEventListener('click', () => {
+  void loadAdminAuditHistory({ older: true });
+});
+byId('admin-search-results').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-evidence-id]');
+  if (!button) return;
+  byId('admin-submission-id').value = button.dataset.evidenceId;
+  byId('admin-ocr-form').requestSubmit();
+});
+
+byId('admin-roster').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-viewer-invite-event][data-viewer-invite-participant]');
+  if (button) void issueParticipantViewerInvite(button.dataset.viewerInviteEvent, button.dataset.viewerInviteParticipant, button);
+});
+byId('admin-roster-link-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = byId('admin-roster-link-status');
+  if (!activeRosterEventId || !sessionToken) { status.textContent = 'Open an event roster and sign in as the local administrator first.'; return; }
+  const data = new FormData(form);
+  const body = {
+    discordUserId: String(data.get('discordUserId') || '').trim(),
+    displayName: String(data.get('displayName') || '').trim(),
+    rosterAssignment: String(data.get('rosterAssignment') || '').trim() || null,
+    teamAssignment: String(data.get('teamAssignment') || '').trim() || null,
+    eventRole: String(data.get('eventRole') || 'participant'),
+    reason: String(data.get('reason') || '').trim(),
+  };
+  const submit = byId('admin-roster-link-submit'); submit.disabled = true;
+  status.textContent = 'Saving the roster link and audit record locally…';
+  try {
+    const result = await requestJson('/api/events/' + encodeURIComponent(activeRosterEventId) + '/participants/link', {
+      method: 'POST', body: JSON.stringify(body),
+    });
+    form.reset();
+    await showAdminRoster(activeRosterEventId);
+    status.textContent = result.reusedIdentity
+      ? 'This Discord account was already linked to a participant; its existing display name was kept and event membership was added.'
+      : 'Participant added. Once the event is active, they can use the private DWBOT Discord commands for their tournament view.';
+  } catch (error) {
+    status.textContent = error.message === 'not_authorized'
+      ? 'Only the local DWBOT administrator can change the event roster.'
+      : 'The roster link was not saved. Check the Discord user ID, display name, role, reason, and whether this account is already enrolled in this event.';
+  } finally { submit.disabled = !sessionToken; }
+});
+byId('copy-viewer-invite').addEventListener('click', async () => {
+  const code = byId('viewer-invite-code').textContent;
+  const eventCode = byId('viewer-invite-status').textContent.split(' · ')[0].replace(/^Event /, '');
+  const message = ['DWBOT participant viewer access', 'Event code: ' + eventCode, 'One-use code: ' + code,
+    '', 'Open the DWBOT Participant Viewer and enter the event code and one-use code. This code expires in ten minutes and works once. Keep it private. No Discord Developer Portal setup or bot token is needed.'].join('\n');
+  try { await navigator.clipboard.writeText(message); statusText('viewer-invite-copy-status', 'Private invitation copied. Send it to the selected participant by private Discord message.'); }
+  catch { statusText('viewer-invite-copy-status', 'Clipboard access is unavailable. Copy the event code and one-use code above, then send them privately.'); }
+});
+byId('event-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-roster-event]');
+  if (button) showAdminRoster(button.dataset.rosterEvent);
+});
+byId('admin-ocr-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submissionId = byId('admin-submission-id').value.trim();
+  if (!submissionId) return;
+  releaseAdminInputPreviews();
+  statusText('admin-reader-input-preview-status', 'No submission selected.');
+  const target = byId('admin-ocr-evidence');
+  target.replaceChildren();
+  target.hidden = true;
+  statusText('admin-ocr-status', 'Loading evidence through the authorized local service…');
+  try {
+    const evidence = await requestJson('/api/submissions/' + encodeURIComponent(submissionId) + '/evidence');
+    const rows = renderAdminOcrEvidence(target, evidence);
+    renderPythonLogCandidateReconciliation(evidence);
+    await renderAdminScreenshotReviewControls(evidence);
+    populateMapModeReplayRuns(evidence);
+    populateAdminCorrectionTargets(evidence);
+    await loadAdminReaderInputPreviews(evidence);
+    statusText('admin-ocr-status', 'Loaded ' + rows + ' bounded evidence entries. General screenshot OCR remains held; only the separate Map/Mode action below can run local corroboration.');
+  } catch {
+    statusText('admin-ocr-status', 'Evidence is unavailable to this local role or service.');
+  }
+});
+
+function renderPythonLogCandidateReconciliation(evidence) {
+  return renderAdminPythonLogCandidateReconciliation(evidence, {
+    target: byId('admin-python-log-reconciliation-list'), document, requestJson,
+    onUpdated: async (updated) => {
+      renderAdminOcrEvidence(byId('admin-ocr-evidence'), updated);
+      await renderPythonLogCandidateReconciliation(updated);
+      populateAdminCorrectionTargets(updated);
+    },
+  });
+}
+async function renderAdminScreenshotReviewControls(evidence) {
+  const target = byId('admin-screenshot-review-list');
+  for (const objectUrl of adminScreenshotPreviewUrls) URL.revokeObjectURL(objectUrl);
+  adminScreenshotPreviewUrls.clear();
+  target.replaceChildren();
+  const items = Array.isArray(evidence.participantScreenshots) ? evidence.participantScreenshots : [];
+  for (const item of items) {
+    const card = document.createElement('section'); card.className = 'screenshot-review-item';
+    const heading = document.createElement('h4'); heading.textContent = `${item.screenshotKind.replaceAll('_', ' ')} · ${item.reviewState}`;
+    const metadata = document.createElement('p'); metadata.textContent = `${item.eventCode || ''} · ${item.eventName || ''} · ${item.participantName || item.participantId || ''} · ${item.filename} · ${item.width} × ${item.height} px · ${item.byteLength} bytes · SHA-256 ${item.requestSha256} · received ${item.receivedAt}`;
+    const previewStatus = document.createElement('p'); previewStatus.className = 'help'; previewStatus.textContent = 'Loading the stored original screenshot preview…';
+    const preview = document.createElement('img'); preview.alt = 'Participant-provided original screenshot evidence'; preview.hidden = true;
+    try {
+      const response = await fetch('/api/artifacts/' + encodeURIComponent(item.artifactId) + '/content', {
+        cache: 'no-store', headers: sessionToken ? { 'x-dwbot-session-token': sessionToken } : {},
+      });
+      if (!response.ok) throw new Error('preview_unavailable');
+      const blob = await response.blob(); const previewUrl = URL.createObjectURL(blob); adminScreenshotPreviewUrls.add(previewUrl);
+      preview.src = previewUrl; preview.hidden = false; previewStatus.textContent = 'Original evidence preview. DWBOT did not run OCR.';
+    } catch { previewStatus.textContent = 'The original screenshot preview is unavailable to this local role or artifact service.'; }
+    const reviewStatus = document.createElement('p'); reviewStatus.className = 'help';
+    reviewStatus.textContent = item.reviewedAt ? `${item.reviewState} by ${item.reviewedBy} at ${item.reviewedAt}. Reason: ${item.reviewReason}` : 'Pending administrator review.';
+    card.append(heading, metadata, previewStatus, preview, reviewStatus);
+    if (item.reviewState === 'pending_review') {
+      const form = document.createElement('form');
+      const decision = document.createElement('select'); decision.required = true;
+      decision.add(new Option('Choose review decision', ''));
+      decision.add(new Option('Accept as usable supporting evidence', 'accepted'));
+      decision.add(new Option('Reject and request replacement', 'rejected'));
+      const reason = document.createElement('textarea'); reason.maxLength = 500; reason.required = true; reason.rows = 3;
+      reason.setAttribute('aria-label', 'Reason for screenshot evidence review'); reason.placeholder = 'Record what was reviewed and why.';
+      const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = 'Save administrator review';
+      const result = document.createElement('p'); result.className = 'help'; result.setAttribute('role', 'status'); result.setAttribute('aria-live', 'polite');
+      form.append(decision, reason, submit, result);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault(); submit.disabled = true; result.textContent = 'Saving review…';
+        try {
+          await requestJson('/api/screenshot-evidence/' + encodeURIComponent(item.uploadId) + '/review', {
+            method: 'POST', body: JSON.stringify({ decision: decision.value, reason: reason.value.trim() }),
+          });
+          result.textContent = 'Review saved to the administrator audit history. No score or claim was changed.';
+          await loadPendingScreenshotQueue();
+        } catch { result.textContent = 'Review could not be saved. Check administrator access and try again.'; submit.disabled = false; }
+      });
+      card.append(form);
+    }
+    target.append(card);
+  }
+}
+
+async function loadPendingScreenshotQueue() {
+  const button = byId('load-pending-screenshots');
+  if (button) button.disabled = true;
+  statusText('screenshot-queue-status', 'Loading the local screenshot review queue…');
+  try {
+    const queue = await requestJson('/api/screenshot-evidence?reviewState=pending_review');
+    const items = Array.isArray(queue.items) ? queue.items : [];
+    await renderAdminScreenshotReviewControls({ participantScreenshots: items });
+    statusText('screenshot-queue-status', items.length ? `${countLabel(items.length, 'pending screenshot')}. Review each original and record a reasoned decision.` : 'No screenshots are waiting for review.', 'success');
+  } catch {
+    statusText('screenshot-queue-status', 'The screenshot review queue is unavailable to this local administrator session.', 'error');
+  } finally { if (button) button.disabled = !sessionToken; }
+}
+
+function renderManualRewardClaimQueue(items) {
+  return renderAdminManualClaimReview(byId('admin-reward-claim-review-list'), items, {
+    document, requestJson, onSaved: loadPendingRewardClaims,
+  });
+}
+
+async function loadPendingRewardClaims() {
+  const button = byId('load-pending-reward-claims'); if (button) button.disabled = true;
+  statusText('reward-claim-queue-status','Loading private participant score claims…');
+  try { const queue = await requestJson('/api/participant-reward-claims'); const items = Array.isArray(queue.items)?queue.items:[];
+    renderManualRewardClaimQueue(items); statusText('reward-claim-queue-status',countLabel(items.filter(item=>item.reviewState==='pending_review').length,'claim')+' awaiting review. Scoring fields can be accepted as audited corrections; Detailed Report metrics remain supplemental and never enter the score formula.','success');
+  } catch { statusText('reward-claim-queue-status','The private score-claim queue is unavailable to this local administrator session.','error'); }
+  finally { if (button) button.disabled = !sessionToken; }
+}
+
+byId('load-pending-screenshots')?.addEventListener('click', () => { void loadPendingScreenshotQueue(); });
+byId('load-pending-reward-claims')?.addEventListener('click', () => { void loadPendingRewardClaims(); });
+
+function populateMapModeReplayRuns(evidence) {
+  const select = byId('admin-map-mode-replay-run');
+  select.replaceChildren(new Option('Choose a replay parse run', ''));
+  for (const replay of Array.isArray(evidence.replayArtifacts) ? evidence.replayArtifacts : []) {
+    for (const run of Array.isArray(replay.parseRuns) ? replay.parseRuns : []) {
+      if (!run.runId || !['review_required', 'training_room_review_required', 'completed', 'unsupported'].includes(run.status)) continue;
+      select.add(new Option(`${replay.filename || 'Replay'} · ${run.parser || 'parser'} ${run.parserVersion || ''} · ${run.status} · ${run.runId}`, run.runId));
+    }
+  }
+  if (select.options.length === 1) select.options[0].textContent = 'No eligible replay parse run in this submission';
+  updateLocalMapModeControls();
+}
+
+function updateLocalMapModeControls() {
+  const available = Boolean(sessionToken && health?.database === 'ready' && health?.localMapModeCorroboration === 'ready_local_only');
+  const select = byId('admin-map-mode-replay-run');
+  const imageInput = byId('admin-map-mode-image');
+  const runButton = byId('admin-map-mode-run');
+  if (!select || !imageInput || !runButton) return;
+  const hasRun = Boolean(select.value);
+  const hasImage = Boolean(imageInput.files?.length);
+  select.disabled = !available || select.options.length < 2;
+  imageInput.disabled = !available || !hasRun;
+  runButton.disabled = !available || !hasRun || !hasImage;
+  if (!available) {
+    statusText('admin-map-mode-status', health?.localMapModeCorroboration === 'local_assets_or_configuration_unavailable'
+      ? 'The local Map/Mode check or model is unavailable. DWBOT did not use an online provider.'
+      : 'The local Map/Mode check is not available on this installation.');
+  }
+}
+
+byId('admin-map-mode-replay-run').addEventListener('change', updateLocalMapModeControls);
+byId('admin-map-mode-image').addEventListener('change', updateLocalMapModeControls);
+byId('admin-map-mode-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submissionId = byId('admin-submission-id').value.trim();
+  const replayRunId = byId('admin-map-mode-replay-run').value;
+  const image = byId('admin-map-mode-image').files?.[0];
+  if (!submissionId || !replayRunId || !image || !sessionToken) return;
+  byId('admin-map-mode-run').disabled = true;
+  statusText('admin-map-mode-status', 'Running the pinned local Map/Mode verifier and saving only candidate evidence…');
+  try {
+    const form = new FormData();
+    form.set('image', image, image.name);
+    const result = await requestJson(`/api/submissions/${encodeURIComponent(submissionId)}/replay-runs/${encodeURIComponent(replayRunId)}/map-mode-corroboration`, {
+      method: 'POST', body: form,
+    });
+    byId('admin-map-mode-image').value = '';
+    statusText('admin-map-mode-status', `Saved Map/Mode run ${result.runId} (${result.status}). Candidate fields remain review-required; no score or replay value changed.`);
+    updateLocalMapModeControls();
+    byId('admin-ocr-form').requestSubmit();
+  } catch (error) {
+    const messages = {
+      image_consent_required: 'This participant has not accepted the current image notice. Do not process a screenshot until consent is recorded.',
+      local_map_mode_unavailable: 'The local Map/Mode check is unavailable. DWBOT did not use an online provider.',
+      screenshot_invalid: 'Choose a valid PNG or JPEG screenshot within the local size limit.',
+      replay_run_not_found: 'That replay parse run is not linked to the loaded submission.',
+    };
+    statusText('admin-map-mode-status', messages[error.message] || 'Local Map/Mode corroboration was not completed. Check the selected screenshot, replay run, and participant notice.');
+  } finally { updateLocalMapModeControls(); }
+});
+
+function populateAdminCorrectionTargets(evidence) {
+  const panel = byId('admin-correction-panel');
+  const select = byId('admin-correction-target');
+  select.replaceChildren(new Option('Choose a reconciled field', ''));
+  for (const target of adminCorrectionTargets(evidence)) select.add(new Option(target.label, target.value));
+  panel.hidden = select.options.length < 2 || !sessionToken;
+  byId('log-result-approval')?.remove();
+  byId('log-assignment-replacement')?.remove();
+  const logRecord = evidence.reconciliations?.at(-1);
+  if (logRecord?.method === 'log-only-human-review' && evidence.submission?.status === 'completed') {
+    const form=document.createElement('form');
+    form.id='log-assignment-replacement';
+    form.className='form-stack';
+    const previous=document.createElement('input');
+    previous.required=false;
+    previous.maxLength=80;
+    previous.placeholder='Previous submission ID (leave blank for first assignment)';
+    previous.setAttribute('aria-label','Currently assigned submission ID');
+    const reason=document.createElement('textarea');
+    reason.required=true;
+    reason.maxLength=500;
+    reason.setAttribute('aria-label','Reason for replacing the scoring assignment');
+    const submit=document.createElement('button');
+    submit.type='submit';
+    submit.textContent='Use this approved log for scoring';
+    const status=document.createElement('p');
+    status.setAttribute('role','status');
+    form.append(previous,reason,submit,status);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      submit.disabled=true;
+      try {
+        await requestJson('/api/reconciled-records/'+encodeURIComponent(logRecord.recordId)+'/replace-log-assignment',{
+          method:'POST',body:JSON.stringify({previousSubmissionId:previous.value.trim()||null,reason:reason.value})});
+        status.textContent='Scoring assignment saved and audited. Check round readiness before calculating.';
+      } catch(error){status.textContent=userFacingError(error.message,'The scoring assignment was not saved. Check the submission and administrator access, then retry.');submit.disabled=false;}
+    });
+    panel.append(form);
+  }
+  if (logRecord?.method === 'log-only-human-review' && evidence.submission?.status === 'review_required') {
+    const form=document.createElement('form'); form.id='log-result-approval'; form.className='form-stack';
+    const notice=document.createElement('p'); notice.textContent='Approve the log result after checking every required context field and source value. Approval does not assign a game, calculate a score, or publish it.';
+    const reason=document.createElement('textarea'); reason.required=true;reason.maxLength=500;reason.setAttribute('aria-label','Reason for final log result approval');
+    const submit=document.createElement('button');submit.type='submit';submit.textContent='Approve reviewed log result';
+    const status=document.createElement('p');status.setAttribute('role','status');
+    form.append(notice,reason,submit,status);
+    form.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;
+      try{await requestJson('/api/reconciled-records/'+encodeURIComponent(logRecord.recordId)+'/approve-log-result',{method:'POST',body:JSON.stringify({reason:reason.value})});status.textContent='Log result approved. Reload this submission to assign the reviewed log for scoring.';}
+      catch(error){status.textContent=userFacingError(error.message,'The log result was not approved. Check the required fields and administrator access, then retry.');submit.disabled=false;}
+    });
+    panel.append(form);
+  }
+}
+
+byId('admin-correction-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const [recordId, fieldName] = byId('admin-correction-target').value.split('|');
+  if (!recordId || !fieldName) return;
+  let correctedValue;
+  try { correctedValue = JSON.parse(byId('admin-correction-value').value); }
+  catch { statusText('admin-correction-status', 'Enter a valid JSON value before submitting.', 'error'); return; }
+  byId('admin-correction-submit').disabled = true;
+  statusText('admin-correction-status', 'Saving the correction to the authorized local service…');
+  try {
+    const result = await requestJson('/api/reconciled-records/' + encodeURIComponent(recordId) + '/fields/' + encodeURIComponent(fieldName) + '/corrections', {
+      method: 'POST', body: JSON.stringify({ correctedValue, reason: byId('admin-correction-reason').value }),
+    });
+    statusText('admin-correction-status', 'Correction ' + result.correctionId + ' recorded. The original image and replay evidence are preserved. The score is provisional until it is recalculated and published.');
+    byId('admin-correction-value').value = '';
+    byId('admin-correction-reason').value = '';
+  } catch {
+    statusText('admin-correction-status', 'Correction was not recorded. Check the selected record, field, reason, and reconciliation state.');
+  } finally { byId('admin-correction-submit').disabled = false; }
+});
+byId('drop-zone').addEventListener('click', () => {
+  if (byId('drop-zone').getAttribute('aria-disabled') !== 'true') byId('image-file').click();
+});
+byId('drop-zone').addEventListener('keydown', (event) => {
+  if (!['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  if (byId('drop-zone').getAttribute('aria-disabled') !== 'true') byId('image-file').click();
+});
+byId('drop-zone').addEventListener('dragover', (event) => { event.preventDefault(); byId('drop-zone').classList.add('is-dragging'); });
+byId('drop-zone').addEventListener('dragleave', () => byId('drop-zone').classList.remove('is-dragging'));
+byId('drop-zone').addEventListener('drop', (event) => { event.preventDefault(); byId('drop-zone').classList.remove('is-dragging'); setImage(event.dataTransfer.files?.[0]); });
+byId('paste-image').addEventListener('click', async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const type = item.types.find((candidate) => ['image/png', 'image/jpeg'].includes(candidate));
+      if (type) { setImage(await item.getType(type)); return; }
+    }
+    statusText('submission-status', 'Clipboard does not contain a PNG or JPEG image.', 'error');
+  } catch {
+    statusText('submission-status', 'Clipboard access was unavailable. Use the file chooser or drag a screenshot here.', 'error');
+  }
+});
+document.addEventListener('paste', (event) => {
+  const imageItem = [...(event.clipboardData?.items || [])].find((item) => ['image/png', 'image/jpeg'].includes(item.type));
+  if (imageItem) setImage(imageItem.getAsFile());
+});
+
+async function uploadSelectedImage() {
+  if ((!selectedFile && !selectedReplayFile) || !sessionToken || activeUpload) return;
+  if (selectedFile && (!health?.consentNoticeVersion || !byId('consent-confirmation').checked)) return;
+  currentEvidenceReport = '';
+  currentEvidenceSubmissionId = '';
+  releaseSavedOriginalPreview();
+  statusText('saved-original-status', 'Loading saved original after submission…');
+  byId('copy-evidence').disabled = true;
+  byId('download-evidence').disabled = true;
+  statusText('evidence-export-status', '');
+  byId('submission-evidence').replaceChildren();
+  byId('submission-evidence').hidden = true;
+  statusText('submission-evidence-status', 'No saved submission selected.');
+  statusText('submission-status', 'Saving the selected battle evidence on this computer…');
+  statusText('upload-progress-label', 'Waiting for the local service…');
+  const progress = byId('upload-progress');
+  progress.value = 0;
+  progress.hidden = false;
+  try {
+    activeUpload = uploadController.startUpload({
+      collection: true,
+      eventId: byId('event-select').value,
+      participantId: byId('participant-select').value,
+      consentNoticeVersion: selectedFile ? health.consentNoticeVersion : null,
+      sessionToken,
+      imageFile: selectedFile,
+      replayFile: selectedReplayFile,
+    }, (value) => {
+      progress.value = value.percent;
+      statusText('upload-progress-label', `Uploading ${value.percent}% (${value.loaded.toLocaleString()} of ${value.total.toLocaleString()} bytes).`);
+    });
+    updateSubmitState();
+    const result = await activeUpload.promise;
+    progress.value = 100;
+    statusText('upload-progress-label', 'Local upload complete.');
+    const evidenceKinds = [result.replayArtifactId ? 'replay' : '', result.imageArtifactId ? 'screenshot' : ''].filter(Boolean).join(' + ');
+    statusText('submission-status', `${result.duplicate ? 'This evidence was already saved. ' : 'Saved locally. '}Submission ${result.submissionId}; evidence ${evidenceKinds || 'recorded'}; replay parsing ${result.parseStatus || 'not requested'}; identity review ${result.replayIdentityStatus || 'not applicable'}; OCR dispatched: no.`, 'success');
+    statusText('submission-evidence-status', 'Loading source-linked submission evidence…');
+    try {
+      const evidence = await requestJson(`/api/submissions/${encodeURIComponent(result.submissionId)}/evidence`);
+      const rows = renderSubmissionEvidence(byId('submission-evidence'), evidence);
+      currentEvidenceReport = formatSubmissionEvidenceReport(evidence);
+      currentEvidenceSubmissionId = evidence.submission.submissionId;
+      byId('copy-evidence').disabled = false;
+      byId('download-evidence').disabled = false;
+      statusText('submission-evidence-status', `Authorized source-linked evidence loaded (${rows} entries). Any python.log values shown are provisional evidence candidates only; they do not change replay fields or scores. Image/OCR intake is on long-term hold.`);
+      const originalArtifact = Array.isArray(evidence.artifacts) ? evidence.artifacts.find((artifact) => artifact.kind === 'original_image') : null;
+      if (originalArtifact) {
+        try { await loadSavedOriginalImage(originalArtifact.artifactId); }
+        catch { statusText('saved-original-status', 'Original image preview is unavailable to this local role or service.'); }
+      } else {
+        statusText('saved-original-status', 'No stored original image is linked to this submission.');
+      }
+    } catch {
+      statusText('submission-evidence-status', 'The submission was saved. Detailed evidence is unavailable to this local role or service.');
+    }
+  } catch (error) {
+    if (error.code === 'upload_cancelled') {
+      statusText('upload-progress-label', 'Upload canceled.');
+      statusText('submission-status', 'DWBOT may have received the evidence before cancellation. Retry the same selected files safely to resolve the result without creating a duplicate.', 'error');
+    } else if (error.code === 'upload_outcome_uncertain') {
+      statusText('upload-progress-label', 'The local upload connection ended unexpectedly.');
+      statusText('submission-status', 'The save result is uncertain. Retry the same selected files safely; the same request key will be reused.', 'error');
+    } else {
+      statusText('upload-progress-label', 'Upload did not complete.');
+      statusText('submission-status', userFacingError(error.code || 'invalid_request'), 'error');
+    }
+  } finally {
+    activeUpload = null;
+    updateSubmitState();
+  }
+}
+byId('copy-evidence').addEventListener('click', async () => {
+  if (!currentEvidenceReport) return;
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable');
+    await navigator.clipboard.writeText(currentEvidenceReport);
+    statusText('evidence-export-status', 'Evidence summary copied to the clipboard.');
+  } catch {
+    statusText('evidence-export-status', 'Clipboard access is unavailable. Use Download summary instead.');
+  }
+});
+byId('download-evidence').addEventListener('click', () => {
+  if (!currentEvidenceReport || !currentEvidenceSubmissionId) return;
+  const safeId = currentEvidenceSubmissionId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'submission';
+  const file = new Blob([currentEvidenceReport], { type: 'text/plain;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `dwbot-${safeId}-evidence.txt`;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  statusText('evidence-export-status', 'Evidence summary download started.');
+});
+byId('submission-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  uploadSelectedImage();
+});
+byId('retry-upload').addEventListener('click', uploadSelectedImage);
+byId('cancel-upload').addEventListener('click', () => activeUpload?.cancel());
+byId('event-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const asUtc = (id) => { const value = byId(id).value; return value ? new Date(value).toISOString() : null; };
+  const body = {
+    eventCode: byId('event-code').value.trim().toUpperCase(),
+    name: byId('event-name').value.trim(),
+    format: byId('event-format').value,
+    timezone: byId('event-timezone').value.trim(),
+    startsAt: asUtc('event-start'),
+    endsAt: asUtc('event-end'),
+    rulesVersion: byId('rules-version').value.trim(),
+  };
+  statusText('event-form-status', 'Creating a draft event…');
+  byId('create-event').disabled = true;
+  try {
+    const created = await requestJson('/api/events', { method: 'POST', body: JSON.stringify(body) });
+    statusText('event-form-status', `Draft event ${created.eventCode} created. It is not active and no scoring formula is selected.`, 'success');
+    byId('event-form').reset();
+    await loadEvents();
+  } catch (error) {
+    statusText('event-form-status', userFacingError(error.message), 'error');
+  } finally { byId('create-event').disabled = !sessionToken; }
+});
+byId('publication-event').addEventListener('change', () => {
+  clearPublicationTargetEdit();
+  clearPublicationPreview();
+  signedViewerCompactText = ''; byId('signed-viewer-update-text').value = '';
+  statusText('signed-viewer-update-status', 'Select an active event to create a signed update.');
+  void loadPublicationTargets();
+  updateParticipantPackageControls();
+  updatePublicationChannelControl();
+});
+byId('download-participant-viewer-package').addEventListener('click', downloadParticipantViewerPackage);
+byId('download-participant-event-profile').addEventListener('click', downloadParticipantEventProfile);
+byId('download-signed-viewer-update').addEventListener('click', downloadSignedViewerUpdate);
+byId('copy-signed-viewer-update').addEventListener('click', copySignedViewerUpdate);
+byId('publication-discord-purpose').addEventListener('change', () => {
+  if (byId('publication-discord-purpose').value === 'admin_operations') {
+    byId('publication-discord-visibility').value = 'administrator';
+    statusText('publication-status', 'Administrator operations publications are restricted to the administrator audience.');
+  }
+});
+byId('refresh-publication-targets').addEventListener('click', loadPublicationTargets);
+byId('load-discord-information-channel').addEventListener('click', () => { void loadSavedDiscordInformationChannel(); });
+byId('cancel-publication-edit').addEventListener('click', clearPublicationTargetEdit);
+byId('publication-target-list').addEventListener('click', async (event) => {
+  const button = event.target?.closest?.('button[data-target-key]');
+  if (!button) return;
+  const eventId = byId('publication-event').value;
+  const reason = byId('publication-reason').value.trim();
+  const targetKey = button.dataset.targetKey;
+  if (button.dataset.action === 'edit') {
+    clearPublicationTargetEdit();
+    byId('publication-target-key').value = targetKey;
+    byId('publication-enabled').checked = button.dataset.enabled === 'true';
+    if (button.dataset.destination === 'discord') {
+      byId('publication-discord-purpose').value = button.dataset.purpose;
+      byId('publication-discord-visibility').value = button.dataset.visibility;
+    }
+    byId('save-publication').textContent = 'Save destination changes';
+    byId('cancel-publication-edit').hidden = false;
+    byId('cancel-publication-edit').disabled = false;
+    updatePublicationChannelControl();
+    statusText('publication-status', 'Editing a destination. Its current channel ID or feed address stays hidden; leave that field blank to keep it, or enter a replacement.');
+    byId('publication-reason').focus();
+    return;
+  }
+  if (button.dataset.action !== 'toggle') return;
+  const enabled = button.dataset.enabled !== 'true';
+  if (!eventId || !reason) {
+    statusText('publication-targets-status', 'Enter a reason for this destination change first.', 'error');
+    byId('publication-reason').focus();
+    return;
+  }
+  button.disabled = true;
+  statusText('publication-targets-status', 'Saving the reasoned ' + (enabled ? 'enable' : 'disable') + ' change…');
+  try {
+    const result = await requestJson('/api/events/' + encodeURIComponent(eventId) + '/publication-targets/' + encodeURIComponent(targetKey), {
+      method: 'PATCH', body: JSON.stringify({ enabled, reason }),
+    });
+    clearPublicationPreview();
+    await loadPublicationTargets();
+    statusText('publication-targets-status', 'Destination is ' + (result.enabled ? 'enabled' : 'disabled') + '. Any message already being sent may still complete.', 'success');
+  } catch (error) {
+    statusText('publication-targets-status', userFacingError(error.message), 'error');
+    await loadPublicationTargets();
+  }
+});
+byId('publication-refresh-confirm').addEventListener('change', updatePublicationRefreshControls);
+byId('preview-publication-refresh').addEventListener('click', async () => {
+  const eventId = byId('publication-event').value;
+  clearPublicationPreview();
+  if (!eventId) { statusText('publication-refresh-status', 'Choose an event first.', 'error'); return; }
+  publicationRefreshBusy = true;
+  updatePublicationRefreshControls();
+  statusText('publication-refresh-status', 'Loading the current destination status. No update has been queued.');
+  try {
+    const payload = await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-preview`);
+    renderPublicationRefreshPreview(byId('publication-preview'), payload);
+    renderPublicProjectionPreview(byId('publication-content-preview'), payload);
+    const enabledCount = Number(payload.feed?.enabled === true) + payload.discord.filter((item) => item.enabled === true).length;
+    const versions = [Number(payload.feed?.sourceVersion || 0), ...payload.discord.map((item) => Number(item.sourceVersion || 0))];
+    publicationPreview = { eventId, enabledCount, sourceVersion: Math.max(0, ...versions), previewToken: payload.previewToken };
+    statusText('publication-refresh-status', enabledCount
+      ? `Preview ready for ${countLabel(enabledCount, 'enabled destination')}. Review the list, check the confirmation box, then queue the update. This preview has not sent anything.`
+      : 'No enabled publication destinations are configured. Nothing can be queued.', enabledCount ? 'success' : 'error');
+  } catch (error) {
+    statusText('publication-refresh-status', userFacingError(error.message), 'error');
+  } finally {
+    publicationRefreshBusy = false;
+    updatePublicationRefreshControls();
+  }
+});
+byId('queue-publication-refresh').addEventListener('click', async () => {
+  const eventId = byId('publication-event').value;
+  if (!publicationPreview || publicationPreview.eventId !== eventId || !byId('publication-refresh-confirm').checked) {
+    statusText('publication-refresh-status', 'Load the current destination preview and confirm it before queueing.', 'error'); return;
+  }
+  publicationRefreshBusy = true;
+  updatePublicationRefreshControls();
+  statusText('publication-refresh-status', 'Queueing the approved public projection…');
+  try {
+    const result = await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-refresh`, {
+      method: 'POST', body: JSON.stringify({ confirmation: true, previewToken: publicationPreview.previewToken }),
+    });
+    publicationPreview = null;
+    byId('publication-refresh-confirm').checked = false;
+    statusText('publication-refresh-status', `Projection version ${result.sourceVersion} is queued for ${countLabel(result.discordJobs, 'Discord destination')}. Delivery is pending; this screen does not claim it was posted. Signed updates for the participant viewer are downloaded or copied separately.`, 'success');
+  } catch (error) {
+    statusText('publication-refresh-status', userFacingError(error.message), 'error');
+  } finally {
+    publicationRefreshBusy = false;
+    updatePublicationRefreshControls();
+  }
+});
+byId('publication-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const eventId = byId('publication-event').value;
+  const targetKey = byId('publication-target-key').value;
+  const feedEndpoint = byId('publication-feed-endpoint').value.trim();
+  const discordChannelId = byId('publication-discord-channel').value.trim();
+  const reason = byId('publication-reason').value.trim();
+  if (!eventId || (!targetKey && (!feedEndpoint && !discordChannelId || feedEndpoint && discordChannelId)) ||
+      (targetKey === 'feed' && discordChannelId) || (targetKey && targetKey !== 'feed' && feedEndpoint) || !reason) {
+    statusText('publication-status', 'Choose one destination, enter a reason, and select an event.', 'error'); return;
+  }
+  statusText('publication-status', 'Saving the reasoned publication setting and audit record…');
+  byId('save-publication').disabled = true;
+  try {
+    const body = { enabled: byId('publication-enabled').checked, reason };
+    if (feedEndpoint) body.feedEndpoint = feedEndpoint;
+    else if (targetKey && targetKey !== 'feed') {
+      if (discordChannelId) body.discordChannelId = discordChannelId;
+      body.purpose = byId('publication-discord-purpose').value;
+      body.visibility = byId('publication-discord-visibility').value;
+    } else if (!targetKey) {
+      body.discordChannelId = discordChannelId;
+      body.purpose = byId('publication-discord-purpose').value;
+      body.visibility = byId('publication-discord-visibility').value;
+    }
+    const result = targetKey
+      ? await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-targets/${encodeURIComponent(targetKey)}`, { method: 'PATCH', body: JSON.stringify(body) })
+      : await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-targets`, { method: 'POST', body: JSON.stringify(body) });
+    clearPublicationPreview();
+    const saved = Boolean(result.configured || result.updated);
+    statusText('publication-status', saved
+      ? `The ${result.destination || 'publication'} destination was saved at projection version ${result.sourceVersion}. ${result.enabled ? 'Outbound publishing is enabled.' : 'Outbound publishing is disabled.'} The change reason was recorded.`
+      : 'Settings were not saved.', saved ? 'success' : 'error');
+    if (saved) {
+      clearPublicationTargetEdit();
+      await loadPublicationTargets();
+    }
+  } catch (error) {
+    statusText('publication-status', userFacingError(error.message), 'error');
+  } finally { byId('save-publication').disabled = !sessionToken; }
+});
+bootstrap()
+  .catch((error) => {
+    setEnabled(false);
+    byId('pilot-setup-view').textContent = 'DWBOT could not finish opening. Reload the page or reopen DWBOT.';
+    statusText('connection-status', 'Local session setup is not available.', 'error');
+    statusText('setup-state', 'Protected local session required', 'error');
+    console.error('DWBOT interface initialization failed.', error?.code || error?.name || 'initialization_error');
+  })
+  .finally(startLocalProcessHealthMonitor);
+window.addEventListener('pagehide', () => localProcessHealthMonitor?.stop(), { once: true });
+
+byId('admin-roster')?.addEventListener('submit', async (event) => {
+  const form = event.target.closest('form[data-game-account-participant]');
+  if (!form) return;
+  event.preventDefault();
+  const action = event.submitter?.value;
+  if (!['verify', 'revoke'].includes(action)) return;
+  const data = new FormData(form);
+  const body = action === 'verify'
+    ? { realm: String(data.get('realm')).trim().toUpperCase(), accountDbId: String(data.get('accountDbId')).trim(), evidenceReference: String(data.get('evidenceReference')).trim() }
+    : { realm: String(data.get('realm')).trim().toUpperCase(), reason: String(data.get('reason')).trim() };
+  const status = form.querySelector('[role="status"]');
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    await requestJson('/api/participants/' + encodeURIComponent(form.dataset.gameAccountParticipant) + '/game-account/' + action, { method: 'POST', body: JSON.stringify(body) });
+    status.textContent = action === 'verify' ? 'Account verification and audit record saved.' : 'Account link revoked; its history is retained.';
+  } catch { status.textContent = 'Account change was rejected. Check the realm, account ID and evidence or reason. Existing active links must be revoked before replacement.'; }
+  finally { buttons.forEach(button => { button.disabled = false; }); }
+});
+
+
+
+byId('event-list').addEventListener('submit', async event => {
+ const form = event.target.closest('form[data-activate-event-configuration]');
+ if (!form) return;
+ event.preventDefault();
+ const status = form.querySelector('[role="status"]');
+ if (!organizerReadinessStatus?.eventReady || !organizerReadinessStatus.confirmation?.confirmationId || !questionnaireDerivedArtifacts) { status.textContent = 'Complete the current setup confirmation first.'; return; }
+ const button = form.querySelector('button'); button.disabled = true;
+ try {
+  const value = await requestJson('/api/events/' + encodeURIComponent(form.dataset.activateEventConfiguration) + '/configuration', { method:'POST', body:JSON.stringify({ confirmationId:organizerReadinessStatus.confirmation.confirmationId, artifacts:questionnaireDerivedArtifacts, reason:String(new FormData(form).get('reason') || '').trim() }) });
+  status.textContent = 'Confirmed setup saved as event configuration version ' + value.version + '. The change was audited.';
+ } catch { status.textContent = 'Setup could not be applied. Refresh setup readiness and check the reason before retrying.'; }
+ finally { button.disabled = false; }
+});
+
+
+byId('event-list').addEventListener('click',async event=>{
+ const load=event.target.closest('button[data-load-event-games]');
+ const loadPools=event.target.closest('button[data-load-tournament-scoring-pools]');
+ const loadPhasePool=event.target.closest('button[data-load-phase-pool]');
+ const previewPhasePool=event.target.closest('button[data-preview-phase-pool]');
+ const loadInputs=event.target.closest('button[data-load-scoring-inputs]');
+ const loadCoefficients=event.target.closest('button[data-load-scoring-coefficients]');
+ const previewCoefficients=event.target.closest('button[data-scoring-coefficient-preview]');
+ const adjustCoefficient=event.target.closest('button[data-coefficient-adjust]');
+ const resetCoefficients=event.target.closest('button[data-scoring-coefficient-reset]');
+ const action=event.target.closest('button[data-round-action]');
+ if(!load&&!loadPools&&!loadPhasePool&&!previewPhasePool&&!loadInputs&&!loadCoefficients&&!previewCoefficients&&!adjustCoefficient&&!resetCoefficients&&!action)return;
+ const button=load||loadPools||loadPhasePool||previewPhasePool||loadInputs||loadCoefficients||previewCoefficients||adjustCoefficient||resetCoefficients||action;button.disabled=true;
+ try{
+  if(load){const eventId=load.dataset.loadEventGames;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/games');const target=load.parentElement.querySelector('ul[data-event-games-list]');renderAdminGames(target,payload,eventId);}
+  else if(loadPools){const eventId=loadPools.dataset.loadTournamentScoringPools;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/scoring-pools');renderTournamentPrizePoolSummary(loadPools.parentElement.querySelector('[data-tournament-scoring-pools-for]'),payload);}
+  else if(loadPhasePool){const eventId=loadPhasePool.dataset.phasePoolEvent;const phase=loadPhasePool.dataset.loadPhasePool;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/scoring-pools/phases/'+encodeURIComponent(phase));payload.eventId=eventId;renderTournamentPhasePoolEditor(loadPhasePool.parentElement.querySelector('[data-phase-pool-form]'),payload);}
+  else if(previewPhasePool){const form=previewPhasePool.closest('form[data-phase-pool-phase]');const values=new FormData(form);const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.phasePoolEvent)+'/scoring-pools/phases/'+encodeURIComponent(form.dataset.phasePoolPhase)+'/preview',{method:'POST',body:JSON.stringify({poolAmount:Number(values.get('poolAmount')),expectedVersion:Number(form.dataset.phasePoolVersion)})});const impact=form.querySelector('[data-phase-pool-impact]');impact.replaceChildren();const save=form.querySelector('button[type="submit"]');if(!result.ready){form.dataset.phasePoolPreviewToken='';save.disabled=true;form.querySelector('[role="status"]').textContent='Preview is blocked: '+result.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}else{form.dataset.phasePoolPreviewToken=result.previewToken;for(const row of result.impact){const item=document.createElement('li');item.textContent='Round '+row.roundNumber+' · '+row.participantId+': '+String(row.priorScore)+' → '+String(row.proposedScore)+' (change '+String(row.delta)+')';impact.append(item);}form.querySelector('[role="status"]').textContent='Impact preview ready for '+countLabel(result.roundPreviewTokens.length,'round')+'; '+countLabel(result.overriddenRoundNumbers.length,'night override')+' remain unchanged.';save.disabled=false;}}
+  else if(loadInputs){const gameId=loadInputs.dataset.loadScoringInputs;const payload=await requestJson('/api/games/'+encodeURIComponent(gameId)+'/scoring-inputs');const target=loadInputs.parentElement.querySelector('[data-scoring-inputs-for]');renderTimingInputs(target,payload);}
+  else if(loadCoefficients){const eventId=loadCoefficients.dataset.scoringCoefficientEvent;const round=loadCoefficients.dataset.scoringCoefficientRound;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/rounds/'+encodeURIComponent(round)+'/scoring-coefficients');payload.eventId=eventId;payload.roundNumber=Number(round);renderScoringCoefficientControls(loadCoefficients.parentElement.querySelector('[data-scoring-coefficients-for]'),payload);}
+  else if(adjustCoefficient){const form=adjustCoefficient.closest('form[data-scoring-coefficient-round]');const input=form?.elements.namedItem(adjustCoefficient.dataset.coefficientGroup+'__'+adjustCoefficient.dataset.coefficientKey);if(input){input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),Number(input.value)+Number(adjustCoefficient.dataset.coefficientDirection)*0.1)));form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='Value changed. Preview the new impact before saving.';}}
+  else if(resetCoefficients){const form=resetCoefficients.closest('form[data-scoring-coefficient-round]');for(const input of form?.querySelectorAll('input[type="number"]')||[]){if(!input.name.endsWith('__pool'))input.value='1';}form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='All adjustable coefficients are reset to the neutral value 1.0. The base award pool is unchanged. Preview before saving.';}
+  else if(previewCoefficients){const form=previewCoefficients.closest('form[data-scoring-coefficient-round]');const values=new FormData(form);const settings={},classWeights={};for(const [key,value] of values.entries()){if(key.startsWith('setting__'))settings[key.slice(9)]=Number(value);if(key.startsWith('classWeight__'))classWeights[key.slice(13)]=Number(value);}const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.scoringCoefficientEvent)+'/rounds/'+encodeURIComponent(form.dataset.scoringCoefficientRound)+'/scoring-coefficients/preview',{method:'POST',body:JSON.stringify({settings,classWeights,expectedVersion:Number(form.dataset.scoringCoefficientVersion)})});const impact=form.querySelector('[data-scoring-coefficient-impact]');impact.replaceChildren();if(!result.ready){form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[role="status"]').textContent='Preview is blocked: '+result.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}else{form.dataset.scoringCoefficientPreviewToken=result.previewToken;const list=document.createElement('ul');for(const item of result.impact){const row=document.createElement('li');row.textContent=item.participantId+': '+String(item.priorScore)+' → '+String(item.proposedScore)+' (change '+String(item.delta)+')';list.append(row);}impact.append(list);form.querySelector('button[type="submit"]').disabled=false;form.querySelector('[role="status"]').textContent='Impact preview is current. Saving records an audited profile version; updated scores still need round recalculation and separate publication.';}}
+  else{const endpoint='/api/events/'+encodeURIComponent(action.dataset.roundEvent)+'/rounds/'+action.dataset.roundNumber;const status=action.parentElement.querySelector('[role="status"]');
+   if(action.dataset.roundAction==='readiness'){const value=await requestJson(endpoint+'/scoring-readiness');status.textContent=!value.cohort.complete?'Round cohort is incomplete: '+value.cohort.blockers.map(item=>item.code.replaceAll('_',' ')).join('; '):value.authoritativeScoreAvailable?'Current authoritative scores are already saved for '+value.storedParticipantCount+' of '+value.participantCount+' participants. Last calculated '+value.scoreCalculatedAt+'.':value.calculationReady?'Inputs are ready; no current authoritative score is saved for this exact evidence. Choose Calculate and save to store scores.':'Assignments exist, but scoring is blocked: '+value.calculationBlockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}
+   else{const preview=await requestJson(endpoint+'/scoring-preview',{method:'POST',body:'{}'});if(!preview.ready){status.textContent='Round is not ready: '+preview.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');return;}const value=await requestJson(endpoint+'/calculate',{method:'POST',body:'{}'});status.textContent=value.stored?'Confirmed scores saved for '+countLabel(value.results.length,'participant')+'. Refresh tournament information to publish the updated standings.':'Round is not ready: '+value.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}
+  }
+ }catch{const status=action?.parentElement.querySelector('[role="status"]');if(status)status.textContent='The round operation could not complete. Check configuration, required inputs and scoring authority.';else statusText('events-status','Games could not be loaded.','error');}
+ finally{button.disabled=false;}
+});
+
+byId('event-list').addEventListener('submit',async event=>{
+ const form=event.target.closest('form[data-phase-pool-phase]');if(!form)return;event.preventDefault();const save=form.querySelector('button[type="submit"]');const status=form.querySelector('[role="status"]');save.disabled=true;
+ try{const values=new FormData(form);const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.phasePoolEvent)+'/scoring-pools/phases/'+encodeURIComponent(form.dataset.phasePoolPhase)+'/save',{method:'POST',body:JSON.stringify({poolAmount:Number(values.get('poolAmount')),expectedVersion:Number(form.dataset.phasePoolVersion),previewToken:form.dataset.phasePoolPreviewToken,reason:String(values.get('reason')||'').trim()})});form.dataset.phasePoolVersion=String(result.profileVersion);form.dataset.phasePoolPreviewToken='';status.textContent='Saved audited phase-pool version '+result.profileVersion+'. Night-specific overrides remain in force. Refresh the score-pool summary and round readiness.';}
+ catch{status.textContent='Phase pool was not saved. Load the latest version, preview its impact and provide a reason.';}finally{save.disabled=true;}
+});
+
+byId('event-list').addEventListener('submit',async event=>{
+ const form=event.target.closest('form[data-scoring-coefficient-round]');if(!form)return;event.preventDefault();
+ const status=form.querySelector('[role="status"]');const save=form.querySelector('button[type="submit"]');const values=new FormData(form);const settings={},classWeights={};
+ for(const [key,value] of values.entries()){if(key.startsWith('setting__'))settings[key.slice(9)]=Number(value);if(key.startsWith('classWeight__'))classWeights[key.slice(13)]=Number(value);}
+ save.disabled=true;status.textContent='Saving a new audited coefficient version…';
+ try{const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.scoringCoefficientEvent)+'/rounds/'+encodeURIComponent(form.dataset.scoringCoefficientRound)+'/scoring-coefficients/save',{method:'POST',body:JSON.stringify({settings,classWeights,expectedVersion:Number(form.dataset.scoringCoefficientVersion),previewToken:form.dataset.scoringCoefficientPreviewToken,reason:String(values.get('reason')||'').trim()})});form.dataset.scoringCoefficientVersion=String(result.profileVersion);form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;status.textContent='Saved audited coefficient version '+result.profileVersion+'. Recheck round readiness, then calculate scores; publish separately to update participants.';}
+ catch{status.textContent='The coefficient version was not saved. Load current settings and preview the change again.';}
+ finally{save.disabled=true;}
+});
+
+byId('event-list').addEventListener('submit',async event=>{
+ const transition = event.target.closest('form[data-game-transition]');
+ if (transition) {
+   event.preventDefault();
+   const button = transition.querySelector('button');
+   const status = transition.querySelector('[role="status"]');
+   const reason = String(new FormData(transition).get('reason') || '').trim();
+   if (!reason || button.disabled) return;
+   button.disabled = true;
+   const { gameTransition, gameTransitionEvent, nextStatus } = transition.dataset;
+   try {
+     await requestJson('/api/games/' + encodeURIComponent(gameTransition) + '/status', {
+       method: 'POST', body: JSON.stringify({ nextStatus, reason }),
+     });
+   } catch {
+     status.textContent = 'Game status was not changed. Check the current game and prior rounds.';
+     button.disabled = false;
+     return;
+   }
+   status.textContent = 'Game status saved. Refresh the rounds and games list before making another change.';
+   try {
+     const games = await requestJson('/api/events/' + encodeURIComponent(gameTransitionEvent) + '/games');
+     renderAdminGames(transition.closest('[data-event-games-list]'), games, gameTransitionEvent);
+   } catch {
+     // The transition was saved. Keep its control disabled until the list is refreshed.
+   }
+   return;
+ }
+ const policyForm=event.target.closest('form[data-occurrence-evidence-policy]');
+ if(policyForm){event.preventDefault();const button=policyForm.querySelector('button[type="submit"]');const status=policyForm.querySelector('[role="status"]');button.disabled=true;try{const values=new FormData(policyForm);const items=['personal_score','team_score','detailed_report','credits_xp','replay','python_log'].map(id=>({id,status:String(values.get(id))}));const reason=String(values.get('reason')||'').trim();if(!reason)throw new Error();const result=await requestJson('/api/games/'+encodeURIComponent(policyForm.dataset.occurrenceEvidencePolicy)+'/evidence-policy',{method:'POST',body:JSON.stringify({items,reason})});status.textContent='Occurrence evidence policy v'+result.policyVersion+' saved and audited. Participants must refresh the event view to see its requirements.';button.textContent='Save occurrence policy v'+(result.policyVersion+1);}catch{status.textContent='Policy was not saved. Check all six choices and provide a reason.';}finally{button.disabled=false;}return;}
+ const form=event.target.closest('form[data-scoring-time-game]');if(!form)return;event.preventDefault();
+ const button=form.querySelector('button[type="submit"]');const status=form.querySelector('[role="status"]');button.disabled=true;
+ try{const values=new FormData(form);const input={participantId:form.dataset.scoringTimeParticipant,metricCode:form.dataset.scoringTimeMetric,value:Number(values.get('value')),reason:String(values.get('reason')||'').trim(),sourceReference:String(values.get('sourceReference')||'').trim()};const fingerprint=JSON.stringify(input);if(!form.dataset.scoringTimeIdempotencyKey||form.dataset.scoringTimeRequestFingerprint!==fingerprint)form.dataset.scoringTimeIdempotencyKey=crypto.randomUUID();form.dataset.scoringTimeRequestFingerprint=fingerprint;const value=await requestJson('/api/games/'+encodeURIComponent(form.dataset.scoringTimeGame)+'/scoring-time',{method:'POST',body:JSON.stringify({...input,idempotencyKey:form.dataset.scoringTimeIdempotencyKey})});status.textContent=value.reused?'This timing entry was already saved; the earlier result was returned.':'Saved '+value.value+' seconds. The input was attributed to this participant, game and administrator; any earlier value remains in history.';if(!value.reused){form.dataset.scoringTimeIdempotencyKey='';form.dataset.scoringTimeRequestFingerprint='';}}
+ catch{status.textContent='Time was not saved. Confirm a positive seconds value, an assigned completed replay, and a clear reason.';}
+ finally{button.disabled=false;}
+});
+
+
+// Retention uses the same protected local owner session as all administrator operations.
+let retentionPreviewFingerprint = null;
+async function previewEvidenceRetention() {
+  const result = await requestJson('/api/admin/evidence-retention');
+  retentionPreviewFingerprint = result.previewFingerprint;
+  const list=byId('evidence-retention-results');list.replaceChildren();
+  for(const row of result.rows){const item=document.createElement('li');item.textContent=`${row.evidenceId}: ${row.status}${row.deletionState==='pending'?' — interrupted cleanup; retained in quarantine':''}${row.reason ? ' — '+row.reason.replaceAll('_',' ') : ''}${row.expiryAt ? ' — expires '+row.expiryAt : ''}`;list.append(item);}
+  byId('confirm-evidence-retention').checked=false;
+  byId('apply-evidence-retention').disabled=true;
+  byId('evidence-retention-status').textContent=`${result.rows.filter(row=>row.status==='due').length} due; ${result.rows.filter(row=>row.status==='held').length} held. ${result.unindexedReplays} replay records need retention indexing.${result.truncated?' More records remain; review again after this batch.':''}`;
+}
+byId('preview-evidence-retention').addEventListener('click',()=>previewEvidenceRetention().catch(()=>{byId('evidence-retention-status').textContent='Retention information is unavailable. Nothing was removed.';}));
+byId('confirm-evidence-retention').addEventListener('change',()=>{byId('apply-evidence-retention').disabled=!retentionPreviewFingerprint||!byId('confirm-evidence-retention').checked;});
+byId('apply-evidence-retention').addEventListener('click',async()=>{
+  byId('apply-evidence-retention').disabled=true;
+  try {const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({previewFingerprint:retentionPreviewFingerprint,acknowledgeDeletion:byId('confirm-evidence-retention').checked})});await previewEvidenceRetention();byId('evidence-retention-status').textContent=result.needsNewPreview?'Replay retention entries were indexed. Review the new list and confirm again; no evidence was removed.':`${result.completed.length} expired evidence files removed with audited backup-copy expiry.`;}
+  catch {retentionPreviewFingerprint=null;byId('evidence-retention-status').textContent='Cleanup did not finish. Review the current list; staged evidence remains protected until recovery completes.';}
+});
+byId('preserve-evidence-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  try {await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({action:event.submitter.value,evidenceId:byId('preserve-evidence-id').value.trim(),reason:byId('preserve-evidence-reason').value.trim()})});await previewEvidenceRetention();}
+  catch {byId('evidence-retention-status').textContent='The preservation change was not saved. Check the evidence ID, current state and reason.';}
+});
+
+document.addEventListener('keydown', (event) => {
+  const target = event.target;
+  const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
+  if (event.key === 'Escape' && !editingText && target instanceof Element) {
+    const section = target.closest('details[open]');
+    if (section) {
+      event.preventDefault();
+      section.open = false;
+      section.querySelector(':scope > summary')?.focus();
+    }
+    return;
+  }
+  if (!event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 's') {
+    const save = document.querySelector('#pilot-save-all') || document.querySelector('#setup-save');
+    if (save && !save.disabled && save.getClientRects().length) {
+      event.preventDefault();
+      save.click();
+    }
+  }
+});
