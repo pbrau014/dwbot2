@@ -26,6 +26,7 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
   const rendered = renderAdminPersistenceHealth(target, {
     sqliteVersion: '3.52.0', schemaVersion: '0017', journalMode: 'wal',
     persistence: {
+      databaseIntegrity: 'healthy',
       databaseSizeBytes: 2048, walSizeBytes: 512, shmSizeBytes: 128, freeBytes: 1048576,
       busyTimeoutMs: 5000, dataDirectoryPermissions: 'restricted-to-current-windows-account',
       walCheckpoint: { mode: 'NOOP', busy: 0, logFrames: 12, checkpointedFrames: 9 },
@@ -34,8 +35,9 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
     },
     databasePath: 'C:\\private\\event.sqlite3',
   }, createElement);
-  assert.equal(rendered, 25);
+  assert.equal(rendered, 26);
   const rows = getRows(target);
+  assert.ok(rows.some(([label, value]) => label === 'Database integrity' && value === 'Healthy'));
   assert.ok(rows.some(([label, value]) => label === 'SQLite version' && value === '3.52.0'));
   assert.ok(rows.some(([label, value]) => label === 'Database file' && value.includes('2 KiB')));
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value.includes('1 MiB')));
@@ -56,7 +58,7 @@ test('handles incomplete runtime metrics without claiming a backup exists', () =
   const rendered = renderAdminPersistenceHealth(target, {
     persistence: { freeBytes: null, writeQueue: null },
   }, createElement);
-  assert.equal(rendered, 25);
+  assert.equal(rendered, 26);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value === 'Unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Unavailable'));
@@ -70,7 +72,7 @@ test('shows bounded Discord Gateway connection health without exposing endpoint 
     discordGateway: { state: 'connected', lastConnectedAt: '2026-11-14T12:00:00.000Z', reconnectAttempt: 0,
       endpoint: 'wss://secret.example/?token=do-not-show', botToken: 'do-not-show' },
   }, createElement);
-  assert.equal(rendered, 25);
+  assert.equal(rendered, 26);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Discord Gateway' && value === 'Connected'));
   assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === new Date('2026-11-14T12:00:00.000Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })));

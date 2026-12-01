@@ -253,7 +253,7 @@
         <details class="admin-health-details">
           <summary>View storage, connection, and backup details</summary>
           <dl id="admin-persistence-health" class="metadata"></dl>
-          <p class="help">Local activity counters reset when DWBOT restarts. Backup details show the latest verified copy, its age, and the next scheduled copy.</p>
+          <p class="help">Local activity counters reset when DWBOT restarts. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
         </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
         <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle contains system and service health only. It excludes participant records, event names, credentials, local paths, and log contents.</p>

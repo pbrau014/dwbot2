@@ -37,11 +37,23 @@ function readWalCheckpointSnapshot(opened) {
   }
 }
 
+function readDatabaseIntegrityStatus(opened) {
+  if (typeof opened.db?.prepare !== 'function') return 'unavailable';
+  try {
+    const result = opened.db.prepare('PRAGMA quick_check(1)').get();
+    if (result?.quick_check === 'ok') return 'healthy';
+    return result && typeof result.quick_check === 'string' ? 'problem_detected' : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 export function getPersistenceHealthSnapshot(opened, { backupScheduler } = {}) {
   if (!opened?.databasePath || !opened?.dataDir) {
     throw new Error('An open DWBOT persistence context is required.');
   }
   return Object.freeze({
+    databaseIntegrity: readDatabaseIntegrityStatus(opened),
     databaseSizeBytes: fileSizeOrZero(opened.databasePath),
     walSizeBytes: fileSizeOrZero(opened.databasePath + '-wal'),
     shmSizeBytes: fileSizeOrZero(opened.databasePath + '-shm'),

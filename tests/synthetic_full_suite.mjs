@@ -38,6 +38,7 @@ const selectedTests = [
   'tests/submission-artifacts.test.js',
   'tests/submission-repository.test.js',
   'tests/persistence.test.js',
+  'tests/persistence-health.test.js',
   'tests/atomic-file.test.js',
   'tests/backup.test.js',
   'tests/backup-restore-cli.test.js',

@@ -82,6 +82,11 @@ function formatDiscordReconnectAttempts(value) {
   if (!Number.isSafeInteger(value) || value < 0) return 'Unavailable';
   return value >= 99 ? '99+' : value.toLocaleString('en-US');
 }
+function formatDatabaseIntegrity(value) {
+  if (value === 'healthy') return 'Healthy';
+  if (value === 'problem_detected') return 'Problem detected';
+  return 'Unavailable';
+}
 export function renderAdminPersistenceHealth(target, health, createElement = (tag) => document.createElement(tag)) {
   if (!target || typeof target.replaceChildren !== 'function' || typeof createElement !== 'function') {
     throw new Error('A local health display target is required.');
@@ -96,6 +101,7 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
   const discordGateway = source.discordGateway && typeof source.discordGateway === 'object' && !Array.isArray(source.discordGateway)
     ? source.discordGateway : {};
   const rows = [
+    ['Database integrity', formatDatabaseIntegrity(persistence.databaseIntegrity)],
     ['Discord Gateway', formatDiscordGatewayState(discordGateway.state)],
     ['Discord last connected', safeLocalDateTime(discordGateway.lastConnectedAt)],
     ['Discord reconnect attempts', formatDiscordReconnectAttempts(discordGateway.reconnectAttempt)],
