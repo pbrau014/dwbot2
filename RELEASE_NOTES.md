@@ -8,7 +8,8 @@
 
 - Collapsed the detailed database, connection, and backup metrics by default so the administration page’s primary controls remain easier to reach.
 - Reformatted connection and backup timestamps into readable local date and time values.
-- Verified the repository test suite: 1,050 passed, 0 failed, and 53 skipped. The synthetic intake sweep passed 16/16 cases.
+- Added a single synthetic QA command that generates adversarial image and replay inputs, validates each one, then runs focused persistence, concurrency, Discord intake, export, and diagnostics regressions serially.
+- Verified the repository test suite: 1,050 passed, 0 failed, and 53 skipped. The synthetic QA command passed 114 tests, skipped 13 held scenarios, and failed none; its intake fixtures passed 16/16 cases.
 
 ## Version 0.1.4 — local development package
 

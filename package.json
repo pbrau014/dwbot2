@@ -14,6 +14,7 @@
     "restore-backup": "node src/runtime/restore-backup.js",
     "test": "node --test tests/*.test.js",
     "test:beta": "node scripts/run-beta-tests.js",
+    "test:synthetic": "node tests/synthetic_full_suite.mjs",
     "read-local-image": "node src/runtime/local-reader-cli.js",
     "verify-map-mode": "node src/runtime/local-map-mode-cli.js",
     "docs:sqlite-schema": "node scripts/generate-sqlite-schema-reference.js"
