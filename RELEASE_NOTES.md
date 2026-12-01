@@ -1,5 +1,16 @@
 # DWBOT release notes
 
+## Version 0.1.10 — pre-release source update
+
+**Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.
+
+### Changes
+
+- Pin every third-party action in the SignPath candidate workflow to an immutable upstream commit and stop persisting checkout credentials.
+- Add a regression check that the workflow remains SHA-pinned and continues to upload an unsigned candidate without pretending to submit a signing request.
+- Full test suite: 1,065 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases; regression subset 154 passed, 0 failed, 13 skipped. Beta gate: 441 passed, 0 failed, 33 skipped.
+- Live Discord verification, SignPath approval, Smart App Control Enforcement testing, and manual high-DPI/multi-monitor inspection remain release gates.
+
 ## Version 0.1.9 — pre-release source update
 
 **Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.
