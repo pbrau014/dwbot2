@@ -37,3 +37,25 @@ test('tracks queued operations, duration, failures, and SQLite busy outcomes', a
   assert.equal(queue.metrics.failedOperations, 1);
   assert.equal(queue.metrics.busyFailures, 1);
 });
+
+test('drain waits for every accepted write and settles after a rejected write', async () => {
+  const queue = createWriteQueue();
+  let releaseFirst;
+  let secondStarted = false;
+  const first = queue.run(() => new Promise((resolve) => { releaseFirst = resolve; }));
+  const second = queue.run(() => { secondStarted = true; throw new Error('synthetic write failure'); });
+  let drained = false;
+  const draining = queue.drain().then(() => { drained = true; });
+
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(drained, false);
+  assert.equal(secondStarted, false);
+  releaseFirst('committed');
+  assert.equal(await first, 'committed');
+  await assert.rejects(second, /synthetic write failure/);
+  await draining;
+  assert.equal(drained, true);
+  assert.equal(queue.pending, 0);
+  assert.equal(queue.metrics.completedOperations, 1);
+  assert.equal(queue.metrics.failedOperations, 1);
+});

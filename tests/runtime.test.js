@@ -7,6 +7,7 @@ import fsSync from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { request } from 'node:http';
 import { resolveShipCatalogReadiness, startLocalServer } from '../src/runtime/http-server.js';
+import { openDatabase } from '../src/persistence/database.js';
 
 async function withDataDir(fn) {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-runtime-'));
@@ -192,6 +193,36 @@ test('a second active local DWBOT process cannot claim the same data directory',
     try {
       await assert.rejects(() => startLocalServer({ dataDir, port: 0 }), /already running/i);
     } finally { await first.close(); }
+  });
+});
+
+test('graceful server shutdown waits for accepted database writes before closing services', async () => {
+  await withDataDir(async (dataDir) => {
+    const opened = openDatabase({ dataDir });
+    const app = await startLocalServer({ opened, port: 0 });
+    let releaseWrite;
+    let markStarted;
+    const started = new Promise((resolve) => { markStarted = resolve; });
+    const pendingWrite = opened.writeQueue.run(async () => {
+      markStarted();
+      await new Promise((resolve) => { releaseWrite = resolve; });
+    });
+    try {
+      await started;
+      let closed = false;
+      const closing = app.close().then(() => { closed = true; });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(closed, false, 'shutdown must wait while an accepted write is still running');
+      releaseWrite();
+      await Promise.all([pendingWrite, closing]);
+      assert.equal(opened.writeQueue.pending, 0);
+      assert.equal(closed, true);
+    } finally {
+      releaseWrite?.();
+      await pendingWrite.catch(() => {});
+      await app.close().catch(() => {});
+      opened.close();
+    }
   });
 });
 

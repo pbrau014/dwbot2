@@ -33,6 +33,9 @@ export function createWriteQueue() {
       tail = result.catch(() => {}).finally(() => { pending -= 1; });
       return result;
     },
+    // Shutdown calls drain only after request/background producers have stopped.
+    // The tail absorbs operation errors but still waits for the final pending count update.
+    async drain() { await tail; },
     get pending() { return pending; },
     get metrics() {
       return Object.freeze({

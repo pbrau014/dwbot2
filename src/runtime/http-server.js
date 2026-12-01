@@ -3090,6 +3090,7 @@ async function closeLocalServerResources({
       server.close((error) => error ? reject(error) : resolve());
     }));
   }
+  await attempt('Database write queue drain', () => opened.writeQueue?.drain?.());
   if (ownsPersistence) await attempt('Database cleanup', () => opened.close());
   await attempt('Instance lock release', () => lock?.release());
 
