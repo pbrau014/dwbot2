@@ -1,5 +1,15 @@
 # DWBOT release notes
 
+## Version 0.1.9 — pre-release source update
+
+**Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.
+
+### Changes
+
+- When setup confirmation and the follow-up checklist refresh both fail, tell the organizer that the checklist may be stale and that the page must be reloaded before retrying.
+- Affected setup and local UI tests: 24 passed, 0 failed, 11 skipped. The skips are held gateway/tunnel scenarios.
+- Live Discord verification, SignPath approval, Smart App Control Enforcement testing, and manual high-DPI/multi-monitor inspection remain external release gates.
+
 ## Version 0.1.8 — pre-release source update
 
 **Status:** Source revision only until the rebuilt local development package is verified. This is not a production release.

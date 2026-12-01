@@ -1567,7 +1567,9 @@ async function confirmOrganizerSetupReadiness() {
       : 'The local checks changed while saving. Review the refreshed checklist before continuing.', result.eventReady ? 'success' : 'error');
   } catch (error) {
     statusText('setup-final-readiness-message', userFacingError(error.message), 'error');
-    try { renderFinalReadiness(await requestJson('/api/setup/readiness')); } catch {}
+    try { renderFinalReadiness(await requestJson('/api/setup/readiness')); } catch {
+      statusText('setup-final-readiness-message', `${userFacingError(error.message)} DWBOT could not refresh the current readiness checklist. Reload the page before retrying.`, 'error');
+    }
   }
 }
 

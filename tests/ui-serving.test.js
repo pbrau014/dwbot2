@@ -94,6 +94,7 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(script, /Selected #tournament-information for this event/);
     assert.match(script, /loadOrganizerSetup/);
     assert.match(script, /eventReady/);
+    assert.match(script, /could not refresh the current readiness checklist\. Reload the page before retrying\./);
     const questionnaireView = await (await fetch(app.origin + '/assets/organizer-setup-view.js')).text();
     assert.match(questionnaireView, /textContent/);
     assert.doesNotMatch(questionnaireView, /innerHTML/);
