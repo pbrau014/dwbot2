@@ -1,0 +1,123 @@
+[CmdletBinding()]
+param(
+  [string]$DistPath = (Join-Path $PSScriptRoot '..\dist'),
+  [switch]$NoOpen
+)
+
+$ErrorActionPreference = 'Stop'
+$distRoot = [IO.Path]::GetFullPath($DistPath)
+if (-not (Test-Path -LiteralPath $distRoot -PathType Container)) {
+  throw "Release folder is missing: $distRoot"
+}
+
+function Read-ZipTextEntry([object]$Archive, [string]$EntryName) {
+  $entry = $Archive.GetEntry($EntryName)
+  if (-not $entry) { throw "Portable ZIP is missing required entry: $EntryName" }
+  $stream = $entry.Open()
+  try {
+    $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::UTF8, $true)
+    try { return $reader.ReadToEnd() }
+    finally { $reader.Dispose() }
+  } finally { $stream.Dispose() }
+}
+
+$portable = Get-ChildItem -LiteralPath $distRoot -Filter 'DWBOT-Portable-*.zip' -File |
+  Sort-Object LastWriteTimeUtc -Descending |
+  Select-Object -First 1
+if (-not $portable) {
+  throw "No Track 2 portable ZIP was found in $distRoot. Build it before preparing the VM test."
+}
+
+$checksumPath = $portable.FullName + '.sha256'
+if (-not (Test-Path -LiteralPath $checksumPath -PathType Leaf)) {
+  throw "Portable ZIP checksum sidecar is missing: $checksumPath"
+}
+$checksumLine = (Get-Content -LiteralPath $checksumPath -Raw).Trim()
+if ($checksumLine -notmatch '^([A-Fa-f0-9]{64})\s+\*?(.+)$') {
+  throw "Portable ZIP checksum sidecar has an invalid format: $checksumPath"
+}
+if ($Matches[2].Trim() -ne $portable.Name) {
+  throw "Portable ZIP checksum sidecar names a different file: $checksumPath"
+}
+$expectedHash = $Matches[1].ToLowerInvariant()
+$actualHash = (Get-FileHash -LiteralPath $portable.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualHash -ne $expectedHash) {
+  throw "Portable ZIP SHA-256 does not match its sidecar: $($portable.Name)"
+}
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead($portable.FullName)
+try {
+  $portableManifest = Read-ZipTextEntry $archive 'PORTABLE-MANIFEST.json' | ConvertFrom-Json
+  [void](Read-ZipTextEntry $archive 'HOW_TO_RUN.md')
+  $stageManifest = Read-ZipTextEntry $archive 'app/application-stage-manifest.json' | ConvertFrom-Json
+  if (-not $archive.GetEntry('dev-signing.cer')) {
+    throw 'Portable ZIP is missing the public development certificate file.'
+  }
+  if ($archive.Entries | Where-Object { $_.FullName -match '(?i)(^|/)secrets?/|\.(pfx|p12|key)$' }) {
+    throw 'Portable ZIP contains private signing material; it is not safe to stage for VM testing.'
+  }
+  if ($portableManifest.packageKind -ne 'portable-development-zip' -or
+      $portableManifest.signingChannel -ne 'local-development' -or
+      $portableManifest.productionQualified -ne $false) {
+    throw 'The latest portable ZIP is not identified as a development-only Track 2 package.'
+  }
+} finally {
+  $archive.Dispose()
+}
+
+Write-Output ("Track 2 ZIP integrity checks passed: {0}" -f $portable.Name)
+Write-Output ("SHA-256: {0}" -f $actualHash)
+Write-Output ("Package type: {0}; production qualified: {1}; Smart App Control tested: {2}" -f $portableManifest.signingChannel,$portableManifest.productionQualified,$portableManifest.smartAppControlEnforcementTested)
+
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
+if ($gitCommand -and $stageManifest.sourceRevision.commitId) {
+  $currentCommit = (& $gitCommand.Source -C $projectRoot rev-parse --verify HEAD 2>$null | Select-Object -First 1)
+  if ($LASTEXITCODE -eq 0 -and $currentCommit -and $currentCommit.Trim() -ne [string]$stageManifest.sourceRevision.commitId) {
+    Write-Warning ("Portable ZIP was built from source {0}; current source is {1}. Rebuild before treating it as current." -f $stageManifest.sourceRevision.commitId,$currentCommit.Trim())
+  } elseif ($LASTEXITCODE -ne 0) {
+    Write-Warning 'Could not compare the portable ZIP source revision with the current Git checkout.'
+  }
+} else {
+  Write-Warning 'Portable ZIP source revision could not be compared with the current checkout.'
+}
+
+$installerCandidates = @(Get-ChildItem -LiteralPath $distRoot -File | Where-Object {
+  $_.Name -match '^DWBOT-Setup-.+\.(exe|msi|msix)$'
+} | Sort-Object LastWriteTimeUtc -Descending)
+if ($installerCandidates.Count -eq 0) {
+  Write-Warning 'No Track 1 installer was found in dist. Track 1 has not been built.'
+} else {
+  $installer = $installerCandidates[0]
+  $installerReady = $false
+  $installerManifestPath = $installer.FullName + '.manifest.json'
+  if ($installer.Extension -ieq '.exe' -and (Test-Path -LiteralPath $installerManifestPath -PathType Leaf)) {
+    try {
+      $installerManifest = Get-Content -LiteralPath $installerManifestPath -Raw | ConvertFrom-Json
+      $installerHash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+      $signature = Get-AuthenticodeSignature -LiteralPath $installer.FullName -ErrorAction Stop
+      $installerReady = $installerManifest.signed -eq $true -and
+        $installerManifest.packageKind -eq 'signed-release-candidate' -and
+        ([string]$installerManifest.installerSha256).ToLowerInvariant() -eq $installerHash -and
+        $signature.Status -eq 'Valid' -and
+        $null -ne $signature.TimeStamperCertificate -and
+        $signature.SignerCertificate.Subject -notmatch 'DWBOT Local Development Code Signing'
+      if ($installerReady) {
+        Write-Output ("Track 1 signature checks passed for {0}; signer: {1}" -f $installer.Name,$signature.SignerCertificate.Subject)
+        Write-Warning 'Confirm that the signer is the approved SignPath Foundation publisher before treating this as a Track 1 artifact.'
+      }
+    } catch {
+      Write-Warning ("Could not validate the Track 1 installer metadata/signature: {0}" -f $_.Exception.Message)
+    }
+  }
+  if (-not $installerReady) {
+    Write-Warning ("Track 1 installer candidate is present but is not verified as a timestamped, trusted release: {0}" -f $installer.Name)
+  }
+}
+
+if (-not $NoOpen) {
+  $explorer = Join-Path $env:WINDIR 'explorer.exe'
+  Start-Process -FilePath $explorer -ArgumentList ('"{0}"' -f $distRoot) -ErrorAction Stop
+  Write-Output ("Opened {0} for the VirtualBox read-only shared folder." -f $distRoot)
+}
