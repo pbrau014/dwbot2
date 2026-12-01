@@ -86,7 +86,7 @@ test('participant viewer offers a manual private status lookup and clears its re
   assert.match(script, /sourceReviewAcknowledged: true/);
   assert.match(script, /valueShape === 'pair'/);
   assert.match(script, /total points cannot be exceeded|cannot exceed total points/i);
-  assert.match(script, /private submission result were cleared/);
+  assert.match(script, /private submission result, and saved evidence files were cleared/);
 });
 
 test('participant status includes only a bounded safe projection of allowed python.log candidates', async () => {

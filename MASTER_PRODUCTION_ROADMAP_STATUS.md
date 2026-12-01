@@ -64,7 +64,8 @@ Completed checklist entries are removed from the active list below and recorded 
 
 ### Phase 4 — Automated synthetic, interconnectivity, and soak tests
 
-- **Pending:** add missing deterministic recovery cases and run a sustained memory/resource soak; the full existing suite and current synthetic harness have passed as recorded above.
+- Complete local verification after the Reader recovery change: **`npm test` 1,099 passed, 0 failed, 34 skipped** (1,133 total); **synthetic intake sweep 16/16 passed**; scoped synthetic persistence/Discord/export suite **157 passed, 0 failed, 13 skipped**; focused Reader recovery/package tests **14 passed, 0 failed**.
+- **Pending:** add further deterministic fault-injection/recovery cases and run a sustained memory/resource soak. These results do not replace manual browser-flow testing or live older-tournament testing.
 
 ### Phase 5 — Live event and chaos tests
 
