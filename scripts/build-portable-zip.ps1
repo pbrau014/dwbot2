@@ -108,7 +108,8 @@ try {
   [IO.Compression.ZipFile]::CreateFromDirectory($tempRoot, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $false)
   $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
   try {
-    if (-not ($archive.Entries | Where-Object FullName -eq 'app/application-stage-manifest.json')) { throw 'Portable ZIP does not contain the app-stage manifest.' }
+    $stageManifestEntry = $archive.Entries | Where-Object { ([string]$_.FullName).Replace('\','/').TrimStart('/') -eq 'app/application-stage-manifest.json' } | Select-Object -First 1
+    if (-not $stageManifestEntry) { throw 'Portable ZIP does not contain the app-stage manifest.' }
     $buildInfoEntry = $archive.GetEntry('BUILD_INFO.json')
     if (-not $buildInfoEntry) { throw 'Portable ZIP does not contain BUILD_INFO.json.' }
     $buildInfoReader = [IO.StreamReader]::new($buildInfoEntry.Open(), [Text.Encoding]::UTF8, $true)

@@ -168,7 +168,8 @@ function participantScheduleReply(result) {
 }
 
 export function createParticipantViewerGateway({ botToken, applicationId, guildId, opened, feedClient, restClient, participantStatusService = null, replayIntakeHandler = null,
-  participantOperationsService = null, scoreCollectionHandler = null, screenshotEvidenceHandler = null, WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {} } = {}) {
+  participantOperationsService = null, participantReaderUpdateService = null, scoreCollectionHandler = null, screenshotEvidenceHandler = null,
+  WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {} } = {}) {
   if (typeof botToken !== 'string' || botToken.length < 40) throw new Error('A protected Discord bot token is required.');
   if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
   if (!opened?.repositories?.events || !restClient) throw new Error('Local event identity and Discord adapters are required.');
@@ -177,6 +178,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
   if (replayIntakeHandler !== null && typeof replayIntakeHandler.handleMessageCreate !== 'function') throw new Error('The replay intake message handler is invalid.');
   if (participantStatusService !== null && typeof participantStatusService.getMySubmissionStatus !== 'function') throw new Error('The participant status service is invalid.');
   if (participantOperationsService !== null && typeof participantOperationsService.dispatch !== 'function') throw new Error('The local participant operations service is invalid.');
+  if (participantReaderUpdateService !== null && typeof participantReaderUpdateService.issueUpdate !== 'function') throw new Error('The participant reader update service is invalid.');
   if (scoreCollectionHandler !== null && typeof scoreCollectionHandler.handleScoreCollection !== 'function') throw new Error('The Discord score collection handler is invalid.');
   if (screenshotEvidenceHandler !== null && typeof screenshotEvidenceHandler.handleScreenshotEvidence !== 'function') throw new Error('The Discord screenshot evidence handler is invalid.');
 
@@ -305,6 +307,31 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
 
   async function handleInteraction(interaction) {
     if (interaction?.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId) return;
+    if (interaction.data?.name === 'reader-update') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const discordUserId = interaction.member?.user?.id || interaction.user?.id;
+        const eventCode = interaction.data?.options?.find((option) => option?.name === 'event_code')?.value;
+        if (!participantReaderUpdateService || typeof discordUserId !== 'string' || typeof eventCode !== 'string') {
+          await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+            content: 'The signed Participant Reader update is not available for this request. Check the event code and try again.' });
+          return;
+        }
+        const update = await participantReaderUpdateService.issueUpdate({ discordUserId, eventCode });
+        const content = update?.status === 'ready'
+          ? `Signed update for ${update.eventCode}, version ${update.sourceVersion}. Copy the text below, open the matching event in DWBOT Participant Reader, and paste it into **Import signed update text**.\n\n${update.compactText}`
+          : update?.status === 'rate_limited'
+            ? 'You requested a signed update recently. Wait a few seconds, then try again.'
+          : update?.status === 'too_large'
+            ? 'This signed update is too large to send privately. Ask the tournament administrator to share the signed update file in the tournament-information channel.'
+            : 'No readable event was found for your Discord account and that event code. Check the code or contact the tournament administrator.';
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
+      } catch {
+        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+          content: 'DWBOT could not create a signed Participant Reader update. Try again or contact the tournament administrator.' }); } catch {}
+      }
+      return;
+    }
     if (interaction.data?.name === 'submit-result') {
       try {
         await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
@@ -619,6 +646,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         if (participantStatusService) await register('my-submissions', restClient.registerParticipantSubmissionsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyAppeals === 'function') await register('my-appeals', restClient.registerParticipantAppealsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyEvents === 'function') await register('my-events', restClient.registerParticipantEventsCommand.bind(restClient));
+        if (participantReaderUpdateService) await register('reader-update', restClient.registerParticipantReaderUpdateCommand.bind(restClient));
         if (participantOperationsService) {
           await register('report-values', restClient.registerParticipantReportValuesCommand.bind(restClient));
           await register('correct-result', restClient.registerParticipantCorrectionCommand.bind(restClient));

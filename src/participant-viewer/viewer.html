@@ -54,7 +54,7 @@
       <p class="hint">This viewer is read-only. Use Discord for participant actions, then import a newer signed update here to refresh these results.</p>
       <section id="signed-update-import" class="card" hidden aria-labelledby="signed-update-import-title">
         <h2 id="signed-update-import-title">Load a tournament update from Discord <span class="beta-availability">Beta · Available</span></h2>
-        <p class="hint">Open the public tournament-information channel in Discord. Download the latest signed update and select it here, or paste the compact signed update text. The viewer checks the tournament, signature, and update sequence before saving. Importing an update does not send your files or information.</p>
+        <p class="hint">Open the public tournament-information channel in Discord to download the signed update file, or run <code>/reader-update</code> for a private signed text update when that command is enabled. Paste the text here. The viewer checks the tournament, signature, and update sequence before saving. Importing an update does not send your files or information.</p>
         <label for="signed-update-file">Signed update file</label><input id="signed-update-file" type="file" accept="application/json,.json">
         <button id="import-signed-update-file" type="button">Load update file</button>
         <label for="signed-update-text">Or paste compact update text from Discord</label><textarea id="signed-update-text" rows="3" spellcheck="false"></textarea>

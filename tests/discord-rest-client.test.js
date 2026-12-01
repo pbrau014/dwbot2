@@ -338,3 +338,20 @@ test('Discord REST client retries nonce-protected messages but not ambiguous res
   assert.equal(webhookAttempts, 1);
   webhookClient.clear();
 });
+
+test('Discord REST client registers the participant reader signed-update command with event scope only', async () => {
+  const calls = [];
+  const client = createDiscordRestClient({ botToken: token, fetchImpl: async (url, init) => {
+    calls.push({ url: String(url), method: init.method, body: init.body });
+    return new Response(JSON.stringify(init.method === 'GET' ? [] : { id: '62345678901234567', name: 'reader-update' }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  } });
+  const result = await client.registerParticipantReaderUpdateCommand({ applicationId: '12345678901234567', guildId });
+  assert.equal(result.name, 'reader-update');
+  assert.equal(calls.length, 2);
+  const command = JSON.parse(calls[1].body);
+  assert.equal(command.description, 'Get a private signed update to import in the DWBOT Participant Reader.');
+  assert.deepEqual(command.options.map((option) => option.name), ['event_code']);
+  client.clear();
+});

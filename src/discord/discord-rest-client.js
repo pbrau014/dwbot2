@@ -232,6 +232,15 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
     return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
   }
+  async function registerParticipantReaderUpdateCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'reader-update', description: 'Get a private signed update to import in the DWBOT Participant Reader.', type: 1,
+      options: [{ name: 'event_code', description: 'Your tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
   async function registerParticipantReportValuesCommand({ applicationId, guildId } = {}) {
     if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
     const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
@@ -352,5 +361,6 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,
     registerParticipantResultCommand,
     registerParticipantScreenshotCommand,
-    registerParticipantEventStatusCommand, registerParticipantScheduleCommand, deferViewerInteraction, editViewerInteractionReply, clear() { protectedBotToken = ''; } });
+    registerParticipantEventStatusCommand, registerParticipantScheduleCommand, registerParticipantReaderUpdateCommand,
+    deferViewerInteraction, editViewerInteractionReply, clear() { protectedBotToken = ''; } });
 }

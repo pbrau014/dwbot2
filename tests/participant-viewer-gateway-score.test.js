@@ -912,3 +912,27 @@ test('Discord /submit-screenshot privately routes only the chosen screenshot evi
   assert.match(replies[1][1].content, /private|review/i);
   assert.doesNotMatch(replies[1][1].content, /cdn\.discordapp|unselected|sha256/i);
 });
+
+test('Discord /reader-update privately returns a signed compact update for the participant reader', async () => {
+  const replies = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests',
+    applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: { findActiveEventByCode() {}, findActiveEventParticipant() {} } } },
+    restClient: { deferViewerInteraction: async (input) => replies.push(['defer', input]),
+      editViewerInteractionReply: async (input) => replies.push(['reply', input]) },
+    participantReaderUpdateService: { issueUpdate: async (input) => {
+      assert.deepEqual(input, { discordUserId: '42345678901234567', eventCode: 'PILOT_1' });
+      return { status: 'ready', eventCode: 'PILOT_1', sourceVersion: 7, compactText: 'DWBOT2.synthetic-signed-update' };
+    } },
+    WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
+  });
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234567', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'reader-update', options: [{ name: 'event_code', value: 'PILOT_1' }] } });
+  assert.equal(replies[0][0], 'defer');
+  assert.equal(replies[1][0], 'reply');
+  assert.match(replies[1][1].content, /Participant Reader/i);
+  assert.match(replies[1][1].content, /DWBOT2\.synthetic-signed-update/);
+  assert.doesNotMatch(replies[1][1].content, /@everyone|@here/);
+});

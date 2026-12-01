@@ -13,7 +13,7 @@ reports/
 !.env.example
 config/local.json
 config/secrets.json
-runtime/
+/runtime/
 data/private/
 models/cache/
 packaging/windows/dist/
