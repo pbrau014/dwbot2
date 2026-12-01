@@ -4,6 +4,7 @@ param(
   [string]$OutputDirectory = '',
   [Parameter(Mandatory=$true)][string]$CertificateThumbprint,
   [string]$CertificatePath = '' ,
+  [string]$OutputFileName = '',
   [string]$SignToolPath = ''
 )
 
@@ -27,7 +28,9 @@ $packageJson = Get-Content -LiteralPath (Join-Path $sourceStage 'package.json') 
 $version = ([string]$packageJson.version) -replace '[^A-Za-z0-9._-]',''
 if (-not $version) { throw 'The staged application version is invalid.' }
 $base = 'DWBOT-Portable-' + $version + '-local-self-signed'
-$zipPath = Join-Path $outputRoot ($base + '.zip')
+if ([string]::IsNullOrWhiteSpace($OutputFileName)) { $OutputFileName = $base + '.zip' }
+if ($OutputFileName -notmatch '^[A-Za-z0-9._-]+\.zip$') { throw 'OutputFileName must be a simple ZIP filename without path components.' }
+$zipPath = Join-Path $outputRoot $OutputFileName
 if (Test-Path -LiteralPath $zipPath) { throw "Output already exists and will not be overwritten: $zipPath" }
 if ([string]::IsNullOrWhiteSpace($SignToolPath)) {
   $signToolCommand = Get-Command signtool.exe -ErrorAction SilentlyContinue
@@ -44,22 +47,9 @@ try {
   & $signer -StagePath $appRoot -CertificateThumbprint $thumbprint -SignToolPath $SignToolPath -LocalDevelopmentSigning
   if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'Local development signing failed.' }
 
-  $portableInstructions = @'
-# DWBOT portable package
-
-1. Extract the complete ZIP to a folder you control, such as a folder under your user profile. Do not run DWBOT from inside the ZIP.
-2. Open the extracted `app` folder and double-click `run-dwbot.cmd`.
-3. DWBOT stores local records under `%LOCALAPPDATA%\DWBOT\data` by default. Keep backups of records you need.
-
-## Windows security notices
-
-This is a local development package signed with a self-signed certificate. The included `dev-signing.cer` is public-only; it does not contain the signing private key and does not make this publisher trusted on another PC. Do not import a certificate from an unverified download into the Windows Root or Trusted People stores.
-
-If Microsoft Defender SmartScreen shows a warning and offers **More info → Run anyway**, that option applies to SmartScreen reputation warnings and may be unavailable under your organization's policy. Smart App Control has no per-app bypass. It may block this package because a local self-signed certificate is not a publicly trusted publisher identity. Do not disable Smart App Control to run this development build.
-
-This ZIP has not been tested on a clean Windows 11 Smart App Control Enforcement VM and is not a production release. Its signatures are trusted only on the developer profile where the self-signed certificate was installed.
-'@
-  [IO.File]::WriteAllText((Join-Path $tempRoot 'HOW_TO_RUN.md'), $portableInstructions + "`r`n", [Text.UTF8Encoding]::new($false))
+  $howToRun = Join-Path $projectRoot 'HOW_TO_RUN.md'
+  if (-not (Test-Path -LiteralPath $howToRun -PathType Leaf)) { throw 'HOW_TO_RUN.md is required in the portable package.' }
+  Copy-Item -LiteralPath $howToRun -Destination (Join-Path $tempRoot 'HOW_TO_RUN.md')
   Copy-Item -LiteralPath $certificateFile -Destination (Join-Path $tempRoot 'dev-signing.cer')
   $appManifest = Get-Content -LiteralPath (Join-Path $appRoot 'application-stage-manifest.json') -Raw | ConvertFrom-Json
   $release = [ordered]@{

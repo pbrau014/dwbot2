@@ -45,6 +45,7 @@ __pycache__/
 /.tmp-*
 /packaging/windows/dist/
 /data/
+/docs/
 /scratch/
 /models/
 /Microsoft/
