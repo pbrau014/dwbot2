@@ -12,8 +12,13 @@ if (-not (Test-Path -LiteralPath $distRoot -PathType Container)) {
 }
 
 function Read-ZipTextEntry([object]$Archive, [string]$EntryName) {
-  $entry = $Archive.GetEntry($EntryName)
-  if (-not $entry) { throw "Portable ZIP is missing required entry: $EntryName" }
+  $normalizedName = $EntryName.Replace('\','/').TrimStart('/')
+  $matches = @($Archive.Entries | Where-Object {
+    ([string]$_.FullName).Replace('\','/').TrimStart('/') -eq $normalizedName
+  })
+  if ($matches.Count -eq 0) { throw "Portable ZIP is missing required entry: $EntryName" }
+  if ($matches.Count -gt 1) { throw "Portable ZIP contains an ambiguous duplicate entry: $EntryName" }
+  $entry = $matches[0]
   $stream = $entry.Open()
   try {
     $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::UTF8, $true)
