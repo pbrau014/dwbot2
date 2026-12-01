@@ -34,6 +34,7 @@ __pycache__/
 !.env.example
 /secrets/
 *.pfx
+tests/synthetic_submissions/
 *.p12
 *.key
 

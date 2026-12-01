@@ -279,3 +279,62 @@ test('Discord REST client stops retrying after the configured 429 bound', async 
   assert.deepEqual(delays, [1000, 1000]);
   client.clear();
 });
+
+test('Discord REST client honors long Retry-After values as seconds', async () => {
+  const delays = [];
+  let attempts = 0;
+  const client = createDiscordRestClient({ botToken: token, sleepImpl: async (ms) => { delays.push(ms); },
+    fetchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) return new Response(JSON.stringify({ retry_after: 120 }), {
+        status: 429, headers: { 'content-type': 'application/json', 'retry-after': '120' },
+      });
+      return new Response(JSON.stringify({ id: '32345678901234567' }), { status: 200 });
+    } });
+  await client.getCurrentUser();
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [120_000]);
+  client.clear();
+});
+
+test('Discord REST client retries transient server errors for safe reads', async () => {
+  const delays = [];
+  let attempts = 0;
+  const client = createDiscordRestClient({ botToken: token, sleepImpl: async (ms) => { delays.push(ms); },
+    fetchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) return new Response('temporary gateway failure', { status: 503 });
+      return new Response(JSON.stringify({ id: '32345678901234567' }), { status: 200 });
+    } });
+  assert.equal((await client.getCurrentUser()).id, '32345678901234567');
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [250]);
+  client.clear();
+});
+
+test('Discord REST client retries nonce-protected messages but not ambiguous resource creation', async () => {
+  const delays = [];
+  let messageAttempts = 0;
+  const messageClient = createDiscordRestClient({ botToken: token, sleepImpl: async (ms) => { delays.push(ms); },
+    fetchImpl: async () => {
+      messageAttempts += 1;
+      if (messageAttempts === 1) return new Response('temporary gateway failure', { status: 502 });
+      return new Response(JSON.stringify({ id: '32345678901234567' }), { status: 200 });
+    } });
+  const published = await messageClient.publishMessage({ channelId, content: 'synthetic test', idempotencyKey: 'synthetic-5xx-retry' });
+  assert.equal(published.created, true);
+  assert.equal(messageAttempts, 2);
+  assert.deepEqual(delays, [250]);
+  messageClient.clear();
+
+  let webhookAttempts = 0;
+  const webhookClient = createDiscordRestClient({ botToken: token, sleepImpl: async () => {},
+    fetchImpl: async () => { webhookAttempts += 1; return new Response('temporary gateway failure', { status: 502 }); } });
+  await assert.rejects(webhookClient.createIncomingWebhook({ channelId, name: 'Synthetic' }), (error) => {
+    assert.equal(error.status, 502);
+    assert.equal(error.retryable, true);
+    return true;
+  });
+  assert.equal(webhookAttempts, 1);
+  webhookClient.clear();
+});

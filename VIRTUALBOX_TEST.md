@@ -8,7 +8,7 @@ Use a Windows 11 guest in Oracle VirtualBox to test the release artifacts withou
 2. Install Windows updates in the guest. Install matching VirtualBox Guest Additions, then restart the guest. Guest Additions are required for VirtualBox shared folders.
 3. In the guest, open **Windows Security → App & browser control → Smart App Control settings**. For Track 1, confirm the state is **On** before testing. Evaluation mode is not enforcement. If On is unavailable, update the guest and use a clean/recreated Windows 11 guest; do not bypass SAC with registry edits.
 4. Shut down the guest. In VirtualBox Manager, select it and open **Settings → Shared Folders**. Add a machine folder with:
-   - **Folder Path:** `C:\dwbot2\dist`
+   - **Folder Path:** `<DWBOT source folder>\dist`
    - **Folder Name:** `dwbot2-dist`
    - **Read-only:** checked
    - **Auto-mount:** optional
@@ -18,8 +18,8 @@ Use a Windows 11 guest in Oracle VirtualBox to test the release artifacts withou
 
 ## Track 2 — portable ZIP
 
-1. From the host, run `scripts\prepare-vm-test.ps1`. It verifies the newest portable ZIP and checksum in `C:\dwbot2\dist` and opens that folder. Confirm the ZIP appears in the guest shared folder.
-2. Copy the ZIP and its `.sha256` sidecar to a writable guest folder, such as `C:\Users\<guest-user>\Desktop\DWBOT-test`.
+1. From the source folder, run `scripts\prepare-vm-test.ps1`. It verifies the newest portable ZIP and checksum in the repository's `dist` folder and opens that folder. Confirm the ZIP appears in the guest shared folder.
+2. Copy the ZIP and its `.sha256` sidecar to a writable guest folder, such as `%USERPROFILE%\Desktop\DWBOT-test`.
 3. In guest PowerShell, compare the sidecar with the archive:
 
    ```powershell

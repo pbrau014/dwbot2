@@ -5,38 +5,69 @@ const API_ROOT = 'https://discord.com/api/v10';
 async function responseJson(response) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > 64 * 1024) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
+  if (response.status === 204 || bytes.byteLength === 0) return null;
   try { return JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw Object.assign(new Error('Discord returned invalid JSON.'), { code: 'discord_invalid_response', retryable: false }); }
 }
 
-export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3 } = {}) {
+function retryAfterMilliseconds(response, result) {
+  const header = response.headers.get('retry-after');
+  const value = header ?? result?.retry_after;
+  if (value !== null && value !== undefined && String(value).trim() !== '') {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(300_000, Math.ceil(seconds * 1000));
+    const date = Date.parse(String(value));
+    if (Number.isFinite(date)) return Math.min(300_000, Math.max(0, date - Date.now()));
+  }
+  return 0;
+}
+
+function canRetryTransientRequest(method, pathname, body) {
+  if (['GET', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
+  return method === 'POST' && /^\/channels\/\d{17,24}\/messages$/.test(pathname) &&
+    body?.enforce_nonce === true && typeof body.nonce === 'string' && body.nonce.length > 0;
+}
+
+export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3, maxTransientRetries = 2 } = {}) {
   let protectedBotToken = botToken;
   if (typeof protectedBotToken !== 'string' || protectedBotToken.length < 40 || /[\r\n]/.test(protectedBotToken)) throw new Error('A protected Discord bot token is required.');
-  if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5) {
+  if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5 ||
+      !Number.isSafeInteger(maxTransientRetries) || maxTransientRetries < 0 || maxTransientRetries > 5) {
     throw new Error('Discord REST transport settings are invalid.');
   }
   async function request(method, pathname, body) {
     let rateLimitRetries = 0;
+    let transientRetries = 0;
+    const transientRetrySafe = canRetryTransientRequest(method, pathname, body);
     while (true) {
       const response = await fetchImpl(API_ROOT + pathname, {
         method, redirect: 'error', signal: AbortSignal.timeout(15000),
         headers: { authorization: 'Bot ' + protectedBotToken, 'content-type': 'application/json', 'user-agent': 'DWBOT local client' },
         body: body ? JSON.stringify(body) : undefined,
       });
-      const result = await responseJson(response);
+      let result = null;
+      let parseError = null;
+      try { result = await responseJson(response); }
+      catch (error) { parseError = error; }
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
-        const retryAfter = Number(response.headers.get('retry-after') || result.retry_after || 0);
-        const retryAfterMs = Number.isFinite(retryAfter) ? Math.min(300000, retryAfter * (retryAfter < 100 ? 1000 : 1)) : 0;
+        const retryAfterMs = retryAfterMilliseconds(response, result);
         if (response.status === 429 && rateLimitRetries < maxRateLimitRetries) {
           rateLimitRetries += 1;
           await sleepImpl(retryAfterMs > 0 ? retryAfterMs : 1000);
+          continue;
+        }
+        if (response.status >= 500 && transientRetrySafe && transientRetries < maxTransientRetries) {
+          const backoffMs = Math.min(5000, 250 * (2 ** transientRetries));
+          transientRetries += 1;
+          await sleepImpl(Math.max(backoffMs, retryAfterMs));
           continue;
         }
         throw Object.assign(new Error('Discord publication request was rejected.'), {
           code: `discord_http_${response.status}`, status: response.status, retryable, retryAfterMs,
         });
       }
+      if (parseError) throw parseError;
       return result;
     }
   }
