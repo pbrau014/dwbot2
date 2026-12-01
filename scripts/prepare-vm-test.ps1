@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param(
-  [string]$DistPath = (Join-Path $PSScriptRoot '..\dist'),
+  [string]$DistPath = '',
   [switch]$NoOpen
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($DistPath)) { $DistPath = Join-Path $PSScriptRoot '..\dist' }
 $distRoot = [IO.Path]::GetFullPath($DistPath)
 if (-not (Test-Path -LiteralPath $distRoot -PathType Container)) {
   throw "Release folder is missing: $distRoot"
