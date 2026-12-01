@@ -53,6 +53,25 @@ function Rotate-ApplicationLauncherLog([string]$path){
     }
   }
 }
+function Test-InstalledOwnerProcess {
+  try {
+    $lockPath=Join-Path $dataRoot 'run\dwbot-instance.json'
+    if(-not (Test-Path -LiteralPath $lockPath -PathType Leaf) -or (Get-Item -LiteralPath $lockPath).Length -gt 4096){ return $false }
+    $instance=Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json -ErrorAction Stop
+    $instancePid=0
+    if($instance -isnot [pscustomobject] -or -not [int]::TryParse([string]$instance.pid,[ref]$instancePid) -or $instancePid -lt 1 -or
+      [string]$instance.instanceId -notmatch '^[a-f0-9-]{36}$' -or [string]$instance.activationSecret -notmatch '^[a-f0-9]{64}$'){ return $false }
+    $expectedRuntime=[IO.Path]::GetFullPath((Join-Path $InstallRoot 'node\node.exe'))
+    if(-not (Test-Path -LiteralPath $expectedRuntime -PathType Leaf) -or
+      -not [IO.Path]::GetFullPath([string]$instance.executablePath).Equals($expectedRuntime,[StringComparison]::OrdinalIgnoreCase)){ return $false }
+    $owner=Get-Process -Id $instancePid -ErrorAction Stop
+    $ownerPath=[IO.Path]::GetFullPath([string]$owner.Path)
+    if(-not $ownerPath.Equals($expectedRuntime,[StringComparison]::OrdinalIgnoreCase)){ return $false }
+    $lockStartedAt=[DateTime]::Parse([string]$instance.startedAt,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
+    $ownerStartedAt=$owner.StartTime.ToUniversalTime()
+    return [Math]::Abs(($ownerStartedAt-$lockStartedAt).TotalSeconds) -le 2
+  } catch { return $false }
+}
 function Set-SetupPhase([string]$phase){ $script:setupPhase=$phase; Write-SetupLog ('begin '+$phase) }
 try {
   $logParent=Split-Path -Parent $LogPath
@@ -235,6 +254,8 @@ try {
           $launcherOutput=Get-Content -LiteralPath $startupStdoutLog -Raw -ErrorAction SilentlyContinue
           if($launcherOutput -match '(?m)^DWBOT is already running\. Requested that it reopen the owner interface in your default browser\.\s*$'){
             Write-Host 'DWBOT_FIRST_LAUNCH=ALREADY_RUNNING'
+          } elseif(Test-InstalledOwnerProcess){
+            Write-Host 'DWBOT_FIRST_LAUNCH=PROCESS_RUNNING'
           } else {
             Write-Warning ('DWBOT was installed, but its first-launch process exited with code '+$firstLaunchProcess.ExitCode+'. Startup output is available at '+$startupStdoutLog+' and '+$startupStderrLog+'.')
             Write-Host 'DWBOT_FIRST_LAUNCH=EXITED'

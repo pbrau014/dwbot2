@@ -476,6 +476,26 @@ test('Windows installer records an early first-launch exit and its startup logs 
     '-LogPath', logPath, '-TestRegistrySoftwareRoot', registryRoot, '-TestDesktopPath', desktop], { encoding: 'utf8', env, timeout: 30000 });
   assert.equal(runningResult.status, 0, runningResult.stderr || runningResult.stdout);
   assert.match(await readFile(logPath, 'utf8'), /DWBOT_FIRST_LAUNCH=ALREADY_RUNNING/);
+
+  const detachedOwnerScript = String.raw`$run=Join-Path $env:LOCALAPPDATA 'DWBOT\data\run'; New-Item -ItemType Directory -Path $run -Force | Out-Null; $runtime=Join-Path $env:LOCALAPPDATA 'Programs\DWBOT\node\node.exe'; $record=@{pid=424242;executablePath=$runtime;instanceId='00000000-0000-4000-8000-000000000042';activationSecret=('a'*64);startedAt=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress; [IO.File]::WriteAllText((Join-Path $run 'dwbot-instance.json'),$record); exit 0`;
+  const detachedOwnerBytes = Buffer.from(detachedOwnerScript);
+  await writeFile(path.join(stage, 'synthetic-startup.ps1'), detachedOwnerBytes);
+  startupEntry.bytes = detachedOwnerBytes.length;
+  startupEntry.sha256 = createHash('sha256').update(detachedOwnerBytes).digest('hex');
+  const latestPackageJson = '{"name":"synthetic-dwbot","version":"0.0.3"}\n';
+  const latestPackageBytes = Buffer.from(latestPackageJson);
+  await writeFile(path.join(stage, 'package.json'), latestPackageBytes);
+  packageEntry.bytes = latestPackageBytes.length;
+  packageEntry.sha256 = createHash('sha256').update(latestPackageBytes).digest('hex');
+  await writeFile(path.join(stage, 'application-stage-manifest.json'), JSON.stringify({ packageKind: 'windows-application-stage', files: entries }));
+  const detachedPayload = path.join(base, 'detached-owner-payload.zip');
+  const detachedZip = spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Compress-Archive -Path '${stage}\\*' -DestinationPath '${detachedPayload}' -Force`], { encoding: 'utf8' });
+  assert.equal(detachedZip.status, 0, detachedZip.stderr || detachedZip.stdout);
+  const installScriptPath = path.join(setupDirectory, 'install-dwbot.ps1');
+  const detachedCommand = `function Get-Process { param([int]$Id); if($Id -eq 424242){ return [pscustomobject]@{Id=424242;Name='node';Path=(Join-Path $env:LOCALAPPDATA 'Programs\\DWBOT\\node\\node.exe');StartTime=[DateTime]::UtcNow} }; return $null }; & '${installScriptPath.replaceAll("'", "''")}' -PayloadArchive '${detachedPayload.replaceAll("'", "''")}' -LogPath '${logPath.replaceAll("'", "''")}' -TestRegistrySoftwareRoot '${registryRoot}' -TestDesktopPath '${desktop.replaceAll("'", "''")}'`;
+  const detachedResult = spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', detachedCommand], { encoding: 'utf8', env, timeout: 30000 });
+  assert.equal(detachedResult.status, 0, detachedResult.stderr || detachedResult.stdout);
+  assert.match(await readFile(logPath, 'utf8'), /DWBOT_FIRST_LAUNCH=PROCESS_RUNNING/);
 });
 
 test('Windows uninstaller supports disposable test registry and desktop roots without touching the real profile', async () => {
