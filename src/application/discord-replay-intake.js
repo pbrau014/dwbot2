@@ -181,5 +181,5 @@ export function createDiscordReplayIntakeHandler({ opened, scoreCollectionServic
     return receipt;
   }
 
-  return Object.freeze({ handleMessageCreate });
+  return Object.freeze({ handleMessageCreate, getChannelScope: () => Object.freeze({ guildId: expectedGuildId, channelId: expectedChannelId }) });
 }

@@ -1,17 +1,19 @@
 # DWBOT release notes
 
-## Version 0.1.6 — pre-release source update
+## Version 0.1.7 — pre-release source update
 
 **Status:** Local self-signed Track 2 package built and verified. This is not a production release; the signature is not publicly trusted and Smart App Control enforcement was not tested.
 
 ### Changes
 
 - Persist Discord Gateway session checkpoints locally so DWBOT can resume a valid session after an application restart; invalid or stale checkpoints are discarded.
+- Replay missed submissions from the configured Discord intake channel after reconnect or application restart, using a durable channel cursor, bounded history pages, idempotent intake, a 60-second checkpoint overlap, and a visible catch-up health state.
 - Add an administrator Undo window for evidence cleanup. Eligible files are quarantined first, can be restored for five minutes with a fresh backup requested, and are permanently removed only after a later review confirms the window expired.
 - Add synthetic coverage for Gateway checkpoint validation/reopen and the quarantine, restore, and finalization lifecycle.
-- Full test suite: 1,055 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases and 147 passed, 0 failed, 13 skipped.
-- Live Discord sweep was attempted but blocked because this Windows account has no saved bot credential in Credential Manager.
-- The local development package was extracted and checked against its file manifest; its source commit, version, ZIP hash, and signature metadata were verified. Smart App Control and a clean Windows 11 test were not run.
+- Full test suite: 1,062 passed, 0 failed, 53 skipped. Synthetic sweep: 16/16 generated intake cases and 154 passed, 0 failed, 13 skipped.
+- A live Discord sweep still requires a bot credential in Windows Credential Manager and a configured test channel; none is available in this environment.
+- Production signing still requires the SignPath Foundation onboarding and approval. This local development package uses a self-signed certificate and is not production-qualified.
+- Smart App Control Enforcement testing and manual high-DPI/multi-monitor visual review were not performed. The requested VM test was previously skipped because VirtualBox was unusable on this PC.
 
 ## Version 0.1.5 — pre-release source update
 

@@ -33,6 +33,8 @@ const selectedTests = [
   'tests/replay-submissions.test.js',
   'tests/replay-result-artifact-verification.test.js',
   'tests/discord-replay-intake.test.js',
+  'tests/discord-replay-intake-catchup.test.js',
+  'tests/discord-replay-intake-cursors-repository.test.js',
   'tests/submission-upload.test.js',
   'tests/submissions.test.js',
   'tests/submission-artifacts.test.js',

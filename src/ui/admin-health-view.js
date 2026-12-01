@@ -82,6 +82,10 @@ function formatDiscordReconnectAttempts(value) {
   if (!Number.isSafeInteger(value) || value < 0) return 'Unavailable';
   return value >= 99 ? '99+' : value.toLocaleString('en-US');
 }
+function formatReplayCatchup(value) {
+  const labels = { ready: 'Up to date', syncing: 'Catching up', pending: 'More history queued', blocked: 'Needs attention' };
+  return labels[value] || 'Not configured';
+}
 function formatDatabaseIntegrity(value) {
   if (value === 'healthy') return 'Healthy';
   if (value === 'problem_detected') return 'Problem detected';
@@ -105,6 +109,7 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
     ['Discord Gateway', formatDiscordGatewayState(discordGateway.state)],
     ['Discord last connected', safeLocalDateTime(discordGateway.lastConnectedAt)],
     ['Discord reconnect attempts', formatDiscordReconnectAttempts(discordGateway.reconnectAttempt)],
+    ['Replay intake history', formatReplayCatchup(discordGateway.replayIntakeCatchup)],
     ['SQLite version', safeText(source.sqliteVersion)],
     ['Schema version', safeText(source.schemaVersion)],
     ['Journal mode', safeText(source.journalMode ?? persistence.journalMode)],

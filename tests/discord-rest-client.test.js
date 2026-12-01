@@ -355,3 +355,22 @@ test('Discord REST client registers the participant reader signed-update command
   assert.deepEqual(command.options.map((option) => option.name), ['event_code']);
   client.clear();
 });
+
+test('Discord REST client requests a bounded, validated channel history page', async () => {
+  const calls = [];
+  const after = '32345678901234567';
+  const id = '42345678901234567';
+  const client = createDiscordRestClient({ botToken: token, fetchImpl: async (url) => {
+    calls.push(String(url));
+    return new Response(JSON.stringify([{ id, channel_id: channelId, guild_id: guildId }]), { status: 200 });
+  } });
+  assert.deepEqual(await client.listChannelMessages({ channelId, after, limit: 25 }), [
+    { id, channel_id: channelId, guild_id: guildId },
+  ]);
+  const url = new URL(calls[0]);
+  assert.equal(url.pathname, `/api/v10/channels/${channelId}/messages`);
+  assert.equal(url.searchParams.get('after'), after);
+  assert.equal(url.searchParams.get('limit'), '25');
+  await assert.rejects(client.listChannelMessages({ channelId, limit: 101 }), /invalid/);
+  client.clear();
+});

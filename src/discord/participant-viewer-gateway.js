@@ -1,4 +1,5 @@
 import { createParticipantViewerCodeService } from '../application/participant-viewer-code-service.js';
+import { createReplayIntakeCatchup } from './replay-intake-catchup.js';
 import { createHash } from 'node:crypto';
 
 const DISCORD_API = 'https://discord.com/api/v10';
@@ -304,6 +305,10 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
   const gatewaySessions = opened.repositories.discordGatewaySessions;
   const savedSession = typeof gatewaySessions?.load === 'function'
     ? gatewaySessions.load({ applicationId, guildId }) : null;
+  const replayCatchup = replayIntakeHandler ? createReplayIntakeCatchup({
+    applicationId, guildId, opened, restClient, replayIntakeHandler,
+    checkpointUpdatedAt: savedSession?.updatedAt || null, logger,
+  }) : null;
   let sequence = savedSession?.sequence ?? null; let sessionId = savedSession?.sessionId ?? null;
   let resumeGatewayUrl = savedSession?.resumeGatewayUrl ?? null; let reconnectDelayOverride = null;
   let lastCheckpointPersistAt = 0; let checkpointWrite = Promise.resolve();
@@ -631,7 +636,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         }
         else if (packet.op === 0 && packet.t === 'INTERACTION_CREATE') void handleInteraction(packet.d);
         else if (packet.op === 0 && packet.t === 'MESSAGE_CREATE' && replayIntakeHandler) {
-          void replayIntakeHandler.handleMessageCreate(packet.d).catch(() => logger('replay_intake_failed'));
+          void replayCatchup.enqueueMessage(packet.d);
         }
         else if (packet.op === 0 && packet.t === 'READY') {
           const nextSessionId = packet.d?.session_id;
@@ -641,10 +646,12 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
             sessionId = nextSessionId; resumeGatewayUrl = nextResumeUrl;
           } else clearGatewayCheckpoint();
           void persistGatewayCheckpoint(true);
+          void replayCatchup?.enqueueCatchup();
           reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
         }
         else if (packet.op === 0 && packet.t === 'RESUMED') {
           void persistGatewayCheckpoint(true);
+          void replayCatchup?.enqueueCatchup();
           reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
         }
         if (packet.op === 0) void persistGatewayCheckpoint();
@@ -701,6 +708,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     async close() {
       stopped = true;
       connectionState = 'stopped';
+      await replayCatchup?.close();
       await persistGatewayCheckpoint(true);
       activeDiscoveryController?.abort();
       if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -709,7 +717,8 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
       if (current && current.readyState < 2) { current.close(1000, 'DWBOT shutdown'); }
       await runPromise;
     },
-    getStatus() { return Object.freeze({ state: connectionState, lastConnectedAt, reconnectAttempt }); },
+    getStatus() { return Object.freeze({ state: connectionState, lastConnectedAt, reconnectAttempt,
+      ...(replayCatchup ? { replayIntakeCatchup: replayCatchup.getStatus() } : {}) }); },
     async handleInteractionForDevelopment(interaction) { return handleInteraction(interaction); },
   });
 }

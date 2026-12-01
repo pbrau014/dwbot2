@@ -21,6 +21,7 @@ import { createSubmissionEvidenceRepository } from './submission-evidence-reposi
 import { createReaderRunsRepository } from './reader-runs-repository.js';
 import { createDiscordInteractionsRepository } from './discord-interactions-repository.js';
 import { createDiscordGatewaySessionsRepository } from './discord-gateway-sessions-repository.js';
+import { createDiscordReplayIntakeCursorsRepository } from './discord-replay-intake-cursors-repository.js';
 import { createReconciliationsRepository } from './reconciliations-repository.js';
 import { createScoreResultsRepository } from './score-results-repository.js';
 import { createReplayArtifactsRepository } from './replay-artifacts-repository.js';
@@ -174,6 +175,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       readerRuns: createReaderRunsRepository({ db }),
       discordInteractions: createDiscordInteractionsRepository({ db }),
       discordGatewaySessions: createDiscordGatewaySessionsRepository({ db }),
+      discordReplayIntakeCursors: createDiscordReplayIntakeCursorsRepository({ db }),
       reconciliations: createReconciliationsRepository({ db, adminAudit }),
       scoreResults: createScoreResultsRepository({ db, adminAudit }),
       replayArtifacts,

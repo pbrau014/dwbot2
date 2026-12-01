@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
-async function responseJson(response) {
+async function responseJson(response, maximumBytes = 64 * 1024) {
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > 64 * 1024) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
+  if (bytes.byteLength > maximumBytes) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
   if (response.status === 204 || bytes.byteLength === 0) return null;
   try { return JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw Object.assign(new Error('Discord returned invalid JSON.'), { code: 'discord_invalid_response', retryable: false }); }
@@ -35,7 +35,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       !Number.isSafeInteger(maxTransientRetries) || maxTransientRetries < 0 || maxTransientRetries > 5) {
     throw new Error('Discord REST transport settings are invalid.');
   }
-  async function request(method, pathname, body) {
+  async function request(method, pathname, body, maximumResponseBytes = 64 * 1024) {
     let rateLimitRetries = 0;
     let transientRetries = 0;
     const transientRetrySafe = canRetryTransientRequest(method, pathname, body);
@@ -47,7 +47,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       });
       let result = null;
       let parseError = null;
-      try { result = await responseJson(response); }
+      try { result = await responseJson(response, maximumResponseBytes); }
       catch (error) { parseError = error; }
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
@@ -128,6 +128,17 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       throw Object.assign(new Error('Discord returned an invalid channel identity.'), { code: 'discord_invalid_response', retryable: false });
     }
     return Object.freeze({ id: result.id, guildId: result.guild_id, type: result.type });
+  }
+  async function listChannelMessages({ channelId, after = null, limit = 100 } = {}) {
+    if (!/^\d{17,24}$/.test(channelId || '') || (after !== null && !/^\d{17,24}$/.test(after)) ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Discord message history request is invalid.');
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (after) params.set('after', after);
+    const result = await request('GET', `/channels/${channelId}/messages?${params}`, undefined, 1024 * 1024);
+    if (!Array.isArray(result) || result.some(message => !/^\d{17,24}$/.test(message?.id || '') || message.channel_id !== channelId)) {
+      throw Object.assign(new Error('Discord returned an invalid message history page.'), { code: 'discord_invalid_response', retryable: false });
+    }
+    return result;
   }
   async function searchGuildMembers({ guildId, query, limit = 100 } = {}) {
     if (!/^\d{17,24}$/.test(guildId || '') || typeof query !== 'string' || query.length < 2 || query.length > 32 ||
@@ -356,7 +367,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     if (!/^\d{17,24}$/.test(applicationId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048 || typeof content !== 'string' || content.length > 2000) throw new Error('Discord interaction reply is invalid.');
     return interactionRequest('PATCH', `/webhooks/${applicationId}/${encodeURIComponent(interactionToken)}/messages/@original`, { content, allowed_mentions: { parse: [], users: [], roles: [] } });
   }
-  return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
+  return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
     registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,
     registerParticipantResultCommand,

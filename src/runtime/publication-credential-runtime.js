@@ -252,12 +252,18 @@ export async function createPublicationCredentialRuntime({ store = createWindows
   function combinedGatewayStatus() {
     const statuses = [...participantGateways.values()].map((item) => item.getStatus());
     if (gateway && !participantGateways.has(env.DWBOT_DISCORD_GUILD_ID)) statuses.push(gateway.getStatus());
+    const catchupStates = statuses.map((item) => item.replayIntakeCatchup).filter((state) =>
+      ['ready', 'syncing', 'pending', 'blocked'].includes(state));
+    const replayIntakeCatchup = catchupStates.includes('blocked') ? 'blocked'
+      : catchupStates.includes('pending') ? 'pending'
+        : catchupStates.includes('syncing') ? 'syncing' : catchupStates.length ? 'ready' : null;
+    const catchupHealth = replayIntakeCatchup ? { replayIntakeCatchup } : {};
     const states = [...statuses.map((item) => item.state), ...participantGatewayStates.values()];
     if (states.includes('connected')) return Object.freeze({ state: 'connected', lastConnectedAt: statuses.map((item) => item.lastConnectedAt).filter(Boolean).sort().at(-1) || null,
-      reconnectAttempt: Math.max(0, ...statuses.map((item) => item.reconnectAttempt || 0)) });
+      reconnectAttempt: Math.max(0, ...statuses.map((item) => item.reconnectAttempt || 0)), ...catchupHealth });
     if (states.includes('connecting') || states.includes('reconnecting')) return Object.freeze({ state: 'connecting', lastConnectedAt: null,
-      reconnectAttempt: Math.max(0, ...statuses.map((item) => item.reconnectAttempt || 0)) });
-    if (states.includes('unavailable')) return Object.freeze({ state: 'unavailable', lastConnectedAt: null, reconnectAttempt: 0 });
+      reconnectAttempt: Math.max(0, ...statuses.map((item) => item.reconnectAttempt || 0)), ...catchupHealth });
+    if (states.includes('unavailable')) return Object.freeze({ state: 'unavailable', lastConnectedAt: null, reconnectAttempt: 0, ...catchupHealth });
     if (gateway) return gateway.getStatus();
     return Object.freeze({ state: gatewayEnabled ? 'configuration_required' : 'not_enabled', lastConnectedAt: null, reconnectAttempt: 0 });
   }

@@ -18,6 +18,8 @@
   "tests/discord-install-authorization.test.js",
   "tests/discord-interactions-repository.test.js",
   "tests/discord-gateway-sessions-repository.test.js",
+  "tests/discord-replay-intake-catchup.test.js",
+  "tests/discord-replay-intake-cursors-repository.test.js",
   "tests/discord-participant-status.test.js",
   "tests/discord-replay-intake.test.js",
   "tests/discord-rest-client.test.js",
