@@ -68,3 +68,17 @@ test('lists fallback folder-picker files newest-first without exposing relative 
   assert.equal(descriptors[0].file, files[2]);
   assert.equal(JSON.stringify(descriptors).includes('C:/private'), false);
 });
+
+test('stops consuming a fallback file list immediately after the configured limit', () => {
+  let consumed = 0;
+  const files = {
+    *[Symbol.iterator]() {
+      while (true) {
+        consumed += 1;
+        yield file(`battle-${consumed}.wowsreplay`, 10, consumed);
+      }
+    },
+  };
+  assert.throws(() => listReplayFilesFromFileList(files, { maxEntries: 2 }), /listing is too large/i);
+  assert.equal(consumed, 3);
+});

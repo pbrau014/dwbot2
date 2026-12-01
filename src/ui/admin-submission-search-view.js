@@ -33,9 +33,9 @@ export function renderAdminSubmissionSearch(target, payload, createElement) {
       const button = makeElement('button');
       button.type = 'button';
       button.className = 'button secondary';
-      button.textContent = 'Open OCR evidence';
+      button.textContent = 'Open submission evidence';
       button.dataset.evidenceId = item.submissionId;
-      button.setAttribute('aria-label', 'Open OCR evidence for submission ' + item.submissionId);
+      button.setAttribute('aria-label', 'Open evidence for submission ' + item.submissionId);
       row.append(button);
     }
     target.append(row);

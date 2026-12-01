@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createDataBackupBundle, readDataBackupManifest, restoreDataBackupBundle } from '../persistence/backup.js';
+import { resolveBackupDestinationDirectory } from './backup-destination.js';
 
 const BACKUP_NAME = /^DWBOT-Backup-\d{8}T\d{6}Z(?:-\d{3})?$/;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -129,7 +130,7 @@ async function expireBackupBundlesContainingEvidence({ destinationDirectory, evi
 /** Six-hour local backup schedule. A missing backup triggers an immediate first copy. */
 export function createBackupScheduler({
   opened,
-  destinationDirectory = 'C:\\dwbotBackup',
+  destinationDirectory = resolveBackupDestinationDirectory(),
   applicationVersion = '0.1.0',
   intervalMs = SIX_HOURS_MS,
   keepMostRecent = 3,

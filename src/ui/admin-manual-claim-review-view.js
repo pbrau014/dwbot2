@@ -62,7 +62,7 @@ export function renderAdminManualClaimReview(target, items, {
     card.append(heading, detail, sourceReview, evidence, ...(trainingRule ? [trainingRule] : []), state);
     if (item?.reviewState === 'pending_review') {
       const form = document.createElement('form');
-      const choice = document.createElement('select'); choice.required = true;
+      const choice = document.createElement('select'); choice.required = true; choice.setAttribute('aria-label', 'Claim decision');
       addOption(document, choice, 'Choose decision', '');
       const supplementalOnly = item?.scoreEligible === false || metricCode === 'ship_xp';
       const trainingRewardViolation = item?.trainingRewardViolation === true;
@@ -93,7 +93,6 @@ export function renderAdminManualClaimReview(target, items, {
           status.textContent = result?.reviewState === 'accepted_for_score'
             ? 'Claim accepted and appended as a human-reviewed field correction. The active scoring formula determines whether this field changes numeric points; reviewed report fields that the formula does not use will not change the total. To refresh the score, open Tournament administration → Events and rounds, check scoring readiness for the affected round, then choose Calculate and save. After the saved result is current, preview and confirm the tournament information refresh to publish updated standings.'
             : 'Claim decision saved; this claim did not change the score.';
-          await onSaved();
         } catch (error) {
           status.textContent = error?.message === 'required_screenshot_not_accepted'
             ? 'Accept the matching required screenshot before accepting this claim.'
@@ -101,6 +100,12 @@ export function renderAdminManualClaimReview(target, items, {
               ? 'Review the available python.log evidence and confirm the comparison before deciding this claim.'
               : 'Decision was not saved. Check administrator authorization and try again.';
           save.disabled = false;
+          return;
+        }
+        try {
+          await onSaved();
+        } catch {
+          status.textContent += ' The decision was saved, but the claim list could not refresh. Reload claims to confirm its updated status.';
         }
       });
       card.append(form);

@@ -37,8 +37,8 @@ export function renderAdminAppealCases(target,items,{document=target?.ownerDocum
             :result.status==='denied'?'Appeal denied and the reason was saved.'
               :result.status==='invalid'?'Appeal marked invalid with a recorded reason.'
                 :'Appeal moved to administrator review.';
-          await onSaved();
-        }catch(error){status.textContent=error?.message==='appeal_transition_rejected'?'The appeal action was rejected. Check the required impartiality confirmation and current case status.':'Appeal action was not saved. Check local administrator access and try again.';save.disabled=false;}
+        }catch(error){status.textContent=error?.message==='appeal_transition_rejected'?'The appeal action was rejected. Check the required impartiality confirmation and current case status.':'Appeal action was not saved. Check local administrator access and try again.';save.disabled=false;return;}
+        try{await onSaved();}catch{status.textContent+=' The decision was saved, but the case list could not refresh. Reload the cases to confirm their current status.';}
       });
       card.append(form);
     }else{

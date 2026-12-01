@@ -46,10 +46,9 @@ export async function mountPilotSetup(options) {
         const saved=await request('/api/setup/pilot',{method:'POST',body:JSON.stringify({revision:state.revision,draft:{...state.draft,format}})});
         await open(saved,format);
       } catch {
-        await choose();
         const status=document.createElement('p');
         status.setAttribute('role','alert');
-        status.textContent='Could not open setup. Check the selected format and try again.';
+        status.textContent='Could not confirm whether this setup choice was saved. Use “Reload saved setup and status” before trying again.';
         root.append(status);
       }
     };

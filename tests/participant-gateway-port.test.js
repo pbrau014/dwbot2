@@ -17,6 +17,19 @@ test('participant gateway port is persisted and reused across restarts', async (
   } finally { await fs.rm(dataDir, { recursive: true, force: true }); }
 });
 
+test('concurrent first startup keeps one atomically persisted participant gateway port', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-gateway-port-race-'));
+  try {
+    const [first, second] = await Promise.all([
+      loadOrCreateParticipantGatewayPort({ dataDir, choosePort: () => 42_101 }),
+      loadOrCreateParticipantGatewayPort({ dataDir, choosePort: () => 42_102 }),
+    ]);
+    assert.equal(first, second);
+    assert.ok([42_101, 42_102].includes(first));
+    assert.equal(JSON.parse(await fs.readFile(path.join(dataDir, 'participant-gateway-port.json'), 'utf8')).port, first);
+  } finally { await fs.rm(dataDir, { recursive: true, force: true }); }
+});
+
 test('participant gateway port rejects tampered or unsupported configuration', async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-gateway-port-'));
   try {

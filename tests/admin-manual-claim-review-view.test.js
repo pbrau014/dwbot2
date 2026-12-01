@@ -45,6 +45,7 @@ test('admin claim review shows source and screenshot gates as safe text without 
   const comparison = form.find((node) => node.tagName === 'input');
   assert.equal(comparison.required, true);
   const select = form.find((node) => node.tagName === 'select');
+  assert.equal(select.getAttribute('aria-label'), 'Claim decision');
   const scoreOption = select.children.find((option) => option.value === 'accepted_for_score');
   assert.equal(scoreOption.disabled, true, 'score acceptance is visibly blocked until required evidence is accepted');
   assert.ok(select.children.some((option) => option.value === 'accepted_supplemental'));
@@ -74,6 +75,23 @@ test('admin claim review posts the exact decision and reason then reloads the qu
   assert.equal(save.disabled, true);
   assert.match(form.textContent, /Claim decision saved; this claim did not change the score/);
   assert.equal(calls.some(([url]) => /calculate|publish/i.test(url)), false, 'review does not calculate or publish');
+});
+
+test('reports a saved claim when refreshing the review queue fails', async () => {
+  const { target, document, items } = fixture();
+  renderAdminManualClaimReview(target, items, {
+    document,
+    requestJson: async () => ({ reviewState: 'rejected' }),
+    onSaved: async () => { throw new Error('refresh failed'); },
+  });
+  const form = target.find((node) => node.tagName === 'form');
+  form.find((node) => node.tagName === 'input').checked = true;
+  form.find((node) => node.tagName === 'select').value = 'rejected';
+  form.find((node) => node.tagName === 'textarea').value = 'Reviewed the evidence.';
+  await form.listeners.get('submit')({ preventDefault() {} });
+  assert.match(form.textContent, /Claim decision saved/);
+  assert.match(form.textContent, /decision was saved, but the claim list could not refresh/);
+  assert.equal(form.find((node) => node.tagName === 'button').disabled, true);
 });
 
 test('admin claim review explains screenshot and candidate blockers and permits a deliberate retry', async () => {

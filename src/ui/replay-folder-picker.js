@@ -55,9 +55,12 @@ export function listReplayFilesFromFileList(fileList, {
   if (!fileList || typeof fileList[Symbol.iterator] !== 'function') throw new TypeError('A file list is required.');
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 ||
       !Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1) throw new TypeError('Picker bounds must be positive safe integers.');
-  const files = [...fileList];
-  if (files.length > maxEntries) throw new RangeError('Replay directory listing is too large.');
-  return files.filter((file) => safeReplayName(file?.name)).map((file) => {
+  const results = [];
+  let seen = 0;
+  for (const file of fileList) {
+    seen += 1;
+    if (seen > maxEntries) throw new RangeError('Replay directory listing is too large.');
+    if (!safeReplayName(file?.name)) continue;
     const byteLength = Number(file.size);
     const modified = Number(file.lastModified);
     const reason = !Number.isSafeInteger(byteLength) || byteLength <= 0 ? 'Replay file is empty or unreadable.' :
@@ -70,6 +73,7 @@ export function listReplayFilesFromFileList(fileList, {
       reason,
     };
     Object.defineProperty(descriptor, 'file', { value: file, enumerable: false });
-    return descriptor;
-  }).sort((left, right) => right.lastModified - left.lastModified || left.filename.localeCompare(right.filename));
+    results.push(descriptor);
+  }
+  return results.sort((left, right) => right.lastModified - left.lastModified || left.filename.localeCompare(right.filename));
 }

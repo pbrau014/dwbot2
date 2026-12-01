@@ -70,6 +70,7 @@ export function bindEventSideAwards({ root, requestJson, getFormValues = form =>
     if (status) status.textContent = 'Saving a new audited version…';
     const eventId = form.dataset.sideAwardEvent;
     const target = form.closest?.('section[data-event-side-awards-for]') || null;
+    let saved = false;
     try {
       let url;
       let body;
@@ -94,20 +95,28 @@ export function bindEventSideAwards({ root, requestJson, getFormValues = form =>
         };
       }
       await requestJson(url, { method: 'POST', body: JSON.stringify(body) });
+      saved = true;
       if (status) status.textContent = definitionForm ? 'Side-award definition saved as a new version.' : 'Side-award fulfillment saved as a new version.';
-      await update(eventId, target);
-      if (target) {
-        const notice = target.ownerDocument.createElement('p');
-        notice.setAttribute('role', 'status');
-        notice.textContent = definitionForm ? 'Side-award definition saved as a new version.' : 'Side-award fulfillment saved as a new version.';
-        target.append(notice);
-      }
     } catch {
       if (status) status.textContent = definitionForm
         ? 'Side-award definition was not saved. Check required scope details, load the latest version, and provide a reason.'
         : 'Fulfillment was not saved. Check the recipient, current award version, public approval, and reason.';
-    } finally {
-      if (submit) submit.disabled = false;
     }
+    if (saved) {
+      try {
+        await update(eventId, target);
+        if (target) {
+          const notice = target.ownerDocument.createElement('p');
+          notice.setAttribute('role', 'status');
+          notice.textContent = definitionForm ? 'Side-award definition saved as a new version.' : 'Side-award fulfillment saved as a new version.';
+          target.append(notice);
+        }
+      } catch {
+        if (status) status.textContent = (definitionForm ? 'Side-award definition' : 'Fulfillment') +
+          ' was saved, but the latest list could not be loaded. Reload the side-award list before making another change.';
+        if (submit) submit.disabled = true;
+      }
+    }
+    if (submit && !saved) submit.disabled = false;
   });
 }

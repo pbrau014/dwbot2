@@ -31,7 +31,7 @@ test('renders scoped submission matches using text nodes and offers evidence nav
   assert.ok(nodes[1].textContent.includes('<img src=x onerror=alert(1)>'));
   assert.equal(nodes[2].tagName, 'button');
   assert.equal(nodes[2].dataset.evidenceId, 'submission-1');
-  assert.equal(nodes[2].textContent, 'Open OCR evidence');
+  assert.equal(nodes[2].textContent, 'Open submission evidence');
   assert.equal(Object.hasOwn(result, 'discordUserId'), false);
   assert.ok(nodes.every((node) => node.innerHTML === undefined));
 });

@@ -32,3 +32,15 @@ test('side-award fulfillment submits the immutable definition version and privat
  assert.deepEqual(JSON.parse(calls[0].options.body),{definitionVersion:2,expectedVersion:3,state:'awarded',recipientParticipantId:'participant_1',privateNote:'Delivered directly',publicStatusApproved:true,reason:'Confirmed delivery'});
  assert.ok(status.textContent.includes('saved as a new version'));
 });
+
+test('reports a saved side award when its refreshed list cannot be loaded', async () => {
+ const root=makeRoot();let calls=0;
+ bindEventSideAwards({root,getFormValues:()=>({get:name=>({awardName:'Award',awardScope:'event_night',eligibility:'Players',achievementCondition:'Winner',awardType:'recognition',tieHandling:'Shared',fulfillmentOwner:'Host',fulfillmentMethod:'In person',deliveryTiming:'After event',reason:'Set award'}[name]??'')}),requestJson:async()=>{calls+=1;if(calls===1)return {awardId:'award_1'};throw new Error('refresh failed');},render:()=>{}});
+ const status={textContent:''};const submit={disabled:false};const target={replaceChildren(){},ownerDocument:{createElement:()=>({setAttribute(){},textContent:''})}};
+ const form={dataset:{sideAwardEvent:'event_1',awardId:'',expectedVersion:'0'},querySelector:selector=>selector==='[role="status"]'?status:selector==='button[type="submit"]'?submit:null,closest:selector=>selector==='form[data-side-award-definition]'?form:selector==='section[data-event-side-awards-for]'?target:null};
+ await root.dispatch('submit',{target:{closest:selector=>selector==='form[data-side-award-definition]'?form:null},preventDefault(){}});
+ assert.equal(calls,2);
+ assert.match(status.textContent,/Side-award definition was saved/);
+ assert.match(status.textContent,/before making another change/);
+ assert.equal(submit.disabled,true);
+});

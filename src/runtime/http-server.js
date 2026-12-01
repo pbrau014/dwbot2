@@ -14,11 +14,12 @@ import { previewWorkbookScores } from '../application/scoring-preview.js';
 import { createGameAccountVerificationService } from '../application/game-account-verification.js';
 import http from 'node:http';
 import os from 'node:os';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from '../persistence/database.js';
+import { writeFileAtomically } from '../persistence/atomic-file.js';
 import { getPersistenceHealthSnapshot } from '../persistence/health.js';
 import { createBackupScheduler } from './backup-scheduler.js';
 import { resolveBackupDestinationDirectory } from './backup-destination.js';
@@ -1547,9 +1548,9 @@ export async function startLocalServer(options = {}) {
             const parsedPublicUrl = new URL(result.publicUrl);
             publicUrl = parsedPublicUrl.origin;
             try {
+              await writeFileAtomically(participantGatewayRouteConfigPath, JSON.stringify({ schemaVersion: 1, publicUrl }));
               apiServices.participantGatewayRouteReadiness?.setGatewayUrl?.(publicUrl);
               participantGatewayServer.setAllowedHosts([parsedPublicUrl.host.toLowerCase()]);
-              await writeFile(participantGatewayRouteConfigPath, JSON.stringify({ schemaVersion: 1, publicUrl }), { encoding: 'utf8', mode: 0o600 });
               addressSaved = true;
             } catch { addressSaved = false; }
           }
@@ -1610,9 +1611,9 @@ export async function startLocalServer(options = {}) {
           if (typeof readiness?.setGatewayUrl !== 'function' || typeof participantGatewayServer?.setAllowedHosts !== 'function') {
             sendJson(response, 503, { error: 'gateway_route_configuration_unavailable' }); return;
           }
+          await writeFileAtomically(participantGatewayRouteConfigPath, JSON.stringify({ schemaVersion: 1, publicUrl: parsed.origin }));
           readiness.setGatewayUrl(parsed.origin);
           participantGatewayServer.setAllowedHosts([parsed.host.toLowerCase()]);
-          await writeFile(participantGatewayRouteConfigPath, JSON.stringify({ schemaVersion: 1, publicUrl: parsed.origin }), { encoding: 'utf8', mode: 0o600 });
           await apiServices.adminAuditHistory.append({ actor: access.actor, action: 'participant.gateway_route.configure',
             targetType: 'participant_gateway', targetId: 'owner_gateway', after: { routeHost: parsed.host.toLowerCase(), routeState: 'pending' } });
           sendJson(response, 200, { routeState: 'pending', reason: 'not_checked', routeHost: parsed.host.toLowerCase() });
