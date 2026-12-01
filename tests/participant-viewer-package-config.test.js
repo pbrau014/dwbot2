@@ -9,16 +9,19 @@ test('participant package configuration resolves from the package root, independ
   assert.throws(() => resolveParticipantViewerConfigPath({ runtimeDirectory: '' }), /runtime directory/);
 });
 
-test('participant package requires a pinned signed-update key while live feed routes are held', async () => {
-  await assert.rejects(loadParticipantViewerPackageConfig({
-    configPath: 'participant-config.json', readConfig: async () => JSON.stringify({ feedUrl: 'https://feed.example/v1', eventCode: 'PILOT_1' }), env: {},
-  }), /needs an HTTPS feed or a trusted signed-update key/);
-});
-
-test('participant package does not activate a configured gateway while live routes are held', async () => {
-  await assert.rejects(loadParticipantViewerPackageConfig({
+test('participant package ignores legacy feed URLs and accepts owner-configured gateway URLs', async () => {
+  const pair = generateKeyPairSync('ed25519');
+  const snapshotPublicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const snapshotKeyId = createHash('sha256').update(pair.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
+  const legacy = await loadParticipantViewerPackageConfig({
+    configPath: 'participant-config.json', readConfig: async () => JSON.stringify({ feedUrl: 'https://feed.example/v1', eventCode: 'PILOT_1', snapshotPublicKeyPem, snapshotKeyId }),
+    env: { DWBOT_PARTICIPANT_FEED_URL: 'https://legacy-feed.example/v1' },
+  });
+  assert.equal(legacy.gatewayUrl, null, 'legacy route settings cannot enable network access');
+  const configured = await loadParticipantViewerPackageConfig({
     configPath: 'participant-config.json', readConfig: async () => JSON.stringify({ gatewayUrl: 'https://owner-gateway.example/v1', eventCode: 'PILOT_1' }), env: {},
-  }), /needs an HTTPS feed or a trusted signed-update key/);
+  });
+  assert.equal(configured.gatewayUrl, 'https://owner-gateway.example/v1');
 });
 
 test('participant package refuses bot tokens and unknown configuration fields', async () => {
@@ -27,14 +30,14 @@ test('participant package refuses bot tokens and unknown configuration fields', 
   }), /unsupported fields/);
 });
 
-test('participant package preserves launcher event code but ignores live feed settings while held', async () => {
+test('participant package preserves launcher event code and ignores legacy feed settings', async () => {
   const pair = generateKeyPairSync('ed25519');
   const snapshotPublicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
   const snapshotKeyId = createHash('sha256').update(pair.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
   const config = await loadParticipantViewerPackageConfig({ configPath: 'participant-config.json',
     env: { DWBOT_PARTICIPANT_FEED_URL: 'https://feed.example/v1', DWBOT_PARTICIPANT_EVENT_CODE: 'PILOT_1' },
     readConfig: async () => JSON.stringify({ snapshotPublicKeyPem, snapshotKeyId }) });
-  assert.equal(config.feedUrl, null);
+  assert.equal(config.gatewayUrl, null);
   assert.equal(config.eventCode, 'PILOT_1');
 });
 
@@ -47,7 +50,7 @@ test('participant package supports signed attachment fallback with a pinned publ
     readConfig: async () => JSON.stringify({ eventCode: 'PILOT_1', feedUrl: null, snapshotPublicKeyPem, snapshotKeyId }),
     env: {},
   });
-  assert.equal(config.feedUrl, null);
+  assert.equal(config.gatewayUrl, null);
   assert.equal(config.eventCode, 'PILOT_1');
   assert.equal(config.snapshotKeyId, snapshotKeyId);
 });

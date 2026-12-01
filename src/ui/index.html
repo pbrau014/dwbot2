@@ -15,7 +15,7 @@
     <a class="brand" href="/" aria-label="DWBOT home"><span class="brand-mark">D</span><span><strong>DWBOT</strong><small>Local tournament control</small></span></a>
     <div class="connection" id="connection-status" role="status" aria-live="polite">Connecting to the local DWBOT process…</div>
   </header>
-  <div class="beta-route-banner" role="note"><strong>DWBOT Beta · Available:</strong> pilot organizer setup, Discord participant actions, event and roster management, evidence review, scoring, appeals, closeout, local backups, publication, and signed updates for the participant viewer. Each remains subject to setup, review, and readiness checks. Features outside this milestone are hidden or marked <strong>Not available in this beta</strong>.</div>
+  <div class="beta-route-banner" role="note"><strong>DWBOT Beta · Available:</strong> pilot organizer setup, Discord participant actions, event and roster management, evidence review, scoring, appeals, closeout, local backups, publication, signed participant updates, and an optional read-only live viewer gateway. Live access requires explicit route setup and external reachability checks. Features outside this milestone are hidden or marked <strong>Not available in this beta</strong>.</div>
   <main id="main-content" class="shell" tabindex="-1">
     <section id="pilot-setup-view" class="view pilot-page" aria-label="Pilot setup"><p role="status">Opening Pilot setup…</p></section>
     <section hidden id="organizer-setup-view" class="view organizer-setup-view" aria-labelledby="setup-title">
@@ -28,7 +28,7 @@
           <div id="setup-questions" class="setup-questions"></div>
           <section id="setup-route-migration" class="status-box setup-route-migration" hidden aria-labelledby="setup-route-migration-title">
             <h3 id="setup-route-migration-title">Review the saved participant update route</h3>
-            <p id="setup-route-migration-detail" class="help">This saved setup includes an earlier participant-update choice that is not part of the pilot. DWBOT will use Discord and signed updates for this setup.</p>
+            <p id="setup-route-migration-detail" class="help">This saved setup includes a retired participant-update choice. DWBOT will use a supported read-only gateway or signed updates for this setup.</p>
             <div id="setup-route-migration-reader-options">
               <fieldset>
                 <legend>Signed updates to prepare</legend>
@@ -41,8 +41,8 @@
                 <option value="admin_download_manual_share">Organizer downloads or copies it and shares it in Discord</option>
               </select>
             </div>
-            <label class="setup-checkbox"><input id="setup-route-migration-confirm" type="checkbox"><span>I understand the old live connection settings will not be used. I approve saving a new revision with Discord and signed updates; the earlier revision remains in local history and no provider or network route will be contacted.</span></label>
-            <div class="action-row"><button type="button" id="setup-route-migration-submit" class="button primary" disabled>Save Discord and signed-update route</button></div>
+            <label class="setup-checkbox"><input id="setup-route-migration-confirm" type="checkbox"><span>I understand the retired route settings will not be used. I approve saving a new revision with Discord and signed updates; the earlier revision remains in local history and no provider or network route will be contacted.</span></label>
+            <div class="action-row"><button type="button" id="setup-route-migration-submit" class="button primary" disabled>Save supported signed-update route</button></div>
             <p id="setup-route-migration-status" class="result-message" role="status" aria-live="polite">Review the choices above before saving the route change.</p>
           </section>
           <div class="action-row setup-actions">
@@ -79,9 +79,9 @@
               <summary>View detailed readiness checklist</summary>
               <ul id="setup-readiness-checks" class="setup-readiness-checks" aria-live="polite"></ul>
             </details>
-            <div class="status-box held-route-controls" aria-labelledby="participant-gateway-route-title" hidden>
+            <div id="participant-gateway-route-controls" class="status-box participant-route-controls" aria-labelledby="participant-gateway-route-title" hidden>
               <h4 id="participant-gateway-route-title">Participant live-view connection</h4>
-              <p class="help">Choose a free route in the questionnaire. Tailscale Funnel is the recommended first prototype because it avoids router changes and participants need no account; it is currently beta and has non-configurable bandwidth limits. Cloudflare named Tunnel needs an account and an already-owned domain; ngrok Free has monthly limits and an interstitial. The selected choice shows ordered setup steps and official links. If you need an account, login, domain, or network change, save the questionnaire, complete that work with the provider or network owner, then return and resume. DWBOT does not create accounts, accept terms, collect provider secrets, or change router settings.</p>
+              <p class="help">Choose a route in the questionnaire. Tailscale Funnel avoids router changes and participants need no account; Cloudflare named Tunnel needs an account and an already-owned domain. The selected choice shows ordered setup steps and official links. If you need an account, login, domain, or network change, save the questionnaire, complete that work with the provider or network owner, then return and resume. DWBOT does not create accounts, accept terms, collect provider secrets, or change router settings.</p>
               <label for="participant-gateway-public-url">Public HTTPS address supplied by your approved tunnel or direct route</label>
               <input id="participant-gateway-public-url" type="url" maxlength="500" placeholder="https://your-approved-host.example" autocomplete="url">
               <div class="action-row"><button type="button" id="configure-participant-gateway-route" class="button secondary">Save connection address</button><button type="button" id="verify-participant-gateway-route" class="button secondary">Check live-view connection</button></div>
@@ -113,7 +113,7 @@
     <section class="intro">
       <p class="eyebrow">Event owner's machine</p>
       <h1>Run your tournament from one local installation.</h1>
-      <p>DWBOT keeps its application, authoritative SQLite records, and evidence files on this computer. Participants use Discord and may use a read-only viewer that imports signed update files or text shared by the organizer. The viewer does not connect to the organizer’s computer. This page is for the operator at the DWBOT machine.</p>
+      <p>DWBOT keeps its application, authoritative SQLite records, and evidence files on this computer. Participants use Discord and a read-only viewer. The viewer can import signed updates, or connect through a secure read-only gateway when the organizer configures and confirms that route.</p>
     </section>
 
     <section id="setup-credentials" class="card setup-channel-card" aria-labelledby="setup-credentials-title" hidden>
@@ -275,7 +275,7 @@
         <section class="card">
           <form id="publication-form" class="form-stack">
             <h3>Tournament information publication and Discord hub <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help"><strong>Discord is the primary remote participant view.</strong> The owner’s local SQLite data remains authoritative. Participants use the approved public information post and private DWBOT commands in Discord. They can also import signed update files or text into the participant viewer.</p>
+            <p class="help"><strong>Discord remains the participant communication and submission channel.</strong> The owner’s local SQLite data remains authoritative. Participants use private DWBOT commands and can view approved event information through a verified read-only gateway or signed updates shared in Discord.</p>
             <label for="publication-event">Event</label>
             <select id="publication-event" required disabled><option value="">Load events first</option></select>
             <input id="publication-target-key" type="hidden" value="">
@@ -318,8 +318,8 @@
               <p id="publication-refresh-status" class="help" role="status" aria-live="polite">No publication preview loaded.</p>
             </div>
           </form>
-          <div class="status-box"><strong>Event-specific participant viewer <span class="beta-availability">Beta · Available</span></strong><p>Prepare a viewer package with the public verification key for this event. Share signed tournament updates in Discord as a file or compact text. Participants import the update into their viewer. Keep the signing private key and bot token on the organizer’s computer.</p><div class="action-row"><button type="button" id="download-participant-viewer-package" class="button secondary" disabled>Download participant viewer package</button><button type="button" id="download-participant-event-profile" class="button secondary" disabled>Download event profile for existing viewers</button></div><p id="participant-viewer-package-status" class="help" role="status" aria-live="polite">Package export supports configured scheduled, active, paused, closed, and archived events with protected signing setup.</p><p id="participant-event-profile-status" class="help" role="status" aria-live="polite">An event profile lets a participant add this tournament to an existing viewer without reinstalling. It contains public configuration and the event verification key, never a signing private key or bot token.</p>
-            <h4>Signed participant viewer updates through Discord <span class="beta-availability">Beta · Available</span></h4><p class="help">Create a signed standings update when a participant needs a newer copy. It contains only information approved for public viewing. Download it and attach it to the public tournament-information channel. The participant’s viewer package must include the matching event verification key. Never include private evidence or one-use access codes with the update.</p>
+          <div class="status-box"><strong>Event-specific participant viewer <span class="beta-availability">Beta · Available</span></strong><p>Prepare a viewer package with the event’s public verification key when signed updates are configured. When the organizer has completed both live-route checks, the package also includes the verified gateway address. Share signed tournament updates through Discord as a file or compact text; participants can also receive a private one-use gateway invite. Keep the signing private key and bot token on the organizer’s computer.</p><div class="action-row"><button type="button" id="download-participant-viewer-package" class="button secondary" disabled>Download participant viewer package</button><button type="button" id="download-participant-event-profile" class="button secondary" disabled>Download event profile for existing viewers</button></div><p id="participant-viewer-package-status" class="help" role="status" aria-live="polite">Package export supports configured events when a protected signing key or fully verified live viewer route is available.</p><p id="participant-event-profile-status" class="help" role="status" aria-live="polite">An event profile lets a participant add this tournament to an existing viewer without reinstalling. It includes the public key and verified gateway address when configured, never a signing private key, invitation code, or bot token.</p>
+            <h4>Signed participant viewer updates through Discord <span class="beta-availability">Beta · Available</span></h4><p class="help">Create a signed update when participants use file or text sharing. It contains only information approved for public viewing. Download it and attach it to the public tournament-information channel. The participant’s viewer package must include the matching event verification key. Never include private evidence or one-use access codes with the update.</p>
             <div class="action-row"><button type="button" id="download-signed-viewer-update" class="button secondary" disabled>Download signed update file</button><button type="button" id="copy-signed-viewer-update" class="button secondary" disabled>Copy compact update text</button></div>
             <label for="signed-viewer-update-text">Compact signed update text (available only when it fits within the safe message size)</label><textarea id="signed-viewer-update-text" rows="3" readonly aria-describedby="signed-viewer-update-status"></textarea><p id="signed-viewer-update-status" class="help" role="status" aria-live="polite">Select an active event to create a signed update.</p>
           </div>

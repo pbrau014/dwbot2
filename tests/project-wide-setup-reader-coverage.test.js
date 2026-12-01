@@ -76,7 +76,7 @@ function seedForRoute(screenId = null) {
       answers[rule.questionId] = answerForOption(question, question.options.find((item) => item.id === rule.choiceId));
     }
     if (screenId.startsWith('viewer-')) {
-      answers.participant_viewer_sync_methods = [{ choiceId: 'signed_update' }];
+      answers.participant_viewer_sync_methods = [{ choiceId: screenId === 'viewer-signed-updates' ? 'signed_update' : 'live_gateway' }];
       answers.participant_connection_mode = { choiceId: screenId.includes('tunnel') ? 'managed_tunnel' : 'direct_port_forward' };
       answers.direct_forwarding_method = { choiceId: 'manual_router_forward' };
     }

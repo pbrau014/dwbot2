@@ -1,5 +1,18 @@
 # DWBOT release notes
 
+## Version 0.1.12 — pre-release source update
+
+**Status:** Source revision only until the local development package is rebuilt and verified. This is not a production release.
+
+### Changes
+
+- Enable the optional, organizer-configured read-only participant gateway route alongside signed-update delivery. The questionnaire draft now preserves the selected route, connection mode, source, refresh policy, and fallback accurately without activating external access by itself.
+- Repair participant viewer controls so a configured gateway connection and one-use code can be revealed; keep participant write operations blocked from the read-only viewer.
+- Update participant and organizer guidance and privacy wording for gateway access, invitation codes, signed-update fallback, and external tunnel routing.
+- Make the tunnel-guidance test bind a free port in DWBOT’s supported range.
+- Full test suite: 1,118 tests, 1,082 passed, 0 failed, 36 skipped. Synthetic suite: 154 passed, 0 failed, 13 skipped, including 16/16 generated intake cases. Beta gate: 455 passed, 0 failed, 19 skipped. Live Discord sweep: 9/9 checks passed; temporary channel and messages were removed.
+- Production dependency audit: 0 reported vulnerabilities. The rebuilt portable package, public signing, Smart App Control Enforcement, external-route confirmation, and manual high-DPI/multi-monitor inspection remain separate release checks.
+
 ## Version 0.1.11 — pre-release source update
 
 **Status:** Source revision only until the rebuilt local development packages are verified. This is not a production release.

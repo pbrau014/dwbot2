@@ -3,13 +3,12 @@ const BETA_QUESTION_CHOICE_ALLOWLIST = Object.freeze({
   schedule_pattern: Object.freeze(['single_date']),
   phase_profile: Object.freeze(['pilot_only']),
   side_prizes_enabled: Object.freeze(['no']),
-  participant_viewer_sync_methods: Object.freeze(['signed_update']),
+  participant_viewer_sync_methods: Object.freeze(['signed_update', 'live_gateway']),
 });
 
 const BETA_HIDDEN_QUESTION_IDS = new Set(['streaming_enabled']);
 const BETA_HIDDEN_SCREEN_IDS = new Set([
-  'streaming', 'viewer-live-connection', 'viewer-direct-connection',
-  'viewer-direct-port-forward-steps', 'viewer-tunnel-connection',
+  'streaming',
 ]);
 const BETA_UNAVAILABLE_SCREEN_IDS = new Set([
   'season-structure', 'scoring-side-prizes', 'scoring-coefficients-grand', 'streaming',
@@ -34,13 +33,13 @@ export function isBetaQuestionScreenAvailable(screenId) {
   return !BETA_UNAVAILABLE_SCREEN_IDS.has(screenId);
 }
 
-/** The single-night pilot uses Discord commands for uploads and signed snapshots for the reader. */
+/** The single-night pilot supports Discord uploads and a gated read-only viewer gateway or signed snapshots. */
 export const PILOT_BETA_ROUTE = Object.freeze({
   participantUpload: 'discord_slash_command_attachment',
-  participantUpdates: 'signed_file_or_text_import',
+  participantUpdates: 'owner_local_read_only_gateway_or_signed_file_or_text_import',
   replayForwardingChannel: 'unavailable',
   participantBrowserRelay: 'unavailable',
-  liveReaderGateway: 'unavailable',
+  liveReaderGateway: 'owner_local_read_only_gateway',
   directWindowsScriptExecution: 'unavailable',
 });
 

@@ -177,12 +177,12 @@ test('discovery answers select the correct event path and only explicitly select
   assert.equal(screens.at(-1), 'final-review');
 });
 
-test.skip('legacy participant viewer setup offers gateway route choices, currently on hold', () => {
+test('participant viewer setup offers signed and gated live gateway choices', () => {
   const base = discoveryAnswers({ wants_participant_viewer: { choiceId: 'yes' } });
   const viewer = getQuestionnaireScreens(base).map((screen) => screen.id);
   assert.ok(viewer.includes('viewer-hosting'));
   assert.equal(viewer.includes('viewer-signed-updates'), false);
-  assert.equal(viewer.includes('viewer-live-connection'), false);
+  assert.equal(viewer.includes('viewer-live-connection'), false, 'the gateway route screen appears only after its method is selected');
 
   const signed = { ...base, participant_viewer_sync_methods: [{ choiceId: 'signed_update' }] };
   const signedScreens = getQuestionnaireScreens(signed).map((screen) => screen.id);
@@ -210,7 +210,7 @@ test.skip('legacy participant viewer setup offers gateway route choices, current
   assert.equal(QUESTIONNAIRE_CATALOG.screens.flatMap((screen) => screen.questions).filter((question) => question.id === 'participant_connection_mode').length, 1);
 });
 
-test.skip('legacy viewer route setup groups and introduction, currently on hold', () => {
+test('live viewer route setup is grouped after its route introduction', () => {
   const base = discoveryAnswers({ wants_participant_viewer: { choiceId: 'yes' } });
   const directScreens = getQuestionnaireScreens({
     ...base,
@@ -218,22 +218,21 @@ test.skip('legacy viewer route setup groups and introduction, currently on hold'
     participant_connection_mode: { choiceId: 'direct_port_forward' },
   });
   const groups = groupQuestionnaireScreens(directScreens);
-  const finalIndex = groups.findIndex((item) => item.id === 'final-review-content');
-  assert.notEqual(finalIndex, -1);
-  const directIndex = groups.findIndex((item) => item.id === 'direct-connection-content');
-  assert.ok(directIndex >= 0 && directIndex < finalIndex);
-  assert.equal(groups[directIndex - 1].id, 'direct-connection-intro');
-  assert.ok(groups[directIndex].screens.some((screen) => screen.id === 'viewer-direct-connection'));
+  const communicationIndex = groups.findIndex((item) => item.id === 'communication-content');
+  assert.notEqual(communicationIndex, -1);
+  const communication = groups[communicationIndex];
+  const routeScreenIds = communication.screens.map((screen) => screen.id);
+  assert.ok(routeScreenIds.indexOf('viewer-live-connection') < routeScreenIds.indexOf('viewer-direct-connection'));
+  assert.ok(communication.screens.some((screen) => screen.id === 'viewer-direct-connection'));
   assert.equal(groups.some((item) => item.screens?.some((screen) => screen.id === 'viewer-tunnel-connection')), false);
   const flattened = groups.flatMap((item) => item.screens || []).map((screen) => screen.id);
   assert.deepEqual([...flattened].sort(), directScreens.map((screen) => screen.id).sort());
   assert.equal(new Set(flattened).size, flattened.length);
-  assert.equal(groups.at(-1).id, 'final-review-content');
-  assert.ok(groups.at(-1).type === 'content');
+  assert.equal(communication.type, 'content');
   assert.ok(groups.find((item) => item.id === 'communication-intro')?.intro);
 });
 
-test.skip('legacy managed-tunnel and direct-forwarding route switching, currently on hold', () => {
+test('managed-tunnel and direct-forwarding route switching prunes inactive questions', () => {
   const base = discoveryAnswers({ wants_participant_viewer: { choiceId: 'yes' } });
   const tunnelAnswers = {
     ...base,
@@ -262,7 +261,7 @@ test.skip('legacy managed-tunnel and direct-forwarding route switching, currentl
   assert.deepEqual(draft, { ...directAnswers, ...staleAnswers }, 'pruning must not mutate the saved source object');
 });
 
-test.skip('legacy inactive viewer-route answer validation, currently on hold', () => {
+test('inactive viewer-route answers are rejected and remain isolated', () => {
   const answers = discoveryAnswers({ wants_participant_viewer: { choiceId: 'yes' } });
   Object.assign(answers, {
     participant_viewer_sync_methods: [{ choiceId: 'live_gateway' }],
@@ -277,7 +276,7 @@ test.skip('legacy inactive viewer-route answer validation, currently on hold', (
   assert.equal(result.screenIds.includes('viewer-tunnel-connection'), true);
 });
 
-test.skip('legacy router automation availability, currently on hold', () => {
+test('unsupported router automation remains unavailable while manual route guidance is supported', () => {
   const direct = discoveryAnswers({
     wants_participant_viewer: { choiceId: 'yes' },
     participant_viewer_sync_methods: [{ choiceId: 'live_gateway' }],

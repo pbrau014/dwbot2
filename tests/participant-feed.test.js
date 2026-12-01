@@ -92,13 +92,13 @@ test('feed server accepts monotonic snapshots and exchanges a one-use event-scop
   }
 });
 
-test.skip('participant live-feed token and refresh behavior are on hold', async () => {
+test('participant live-gateway token and refresh behavior remain event-scoped and stale-safe', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-participant-viewer-'));
   const token = 'feed-owner-token-'.padEnd(48, 'x');
   const store = createJsonSnapshotStore({ directory });
   const feed = await startPublicFeedServer({ store, ownerPublisherToken: token });
   const owner = createPublicFeedClient({ baseUrl: feed.baseUrl, ownerPublisherToken: token, allowInsecureLocalhost: true });
-  const viewer = await startParticipantViewer({ feedUrl: feed.baseUrl, allowInsecureLocalhost: true });
+  const viewer = await startParticipantViewer({ gatewayUrl: feed.baseUrl, allowInsecureLocalhost: true });
   try {
     const baseSnapshot = sampleSnapshot();
     const replaySnapshot = sampleSnapshot({ schemaVersion: 4,
@@ -134,10 +134,10 @@ test.skip('participant live-feed token and refresh behavior are on hold', async 
   }
 });
 
-test.skip('participant live-feed rollback and integrity handling are on hold', async () => {
+test('participant live-gateway rejects rollback, conflicts, and bad hashes before recovery', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-feed-freshness-'));
   const eventProfileStore = createParticipantEventProfileStore({ dataDirectory: directory });
-  await eventProfileStore.add({ schemaVersion: 1, eventCode: 'PILOT_1', displayName: 'Synthetic Pilot', feedUrl: 'https://feed.example', manifestVersion: 1 });
+  await eventProfileStore.add({ schemaVersion: 1, eventCode: 'PILOT_1', displayName: 'Synthetic Pilot', gatewayUrl: 'https://feed.example', manifestVersion: 1 });
   const base = sampleSnapshot({ sourceVersion: 3 });
   const states = [
     base,
@@ -147,7 +147,7 @@ test.skip('participant live-feed rollback and integrity handling are on hold', a
     sampleSnapshot({ sourceVersion: 4, dataAsOf: '2026-11-08T13:00:00.000Z', publishedAt: '2026-11-08T13:00:00.000Z' }),
   ];
   const feedResponses = states.map((snapshot, index) => ({ snapshot, sha256: index === 3 ? '0'.repeat(64) : publicSnapshotSha256(snapshot) }));
-  const viewer = await startParticipantViewer({ feedUrl: 'https://feed.example', eventCode: 'PILOT_1', eventProfileStore,
+  const viewer = await startParticipantViewer({ gatewayUrl: 'https://feed.example', eventCode: 'PILOT_1', eventProfileStore,
     fetchImpl: async (url, options = {}) => {
       if (url.endsWith('/v1/viewer-sessions') && options.method === 'POST') {
         return new Response(JSON.stringify({ eventCode: 'PILOT_1', token: 's'.repeat(40), expiresAt: Date.now() + 3600000 }), { status: 201 });
@@ -191,8 +191,8 @@ test.skip('participant live-feed rollback and integrity handling are on hold', a
   } finally { await viewer.close(); await fs.rm(directory, { recursive: true, force: true }); }
 });
 
-test.skip('participant live-feed startup handling is on hold', async () => {
-  const viewer = await startParticipantViewer({ feedUrl: 'https://feed.example', eventCode: 'PILOT_1',
+test('participant live-gateway reports invalid startup snapshots without caching them', async () => {
+  const viewer = await startParticipantViewer({ gatewayUrl: 'https://feed.example', eventCode: 'PILOT_1',
     fetchImpl: async (url, options = {}) => {
       if (url.endsWith('/v1/viewer-sessions') && options.method === 'POST') {
         return new Response(JSON.stringify({ eventCode: 'PILOT_1', token: 's'.repeat(40), expiresAt: Date.now() + 3600000 }), { status: 201 });
@@ -224,7 +224,7 @@ test('participant viewer imports only correctly signed event update attachments 
   const envelope = createSignedPublicSnapshot(snapshot, { privateKey: keys.privateKey, keyId, updateSequence: 2 });
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-signed-import-'));
   const eventProfileStore = createParticipantEventProfileStore({ dataDirectory: directory });
-  let viewer = await startParticipantViewer({ feedUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
+  let viewer = await startParticipantViewer({ gatewayUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
     eventProfileStore,
     fetchImpl: async () => { throw new Error('offline attachment import must not contact a feed'); } });
   try {
@@ -254,7 +254,7 @@ test('participant viewer imports only correctly signed event update attachments 
     assert.equal(acceptedNewer.status, 200);
     assert.equal((await eventProfileStore.list())[0].initialSnapshot.updateSequence, 3);
     await viewer.close();
-    viewer = await startParticipantViewer({ feedUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
+    viewer = await startParticipantViewer({ gatewayUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
       eventProfileStore, fetchImpl: async () => { throw new Error('offline attachment import must not contact a feed'); } });
     launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
     const afterRestart = await fetch(viewer.origin + '/api/import-signed-update', { method: 'POST', headers: { origin: viewer.origin, 'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken }, body: JSON.stringify({ envelope }) });
@@ -284,7 +284,7 @@ test('participant viewer immediately renders a verified package snapshot without
   const publicKeyPem = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
   const keyId = createHash('sha256').update(keys.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
   const envelope = createSignedPublicSnapshot(sampleSnapshot(), { privateKey: keys.privateKey, keyId });
-  const viewer = await startParticipantViewer({ feedUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
+  const viewer = await startParticipantViewer({ gatewayUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
     initialSignedUpdateEnvelope: envelope, fetchImpl: async () => { throw new Error('feedless startup must not contact a feed'); } });
   try {
     const config = await fetch(viewer.origin + '/api/config').then((response) => response.json());
@@ -306,7 +306,7 @@ test('participant viewer rejects an invalid initial package signature during sta
   const keyId = createHash('sha256').update(keys.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
   const envelope = createSignedPublicSnapshot(sampleSnapshot(), { privateKey: keys.privateKey, keyId });
   envelope.snapshot.standings[0].displayName = 'Tampered Captain';
-  await assert.rejects(startParticipantViewer({ feedUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
+  await assert.rejects(startParticipantViewer({ gatewayUrl: null, eventCode: 'PILOT_1', snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId,
     initialSignedUpdateEnvelope: envelope }), /failed its trust or event check/);
 });
 
@@ -321,7 +321,7 @@ test.skip('legacy participant feed profiles are on hold', async () => {
     replayRelay: { async forwardReplay(value) { forwardedReplay.push(value); return { submissionId: value.submissionId }; } },
     screenshotRelay: { async forwardScreenshot(value) { forwardedScreenshot.push(value); return { uploadId: value.uploadId }; } }, allowInsecureLocalhost: true });
   const owner = createPublicFeedClient({ baseUrl: feed.baseUrl, ownerPublisherToken: feedToken, allowInsecureLocalhost: true });
-  const viewer = await startParticipantViewer({ feedUrl: feed.baseUrl, allowInsecureLocalhost: true });
+  const viewer = await startParticipantViewer({ gatewayUrl: feed.baseUrl, allowInsecureLocalhost: true });
   try {
     await owner.publishSnapshot({ snapshot: sampleSnapshot(), expiresAt: Date.now() + 3600000 });
     const issued = await owner.createViewerCode({ eventCode: 'PILOT_1', participantId: 'participant_1' });
@@ -494,7 +494,7 @@ test.skip('participant write and relay endpoints are on hold', async () => {
   const store = createJsonSnapshotStore({ directory });
   const feed = await startPublicFeedServer({ store, ownerPublisherToken: feedToken });
   const owner = createPublicFeedClient({ baseUrl: feed.baseUrl, ownerPublisherToken: feedToken, allowInsecureLocalhost: true });
-  const viewer = await startParticipantViewer({ feedUrl: feed.baseUrl, allowInsecureLocalhost: true });
+  const viewer = await startParticipantViewer({ gatewayUrl: feed.baseUrl, allowInsecureLocalhost: true });
   try {
     await owner.publishSnapshot({ snapshot: sampleSnapshot(), expiresAt: Date.now() + 3600000 });
     const issued = await owner.createViewerCode({ eventCode: 'PILOT_1', participantId: 'participant_1' });

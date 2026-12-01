@@ -27,14 +27,14 @@ export async function loadParticipantViewerPackageConfig({ configPath, env = pro
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
-  const feedUrl = PARTICIPANT_LIVE_GATEWAY_ENABLED
-    ? env.DWBOT_PARTICIPANT_GATEWAY_URL || packaged.gatewayUrl || env.DWBOT_PARTICIPANT_FEED_URL || packaged.feedUrl
+  const gatewayUrl = PARTICIPANT_LIVE_GATEWAY_ENABLED
+    ? env.DWBOT_PARTICIPANT_GATEWAY_URL || packaged.gatewayUrl
     : null;
   const eventCode = env.DWBOT_PARTICIPANT_EVENT_CODE || packaged.eventCode || null;
   const snapshotPublicKeyPem = packaged.snapshotPublicKeyPem ?? null;
   const snapshotKeyId = packaged.snapshotKeyId ?? null;
-  if (feedUrl !== null && feedUrl !== undefined && (typeof feedUrl !== 'string' || !feedUrl.trim())) throw new Error('Participant feed URL is invalid.');
-  if (typeof feedUrl !== 'string' && !(snapshotPublicKeyPem && snapshotKeyId)) throw new Error('This participant package needs an HTTPS feed or a trusted signed-update key from the Tournament Administrator. It does not need a Discord Developer Portal account or bot token.');
+  if (gatewayUrl !== null && gatewayUrl !== undefined && (typeof gatewayUrl !== 'string' || !gatewayUrl.trim())) throw new Error('Participant gateway URL is invalid.');
+  if (typeof gatewayUrl !== 'string' && !(snapshotPublicKeyPem && snapshotKeyId)) throw new Error('This participant package needs an owner-configured HTTPS gateway or a trusted signed-update key from the Tournament Administrator. It does not need a Discord Developer Portal account or bot token.');
   if (typeof eventCode === 'string' && !EVENT_CODE.test(eventCode)) throw new Error('Participant package event code is invalid.');
   if (eventCode !== null && typeof eventCode !== 'string') throw new Error('Participant package event code is invalid.');
   if ((snapshotPublicKeyPem === null) !== (snapshotKeyId === null)) throw new Error('Participant signed-update trust configuration is incomplete.');
@@ -44,6 +44,6 @@ export async function loadParticipantViewerPackageConfig({ configPath, env = pro
     try { publicKey = createPublicKey(snapshotPublicKeyPem); } catch { throw new Error('Participant signed-update public key is invalid.'); }
     if (publicKey.asymmetricKeyType !== 'ed25519' || createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24) !== snapshotKeyId) throw new Error('Participant signed-update key ID does not match the public key.');
   }
-  return Object.freeze({ feedUrl: typeof feedUrl === 'string' ? feedUrl.trim() : null, eventCode,
+  return Object.freeze({ gatewayUrl: typeof gatewayUrl === 'string' ? gatewayUrl.trim() : null, eventCode,
     ...(snapshotPublicKeyPem ? { snapshotPublicKeyPem, snapshotKeyId } : {}) });
 }

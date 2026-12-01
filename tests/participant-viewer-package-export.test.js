@@ -15,7 +15,7 @@ function fixture(overrides = {}) {
   const calls = [];
   const service = createParticipantViewerPackageExportService({
     eventsRepository: { getEventDetails: ({ eventId }) => eventId === 'event-1' ? { event: { eventCode: 'PILOT_1', status: 'active' } } : null },
-    gatewayUrl: 'https://gateway.example/v1',
+    gatewayUrl: 'https://gateway.example',
     getGatewayStatus: () => ({ state: 'ready', routeState: 'ready' }),
     signer: signerFixture(),
     auditRepository: { append: (row) => audit.push(row) },
@@ -26,10 +26,10 @@ function fixture(overrides = {}) {
   return { service, audit, calls };
 }
 
-test('administrator exports the active event viewer for signed updates and gets a hashed archive', async () => {
+test('administrator exports an active viewer package with a verified gateway and a hashed archive', async () => {
   const { service, audit, calls } = fixture();
   const result = await service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' });
-  assert.equal(calls[0].gatewayUrl, null);
+  assert.equal(calls[0].gatewayUrl, 'https://gateway.example');
   assert.equal(calls[0].eventCode, 'PILOT_1');
   assert.equal(calls[0].displayName, 'PILOT_1');
   assert.ok(calls[0].snapshotPublicKeyPem);
@@ -42,7 +42,7 @@ test('administrator exports the active event viewer for signed updates and gets 
   assert.equal(JSON.stringify(audit).includes('https://gateway.example'), false);
 });
 
-test('package and profile exports do not enable the held live gateway route', async () => {
+test('package and profile exports omit the live gateway until external reachability passes', async () => {
   const unavailable = fixture({ getGatewayStatus: () => ({ state: 'ready', routeState: 'pending' }),
     signer: signerFixture() });
   await unavailable.service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' });
@@ -58,7 +58,7 @@ test('administrator exports a signed-update event profile that lets a viewer tru
   assert.equal(result.profile.schemaVersion, 1);
   assert.equal(result.profile.eventCode, 'PILOT_1');
   assert.equal(result.profile.displayName, 'PILOT_1');
-  assert.equal(result.profile.gatewayUrl, null);
+  assert.equal(result.profile.gatewayUrl, 'https://gateway.example');
   assert.ok(result.profile.snapshotPublicKeyPem);
   assert.equal(result.profile.snapshotKeyId.length, 24);
   assert.equal(result.fileName, 'participant-event-profile-PILOT_1.json');
@@ -75,7 +75,7 @@ test('participant, inactive event, disabled feed, and invalid archive are reject
   const inactive = fixture({ eventsRepository: { getEventDetails: () => ({ event: { eventCode: 'PILOT_1', status: 'draft' } }) } });
   await assert.rejects(inactive.service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' }), /configured readable event/);
   const noFeed = fixture({ gatewayUrl: null, signer: null });
-  await assert.rejects(noFeed.service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' }), /protected event signing key/);
+  await assert.rejects(noFeed.service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' }), /signing key or a fully verified participant gateway/);
   const badArchive = fixture({ buildPackage: async () => ({ fileName: '../bad.zip', bytes: Buffer.from('bad'), sha256: createHash('sha256').update('bad').digest('hex'), fileCount: 1 }) });
   await assert.rejects(badArchive.service.exportPackage({ actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1' }), /invalid package archive/);
   assert.equal(participant.audit.length + inactive.audit.length + noFeed.audit.length + badArchive.audit.length, 0);

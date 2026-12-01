@@ -25,21 +25,21 @@ async function session(app) {
 }
 function headers(app, token) { return { origin: app.origin, 'x-dwbot-session-token': token, 'content-type': 'application/json' }; }
 
-test('participant viewer invite HTTP route remains on hold without invoking the invite service', async () => {
+test('administrator can issue a participant viewer invite through the configured gateway service', async () => {
   await withServer({ identity: 'owner', role: 'administrator' }, async ({ app, calls }) => {
     const token = await session(app);
     const response = await fetch(app.origin + '/api/events/event-1/participants/player-1/viewer-invites', { method: 'POST', headers: headers(app, token), body: '{}' });
-    assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: 'live_viewer_invites_on_hold_use_signed_discord_updates' });
-    assert.equal(calls.length, 0);
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).eventCode, 'PILOT_1');
+    assert.equal(calls.length, 1);
   });
 });
 
-test('held participant viewer invite HTTP route does not invoke service for participant role either', async () => {
+test('participant role cannot issue participant viewer invites', async () => {
   await withServer({ identity: 'player', role: 'participant' }, async ({ app, calls }) => {
     const token = await session(app);
     const response = await fetch(app.origin + '/api/events/event-1/participants/player-1/viewer-invites', { method: 'POST', headers: headers(app, token), body: '{}' });
-    assert.equal(response.status, 409);
+    assert.equal(response.status, 403);
     assert.equal(calls.length, 0);
   });
 });

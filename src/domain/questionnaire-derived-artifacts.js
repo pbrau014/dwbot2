@@ -191,6 +191,9 @@ export function buildQuestionnaireDerivedArtifacts({
   const signedUpdateFormats = viewerSyncMethods.includes('signed_update')
     ? selectedIds(getQuestionById(catalog, 'signed_update_formats'), answers.signed_update_formats)
     : [];
+  const liveGatewaySelected = viewerSyncMethods.includes('live_gateway');
+  const signedUpdateSelected = viewerSyncMethods.includes('signed_update');
+  const participantConnectionMode = liveGatewaySelected ? answers.participant_connection_mode?.choiceId || null : null;
   const selectedPages = selectedIds(getQuestionById(catalog, PAGE_QUESTION_ID), answers[PAGE_QUESTION_ID]);
   const selectedFields = selectedIds(getQuestionById(catalog, FIELD_QUESTION_ID), answers[FIELD_QUESTION_ID]);
   // The event's sanitized Discord information projection is the shared public
@@ -377,8 +380,10 @@ export function buildQuestionnaireDerivedArtifacts({
       centralHub: true,
     }),
     deliveryMethods: Object.freeze(viewerSyncMethods),
-    deliveryPriority: viewerSyncMethods.includes('signed_update') ? 'signed_manual_only' : 'disabled',
-    liveConnectionMode: null,
+    deliveryPriority: liveGatewaySelected
+      ? signedUpdateSelected ? 'live_gateway_with_signed_fallback' : 'live_gateway'
+      : signedUpdateSelected ? 'signed_manual_only' : 'disabled',
+    liveConnectionMode: participantConnectionMode,
     routeMigrationRequired,
     storedDeliveryMethods: Object.freeze(storedViewerSyncMethods),
     signedUpdateFormats: Object.freeze(signedUpdateFormats),
@@ -398,8 +403,12 @@ export function buildQuestionnaireDerivedArtifacts({
     eventRulesDocumentId: participantEdition.documentId,
     supportRouteId: 'discord-event-support',
     helpText: HELP_TEXT,
-    dataSource: viewerSyncMethods.includes('signed_update') ? 'signed_public_snapshots' : 'disabled',
-    refreshPolicy: viewerSyncMethods.includes('signed_update') ? 'manual_signed_import' : 'disabled',
+    dataSource: liveGatewaySelected
+      ? signedUpdateSelected ? 'owner_local_read_only_gateway_with_signed_fallback' : 'owner_local_read_only_gateway'
+      : signedUpdateSelected ? 'signed_public_snapshots' : 'disabled',
+    refreshPolicy: liveGatewaySelected
+      ? signedUpdateSelected ? 'automatic_gateway_with_manual_signed_fallback' : 'automatic_gateway_when_connected'
+      : signedUpdateSelected ? 'manual_signed_import' : 'disabled',
     contentFormat: 'validated_manifest',
   });
   return deepFreeze({ participantViewManifest, rulePackage, evaluation });

@@ -107,7 +107,7 @@ test('readiness reports verified local prerequisites while retaining the incompl
   assert.equal(JSON.stringify(result).includes('synthetic-secret'), false);
 });
 
-test('readiness distinguishes credentials while keeping held gateway routes inactive', async () => {
+test('readiness includes live gateway and provider checks when the organizer selects that route', async () => {
   const provider = createOrganizerSetupPrerequisitesProvider({
     getReplayParserStatus: async () => ({ state: 'ready', pythonVersion: '3.15.2', parserVersion: '0.1.4' }),
     credentialSetup: credentialSetup({
@@ -138,9 +138,9 @@ test('readiness distinguishes credentials while keeping held gateway routes inac
   assert.equal(checks['backup-schedule'].status, 'pending');
   assert.equal(checks['online-provider-credentials'], undefined);
   assert.equal(checks['ocr-provider-usage-controls'], undefined);
-  assert.equal(checks['participant-read-only-gateway'].status, 'not_applicable');
-  assert.equal(checks['participant-tunnel-provider-setup'].status, 'not_applicable');
-  assert.equal(checks['participant-gateway-route'].status, 'not_applicable');
+  assert.equal(checks['participant-read-only-gateway'].status, 'pending');
+  assert.equal(checks['participant-tunnel-provider-setup'].status, 'pending');
+  assert.equal(checks['participant-gateway-route'].status, 'pending');
   assert.equal(checks['participant-signed-update-fallback'].status, 'pending');
   assert.equal(checks['participant-viewer-feed'].status, 'not_applicable');
   assert.equal(checks['participant-operation-relay'].status, 'not_applicable');
@@ -156,11 +156,11 @@ test('readiness distinguishes credentials while keeping held gateway routes inac
     tunnel_provider_setup_progress: { choiceId: 'operator_steps_complete' },
   } } });
   const completionChecks = checkMap(operatorReportedComplete.checks);
-  assert.equal(completionChecks['participant-tunnel-provider-setup'].status, 'not_applicable', 'held gateway routes stay inactive even when historical answers remain in a draft');
-  assert.equal(completionChecks['participant-gateway-route'].status, 'not_applicable');
+  assert.equal(completionChecks['participant-tunnel-provider-setup'].status, 'ready', 'completed organizer provider steps do not substitute for external route verification');
+  assert.equal(completionChecks['participant-gateway-route'].status, 'pending');
 });
 
-test('legacy feed endpoint and operation relay do not activate held gateway routes', async () => {
+test('legacy feed endpoint and operation relay do not satisfy the owner-local gateway prerequisite', async () => {
   let routeChecks = 0;
   const provider = createOrganizerSetupPrerequisitesProvider({
     getPublicationRuntime: () => ({ feedPublishingAvailable: true, participantOperationRelayStatus: 'available' }),
@@ -174,11 +174,11 @@ test('legacy feed endpoint and operation relay do not activate held gateway rout
   } } });
   const checks = checkMap(result.checks);
   assert.equal(routeChecks, 1);
-  assert.equal(checks['participant-read-only-gateway'].status, 'not_applicable');
-  assert.equal(checks['participant-gateway-route'].status, 'not_applicable');
+  assert.equal(checks['participant-read-only-gateway'].status, 'pending');
+  assert.equal(checks['participant-gateway-route'].status, 'pending');
   assert.equal(checks['participant-viewer-feed'].status, 'not_applicable');
   assert.equal(checks['participant-operation-relay'].status, 'not_applicable');
-  assert.match(checks['participant-read-only-gateway'].detail, /live gateway access was not selected/i);
+  assert.match(checks['participant-read-only-gateway'].detail, /legacy hosted-feed endpoint or operation relay does not satisfy/i);
 });
 
 test('a selected replay relay requires the private intake channel and protected webhook credential', async () => {

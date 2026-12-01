@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
 
-export function createParticipantViewerPackageExportService({ eventsRepository, projection = null, auditRepository, buildPackage, signer = null, clock = () => new Date() } = {}) {
+export function createParticipantViewerPackageExportService({ eventsRepository, projection = null, auditRepository, buildPackage, signer = null,
+  gatewayUrl = null, getGatewayStatus = () => null, clock = () => new Date() } = {}) {
   if (typeof eventsRepository?.getEventDetails !== 'function') {
     throw new Error('The local event repository is required.');
   }
@@ -19,10 +20,8 @@ export function createParticipantViewerPackageExportService({ eventsRepository, 
     if (!details || !['scheduled', 'active', 'paused', 'closed', 'archived'].includes(details.event?.status)) throw new Error('Participant viewer packages require a configured readable event.');
     if (!EVENT_CODE.test(details.event.eventCode || '')) throw new Error('The event does not have a valid public event code.');
     const signingTrust = typeof signer?.getPublicKey === 'function' ? await signer.getPublicKey() : null;
-    // The current participant delivery route is signed updates distributed
-    // through Discord. Never copy a saved gateway URL into a new package.
-    const publicGatewayUrl = null;
-    if (!signingTrust) throw new Error('A protected event signing key is required before building the signed-update viewer package.');
+    const publicGatewayUrl = await readyGatewayUrl(gatewayUrl, getGatewayStatus);
+    if (!signingTrust && !publicGatewayUrl) throw new Error('A protected event signing key or a fully verified participant gateway is required before building the viewer package.');
     let initialSnapshotEnvelope = null;
     let initialSnapshotSha256 = null;
     let initialSnapshotSourceVersion = null;
@@ -69,9 +68,8 @@ export function createParticipantViewerPackageExportService({ eventsRepository, 
     if (!details || !['scheduled', 'active', 'paused', 'closed', 'archived'].includes(details.event?.status)) throw new Error('Participant event profiles require a configured readable event.');
     if (!EVENT_CODE.test(details.event.eventCode || '')) throw new Error('The event does not have a valid public event code.');
     const signingTrust = typeof signer?.getPublicKey === 'function' ? await signer.getPublicKey() : null;
-    // Event profiles are trust anchors for signed imports, not network endpoints.
-    const publicGatewayUrl = null;
-    if (!signingTrust) throw new Error('A protected event signing key is required before exporting a signed-update event profile.');
+    const publicGatewayUrl = await readyGatewayUrl(gatewayUrl, getGatewayStatus);
+    if (!signingTrust && !publicGatewayUrl) throw new Error('A protected event signing key or a fully verified participant gateway is required before exporting an event profile.');
     let initialSnapshot = null; let sourceVersion = null;
     if (signingTrust && typeof projection?.buildPreview === 'function' && typeof signer?.sign === 'function') {
       const snapshot = projection.buildPreview({ eventId });
@@ -97,4 +95,15 @@ export function createParticipantViewerPackageExportService({ eventsRepository, 
   }
 
   return Object.freeze({ exportPackage, exportEventProfile });
+}
+
+async function readyGatewayUrl(value, getStatus) {
+  if (typeof getStatus !== 'function') throw new Error('Participant gateway readiness check is unavailable.');
+  let status;
+  try { status = await getStatus(); } catch { return null; }
+  if (status?.state !== 'ready' || status?.routeState !== 'ready' || typeof value !== 'string') return null;
+  let url;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash || url.port) return null;
+  return url.origin;
 }

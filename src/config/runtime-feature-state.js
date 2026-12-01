@@ -12,5 +12,7 @@ export function assertImageProcessingAvailable(operation = 'image processing', {
     operation,
   });
 }
-// 2026-11-16: Discord plus signed reader updates is the sole active delivery route.
-export const PARTICIPANT_LIVE_GATEWAY_ENABLED = false;
+// The owner-local read-only gateway is available when the organizer configures
+// and confirms a route. The service binds only to loopback by default and does
+// not expose participant data to the network until the route checks pass.
+export const PARTICIPANT_LIVE_GATEWAY_ENABLED = true;

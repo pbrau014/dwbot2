@@ -16,7 +16,7 @@ catch (error) { if (error?.code !== 'ENOENT') throw new Error('The participant p
 const app = await startParticipantViewer({ ...config, initialSignedUpdateEnvelope, eventProfileStore });
 await openDefaultBrowser(app.launchUrl);
 console.log('DWBOT Participant Viewer is running on this computer at ' + app.url);
-console.log('The viewer is read-only. Import signed update files or text from the Discord information channel to refresh it.');
+console.log('The viewer is read-only. It refreshes through an organizer-configured gateway or imports signed update files or text from Discord.');
 console.log('Press Ctrl+C to close the viewer and clear its in-memory session.');
 let stopping = false;
 async function stop() {

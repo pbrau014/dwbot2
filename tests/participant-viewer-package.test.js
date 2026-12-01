@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { startParticipantViewer } from '../src/participant-viewer/server.js';
 
 test('event package preconfigures the event code and refuses a different event code', async () => {
-  const viewer = await startParticipantViewer({ feedUrl: 'https://feed.example.invalid/v1', eventCode: 'PILOT_1',
+  const viewer = await startParticipantViewer({ gatewayUrl: 'https://feed.example.invalid/v1', eventCode: 'PILOT_1',
     fetchImpl: async () => { throw new Error('feed request should not be made for config or wrong event'); } });
   try {
     const config = await fetch(viewer.origin + '/api/config');
     assert.equal(config.status, 200);
     assert.deepEqual(await config.json(), {
       eventCode: 'PILOT_1', eventPreconfigured: true, signedUpdateAvailable: false,
-      hasInitialSnapshot: false, liveGatewayAvailable: false, readOnlyGateway: true,
+      hasInitialSnapshot: false, liveGatewayAvailable: true, readOnlyGateway: true,
       liveFeedAvailable: false, eventLibraryEnabled: true,
     });
     const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
@@ -22,5 +22,5 @@ test('event package preconfigures the event code and refuses a different event c
 });
 
 test('event package rejects invalid preconfigured event codes before serving', async () => {
-  await assert.rejects(startParticipantViewer({ feedUrl: 'https://feed.example.invalid/v1', eventCode: 'bad code' }), /event code is invalid/);
+  await assert.rejects(startParticipantViewer({ gatewayUrl: 'https://feed.example.invalid/v1', eventCode: 'bad code' }), /event code is invalid/);
 });

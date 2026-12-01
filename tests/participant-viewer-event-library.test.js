@@ -26,7 +26,7 @@ async function call(app, token, route, { method = 'GET', body } = {}) {
   return { status: response.status, body: json };
 }
 
-test('participant viewer imports event profiles while live exchange remains on hold', async () => {
+test('legacy hosted-feed profiles remain dormant and cannot activate participant networking', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-viewer-event-library-'));
   const store = createParticipantEventProfileStore({ dataDirectory: root });
   await store.add(profile('EVENT_A', 'https://feed-a.example'));
@@ -61,9 +61,43 @@ test('participant viewer imports event profiles while live exchange remains on h
     const selected = await call(app, token, '/api/select-event', { method: 'POST', body: { eventCode: 'EVENT_B' } });
     assert.equal(selected.status, 200);
     const exchange = await call(app, token, '/api/exchange', { method: 'POST', body: { eventCode: 'EVENT_B', code: 'B'.repeat(24) } });
-    assert.equal(exchange.status, 409);
-    assert.deepEqual(exchange.body, { error: 'participant_live_route_on_hold_use_discord_and_signed_updates' });
-    assert.equal(feedCalls.length, 0, 'held routes must not contact an upstream feed');
+    assert.equal(exchange.status, 404);
+    assert.deepEqual(exchange.body, { error: 'event_gateway_not_configured' });
+    assert.equal(feedCalls.length, 0, 'legacy feed URLs must not be treated as owner gateways');
+  } finally { await app.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('an owner-configured gateway profile can exchange a one-use code and refresh the live snapshot', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-viewer-live-event-library-'));
+  const store = createParticipantEventProfileStore({ dataDirectory: root });
+  await store.add({ schemaVersion: 1, eventCode: 'EVENT_LIVE', displayName: 'Tournament EVENT_LIVE',
+    gatewayUrl: 'https://owner-gateway.example', manifestVersion: 1 });
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    const method = options.method || 'GET'; calls.push({ url: String(url), method });
+    if (method === 'POST' && String(url).endsWith('/v1/viewer-sessions')) return new Response(JSON.stringify({
+      eventCode: 'EVENT_LIVE', token: 'synthetic-token-long-enough-for-live-tests', expiresAt: Date.now() + 60_000,
+    }), { status: 201 });
+    if (method === 'GET' && String(url).endsWith('/v1/events/EVENT_LIVE/snapshot')) return new Response(JSON.stringify(feedSnapshot('EVENT_LIVE')), { status: 200 });
+    if (method === 'DELETE') return new Response(null, { status: 204 });
+    return new Response(JSON.stringify({}), { status: 404 });
+  };
+  const app = await startParticipantViewer({ eventProfileStore: store, fetchImpl });
+  const token = new URL(app.launchUrl).hash.slice('#launch='.length);
+  try {
+    const profiles = await call(app, token, '/api/event-profiles');
+    assert.equal(profiles.body.profiles[0].gatewayAvailable, true);
+    const selected = await call(app, token, '/api/select-event', { method: 'POST', body: { eventCode: 'EVENT_LIVE' } });
+    assert.equal(selected.body.profile.gatewayAvailable, true);
+    const exchange = await call(app, token, '/api/exchange', { method: 'POST', body: { eventCode: 'EVENT_LIVE', code: 'L'.repeat(24) } });
+    assert.equal(exchange.status, 201);
+    assert.equal(exchange.body.source, 'owner_local_gateway');
+    assert.equal(exchange.body.snapshot.event.eventCode, 'EVENT_LIVE');
+    const refresh = await call(app, token, '/api/snapshot');
+    assert.equal(refresh.status, 200);
+    assert.equal(refresh.body.stale, false);
+    assert.ok(calls.some((item) => item.method === 'POST' && item.url.endsWith('/v1/viewer-sessions')));
+    assert.ok(calls.some((item) => item.method === 'GET' && item.url.endsWith('/v1/events/EVENT_LIVE/snapshot')));
   } finally { await app.close(); await rm(root, { recursive: true, force: true }); }
 });
 
@@ -91,7 +125,7 @@ test('participant event profile removal clears the active event selection', asyn
   } finally { await app.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('read-only gateway profile rejects participant screenshot evidence uploads', async () => {
+test('live gateway grants snapshot access only and rejects participant screenshot evidence uploads', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-viewer-readonly-evidence-'));
   const store = createParticipantEventProfileStore({ dataDirectory: root });
   await store.add({ schemaVersion: 1, eventCode: 'EVENT_GATEWAY', displayName: 'Gateway Event',
@@ -114,7 +148,7 @@ test('read-only gateway profile rejects participant screenshot evidence uploads'
   const token = new URL(app.launchUrl).hash.slice('#launch='.length);
   try {
     const exchange = await call(app, token, '/api/exchange', { method: 'POST', body: { eventCode: 'EVENT_GATEWAY', code: 'G'.repeat(24) } });
-    assert.equal(exchange.status, 409);
+    assert.equal(exchange.status, 201);
     const beforeUpload = feedCalls.length;
     const response = await fetch(app.origin + '/api/screenshot-evidence', { method: 'POST', headers: {
       'content-type': 'application/octet-stream', 'x-dwbot-viewer-launch-token': token,
@@ -123,7 +157,7 @@ test('read-only gateway profile rejects participant screenshot evidence uploads'
       'x-dwbot-idempotency-key': 'gateway-screenshot-id-0001',
     }, body: new Uint8Array([1, 2, 3]) });
     assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: 'participant_live_route_on_hold_use_discord_and_signed_updates' });
-    assert.equal(feedCalls.length, beforeUpload);
+    assert.deepEqual(await response.json(), { error: 'participant_write_operations_use_discord' });
+    assert.equal(feedCalls.length, beforeUpload, 'the read-only viewer must not forward evidence to its gateway');
   } finally { await app.close(); await rm(root, { recursive: true, force: true }); }
 });

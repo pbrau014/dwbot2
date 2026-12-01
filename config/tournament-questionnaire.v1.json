@@ -4000,7 +4000,7 @@
           "defaultChoiceIds": [
             "signed_update"
           ],
-          "prompt": "Participants receive signed update files or signed text through Discord. Import the latest organizer update to see current tournament information.",
+          "prompt": "Choose signed updates through Discord, an optional live read-only gateway, or both. Live access remains unavailable until the organizer completes provider and external reachability checks.",
           "sourceTopic": "Participant viewer information delivery",
           "sourceRefs": [
             "project-plan",
@@ -4009,14 +4009,12 @@
           "options": [
             {
               "id": "live_gateway",
-              "label": "Live owner-local participant gateway (recommended primary route)",
+              "label": "Live owner-local participant gateway (optional read-only connection)",
               "status": "host_choice_requires_network_or_provider_readiness",
               "sourceRefs": [
                 "project-plan"
               ],
-              "requiresDetail": false,
-              "hiddenByPolicy": true,
-              "availability": "unavailable"
+              "requiresDetail": false
             },
             {
               "id": "signed_update",

@@ -11,10 +11,10 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <main id="main-content" class="shell" tabindex="-1">
     <header class="topbar">
-      <div><p class="eyebrow">WORLD OF WARSHIPS TOURNAMENT</p><h1>DWBOT participant viewer <span class="beta-availability">Beta · Available</span></h1><p class="hint">This beta includes tournament profiles, signed updates from Discord, and read-only event results. Use Discord for other participant actions.</p></div>
-      <div class="actions"><button id="refresh" type="button" disabled>Show saved update</button><button id="connect-feed" class="quiet" type="button" hidden>Held live connection</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
+      <div><p class="eyebrow">WORLD OF WARSHIPS TOURNAMENT</p><h1>DWBOT participant viewer <span class="beta-availability">Beta · Available</span></h1><p class="hint">View tournament results through your organizer’s secure read-only connection or signed updates from Discord. Use Discord for participant actions.</p></div>
+      <div class="actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
     </header>
-    <p id="status" class="status" role="status" aria-live="polite">Start with the participant materials supplied by your organizer, then import the latest signed update shared through Discord. This read-only viewer does not read Discord automatically, send slash commands, or upload evidence. Use your normal Discord app for participant actions.</p>
+    <p id="status" class="status" role="status" aria-live="polite">Choose the tournament profile supplied by your organizer. If a secure live connection is available, connect with a one-use private code; otherwise, import a signed update shared through Discord. This viewer does not read Discord messages automatically.</p>
     <section class="next-steps discord-next-steps" aria-labelledby="discord-next-steps-title">
       <h2 id="discord-next-steps-title">What to do next <span class="beta-availability">Beta · Available</span></h2>
       <p>Use your tournament’s Discord server for participant actions. This viewer cannot run commands or send messages for you.</p>
@@ -22,11 +22,11 @@
       <label for="discord-next-steps-text">Discord instructions</label>
       <textarea id="discord-next-steps-text" class="copy-text" rows="7" readonly>1. In your tournament Discord server, open #tournament-help and choose the /my-events slash command from Discord’s command picker. Discord replies privately with events linked to your account.
 2. If no event appears, ask the Tournament Administrator to link your Discord account and confirm the event is published.
-3. Start from the participant package supplied by your organizer; it includes the public event profile. If you already have the viewer, add the profile from your participant materials once. Open #tournament-information and download the latest signed DWBOT update.
-4. Return here, select the event if needed, and load the update file or paste its signed text. Repeat after the organizer publishes a newer update.
+3. Start from the participant package supplied by your organizer; it includes the public event profile. If you already have the viewer, add the profile from your participant materials once.
+4. Select the event here. If the organizer enabled a live viewer connection, choose Connect to organizer and enter the private one-use code from Discord. Otherwise, open #tournament-information and import the latest signed DWBOT update.
 5. Use Discord and the event’s published instructions for registration, score or evidence reporting, appeals, and support. This viewer does not upload files or read Discord messages.</textarea>
       <button id="copy-discord-next-steps" class="quiet" type="button">Copy instructions</button>
-      <p id="discord-next-steps-status" class="status" role="status" aria-live="polite">This viewer shows the signed update you import here. Check Discord for newer updates.</p>
+      <p id="discord-next-steps-status" class="status" role="status" aria-live="polite">Use the live connection when the organizer enables it; otherwise import signed updates shared in Discord.</p>
     </section>
     <section id="access" class="card access-card">
       <section class="event-library" aria-labelledby="event-library-title">
@@ -48,10 +48,10 @@
       </section>
       <form id="access-form" hidden>
         <label for="event-code">Selected tournament code</label><input id="event-code" autocomplete="off" maxlength="40" readonly>
-        <label for="viewer-code">Held one-use viewer code</label><input id="viewer-code" autocomplete="off" spellcheck="false" maxlength="64">
-        <button type="submit">Held live sign-in</button>
+        <label for="viewer-code">One-use code from your Tournament Administrator</label><input id="viewer-code" autocomplete="off" spellcheck="false" maxlength="64">
+        <button type="submit">Connect to tournament</button>
       </form>
-      <p class="hint">This viewer is read-only. Use Discord for participant actions, then import a newer signed update here to refresh these results.</p>
+      <p class="hint">This viewer is read-only. If the organizer configured a live gateway, results refresh automatically while you are connected. Otherwise, import a newer signed update shared in Discord.</p>
       <section id="signed-update-import" class="card" hidden aria-labelledby="signed-update-import-title">
         <h2 id="signed-update-import-title">Load a tournament update from Discord <span class="beta-availability">Beta · Available</span></h2>
         <p class="hint">Open the public tournament-information channel in Discord to download the signed update file, or run <code>/reader-update</code> for a private signed text update when that command is enabled. Paste the text here. The viewer checks the tournament, signature, and update sequence before saving. Importing an update does not send your files or information.</p>
@@ -249,7 +249,7 @@
         <section class="card" data-view-page="event_schedule"><p class="eyebrow">EVENT TIMELINE</p><h2>Schedule <span class="beta-availability">Beta · Available</span></h2><ol id="schedule" class="schedule"></ol><p id="no-schedule" class="muted" hidden>No public schedule items are listed.</p></section>
         <section class="card" data-view-page="awards"><p class="eyebrow">PRIZES AND RECOGNITION</p><h2>Public side awards <span class="beta-availability beta-unavailable">Not available in this beta</span></h2><p class="hint">Side-award displays remain planned and are not part of the pilot beta.</p><ol id="public-awards" class="schedule" hidden></ol><p id="no-public-awards" class="muted" hidden>No host-approved public side-award details are listed.</p><p class="hint">Only descriptions the organizer approved for publication appear here. Recipient identities and private fulfillment notes are not part of this viewer.</p></section>
       </div>
-      <p class="footer-note">This display shows the public tournament projection. The event owner’s DWBOT computer is the authoritative record. This imported snapshot is current only as of its displayed data time. Load a newer signed update from Discord for newer information.</p>
+      <p class="footer-note">This display shows the public tournament projection. The event owner’s DWBOT computer is the authoritative record. Check the displayed data time; when the live gateway is unavailable, this view may be out of date until a newer signed update is imported.</p>
     </section>
     <footer class="footer-note keyboard-help">Ctrl+S saves this viewer when the save button is available · Esc closes an open section · Alt+F4 closes this window</footer>
   </main>

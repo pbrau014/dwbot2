@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { openDatabase } from '../src/persistence/database.js';
@@ -17,6 +18,23 @@ async function withServer(fn, actor = { identity: 'synthetic-admin', role: 'admi
   const app = await startLocalServer({ dataDir, opened, ...actorOption, ...extraOptions });
   try { await fn({ app, opened }); }
   finally { await app.close(); opened.close(); await fs.rm(dataDir, { recursive: true, force: true }); }
+}
+
+async function findAvailableParticipantGatewayTestPort() {
+  for (let port = 42_000; port <= 61_999; port += 1) {
+    const probe = net.createServer();
+    try {
+      await new Promise((resolve, reject) => {
+        probe.once('error', reject);
+        probe.listen(port, '127.0.0.1', resolve);
+      });
+      await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+      return port;
+    } catch {
+      try { probe.close(); } catch {}
+    }
+  }
+  throw new Error('No available participant gateway test port was found.');
 }
 
 async function establishSession(app) {
@@ -212,7 +230,7 @@ test('owner browser JavaScript module graph is fully served and browser-safe', a
   });
 });
 
-test.skip('administrator saves a public HTTPS hostname for the held gateway route', async () => {
+test('administrator saves and validates the public HTTPS gateway hostname', async () => {
   const instanceId = Buffer.alloc(24, 19).toString('base64url');
   const calls = [];
   await withServer(async ({ app, opened }) => {
@@ -272,7 +290,7 @@ test('first-run readiness status is protected, fail-closed, and cannot be confir
   }, scopedActor, { credentialStore });
 });
 
-test.skip('administrator checks the held public gateway route', async () => {
+test('administrator checks the public gateway route without declaring external readiness', async () => {
   const instanceId = Buffer.alloc(24, 17).toString('base64url');
   const calls = [];
   await withServer(async ({ app, opened }) => {
@@ -308,7 +326,7 @@ test.skip('administrator checks the held public gateway route', async () => {
   });
 });
 
-test.skip('external route readiness checks the held gateway route', async () => {
+test('external route readiness requires a one-use separate-network confirmation', async () => {
   const instanceId = Buffer.alloc(24, 17).toString('base64url');
   let participantGatewayServer;
   await withServer(async ({ app, opened }) => {
@@ -374,7 +392,8 @@ test.skip('external route readiness checks the held gateway route', async () => 
   });
 });
 
-test.skip('administrator receives selected-provider guidance for a held tunnel route', async () => {
+test('administrator receives safe selected-provider gateway tunnel guidance', async () => {
+  const participantGatewayPort = await findAvailableParticipantGatewayTestPort();
   await withServer(async ({ app }) => {
     const sessionToken = await establishSession(app);
     const answers = completePilotAnswers(QUESTIONNAIRE_CATALOG, {
@@ -448,10 +467,10 @@ test.skip('administrator receives selected-provider guidance for a held tunnel r
     const invalidId = await fetch(app.origin + '/api/setup/participant-gateway/tunnel-command', { headers: headers(app, sessionToken) });
     assert.equal(invalidId.status, 409);
     assert.deepEqual(await invalidId.json(), { error: 'invalid_cloudflare_tunnel_id' });
-  });
+  }, undefined, { participantGatewayPort });
 });
 
-test.skip('Cloudflare local executable check belongs to a held tunnel route', async () => {
+test('Cloudflare local executable check is protected and only reports availability', async () => {
   const checks = [];
   await withServer(async ({ app, opened }) => {
     const denied = await fetch(app.origin + '/api/setup/participant-gateway/cloudflared-availability');
@@ -492,7 +511,7 @@ test.skip('Cloudflare local executable check belongs to a held tunnel route', as
   }, undefined, { cloudflaredAvailabilityCheck: async () => { checks.push('called'); return { status: 'installed', path: 'C:\\\\Tools\\\\cloudflared.exe' }; } });
 });
 
-test.skip('Tailscale local executable check belongs to a held tunnel route', async () => {
+test('Tailscale local executable check is protected and only reports availability', async () => {
   const checks = [];
   await withServer(async ({ app, opened }) => {
     const denied = await fetch(app.origin + '/api/setup/participant-gateway/tailscale-availability');
@@ -520,7 +539,7 @@ test.skip('Tailscale local executable check belongs to a held tunnel route', asy
   }, undefined, { tailscaleAvailabilityCheck: async () => { checks.push('called'); return { status: 'installed', path: 'C:\\\\Program Files\\\\Tailscale\\\\tailscale.exe' }; } });
 });
 
-test.skip('manual forwarding controls belong to a held gateway route', async () => {
+test('manual forwarding preflight and guidance remain non-invasive until configured', async () => {
   let preflightCalls = 0;
   const networkInterfaces = () => {
     preflightCalls += 1;
@@ -590,7 +609,7 @@ test.skip('manual forwarding controls belong to a held gateway route', async () 
   }, undefined, { networkInterfaces });
 });
 
-test.skip('starting and stopping Funnel belongs to a held tunnel route', async () => {
+test('starting and stopping Funnel requires explicit public-exposure acknowledgement', async () => {
   const calls = [];
   await withServer(async ({ app, opened }) => {
     const sessionToken = await establishSession(app);
@@ -638,7 +657,7 @@ test.skip('starting and stopping Funnel belongs to a held tunnel route', async (
 });
 
 
-test.skip('final confirmation for the held gateway and tunnel route', async () => {
+test('final setup confirmation remains separate from gateway route readiness', async () => {
   await withServer(async ({ app, opened }) => {
     const sessionToken = await establishSession(app);
     const initial = await fetch(app.origin + '/api/setup/questionnaire', { headers: headers(app, sessionToken) });

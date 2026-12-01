@@ -89,9 +89,8 @@ async function boundedJson(response, maxBytes = 8192) {
 }
 function exactKeys(value, keys) { return Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join(',') === [...keys].sort().join(',')); }
 function safeEventCode(value) { return typeof value === 'string' && /^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(value); }
-function isHeldLiveParticipantRoute(pathname) {
-  return pathname === '/api/exchange' || pathname === '/api/logout' ||
-    pathname === '/api/replay-submissions' || pathname === '/api/screenshot-evidence' ||
+function isReadOnlyWriteRoute(pathname) {
+  return pathname === '/api/replay-submissions' || pathname === '/api/screenshot-evidence' ||
     pathname === '/api/participant-operations' || pathname.startsWith('/api/participant-operations/');
 }
 function feedRoot(value, allowInsecureLocalhost) {
@@ -102,15 +101,15 @@ function feedRoot(value, allowInsecureLocalhost) {
   return url.toString().replace(/\/$/, '');
 }
 
-export async function startParticipantViewer({ feedUrl = null, eventCode = null, snapshotPublicKeyPem = null, snapshotKeyId = null, initialSignedUpdateEnvelope = null, eventProfileStore = null, port = 0, allowInsecureLocalhost = false, fetchImpl = globalThis.fetch,
+export async function startParticipantViewer({ gatewayUrl = null, eventCode = null, snapshotPublicKeyPem = null, snapshotKeyId = null, initialSignedUpdateEnvelope = null, eventProfileStore = null, port = 0, allowInsecureLocalhost = false, fetchImpl = globalThis.fetch,
   maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES, maxScreenshotBytes = MAX_SCREENSHOT_EVIDENCE_BYTES } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('Fetch is unavailable for the participant viewer.');
   if (!Number.isSafeInteger(maxReplayBytes) || maxReplayBytes < 5 || maxReplayBytes > 64 * 1024 * 1024) throw new Error('Participant replay upload limit is invalid.');
   if (!Number.isSafeInteger(maxScreenshotBytes) || maxScreenshotBytes < 1024 || maxScreenshotBytes > MAX_SCREENSHOT_EVIDENCE_BYTES) throw new Error('Participant screenshot upload limit is invalid.');
   const hasSignedUpdateTrust = typeof snapshotPublicKeyPem === 'string' && typeof snapshotKeyId === 'string';
   if ((snapshotPublicKeyPem === null) !== (snapshotKeyId === null)) throw new Error('Participant signed-update trust configuration is incomplete.');
-  if (!eventProfileStore && feedUrl === null && !hasSignedUpdateTrust) throw new Error('Participant viewer needs an event profile store, HTTPS feed, or a pinned signed-update public key.');
-  const root = feedUrl === null ? null : feedRoot(feedUrl, allowInsecureLocalhost);
+  if (!eventProfileStore && gatewayUrl === null && !hasSignedUpdateTrust) throw new Error('Participant viewer needs an event profile store, owner-configured HTTPS gateway, or a pinned signed-update public key.');
+  const root = gatewayUrl === null ? null : feedRoot(gatewayUrl, allowInsecureLocalhost);
   if (hasSignedUpdateTrust) {
     const { createPublicKey, createHash } = await import('node:crypto');
     let key;
@@ -133,7 +132,7 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
     for (const profile of await eventProfileStore.list()) profiles.set(profile.eventCode, normalizeParticipantEventProfile(profile));
   }
   if (eventCode) {
-    const legacyProfile = normalizeParticipantEventProfile({ schemaVersion: 1, eventCode, displayName: eventCode, feedUrl,
+    const legacyProfile = normalizeParticipantEventProfile({ schemaVersion: 1, eventCode, displayName: eventCode, gatewayUrl,
       ...(hasSignedUpdateTrust ? { snapshotPublicKeyPem, snapshotKeyId } : {}), manifestVersion: 1,
       ...(initialSignedUpdateEnvelope ? { initialSnapshot: initialSignedUpdateEnvelope } : {}) });
     if (!profiles.has(eventCode)) {
@@ -143,11 +142,11 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
   }
   const initialSnapshots = new Map();
   for (const [code, profile] of profiles) {
-    const configuredRoot = profile.feedUrl === null ? null : feedRoot(profile.feedUrl, allowInsecureLocalhost);
+    const configuredRoot = profile.gatewayUrl == null ? null : feedRoot(profile.gatewayUrl, allowInsecureLocalhost);
     const snapshot = profile.initialSnapshot ? verifySignedPublicSnapshot(profile.initialSnapshot, { publicKey: profile.snapshotPublicKeyPem, expectedEventCode: code, expectedKeyId: profile.snapshotKeyId }) : null;
     if (snapshot) initialSnapshots.set(code, Object.freeze({ snapshot, sha256: createHash('sha256').update(JSON.stringify(profile.initialSnapshot)).digest('hex'),
       lastRefreshedAt: new Date().toISOString(), stale: false, source: 'signed_package_snapshot' }));
-    if (configuredRoot === null && !profile.snapshotPublicKeyPem) throw new Error('Participant event profile is missing feed and signed-update trust.');
+    if (configuredRoot === null && !profile.snapshotPublicKeyPem && !profile.feedUrl) throw new Error('Participant event profile is missing a gateway and signed-update trust.');
   }
   packageSnapshot = initialSnapshots.get(eventCode) || initialSnapshots.values().next().value || null;
   const configuredEventCode = eventCode;
@@ -159,8 +158,8 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
   let server;
 
   function getProfile(code = activeProfileCode) { return code ? profiles.get(code) || null : null; }
-  function getRoot(code = activeProfileCode) { const profile = getProfile(code); const endpoint = profile?.gatewayUrl || profile?.feedUrl; return endpoint ? feedRoot(endpoint, allowInsecureLocalhost) : null; }
-  function safeProfile(profile) { return { eventCode: profile.eventCode, displayName: profile.displayName, gatewayAvailable: false, readOnlyGateway: true, feedAvailable: false,
+  function getRoot(code = activeProfileCode) { const endpoint = getProfile(code)?.gatewayUrl; return endpoint ? feedRoot(endpoint, allowInsecureLocalhost) : null; }
+  function safeProfile(profile) { return { eventCode: profile.eventCode, displayName: profile.displayName, gatewayAvailable: Boolean(profile.gatewayUrl), readOnlyGateway: true, feedAvailable: false,
     signedUpdateAvailable: Boolean(profile.snapshotPublicKeyPem), hasInitialSnapshot: Boolean(profile.initialSnapshot) }; }
   function activeProfileIsReadOnlyGateway() { return Boolean(session); }
   async function clearActiveSession({ removeSnapshot = false } = {}) {
@@ -169,7 +168,7 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
     if (oldCode) { lastSnapshot = removeSnapshot ? null : lastSnapshots.get(oldCode) || null; }
     if (oldSession) {
       const oldProfile = profiles.get(oldSession.eventCode);
-      const oldRoot = oldProfile?.feedUrl ? feedRoot(oldProfile.feedUrl, allowInsecureLocalhost) : null;
+      const oldRoot = oldProfile?.gatewayUrl ? feedRoot(oldProfile.gatewayUrl, allowInsecureLocalhost) : null;
       if (oldRoot) try { await fetchImpl(oldRoot + '/v1/viewer-sessions', { method: 'DELETE', redirect: 'error', headers: { authorization: 'Bearer ' + oldSession.token } }); } catch {}
     }
   }
@@ -207,7 +206,8 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
       if (cached && snapshot.sourceVersion === cached.snapshot.sourceVersion && body.sha256 !== cached.sha256) {
         throw Object.assign(new Error('feed_snapshot_version_conflict'), { code: 'feed_snapshot_version_conflict' });
       }
-      lastSnapshot = Object.freeze({ snapshot, sha256: body.sha256, lastRefreshedAt: new Date().toISOString(), stale: false });
+      const source = 'owner_local_gateway';
+      lastSnapshot = Object.freeze({ snapshot, sha256: body.sha256, lastRefreshedAt: new Date().toISOString(), stale: false, source });
       lastSnapshots.set(session.eventCode, lastSnapshot);
       return lastSnapshot;
     } catch (error) {
@@ -257,9 +257,10 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
     const requestOrigin = request.headers.origin;
     if (String(request.headers.host || '').toLowerCase() !== expectedHost || (requestOrigin && requestOrigin !== origin)) { send(response, 421, { error: 'unexpected_host_or_origin' }); return; }
     const url = new URL(request.url || '/', origin);
-    if (!PARTICIPANT_LIVE_GATEWAY_ENABLED && isHeldLiveParticipantRoute(url.pathname)) {
+    if (!PARTICIPANT_LIVE_GATEWAY_ENABLED && (url.pathname === '/api/exchange' || url.pathname === '/api/logout')) {
       send(response, 409, { error: 'participant_live_route_on_hold_use_discord_and_signed_updates' }); return;
     }
+    if (isReadOnlyWriteRoute(url.pathname)) { send(response, 409, { error: 'participant_write_operations_use_discord' }); return; }
     if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) { response.writeHead(302, { location: '/viewer', 'cache-control': 'no-store' }); response.end(); return; }
     if (url.pathname === '/api/config' && request.method === 'GET') { send(response, 200, { eventCode: activeProfileCode, eventPreconfigured: profiles.size === 1, signedUpdateAvailable: Boolean(getProfile()?.snapshotPublicKeyPem), hasInitialSnapshot: Boolean(lastSnapshots.get(activeProfileCode)), liveGatewayAvailable: PARTICIPANT_LIVE_GATEWAY_ENABLED && Boolean(getRoot()), readOnlyGateway: true, liveFeedAvailable: false, eventLibraryEnabled: true }); return; }
     if (url.pathname === '/api/event-profiles' && request.method === 'GET') {
@@ -406,16 +407,17 @@ export async function startParticipantViewer({ feedUrl = null, eventCode = null,
         const body = await readBody(request);
         if (!exactKeys(body, ['eventCode', 'code']) || !safeEventCode(body.eventCode) || typeof body.code !== 'string' || !/^[A-Za-z0-9_-]{20,64}$/.test(body.code)) { send(response, 400, { error: 'invalid_viewer_code' }); return; }
         let profile = getProfile(body.eventCode);
-        // Older single-feed packages may omit an event code and supply it at sign-in.
-        // Bind that one configured endpoint to the first accepted event for this process.
+        // A standalone package without a preselected event binds its configured gateway
+        // to the first accepted event for this process.
         if (!profile && profiles.size === 0 && root) {
           profile = eventProfileStore
-            ? normalizeParticipantEventProfile({ schemaVersion: 1, eventCode: body.eventCode, displayName: body.eventCode, feedUrl: root, manifestVersion: 1 })
-            : Object.freeze({ schemaVersion: 1, eventCode: body.eventCode, displayName: body.eventCode, feedUrl: root, manifestVersion: 1 });
+            ? normalizeParticipantEventProfile({ schemaVersion: 1, eventCode: body.eventCode, displayName: body.eventCode, gatewayUrl: root, manifestVersion: 1 })
+            : Object.freeze({ schemaVersion: 1, eventCode: body.eventCode, displayName: body.eventCode, gatewayUrl: root, manifestVersion: 1 });
           if (eventProfileStore) await eventProfileStore.add(profile);
           profiles.set(body.eventCode, profile);
         }
-        if (!profile?.feedUrl) { send(response, 404, { error: 'event_feed_not_configured' }); return; }
+        if (!profile && configuredEventCode && body.eventCode !== configuredEventCode) { send(response, 409, { error: 'event_code_mismatch' }); return; }
+        if (!profile?.gatewayUrl) { send(response, 404, { error: 'event_gateway_not_configured' }); return; }
         const selectedRoot = getRoot(body.eventCode);
         const exchanged = await feedRequest(selectedRoot + '/v1/viewer-sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         if (exchanged.eventCode !== body.eventCode || typeof exchanged.token !== 'string' || exchanged.token.length < 32 || !Number.isSafeInteger(exchanged.expiresAt)) { send(response, 502, { error: 'feed_session_invalid' }); return; }

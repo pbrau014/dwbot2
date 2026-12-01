@@ -1,4 +1,4 @@
 {
-  "feedUrl": "https://event-feed.example.invalid/v1",
+  "gatewayUrl": "https://event-gateway.example.invalid",
   "eventCode": "EVENT_CODE"
 }

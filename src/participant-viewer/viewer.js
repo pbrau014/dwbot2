@@ -153,9 +153,15 @@ async function loadEventProfiles(preferredCode = null) {
     if (eventCodeInput && eventProfileSelect.value) eventCodeInput.value = eventProfileSelect.value;
     const active = profiles.find((item) => item.eventCode === (eventProfileSelect.value || body.activeEventCode));
     if (signedUpdateImport) signedUpdateImport.hidden = !active?.signedUpdateAvailable;
+    liveGatewayAvailable = active?.gatewayAvailable === true;
+    if (connectFeedButton) {
+      connectFeedButton.hidden = !liveGatewayAvailable || !eventProfileSelect.value;
+      connectFeedButton.textContent = 'Connect to organizer';
+    }
+    if (form && signoutButton?.hidden !== false) form.hidden = true;
     await loadReaderBackupStatus();
     setReadOnlyGatewayMode(true);
-    if (connectFeedButton) connectFeedButton.hidden = true;
+    if (connectFeedButton) connectFeedButton.hidden = !liveGatewayAvailable || !eventProfileSelect.value;
     if (signoutButton) signoutButton.hidden = true;
     if (form) form.hidden = true;
     return body;
@@ -220,13 +226,18 @@ selectEventProfileButton?.addEventListener('click', async () => {
     resetParticipantSession();
     const body = await api('/api/select-event', { method: 'POST', body: JSON.stringify({ eventCode: eventProfileSelect.value }) });
     eventCodeInput.value = body.activeEventCode; document.querySelector('#viewer-code').value = '';
+    liveGatewayAvailable = body.profile?.gatewayAvailable === true;
+    if (connectFeedButton) connectFeedButton.hidden = !liveGatewayAvailable;
+    if (form) form.hidden = true;
     currentEvent = ''; dashboard.hidden = true; access.hidden = false;
     if (body.snapshot?.snapshot) {
       currentEvent = body.activeEventCode; access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = true;
       render(body.snapshot.snapshot, body.snapshot.lastRefreshedAt, body.snapshot.stale, body.snapshot.source, body.snapshot.staleReason);
     }
     await loadEventProfiles(body.activeEventCode);
-    eventProfileStatus.textContent = `Selected ${body.profile.displayName}. Load its signed update file or paste signed update text from Discord.`;
+    eventProfileStatus.textContent = liveGatewayAvailable
+      ? `Selected ${body.profile.displayName}. Connect with the one-use code sent privately by the Tournament Administrator.`
+      : `Selected ${body.profile.displayName}. Load its signed update file or paste signed update text from Discord.`;
   } catch { eventProfileStatus.textContent = 'That tournament profile could not be selected.'; }
   finally { selectEventProfileButton.disabled = !eventProfileSelect.value; }
 });
@@ -316,17 +327,18 @@ document.querySelector('#import-signed-update-text')?.addEventListener('click', 
 function safeDate(value) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Time unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date); }
 function staleSnapshotStatus(reason) {
   const messages = {
-    feed_snapshot_rollback: 'The live tournament feed returned an older snapshot. Your last saved scores are still shown. Try Refresh again or contact the Tournament Administrator if this continues.',
-    feed_snapshot_version_conflict: 'The live tournament feed changed content without advancing its version. Your last saved scores are still shown. Contact the Tournament Administrator.',
-    feed_snapshot_integrity_invalid: 'The live tournament feed failed its integrity check. Your last saved scores are still shown. Try Refresh again or contact the Tournament Administrator.',
-    feed_snapshot_invalid: 'The live tournament feed sent information that did not match this event. Your last saved scores are still shown. Contact the Tournament Administrator.',
-    viewer_not_connected: 'You are viewing the last signed tournament update saved on this computer. To see newer information, import the latest signed file or text shared in Discord.',
-    feed_unavailable: 'This viewer uses signed updates shared through Discord. Your last saved update remains on this computer and may be out of date; import a newer signed update to refresh it.',
+    feed_snapshot_rollback: 'The organizer’s gateway returned an older tournament snapshot. Your last verified view is still shown. Try Refresh again or contact the Tournament Administrator if this continues.',
+    feed_snapshot_version_conflict: 'The organizer’s gateway changed tournament data without advancing its version. Your last verified view is still shown. Contact the Tournament Administrator.',
+    feed_snapshot_integrity_invalid: 'The organizer’s gateway failed its data integrity check. Your last verified view is still shown. Try Refresh again or contact the Tournament Administrator.',
+    feed_snapshot_invalid: 'The organizer’s gateway sent information that did not match this event. Your last verified view is still shown. Contact the Tournament Administrator.',
+    viewer_not_connected: 'You are viewing the last verified tournament update saved on this computer. Connect to the organizer’s gateway or import a newer signed update shared in Discord.',
+    feed_unavailable: 'The organizer’s gateway is unavailable. Your last verified view remains on this computer and may be out of date; try Refresh again or import a newer signed update.',
   };
   return messages[reason] || 'A new tournament update could not be verified. Your last saved scores are still shown; try Refresh again or contact the Tournament Administrator.';
 }
 function snapshotStatusMessage(stale, source, staleReason) {
   if (stale) return staleSnapshotStatus(staleReason);
+  if (source === 'owner_local_gateway') return 'Showing the latest verified tournament data from the organizer’s read-only gateway. This view refreshes automatically while connected.';
   if (source === 'signed_package_snapshot') return 'Showing the signed starting snapshot included by the Tournament Administrator. Check Discord and import a newer signed update when one is posted.';
   return 'Tournament view is current with the latest signed update imported on this computer.';
 }
@@ -385,7 +397,8 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
   updateEvidencePolicyPresentation();
-  access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = false;
+  access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false;
+  signoutButton.hidden = source !== 'owner_local_gateway';
   copyReplayInstructionsButton.disabled = !evidence;
   if (liveGatewayAvailable) void loadParticipantChatCapabilities();
   replayInstructions.value = `DWBOT battle evidence submission\nEvent: ${event.eventCode}\n\nNORMAL METHOD\n1. Select “Find allowed battle files and send.” In the folder picker, choose your World of Warships installation folder. The folder location depends on your installation.\n2. The viewer checks the selected event checklist and finds the newest allowed .wowsreplay from replays\\ and/or the newest available python.log from the installation root or profile folder. Required files must be included; Optional files may be skipped; Not collected files are not sent. The viewer does not watch folders or retain the selected computer path.\n3. Either allowed file can be sent on its own, or both can be sent together. A python.log without a replay is retained privately but cannot be matched automatically to a battle; no score values are promoted from that unmatched log.\n4. The secure relay sends selected files to the private Discord intake. Do not post python.log in public tournament chat. You receive a submission reference; check status here or use the private support route in the event rules.\n\nMANUAL VALUES AND SCREENSHOTS\nWhen selected for your event, enter Credits, Ship XP, Free XP, and Base XP separately. These are not interchangeable. The Credits and XP screen shows Credits, Ship XP, and Free XP; Team Score shows Base XP. Provide screenshots when the event checklist requires them. Screenshots are supporting evidence for administrator review.\n\nMODIFIER CALCULATIONS\nIf DWBOT presents a value calculated by removing a modifier from logged components, it must be identified as calculated from available information, not the actual value directly displayed by the game.\n\nWHAT IS SENT\nThe entire selected python.log is sent when allowed and may contain unrelated game-client details. Submit only when comfortable sharing it with tournament administrators. Files are sent to the configured private intake and retained under the event policy.\n\nVIEWER ACCESS\nIf you need a new one-use viewer code, ask the Tournament Administrator or use /dwbot-view in Discord with event_code: ${event.eventCode}. No participant Developer Portal setup or bot token is required.`;
@@ -393,6 +406,8 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   status(snapshotStatusMessage(stale, source, staleReason), stale || source === 'signed_package_snapshot');
 }
 connectFeedButton?.addEventListener('click', () => {
+  if (!liveGatewayAvailable || !eventProfileSelect?.value) return;
+  form.hidden = false;
   access.hidden = false;
   access.scrollIntoView({ behavior: 'smooth', block: 'start' });
   document.querySelector('#viewer-code')?.focus();
@@ -1162,22 +1177,63 @@ form.addEventListener('submit', async (event) => {
   try {
     const body = await api('/api/exchange', { method: 'POST', body: JSON.stringify({ eventCode, code }) });
     currentEvent = body.eventCode; document.querySelector('#viewer-code').value = '';
+    form.hidden = true;
+    connectFeedButton.hidden = true;
     if (liveGatewayAvailable) void loadParticipantChatCapabilities();
     if (body.snapshot) render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason);
     else { access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = false; status('Code accepted. Select Refresh to load the tournament view.'); }
   } catch { status('That code is invalid, expired, or the owner’s read-only gateway is unavailable. Request a fresh private code from the Tournament Administrator, or use the existing /dwbot-view command through your normal Discord app.'); }
 });
-refreshButton.addEventListener('click', async () => {
-  refreshButton.disabled = true; status('Loading the latest signed update saved on this computer…');
-  try { const body = await api('/api/snapshot'); render(body.snapshot, body.lastRefreshedAt, body.stale); }
-  catch (error) {
-    if (error?.message === 'feed_snapshot_unavailable') status('Live refresh is unavailable. Import the signed file or text shared in Discord to update this viewer.', true);
-    else { status('No signed tournament update is saved on this computer yet. Choose a tournament profile, then import the update shared in Discord.'); refreshButton.disabled = true; }
+let participantSnapshotRefreshInFlight = false;
+async function refreshParticipantSnapshot({ background = false } = {}) {
+  if (participantSnapshotRefreshInFlight || !currentEvent || dashboard.hidden) return;
+  const focused = document.activeElement;
+  if (background && focused instanceof Element && focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) return;
+  participantSnapshotRefreshInFlight = true;
+  if (!background) {
+    refreshButton.disabled = true;
+    status(liveGatewayAvailable && !signoutButton.hidden ? 'Refreshing the live tournament view…' : 'Loading the latest update saved on this computer…');
   }
-  finally { if (currentEvent && !dashboard.hidden) refreshButton.disabled = false; }
+  try {
+    const body = await api('/api/snapshot', { signal: AbortSignal.timeout(15_000) });
+    render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason);
+  } catch (error) {
+    if (error?.message === 'viewer_session_expired') {
+      resetParticipantSession();
+      status('Your live viewer session expired. Ask the Tournament Administrator for a fresh one-use code.');
+    } else if (background && liveGatewayAvailable && !signoutButton.hidden) {
+      status('The owner connection is unavailable. Your last verified view is still shown; DWBOT will retry automatically.', true);
+    } else if (error?.message === 'feed_snapshot_unavailable') {
+      status('Live refresh is unavailable. Import the signed file or text shared in Discord to update this viewer.', true);
+    } else {
+      status('No signed tournament update is saved on this computer yet. Choose a tournament profile, then import the update shared in Discord.');
+      if (!liveGatewayAvailable || signoutButton.hidden) refreshButton.disabled = true;
+    }
+  } finally {
+    participantSnapshotRefreshInFlight = false;
+    if (currentEvent && !dashboard.hidden) refreshButton.disabled = false;
+  }
+}
+refreshButton.addEventListener('click', () => { void refreshParticipantSnapshot(); });
+setInterval(() => {
+  if (liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden && !document.hidden && navigator.onLine) {
+    void refreshParticipantSnapshot({ background: true });
+  }
+}, 30_000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden) {
+    void refreshParticipantSnapshot({ background: true });
+  }
+});
+window.addEventListener('online', () => {
+  if (liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden) {
+    void refreshParticipantSnapshot({ background: true });
+  }
 });
 function resetParticipantSession() {
   currentEvent = ''; dashboard.hidden = true; access.hidden = false; refreshButton.disabled = true; signoutButton.hidden = true;
+  form.hidden = true;
+  connectFeedButton.hidden = !liveGatewayAvailable || !eventProfileSelect?.value;
   chooseReplayButton.disabled = true; copyReplayInstructionsButton.disabled = true; copyReplayReceiptButton.hidden = true; lastReplayReceipt = null;
   participantChatEnabled = false; participantChatSend.disabled = true; participantChatMessage.value = '';
   participantChatCancel.hidden = true; participantChatCancel.disabled = false; participantChatRequestId = null;

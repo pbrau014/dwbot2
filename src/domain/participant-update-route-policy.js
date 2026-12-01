@@ -1,4 +1,4 @@
-export const ACTIVE_PARTICIPANT_UPDATE_METHODS = Object.freeze(['signed_update']);
+export const ACTIVE_PARTICIPANT_UPDATE_METHODS = Object.freeze(['signed_update', 'live_gateway']);
 
 export const HELD_PARTICIPANT_ROUTE_ANSWER_IDS = Object.freeze([
   'participant_connection_mode',
@@ -29,7 +29,7 @@ export function activeParticipantUpdateMethods(answers = {}) {
 export function hasHeldParticipantRouteAnswers(answers = {}) {
   const selected = answers?.participant_viewer_sync_methods;
   if (Array.isArray(selected) && selected.some((item) => !ACTIVE_PARTICIPANT_UPDATE_METHODS.includes(item?.choiceId))) return true;
-  return HELD_PARTICIPANT_ROUTE_ANSWER_IDS.some((id) => answers?.[id] !== undefined && answers?.[id] !== null);
+  return false;
 }
 
 export function buildSignedUpdateRouteMigration(answers = {}, { formats = [], publishLocation = 'public_information_channel' } = {}) {

@@ -246,7 +246,7 @@ async function downloadParticipantViewerPackage() {
     statusText('participant-viewer-package-status', 'Package downloaded with the public event profile and verification key. Share it through your approved tournament channel.', 'success');
   } catch (error) {
     const message = error.message === 'participant_package_not_available'
-      ? 'Choose a configured scheduled, active, paused, closed or archived event with protected signing setup before building its participant package.'
+      ? 'Choose a readable event and configure either its protected signing key or the fully verified live viewer route before building its participant package.'
       : 'The package could not be built. Check the local Windows runtime and package build files, then try again.';
     statusText('participant-viewer-package-status', message, 'error');
   } finally { participantPackageBusy = false; updateParticipantPackageControls(); }
@@ -269,8 +269,8 @@ async function downloadParticipantEventProfile() {
     statusText('participant-event-profile-status', 'Event profile downloaded. Share this public file with participants who already use a DWBOT viewer; send their one-use invitation separately when live access is enabled.', 'success');
   } catch (error) {
     statusText('participant-event-profile-status', error.message === 'participant_event_profile_not_available'
-      ? 'Choose a configured scheduled, active, paused, closed or archived event with its protected signing key before exporting its profile.'
-      : 'The event profile could not be created. Check the event and signing/feed setup, then try again.', 'error');
+      ? 'Choose a readable event and configure either its protected signing key or the fully verified live viewer route before exporting its profile.'
+      : 'The event profile could not be created. Check the event and viewer route setup, then try again.', 'error');
   } finally { updateParticipantPackageControls(); }
 }
 let signedViewerUpdateBusy = false;
@@ -659,8 +659,10 @@ async function chooseReplayFolder() {
 }
 
 let organizerEventScope=null;
-async function loadEvents() {
-  statusText('events-status', 'Loading events for the local role…');
+async function loadEvents({ quiet = false } = {}) {
+  const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
+  const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
+  if (!quiet) statusText('events-status', 'Loading events for the local role…');
   const payload = await requestJson('/api/events?limit=100');
   eventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!organizerEventScope || event.eventId===organizerEventScope);
   const list = byId('event-list'); list.replaceChildren();
@@ -711,7 +713,12 @@ async function loadEvents() {
     const poolSummary=document.createElement('section');poolSummary.dataset.tournamentScoringPoolsFor=event.eventId;
     const gameList=document.createElement('ul');gameList.dataset.eventGamesList=event.eventId;li.append(loadGames,loadPools,poolSummary,loadSideAwards,sideAwards,gameList);list.append(li);
   }
-  statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
+  for (const id of selectionIds) {
+    const select = byId(id);
+    const previous = priorSelections.get(id);
+    if (previous && [...select.options].some((option) => option.value === previous)) select.value = previous;
+  }
+  if (!quiet) statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
   byId('event-select').disabled = !sessionToken;
   adminSearchEvent.disabled = !sessionToken || eventRows.length === 0;
   actionHistoryEvent.disabled = !sessionToken || eventRows.length === 0;
@@ -789,8 +796,8 @@ async function issueParticipantViewerInvite(eventId, participantId, button) {
     statusText('admin-roster-status', 'One-use invitation created. Send it privately to the selected participant.', 'success');
   } catch (error) {
     statusText('admin-roster-status', error.message === 'viewer_invite_not_available'
-      ? 'This invite requires an active roster entry and an enabled participant feed. Check the event and publication setup.'
-      : 'A viewer invitation could not be created. Confirm local administrator access and participant-feed setup.', 'error');
+      ? 'This invite requires an active event participant and a verified live-view connection. Check the event and route readiness.'
+      : 'A viewer invitation could not be created. Confirm local administrator access and participant route readiness.', 'error');
   } finally { button.disabled = false; }
 }
 
@@ -857,7 +864,7 @@ async function refreshStatus() {
     const metricCount = renderAdminPersistenceHealth(byId('admin-persistence-health'), health);
     statusText('admin-persistence-status', metricCount + ' local storage and SQLite health details are available. Expand the details to review them. Record contents and local paths are not displayed.');
     const notice = byId('privacy-notice').querySelector('p');
-    notice.textContent = 'Participants submit results through the supported private Discord command. Organizers review submissions before scoring and publication. The participant viewer displays signed updates after import.';
+    notice.textContent = 'Participants submit results through the supported private Discord command. Organizers review submissions before scoring and publication. The read-only participant viewer can refresh through an organizer-configured gateway or use signed updates shared in Discord.';
     statusText('session-state', sessionToken ? 'Protected local session active' : 'Session not established');
     statusText('admin-state', sessionToken ? 'Local session active' : 'Open from launcher');
     statusText('intake-state', health.consentNoticeVersion ? 'Consent setup available' : 'Consent setup required');
@@ -877,6 +884,25 @@ async function refreshStatus() {
     statusText('admin-persistence-status', 'Local storage and SQLite metrics are unavailable.');
   }
 }
+
+let adminBackgroundRefreshInFlight = false;
+async function refreshAdminBackgroundData() {
+  if (!sessionToken || document.hidden || adminBackgroundRefreshInFlight) return;
+  const focused = document.activeElement;
+  if (focused instanceof Element && focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]')) return;
+  adminBackgroundRefreshInFlight = true;
+  try {
+    await refreshStatus();
+    await loadEvents({ quiet: true });
+  } catch {
+    // The last rendered admin data remains available and is retried on the next poll.
+  } finally { adminBackgroundRefreshInFlight = false; }
+}
+setInterval(() => { void refreshAdminBackgroundData(); }, 30_000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void refreshAdminBackgroundData();
+});
+window.addEventListener('online', () => { void refreshAdminBackgroundData(); });
 
 function currentQuestionnaireEvaluation(answers = questionnaireAnswers) {
   return evaluateQuestionnaireAnswers(answers, questionnaireCatalog);
@@ -969,6 +995,10 @@ function paintQuestionnaire() {
   if (!questionnaireCatalog) return;
   const evaluation = currentQuestionnaireEvaluation();
   const routeMigrationRequired = paintParticipantRouteMigration();
+  const liveViewerSelected = questionnaireAnswers.wants_participant_viewer?.choiceId === 'yes' &&
+    Array.isArray(questionnaireAnswers.participant_viewer_sync_methods) &&
+    questionnaireAnswers.participant_viewer_sync_methods.some((item) => item?.choiceId === 'live_gateway');
+  byId('participant-gateway-route-controls').hidden = !liveViewerSelected;
   questionnaireScreens = questionnaireCatalog.screens.filter((screen) => evaluation.screenIds.includes(screen.id));
   questionnaireBundles = groupQuestionnaireScreens(questionnaireScreens);
   questionnaireScreenIndex = Math.max(0, Math.min(questionnaireScreenIndex, questionnaireBundles.length - 1));

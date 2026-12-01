@@ -124,10 +124,10 @@ export function createOrganizerSetupPrerequisitesProvider({
     const viewerSelected = draft?.answers?.wants_participant_viewer?.choiceId === 'yes';
     const routeMigrationRequired = hasHeldParticipantRouteAnswers(draft?.answers || {});
     const selectedViewerMethods = activeParticipantUpdateMethods(draft?.answers || {});
-    checks.push(check('participant-route-migration', 'Discord and signed-update route selected', routeMigrationRequired || !draft ? 'pending' : 'ready', true,
+    checks.push(check('participant-route-migration', 'Participant update route selected', routeMigrationRequired || !draft ? 'pending' : 'ready', true,
       routeMigrationRequired
-        ? 'This saved revision contains a live connection route that is on hold. Use the explicit route-migration control to save Discord and signed updates in a new revision before approval.'
-        : draft ? 'No held live participant connection settings remain in the active setup revision.' : 'Complete the organizer questionnaire to select the participant update route.'));
+        ? 'This saved revision contains a retired participant route. Use the explicit route-migration control to save a supported gateway or signed-update route in a new revision before approval.'
+        : draft ? 'The active setup revision contains supported participant update choices.' : 'Complete the organizer questionnaire to select the participant update route.'));
     const replayRelaySelected = workspace?.replayRelayEnabled === true;
     if (!viewerSelected) {
       checks.push(check('participant-read-only-gateway', 'Owner-local participant gateway', 'not_applicable', true,
@@ -149,7 +149,7 @@ export function createOrganizerSetupPrerequisitesProvider({
         checks.push(check('participant-read-only-gateway', 'Owner-local read-only participant gateway', gatewayState, true,
           gatewayState === 'ready' ? 'The isolated gateway reports ready. Endpoint reachability and participant-package binding are checked separately.' :
             gatewayState === 'blocked' ? 'The gateway reports a security or configuration blocker. Resolve it before enabling participant live access.' :
-              'The selected owner-local gateway runtime is not implemented or ready. A legacy hosted-feed endpoint or operation relay does not satisfy this requirement.'));
+              'The selected owner-local gateway runtime is not ready. A legacy hosted-feed endpoint or operation relay does not satisfy this requirement.'));
         if (draft?.answers?.participant_connection_mode?.choiceId === 'managed_tunnel') {
           const providerSetup = draft?.answers?.tunnel_provider_setup_progress?.choiceId;
           const providerSetupComplete = providerSetup === 'operator_steps_complete';

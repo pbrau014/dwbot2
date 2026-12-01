@@ -593,8 +593,8 @@ export async function startLocalServer(options = {}) {
     const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     apiServices.participantViewerPackageExport = createParticipantViewerPackageExportService({
       eventsRepository: opened.repositories.events,
-      gatewayUrl: null,
-      getGatewayStatus: () => participantGatewayServer?.getStatus?.() || ({ state: 'pending', routeState: 'pending' }),
+      gatewayUrl: participantGatewayPublicUrl,
+      getGatewayStatus: () => participantGatewayRouteReadiness?.getStatus?.() || ({ state: 'pending', routeState: 'pending' }),
       projection: apiServices.publicTournamentProjection,
       auditRepository: apiServices.adminAuditHistory || opened.repositories.adminAudit,
       signer: participantSnapshotSigner,

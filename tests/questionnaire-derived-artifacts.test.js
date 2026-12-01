@@ -184,12 +184,17 @@ test('participant manifest uses only the selected pages and questionnaire public
   assert.match(result.participantViewManifest.helpText, /Tournament Administrator through Discord/);
 });
 
-test('held live and combined routes cannot generate active participant artifacts', async () => {
+test('live and combined participant routes remain accurately represented as draft artifacts', async () => {
   const build = await getBuilder();
   for (const syncMethods of [['live_gateway'], ['signed_update', 'live_gateway']]) {
     const answers = completedPilotAnswers({ syncMethods, connectionMode: 'managed_tunnel' });
-    assert.ok(evaluateQuestionnaireAnswers(answers).invalidAnswers.some(item => item.questionId === 'participant_viewer_sync_methods' && item.reason === 'selection_unavailable_in_this_build'));
-    assert.throws(() => build({ answers, catalog: QUESTIONNAIRE_CATALOG, eventConfigVersion: 'held-route', generatedAt: '2026-11-13T12:00:00.000Z', generalRuleSet }), { code: 'questionnaire_incomplete' });
+    assert.deepEqual(evaluateQuestionnaireAnswers(answers).invalidAnswers, []);
+    const result = build({ answers, catalog: QUESTIONNAIRE_CATALOG, eventConfigVersion: 'gateway-route', generatedAt: '2026-11-13T12:00:00.000Z', generalRuleSet });
+    assert.deepEqual(result.participantViewManifest.deliveryMethods, syncMethods);
+    assert.equal(result.participantViewManifest.liveConnectionMode, 'managed_tunnel');
+    assert.equal(result.participantViewManifest.deliveryActivation, 'not_activated_by_questionnaire');
+    assert.equal(result.participantViewManifest.dataSource,
+      syncMethods.includes('signed_update') ? 'owner_local_read_only_gateway_with_signed_fallback' : 'owner_local_read_only_gateway');
   }
 });
 

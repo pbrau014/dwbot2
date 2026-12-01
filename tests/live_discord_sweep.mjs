@@ -76,7 +76,11 @@ tokenForCleanup = token;
 const client = createDiscordRestClient({ botToken: token });
 try {
   const me = await client.getCurrentUser();
-  results.push({ check: 'bot_identity', status: me?.id === applicationId ? 'PASS' : 'FAIL' });
+  if (me?.id !== applicationId) {
+    results.push({ check: 'bot_identity', status: 'FAIL' });
+    throw new Error('The saved credential does not match the configured DWBOT application.');
+  }
+  results.push({ check: 'bot_identity', status: 'PASS' });
   await client.listGuildChannels({ guildId });
   const commands = await client.listGuildCommands({ applicationId, guildId });
   results.push({ check: 'registered_commands_read', status: Array.isArray(commands) ? 'PASS' : 'FAIL', count: Array.isArray(commands) ? commands.length : 0 });
