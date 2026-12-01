@@ -13,7 +13,8 @@ import { getDefaultMetricPolicyAnswers, METRIC_CATALOG_VERSION } from '../src/sc
 
 async function withServer(fn, actor = { identity: 'synthetic-admin', role: 'administrator' }, extraOptions = {}) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-organizer-api-'));
-  const opened = openDatabase({ dataDir });
+  // This API fixture exercises setup persistence and HTTP behavior, not NTFS ACL enforcement.
+  const opened = openDatabase({ dataDir, secureDataDirectory: () => ({ applied: true }) });
   const actorOption = actor === null ? {} : { resolveLocalActor: typeof actor === 'function' ? actor : async () => actor };
   const app = await startLocalServer({ dataDir, opened, ...actorOption, ...extraOptions });
   try { await fn({ app, opened }); }
@@ -121,16 +122,11 @@ test('organizer setup API returns General Event Discovery first and requires the
   });
 });
 
-test.skip('synthetic questionnaire drafts save and reload across held season, direct, and tunnel routes', async () => {
+test('synthetic pilot questionnaire drafts round-trip across participant delivery choices', async () => {
   await withServer(async ({ app }) => {
     const sessionToken = await establishSession(app);
     const cases = [
       { name: 'pilot-no-viewer', overrides: { wants_participant_viewer: { choiceId: 'no' } }, expectedScreens: ['calendar', 'final-review'] },
-      { name: 'season-signed', overrides: {
-        event_shape: { choiceId: 'multi_week_season' }, phase_profile: { choiceId: 'regular_postseason_final' },
-        uses_training_room: { choiceId: 'yes' }, includes_race: { choiceId: 'yes' }, wants_participant_viewer: { choiceId: 'yes' },
-        participant_viewer_sync_methods: [{ choiceId: 'signed_update' }],
-      }, expectedScreens: ['season-structure', 'advancement', 'training-room', 'race', 'viewer-signed-updates'] },
       { name: 'direct-manual-forwarding', overrides: {
         wants_participant_viewer: { choiceId: 'yes' },
         participant_viewer_sync_methods: [{ choiceId: 'live_gateway' }, { choiceId: 'signed_update' }],
@@ -196,7 +192,7 @@ test('local organizer page serves explicit review controls and the protected rev
     assert.equal(script.status, 200);
     assert.match(html, /id="setup-final-readiness"/);
     assert.match(html, /class="status-box held-route-controls"[^>]*hidden/,
-      'gateway and tunnel setup controls remain hidden while those routes are on hold');
+      'retired participant relay controls remain hidden from the pilot UI');
     const scriptText = await script.text();
     assert.match(scriptText, /\/api\/setup\/questionnaire\/review/);
     assert.match(scriptText, /\/api\/setup\/readiness\/confirm/);

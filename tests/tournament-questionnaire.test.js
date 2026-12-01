@@ -80,12 +80,12 @@ test('catalog is versioned, source-linked, uniquely keyed, and contains no selec
   }
 });
 
-test.skip('legacy general questionnaire defaults to live gateway plus tunnel, while the route remains on hold', () => {
+test('general questionnaire defaults to signed updates and keeps live route details conditional', () => {
   const questions = QUESTIONNAIRE_CATALOG.screens.flatMap((screen) => screen.questions);
   const byId = new Map(questions.map((question) => [question.id, question]));
   assert.equal(byId.get('wants_participant_viewer').defaultChoiceId, 'yes');
   assert.deepEqual(getQuestionnaireDefaultAnswer(byId.get('participant_viewer_sync_methods')),
-    [{ choiceId: 'live_gateway' }, { choiceId: 'signed_update' }]);
+    [{ choiceId: 'signed_update' }]);
   assert.deepEqual(getQuestionnaireDefaultAnswer(byId.get('participant_connection_mode')),
     { choiceId: 'managed_tunnel' });
   assert.deepEqual(getQuestionnaireDefaultAnswer(byId.get('signed_update_formats')),
