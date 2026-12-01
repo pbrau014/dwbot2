@@ -45,10 +45,23 @@ if ($actualHash -ne $expectedHash) {
   throw "Portable ZIP SHA-256 does not match its sidecar: $($portable.Name)"
 }
 
+$buildInfoPath = Join-Path $distRoot 'BUILD_INFO.json'
+if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) {
+  throw "Build provenance file is missing: $buildInfoPath. Rebuild the portable ZIP."
+}
+$buildInfo = Get-Content -LiteralPath $buildInfoPath -Raw | ConvertFrom-Json
+if ($buildInfo.packageFile -ne $portable.Name -or
+    ([string]$buildInfo.packageSha256).ToLowerInvariant() -ne $actualHash -or
+    [string]$buildInfo.sourceCommit -notmatch '^[a-fA-F0-9]{40,64}$' -or
+    $buildInfo.sourceTreeClean -ne $true) {
+  throw 'dist\BUILD_INFO.json does not match the latest portable ZIP and its clean source revision.'
+}
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($portable.FullName)
 try {
   $portableManifest = Read-ZipTextEntry $archive 'PORTABLE-MANIFEST.json' | ConvertFrom-Json
+  $archivedBuildInfo = Read-ZipTextEntry $archive 'BUILD_INFO.json' | ConvertFrom-Json
   [void](Read-ZipTextEntry $archive 'HOW_TO_RUN.md')
   $stageManifest = Read-ZipTextEntry $archive 'app/application-stage-manifest.json' | ConvertFrom-Json
   if (-not $archive.GetEntry('dev-signing.cer')) {
@@ -62,6 +75,16 @@ try {
       $portableManifest.productionQualified -ne $false) {
     throw 'The latest portable ZIP is not identified as a development-only Track 2 package.'
   }
+  if ($archivedBuildInfo.version -ne $buildInfo.version -or
+      $archivedBuildInfo.sourceCommit -ne $buildInfo.sourceCommit -or
+      $archivedBuildInfo.packageFile -ne $portable.Name -or
+      $archivedBuildInfo.builtAtUtc -ne $buildInfo.builtAtUtc) {
+    throw 'BUILD_INFO.json inside the ZIP does not match dist\BUILD_INFO.json.'
+  }
+  if ($stageManifest.sourceRevision.commitId -ne $buildInfo.sourceCommit -or
+      $stageManifest.sourceRevision.worktreeDirty -ne $false) {
+    throw 'The ZIP application stage does not match the clean source revision in BUILD_INFO.json.'
+  }
 } finally {
   $archive.Dispose()
 }
@@ -72,15 +95,21 @@ Write-Output ("Package type: {0}; production qualified: {1}; Smart App Control t
 
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
-if ($gitCommand -and $stageManifest.sourceRevision.commitId) {
+if ($gitCommand) {
   $currentCommit = (& $gitCommand.Source -C $projectRoot rev-parse --verify HEAD 2>$null | Select-Object -First 1)
-  if ($LASTEXITCODE -eq 0 -and $currentCommit -and $currentCommit.Trim() -ne [string]$stageManifest.sourceRevision.commitId) {
-    Write-Warning ("Portable ZIP was built from source {0}; current source is {1}. Rebuild before treating it as current." -f $stageManifest.sourceRevision.commitId,$currentCommit.Trim())
-  } elseif ($LASTEXITCODE -ne 0) {
-    Write-Warning 'Could not compare the portable ZIP source revision with the current Git checkout.'
+  if ($LASTEXITCODE -ne 0 -or -not $currentCommit) {
+    throw 'Could not determine the current Git revision to verify the portable ZIP.'
+  }
+  if ($currentCommit.Trim() -ne [string]$buildInfo.sourceCommit) {
+    throw ("Portable ZIP source {0} does not match current HEAD {1}. Rebuild before VM testing." -f $buildInfo.sourceCommit,$currentCommit.Trim())
+  }
+  $worktreeStatus = (& $gitCommand.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0) { throw 'Could not verify that the current Git worktree is clean.' }
+  if ($worktreeStatus) {
+    throw 'The Git worktree has uncommitted changes; the portable ZIP cannot be confirmed as the current build.'
   }
 } else {
-  Write-Warning 'Portable ZIP source revision could not be compared with the current checkout.'
+  throw 'Git is required to verify the portable ZIP source revision.'
 }
 
 $installerCandidates = @(Get-ChildItem -LiteralPath $distRoot -File | Where-Object {
