@@ -1,6 +1,6 @@
 # DWBOT release notes
 
-## Version 0.1.3 — local development package
+## Version 0.1.4 — local development package
 
 **Status:** Not yet a production release. A trusted code-signing certificate/private key and Windows SDK `signtool.exe` are required to create and verify the signed package.
 
@@ -10,6 +10,9 @@
 - Added a bounded support diagnostics ZIP containing only allow-listed system and service health fields; it excludes logs, participant records, event names, credentials, and local paths.
 - Added an optional, cached GitHub Releases version check with a fixed destination and a short network timeout; it links to release notes and does not install or download updates.
 - Added an active-intake sleep guard that runs only while an event is active and the Discord Gateway is connected, then releases the Windows execution request when intake ends or DWBOT closes.
+- Saved single-night and four-night organizer panel choices across browser launches, with a session-only fallback when persistent browser storage is unavailable.
+- Added Ctrl+F focus for visible administrator search, arrow-key movement through visible event/roster actions, and a standard close warning while questionnaire answers are unsaved.
+- Added rolling application and installer logs capped at 5 MiB per file and three retained files per log stream.
 - Corrected the reported application version to read from package metadata instead of a stale hard-coded value and kept the HTTP layer behind the event-service repository boundary.
 - Added a release signing inventory for staged Windows executables, native extensions, and PowerShell scripts.
 - Added SHA-256 Authenticode signing and signature verification steps with RFC 3161 timestamping.

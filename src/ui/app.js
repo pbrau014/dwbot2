@@ -3065,6 +3065,26 @@ byId('download-support-bundle').addEventListener('click', () => { void downloadS
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
+  if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'f') {
+    const search = byId('admin-search-query');
+    if (search && search.getClientRects().length) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+      return;
+    }
+  }
+  if (!editingText && !event.altKey && !event.ctrlKey && !event.metaKey && ['ArrowDown', 'ArrowUp'].includes(event.key) && target instanceof Element) {
+    const list = target.closest('#event-list, #admin-roster');
+    if (list && target.matches('button:not([disabled]), a[href]')) {
+      const items = [...list.querySelectorAll('button:not([disabled]), a[href]')].filter((item) => item.getClientRects().length);
+      const index = items.indexOf(target);
+      if (index >= 0 && items.length > 1) {
+        event.preventDefault();
+        items[Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))].focus();
+      }
+    }
+  }
   if (event.key === 'Escape' && !editingText && target instanceof Element) {
     const section = target.closest('details[open]');
     if (section) {

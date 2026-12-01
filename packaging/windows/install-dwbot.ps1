@@ -41,6 +41,18 @@ function Write-SetupLog([string]$message){
   $line='['+[DateTime]::UtcNow.ToString('o')+'] ['+$setupPhase+'] '+$message+[Environment]::NewLine
   try { [IO.File]::AppendAllText($LogPath,$line,[Text.UTF8Encoding]::new($false)) } catch { }
 }
+function Rotate-ApplicationLauncherLog([string]$path){
+  $maximumBytes=5MB
+  for($index=2;$index -ge 1;$index--){
+    $source=if($index -eq 1){$path}else{$path+'.'+($index-1)}
+    $destination=$path+'.'+$index
+    if(Test-Path -LiteralPath $destination -PathType Leaf){Remove-Item -LiteralPath $destination -Force}
+    if(Test-Path -LiteralPath $source -PathType Leaf){
+      if((Get-Item -LiteralPath $source).Length -le $maximumBytes){Move-Item -LiteralPath $source -Destination $destination}
+      else{Remove-Item -LiteralPath $source -Force}
+    }
+  }
+}
 function Set-SetupPhase([string]$phase){ $script:setupPhase=$phase; Write-SetupLog ('begin '+$phase) }
 try {
   $logParent=Split-Path -Parent $LogPath
@@ -210,9 +222,10 @@ try {
   if(-not $SkipFirstLaunch){
     try {
       $launcher=Join-Path $InstallRoot 'run-dwbot.cmd'
-      $startupId=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+([guid]::NewGuid().ToString('N').Substring(0,8))
-      $startupStdoutLog=Join-Path $dataRoot ('logs\application-startup-'+$startupId+'.stdout.log')
-      $startupStderrLog=Join-Path $dataRoot ('logs\application-startup-'+$startupId+'.stderr.log')
+      $startupStdoutLog=Join-Path $dataRoot 'logs\application-launcher.stdout.log'
+      $startupStderrLog=Join-Path $dataRoot 'logs\application-launcher.stderr.log'
+      Rotate-ApplicationLauncherLog $startupStdoutLog
+      Rotate-ApplicationLauncherLog $startupStderrLog
       $firstLaunchProcess=Start-Process -FilePath $env:ComSpec -ArgumentList @('/c',('"'+$launcher+'"')) -WorkingDirectory $InstallRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $startupStdoutLog -RedirectStandardError $startupStderrLog -ErrorAction Stop
       $startupDeadline=[DateTime]::UtcNow.AddSeconds(15)
       do {

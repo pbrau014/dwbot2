@@ -107,8 +107,11 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
     assert.equal(await readFile(path.join(f.output, 'node/node.exe'), 'utf8'), 'synthetic-node');
     assert.equal(await readFile(path.join(f.output, 'python/python.exe'), 'utf8'), 'synthetic-python');
     assert.equal(await readFile(path.join(f.output, 'run-dwbot.cmd'), 'utf8').then((value) => value.includes('%LOCALAPPDATA%')), true);
+    assert.match(await readFile(path.join(f.output, 'run-dwbot.cmd'), 'utf8'), /DWBOT_LOG_DIRECTORY=.*DWBOT_DATA_DIR/);
     assert.equal(await readFile(path.join(f.output, 'run-dwbot.cmd'), 'utf8').then((value) => value.includes('WindowStyle Hidden')), true);
-    assert.match(await readFile(path.join(f.output, 'launch-dwbot.ps1'), 'utf8'), /-WindowStyle Hidden.*startup-errors\.log/);
+    const launchScript = await readFile(path.join(f.output, 'launch-dwbot.ps1'), 'utf8');
+    assert.match(launchScript, /-WindowStyle Hidden -PassThru/);
+    assert.doesNotMatch(launchScript, /-RedirectStandardOutput|-RedirectStandardError/);
     const paths = new Set(manifest.files.map((item) => item.path));
     assert.equal(paths.has('src/runtime/start.js'), true);
     assert.equal(paths.has('LICENSE'), true);

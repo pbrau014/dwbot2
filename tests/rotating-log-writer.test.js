@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { createRotatingLogWriter } from '../src/runtime/rotating-log-writer.js';
+
+async function withDirectory(run) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-logs-'));
+  try { await run(directory); } finally { await fs.rm(directory, { recursive: true, force: true }); }
+}
+
+function write(stream, value) {
+  return new Promise((resolve, reject) => stream.write(value, (error) => error ? reject(error) : resolve()));
+}
+
+test('startup logs roll at the configured size and retain only the configured file count', async () => {
+  await withDirectory(async (directory) => {
+    const logger = await createRotatingLogWriter({ directory, fileName: 'startup.log', maxBytes: 1024, fileCount: 3 });
+    await write(logger.stream, Buffer.alloc(700, 0x61));
+    await write(logger.stream, Buffer.alloc(700, 0x62));
+    await write(logger.stream, Buffer.alloc(700, 0x63));
+    await write(logger.stream, Buffer.alloc(700, 0x64));
+    await logger.close();
+    const files = await fs.readdir(directory);
+    assert.deepEqual(files.sort(), ['startup.log', 'startup.log.1', 'startup.log.2']);
+    for (const file of files) assert.ok((await fs.stat(path.join(directory, file))).size <= 1024);
+  });
+});
+
+test('rolling logs reject unsafe filenames, directories, and size limits', async () => {
+  await assert.rejects(createRotatingLogWriter({ directory: os.tmpdir(), fileName: '..\\outside.log' }), /configuration is invalid/);
+  await assert.rejects(createRotatingLogWriter({ directory: 'relative', fileName: 'startup.log' }), /configuration is invalid/);
+  await assert.rejects(createRotatingLogWriter({ directory: os.tmpdir(), fileName: 'startup.log', maxBytes: 1 }), /configuration is invalid/);
+});

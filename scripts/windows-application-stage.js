@@ -195,7 +195,7 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     await copyRegularTree(path.join(runtime, 'python'), path.join(temporary, 'python'));
     await copyFile(runtime, temporary, 'runtime-stage-manifest.json');
 
-    const launcher = '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\nif not defined DWBOT_DATA_DIR set "DWBOT_DATA_DIR=%LOCALAPPDATA%\\DWBOT\\data"\r\nif not exist "%DWBOT_DATA_DIR%" mkdir "%DWBOT_DATA_DIR%" >nul 2>&1\r\npowershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0launch-dwbot.ps1"\r\n';
+    const launcher = '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\nif not defined DWBOT_DATA_DIR set "DWBOT_DATA_DIR=%LOCALAPPDATA%\\DWBOT\\data"\r\nif not defined DWBOT_LOG_DIRECTORY set "DWBOT_LOG_DIRECTORY=%DWBOT_DATA_DIR%\\logs"\r\nif not exist "%DWBOT_DATA_DIR%" mkdir "%DWBOT_DATA_DIR%" >nul 2>&1\r\npowershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0launch-dwbot.ps1"\r\n';
     await writeFile(path.join(temporary, 'run-dwbot.cmd'), launcher, 'utf8');
     const hiddenLauncher = [
       "$ErrorActionPreference = 'Stop'",
@@ -206,7 +206,7 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       "$dataRoot = if ($env:DWBOT_DATA_DIR) { $env:DWBOT_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'DWBOT\\data' }",
       "$logRoot = Join-Path $dataRoot 'logs'",
       'New-Item -ItemType Directory -Path $logRoot -Force | Out-Null',
-      `$process = Start-Process -FilePath $node -ArgumentList @('"' + $entry + '"') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logRoot 'startup.log') -RedirectStandardError (Join-Path $logRoot 'startup-errors.log') -PassThru`,
+      `$process = Start-Process -FilePath $node -ArgumentList @('"' + $entry + '"') -WorkingDirectory $root -WindowStyle Hidden -PassThru`,
       "if (-not $process) { throw 'Windows could not start DWBOT.' }",
       '$process.Dispose()',
       '',

@@ -1,5 +1,6 @@
 import { CHANNELS, EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
   pilotDetailDefault, discordTarget, getPilotIssues, localDateTime, pilotOptionAvailable, starterRoster } from '../domain/pilot-setup.js';
+import { readOrganizerPanelState, writeOrganizerPanelState } from './organizer-panel-state.js';
 
 const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
   scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
@@ -35,10 +36,14 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let state=initialState;
   let draft=state.draft;
 
-  let expanded=new Set();
-  try { expanded=new Set(JSON.parse(sessionStorage.getItem('single-night-organizer-sections')||'[]')); } catch {}
+  let expanded=readOrganizerPanelState('dwbot-single-night-organizer-sections',Object.keys(captions));
   let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false, accessReady=false;
   let connection='', grantUrl='', startError='', credentialStatus='', serverName='', serverRoles=[];
+  function confirmPendingSave(event) {
+    if (!dirty && !saving && !saveError) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
   async function credentials() {
     const result=await request('/api/setup/credentials').catch(()=>null);
     credentialStatus=result?.credentials?.find(c=>c.name==='discord-bot-token')?.status||'unavailable';
@@ -141,7 +146,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     node('summary',summary,box);
     box.addEventListener('toggle',()=>{
       if(box.open)expanded.add(key); else expanded.delete(key);
-      try { sessionStorage.setItem('single-night-organizer-sections',JSON.stringify([...expanded])); } catch {}
+      writeOrganizerPanelState('dwbot-single-night-organizer-sections',expanded);
     });
     const body=node('div','',box); body.className='pilot-group';return body;
   }
@@ -303,7 +308,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const retry=button(head,foreignRevision?'Load saved review':'Retry save',async()=>{if(foreignRevision){state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();}else await save().catch(()=>{});});
     retry.id='pilot-save-retry';retry.hidden=!saveError;
     button(head,'Jump to review',()=>openField('review'));
-    if(!state.accepted) button(head,'Change format',async()=>{await flush();document.removeEventListener('visibilitychange',refreshAccess);chooseFormat();});
+    if(!state.accepted) button(head,'Change format',async()=>{await flush();document.removeEventListener('visibilitychange',refreshAccess);window.removeEventListener('beforeunload',confirmPendingSave);chooseFormat();});
     const form=node('div','',root);
     const attention=node('aside','',form);attention.id='pilot-attention';
     const top=node('div','',form);top.className='pilot-grid';
@@ -448,6 +453,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(document.visibilityState==='visible' && grantUrl && !accessReady && !state.accepted) void liveAccess('check');
   }
   document.addEventListener('visibilitychange',refreshAccess);
+  window.addEventListener('beforeunload',confirmPendingSave);
   render();
   if(draft?.discord.server && credentialStatus==='verified' && !state.accepted) void liveAccess('check');
 }

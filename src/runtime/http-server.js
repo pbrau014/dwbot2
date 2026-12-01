@@ -87,6 +87,7 @@ const STATIC_ASSETS = new Map([
   ['/assets/pilot-setup.js', { file: '../ui/pilot-setup.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/four-night-organizer.js', { file: '../ui/four-night-organizer.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/single-night-organizer.js', { file: '../ui/single-night-organizer.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/assets/organizer-panel-state.js', { file: '../ui/organizer-panel-state.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/domain/tournament-questionnaire-evaluator.js', { file: '../domain/tournament-questionnaire-evaluator.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/domain/pilot-setup.js', { file: '../domain/pilot-setup.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/domain/four-night-beta.js', { file: '../domain/four-night-beta.js', contentType: 'text/javascript; charset=utf-8' }],

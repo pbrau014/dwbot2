@@ -174,10 +174,24 @@ using System.Windows.Forms;
 
 internal static class DWBOTBootstrapper {
   private static readonly object LogLock = new object();
+  private const long MaxLogBytes = 5L * 1024L * 1024L;
+  private static void RotateLogIfNeeded(string path, long incomingBytes) {
+    if (!File.Exists(path) || new FileInfo(path).Length + incomingBytes <= MaxLogBytes) return;
+    for (int index = 2; index >= 1; index--) {
+      string source = index == 1 ? path : path + "." + (index - 1).ToString();
+      string destination = path + "." + index.ToString();
+      if (File.Exists(destination)) File.Delete(destination);
+      if (!File.Exists(source)) continue;
+      if (new FileInfo(source).Length <= MaxLogBytes) File.Move(source, destination);
+      else File.Delete(source);
+    }
+  }
   private static void Log(string path, string message) {
     try {
       Directory.CreateDirectory(Path.GetDirectoryName(path));
-      lock (LogLock) File.AppendAllText(path, "[" + DateTime.UtcNow.ToString("o") + "] [bootstrap] " + message + Environment.NewLine, new UTF8Encoding(false));
+      string line = "[" + DateTime.UtcNow.ToString("o") + "] [bootstrap] " + message + Environment.NewLine;
+      if (line.Length > 16384) line = line.Substring(0, 16384);
+      lock (LogLock) { RotateLogIfNeeded(path, Encoding.UTF8.GetByteCount(line)); File.AppendAllText(path, line, new UTF8Encoding(false)); }
     } catch { }
   }
   private static string Hash(Stream input) {
@@ -218,7 +232,7 @@ internal static class DWBOTBootstrapper {
     string temp = Path.Combine(Path.GetTempPath(), "DWBOT-setup-" + Guid.NewGuid().ToString("N"));
     string localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
     if (String.IsNullOrWhiteSpace(localData)) localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    string logPath = Path.Combine(localData, "DWBOT", "logs", "installer-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".log");
+    string logPath = Path.Combine(localData, "DWBOT", "logs", "installer.log");
     string testRegistryRoot = Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_REGISTRY_ROOT");
     try {
       Directory.CreateDirectory(temp);

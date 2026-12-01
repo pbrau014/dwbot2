@@ -76,6 +76,18 @@ test('binds only to loopback and exposes non-sensitive local readiness', async (
   });
 });
 
+test('serves the organizer panel preference module from the same local UI origin', async () => {
+  await withDataDir(async (dataDir) => {
+    const app = await startLocalServer({ dataDir, port: 0 });
+    try {
+      const response = await fetch(app.origin + '/assets/organizer-panel-state.js');
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type') || '', /javascript/);
+      assert.match(await response.text(), /readOrganizerPanelState/);
+    } finally { await app.close(); }
+  });
+});
+
 test('reports replay parser readiness without exposing the runtime path', async () => {
   await withDataDir(async (dataDir) => {
     const app = await startLocalServer({

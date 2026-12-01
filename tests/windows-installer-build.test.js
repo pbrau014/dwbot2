@@ -169,6 +169,8 @@ test('installer script attempts first launch after setup and defines a non-fatal
   assert.ok(launchFailureNotice > launch, 'launch failure should be reported without failing installation');
   assert.ok(successNotice > launchFailureNotice, 'successful install notice should follow the first-launch attempt');
   assert.match(installScript, /Start-Process -FilePath \$env:ComSpec[^\r\n]*-WorkingDirectory \$InstallRoot/);
+  assert.match(installScript, /'logs\\application-launcher\.stdout\.log'/);
+  assert.match(installScript, /'logs\\application-launcher\.stderr\.log'/);
   assert.match(installScript, /-RedirectStandardOutput \$startupStdoutLog/);
   assert.match(installScript, /-RedirectStandardError \$startupStderrLog/);
   assert.match(installScript, /-PassThru/);

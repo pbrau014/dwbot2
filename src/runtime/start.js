@@ -1,8 +1,32 @@
+import path from 'node:path';
 import { startLocalServer } from './http-server.js';
 import { openDefaultBrowser, startDWBOTWithBrowser } from './launcher.js';
 import { createRuntimeCredentialStore } from './runtime-credential-store.js';
 import { resolveDataDirectory } from '../persistence/database.js';
 import { requestOwnerInterfaceActivation } from './owner-interface-activation.js';
+import { createRotatingLogWriter } from './rotating-log-writer.js';
+
+const originalStdoutWrite = process.stdout.write.bind(process.stdout);
+const originalStderrWrite = process.stderr.write.bind(process.stderr);
+const runtimeLogWriters = [];
+
+async function enableRotatingConsoleLogs() {
+  const logDirectory = process.env.DWBOT_LOG_DIRECTORY;
+  if (!logDirectory || !path.isAbsolute(logDirectory)) return;
+  const stdout = await createRotatingLogWriter({ directory: logDirectory, fileName: 'startup.log' });
+  const stderr = await createRotatingLogWriter({ directory: logDirectory, fileName: 'startup-errors.log' });
+  runtimeLogWriters.push(stdout, stderr);
+  stdout.stream.on('error', () => originalStderrWrite('DWBOT could not write its bounded startup log.\n'));
+  stderr.stream.on('error', () => originalStderrWrite('DWBOT could not write its bounded error log.\n'));
+  process.stdout.write = (...args) => stdout.stream.write(...args);
+  process.stderr.write = (...args) => stderr.stream.write(...args);
+}
+
+async function closeRotatingConsoleLogs() {
+  await Promise.all(runtimeLogWriters.map((writer) => writer.close().catch(() => {})));
+  process.stdout.write = originalStdoutWrite;
+  process.stderr.write = originalStderrWrite;
+}
 
 async function startNewOwnerInstance() {
   const syntheticMode = process.env.DWBOT_TEST_MODE === '1';
@@ -18,6 +42,8 @@ async function startNewOwnerInstance() {
     } catch (error) {
       console.error('DWBOT could not shut down every service cleanly.', error?.code || error?.name || 'shutdown_error');
       process.exitCode = 1;
+    } finally {
+      await closeRotatingConsoleLogs();
     }
   }
 
@@ -39,6 +65,7 @@ async function startNewOwnerInstance() {
   process.once('SIGTERM', stop);
 }
 
+await enableRotatingConsoleLogs();
 const activation = await requestOwnerInterfaceActivation({ dataDir: resolveDataDirectory() });
 if (activation.state === 'not_running') {
   await startNewOwnerInstance();
@@ -52,3 +79,4 @@ if (activation.state === 'not_running') {
       : 'DWBOT is already starting or its local launcher is unavailable. Wait a moment and try the shortcut again. The existing process was left running.');
   process.exitCode = 1;
 }
+if (activation.state !== 'not_running') await closeRotatingConsoleLogs();
