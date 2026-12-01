@@ -250,8 +250,11 @@
       <section id="admin-persistence-card" class="card status-box" aria-labelledby="admin-persistence-title">
           <h3 id="admin-persistence-title">Local database and disk health <span class="beta-availability">Beta · Available</span></h3>
         <p id="admin-persistence-status" class="help" role="status" aria-live="polite">Loading local SQLite and storage details…</p>
-        <dl id="admin-persistence-health" class="metadata"></dl>
-        <p class="help">These local counters reset when DWBOT restarts. The backup status below reports whether a verified local copy exists, its age, and the time of the next scheduled copy.</p>
+        <details class="admin-health-details">
+          <summary>View storage, connection, and backup details</summary>
+          <dl id="admin-persistence-health" class="metadata"></dl>
+          <p class="help">Local activity counters reset when DWBOT restarts. Backup details show the latest verified copy, its age, and the next scheduled copy.</p>
+        </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
         <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle contains system and service health only. It excludes participant records, event names, credentials, local paths, and log contents.</p>
       </section>

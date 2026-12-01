@@ -855,7 +855,7 @@ async function refreshStatus() {
     statusText('participant-operation-relay-state', relayStateLabels[relayState] || 'Status unavailable',
       relayState === 'available' ? 'good' : relayState === 'unavailable' || relayState === 'stale' ? 'error' : 'pending');
     const metricCount = renderAdminPersistenceHealth(byId('admin-persistence-health'), health);
-    statusText('admin-persistence-status', 'Showing ' + metricCount + ' local storage and SQLite metrics. Record contents and local paths are not displayed.');
+    statusText('admin-persistence-status', metricCount + ' local storage and SQLite health details are available. Expand the details to review them. Record contents and local paths are not displayed.');
     const notice = byId('privacy-notice').querySelector('p');
     notice.textContent = 'Participants submit results through the supported private Discord command. Organizers review submissions before scoring and publication. The participant viewer displays signed updates after import.';
     statusText('session-state', sessionToken ? 'Protected local session active' : 'Session not established');

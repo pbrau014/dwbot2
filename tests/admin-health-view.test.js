@@ -73,7 +73,7 @@ test('shows bounded Discord Gateway connection health without exposing endpoint 
   assert.equal(rendered, 25);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Discord Gateway' && value === 'Connected'));
-  assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === '2026-11-14T12:00:00.000Z'));
+  assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === new Date('2026-11-14T12:00:00.000Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })));
   assert.ok(rows.some(([label, value]) => label === 'Discord reconnect attempts' && value === '0'));
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('secret.example'), false);
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('do-not-show'), false);
@@ -91,6 +91,7 @@ test('renders a saturated Discord retry count as an open-ended total', () => {
 
 test('owner control page states the selected backup policy and points to live scheduler evidence', async () => {
   const html = await readFile(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<details class="admin-health-details">[\s\S]*?View storage, connection, and backup details[\s\S]*?id="admin-persistence-health"/);
   assert.match(html, /readable, unencrypted backup bundles every six hours/);
   assert.match(html, /every six hours/);
   assert.match(html, /keeps up to five verified managed copies/);

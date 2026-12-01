@@ -174,6 +174,9 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 18px
 .admin-action-first > .admin-columns { width: min(100%, 980px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); }
 .admin-action-first .list-heading, .admin-action-first .action-row { flex-wrap: wrap; }
 .admin-action-first .status-box { overflow-wrap: anywhere; }
+.admin-health-details { margin-top: 8px; }
+.admin-health-details > summary { width: fit-content; padding: 5px 0; cursor: pointer; color: #d1d9e2; font-size: .88rem; font-weight: 700; }
+.admin-health-details[open] { max-height: min(52vh, 520px); overflow: auto; padding-right: 8px; overscroll-behavior: contain; scrollbar-gutter: stable; }
 #participant-view .notice { margin-bottom: 14px; padding: 12px 15px; }
 #participant-view .notice p { margin: 5px 0 0; line-height: 1.5; }
 #participant-view .two-column { align-items: start; }

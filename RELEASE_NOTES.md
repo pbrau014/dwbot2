@@ -1,5 +1,15 @@
 # DWBOT release notes
 
+## Version 0.1.5 — pre-release source update
+
+**Status:** Source revision only. A new package has not been built. This is not a production release.
+
+### Changes
+
+- Collapsed the detailed database, connection, and backup metrics by default so the administration page’s primary controls remain easier to reach.
+- Reformatted connection and backup timestamps into readable local date and time values.
+- Verified the repository test suite: 1,050 passed, 0 failed, and 53 skipped. The synthetic intake sweep passed 16/16 cases.
+
 ## Version 0.1.4 — local development package
 
 **Status:** Not yet a production release. A trusted code-signing certificate/private key and Windows SDK `signtool.exe` are required to create and verify the signed package.

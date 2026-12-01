@@ -4,6 +4,13 @@ function safeText(value, maxLength = 80) {
     : 'Unavailable';
 }
 
+function safeLocalDateTime(value) {
+  if (typeof value !== 'string' || !value.trim()) return 'Unavailable';
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return 'Unavailable';
+  return new Date(timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function safeCount(value) {
   return Number.isSafeInteger(value) && value >= 0
     ? value.toLocaleString('en-US')
@@ -90,7 +97,7 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
     ? source.discordGateway : {};
   const rows = [
     ['Discord Gateway', formatDiscordGatewayState(discordGateway.state)],
-    ['Discord last connected', safeText(discordGateway.lastConnectedAt, 40)],
+    ['Discord last connected', safeLocalDateTime(discordGateway.lastConnectedAt)],
     ['Discord reconnect attempts', formatDiscordReconnectAttempts(discordGateway.reconnectAttempt)],
     ['SQLite version', safeText(source.sqliteVersion)],
     ['Schema version', safeText(source.schemaVersion)],
@@ -109,9 +116,9 @@ export function renderAdminPersistenceHealth(target, health, createElement = (ta
     ['Last / longest write duration', safeDuration(queue.lastOperationDurationMs) + ' / ' + safeDuration(queue.maxOperationDurationMs)],
     ['Backup status', formatBackupStatus(persistence.backup)],
     ['Latest backup file', safeText(persistence.backup?.latestBackupName, 100)],
-    ['Last successful backup', safeText(persistence.backup?.lastSuccessAt, 40)],
-    ['Last restore recorded', safeText(persistence.backup?.lastRestoreAt, 40)],
-    ['Next scheduled backup', safeText(persistence.backup?.nextRunAt, 40)],
+    ['Last successful backup', safeLocalDateTime(persistence.backup?.lastSuccessAt)],
+    ['Last restore recorded', safeLocalDateTime(persistence.backup?.lastRestoreAt)],
+    ['Next scheduled backup', safeLocalDateTime(persistence.backup?.nextRunAt)],
     ['Retained backup bundles', safeCount(persistence.backup?.retainedBundleCount)],
     ['Backup check warning', safeText(persistence.backup?.lastFailureMessage, 240)],
   ];
