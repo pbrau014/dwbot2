@@ -42,7 +42,7 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
   assert.ok(rows.some(([label, value]) => label === 'Busy operations' && value === '1'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Restricted to current Windows account'));
   assert.ok(rows.some(([label, value]) => label === 'WAL checkpoint' && /9 of 12/.test(value)));
-  assert.ok(rows.some(([label, value]) => label === 'Backup status' && /scheduled every 6 hours; retain 3 backups/.test(value)));
+  assert.ok(rows.some(([label, value]) => label === 'Backup status' && /scheduled every 6 hours; retain up to 5 backups/.test(value)));
   assert.ok(rows.some(([label]) => label === 'Last successful backup'));
   assert.ok(rows.some(([label]) => label === 'Last restore recorded'));
   assert.ok(rows.some(([label]) => label === 'Next scheduled backup'));
@@ -93,7 +93,7 @@ test('owner control page states the selected backup policy and points to live sc
   const html = await readFile(new URL('../src/ui/index.html', import.meta.url), 'utf8');
   assert.match(html, /readable, unencrypted backup bundles every six hours/);
   assert.match(html, /every six hours/);
-  assert.match(html, /keeps the three newest managed copies/);
+  assert.match(html, /keeps up to five verified managed copies/);
   assert.match(html, /persistence status panel shows the last successful backup/);
   assert.match(html, /last restore record/);
 });

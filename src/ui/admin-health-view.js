@@ -61,7 +61,7 @@ function formatBackupStatus(value) {
   const invalid = Number.isSafeInteger(backup.invalidManagedCount) && backup.invalidManagedCount > 0
     ? '; ' + backup.invalidManagedCount.toLocaleString('en-US') + (backup.invalidManagedCount === 1 ? ' backup folder needs review' : ' backup folders need review')
     : '';
-  return state + '; ' + present + '; ' + age + '; scheduled every 6 hours; retain 3 backups' + invalid;
+  return state + '; ' + present + '; ' + age + '; scheduled every 6 hours; retain up to 5 backups' + invalid;
 }
 function formatDiscordGatewayState(value) {
   const labels = {

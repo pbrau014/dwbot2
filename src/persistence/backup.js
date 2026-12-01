@@ -123,7 +123,7 @@ function validateManifest(input) {
 }
 
 /** Write a readable, hash-checked local backup. Windows ACLs restrict the bundle to the current account. */
-export async function createDataBackupBundle({ opened, destinationPath, applicationVersion, retentionPolicy = { kind: 'count', keepMostRecent: 3 }, now = () => new Date() } = {}) {
+export async function createDataBackupBundle({ opened, destinationPath, applicationVersion, retentionPolicy = { kind: 'count', keepMostRecent: 5 }, now = () => new Date() } = {}) {
   if (typeof applicationVersion !== 'string' || !applicationVersion.trim() || retentionPolicy?.kind !== 'count' ||
       !Number.isSafeInteger(retentionPolicy.keepMostRecent) || retentionPolicy.keepMostRecent < 1 || retentionPolicy.keepMostRecent > 100) {
     throw new Error('Backup version or retention policy is invalid.');

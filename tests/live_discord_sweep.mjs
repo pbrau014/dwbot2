@@ -58,12 +58,22 @@ async function connectGateway(token) {
   }
 }
 
-const credentialStore = createWindowsCredentialStore();
-const token = await credentialStore.get('discord-bot-token');
-if (!token) throw new Error('The protected Discord bot token is unavailable.');
+const results = [];
+let credentialStore;
+let token = null;
+try {
+  credentialStore = createWindowsCredentialStore();
+  token = await credentialStore.get('discord-bot-token');
+} catch {
+  results.push({ check: 'protected_bot_credential', status: 'BLOCKED', reason: 'Windows Credential Manager is unavailable to this process.' });
+}
+if (!token) {
+  if (!results.length) results.push({ check: 'protected_bot_credential', status: 'BLOCKED', reason: 'No bot credential is saved in Windows Credential Manager.' });
+  console.log(JSON.stringify({ checks: results, passed: 0, failed: 0, blocked: results.length }));
+  process.exitCode = 2;
+} else {
 tokenForCleanup = token;
 const client = createDiscordRestClient({ botToken: token });
-const results = [];
 try {
   const me = await client.getCurrentUser();
   results.push({ check: 'bot_identity', status: me?.id === applicationId ? 'PASS' : 'FAIL' });
@@ -157,3 +167,4 @@ const failed = results.filter((item) => item.status === 'FAIL').length;
 const blocked = results.filter((item) => item.status === 'BLOCKED').length;
 console.log(JSON.stringify({ checks: results, passed: results.filter((item) => item.status === 'PASS').length, failed, blocked }));
 if (failed) process.exitCode = 1;
+}

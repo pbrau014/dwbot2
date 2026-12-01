@@ -9,7 +9,7 @@ DWBOT is a Windows desktop application for managing tournament events. It provid
 - The Windows runtime/app staging and installer scripts are under `scripts/`.
 - `SIGNPATH_SETUP.md` describes the free open-source signing application and the current onboarding gates.
 - `HOW_TO_RUN.md` explains the local portable development ZIP. It is self-signed and is not a Smart App Control-qualified release.
-- `SANDBOX_TEST.md` documents the disposable Windows Sandbox launch setup. Sandbox testing alone does not prove Smart App Control Enforcement compatibility.
+- `VIRTUALBOX_TEST.md` documents the manual VirtualBox workflow for checking the portable package and (when available) a trusted signed installer. No clean VM test has established Smart App Control Enforcement compatibility yet.
 
 ## Release status
 

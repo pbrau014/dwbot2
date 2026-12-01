@@ -24,7 +24,7 @@ async function readOwnedBundle(directory, name, { verifyFiles = false } = {}) {
   let manifest;
   try { manifest = await readDataBackupManifest(bundlePath, { verifyFiles }); } catch { return null; }
   if (path.resolve(manifest.destinationPath) !== path.resolve(bundlePath) ||
-      manifest.retentionPolicy?.kind !== 'count' || manifest.retentionPolicy.keepMostRecent !== 3) return null;
+      manifest.retentionPolicy?.kind !== 'count' || manifest.retentionPolicy.keepMostRecent !== 5) return null;
   const stamp = name.slice('DWBOT-Backup-'.length);
   const filenameDate = new Date(stamp.slice(0, 4) + '-' + stamp.slice(4, 6) + '-' + stamp.slice(6, 8) +
     'T' + stamp.slice(9, 11) + ':' + stamp.slice(11, 13) + ':' + stamp.slice(13, 15) + 'Z');
@@ -58,8 +58,8 @@ async function inventoryBundles(directory) {
   return { bundles, invalidManagedCount };
 }
 
-export async function pruneManagedBackupBundles({ destinationDirectory, keepMostRecent = 3 } = {}) {
-  if (typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || keepMostRecent !== 3) throw new Error('A valid local backup folder and retention count are required.');
+export async function pruneManagedBackupBundles({ destinationDirectory, keepMostRecent = 5 } = {}) {
+  if (typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || keepMostRecent !== 5) throw new Error('A valid local backup folder and retention count are required.');
   const { bundles } = await inventoryBundles(destinationDirectory);
   const removed = [];
   for (const item of bundles.slice(keepMostRecent)) {
@@ -133,13 +133,13 @@ export function createBackupScheduler({
   destinationDirectory = resolveBackupDestinationDirectory(),
   applicationVersion = '0.1.0',
   intervalMs = SIX_HOURS_MS,
-  keepMostRecent = 3,
+  keepMostRecent = 5,
   now = () => new Date(),
   createBundle = createDataBackupBundle,
 } = {}) {
   if (!opened?.dataDir || !opened?.artifactsPath || !opened?.databasePath || !opened?.db) throw new Error('An open DWBOT database is required for backups.');
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 1000 || intervalMs > 31 * 24 * 60 * 60 * 1000) throw new Error('Backup interval is invalid.');
-  if (keepMostRecent !== 3 || typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || hasSyncPathSegment(destinationDirectory)) throw new Error('Backup destination or retention setting is invalid.');
+  if (keepMostRecent !== 5 || typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || hasSyncPathSegment(destinationDirectory)) throw new Error('Backup destination or retention setting is invalid.');
   if (typeof applicationVersion !== 'string' || !applicationVersion.trim()) throw new Error('A source application version is required.');
   let timer = null;
   let running = null;
@@ -157,7 +157,7 @@ export function createBackupScheduler({
   let backupAgeMs = null;
   let latestBackupName = null;
   let invalidManagedCount = 0;
-  const snapshot = () => Object.freeze({ state, intervalHours: 6, keepMostRecent: 3, lastAttemptAt, lastSuccessAt, lastFailureAt,
+  const snapshot = () => Object.freeze({ state, intervalHours: 6, keepMostRecent: 5, lastAttemptAt, lastSuccessAt, lastFailureAt,
     lastFailureMessage, nextRunAt, retainedBundleCount, backupExists, backupAgeMs, latestBackupName, invalidManagedCount,
     protection: process.platform === 'win32' ? 'current-windows-account-only' : 'not-applied-not-windows' });
   async function inventoryAndPrune() {

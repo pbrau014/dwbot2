@@ -754,7 +754,7 @@ export async function startLocalServer(options = {}) {
       }),
       applicationVersion: options.applicationVersion || '0.1.0',
       intervalMs: 6 * 60 * 60 * 1000,
-      keepMostRecent: 3,
+      keepMostRecent: 5,
     });
     await backupScheduler.start();
     if (options.publicationCredentialStore) {

@@ -110,7 +110,7 @@ export function createOrganizerSetupPrerequisitesProvider({
     checks.push(check('backup-schedule', 'Recent local backup exists and age is tracked',
       scheduler?.state === 'error' ? 'blocked' : backupScheduled && backupExists ? 'ready' : 'pending', true,
       scheduler?.state === 'error' ? 'The local backup destination or latest backup could not be checked: ' + (scheduler?.lastFailureMessage || 'review the backup status.') :
-        backupScheduled && backupExists ? 'A local backup was found. DWBOT tracks its creation time and age and keeps the three newest verified bundles.' :
+        backupScheduled && backupExists ? 'A local backup was found. DWBOT tracks its creation time and age and keeps up to five verified bundles.' :
           'DWBOT is creating and checking its first local backup before event operations are enabled.'));
 
     const retention = getEvidenceRetentionStatus();

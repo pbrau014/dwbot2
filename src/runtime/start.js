@@ -32,7 +32,7 @@ async function startNewOwnerInstance() {
   });
 
   console.log('Image recognition and all OCR readers/providers remain on indefinite hold. OCR provider credentials are not queried, configured, or called. Screenshots are supporting evidence only.');
-  console.log('Local data backups are written every six hours; DWBOT checks their presence and age, and retains the three newest bundles.');
+  console.log('Local data backups are written every six hours; DWBOT checks their presence and age, and retains up to five verified bundles.');
   if (syntheticMode) console.log('Synthetic test mode: Windows Credential Manager is not read; credentials exist only in process memory.');
   console.log('Use the installed Stop DWBOT shortcut to close the local service safely, or press Ctrl+C in this window.');
   process.once('SIGINT', stop);
