@@ -29,7 +29,7 @@ This README introduces the application's intended user-facing functionality and 
 
 DWBOT's described functionality is organized into two primary areas:
 
-- **Administrator functionality** — tools for configuring, operating and overseeing events.
+- **Administrator functionality** — tools for configuring, operating and overseeing events. NOTE: Admin functionality is only available to participants while dwbot is actively open running on the admins host pc. Dwbot by default will AutoStart with windows and can just be minimized but does need to remain open for full functionality, this option can be changed in the settings. Furthermore, there are rich uninstall and backup restore options to assist in many cases.
 - **Participant functionality** — tools for viewing event information and completing tournament-related activities.
 
 ## Administrator Functionality
