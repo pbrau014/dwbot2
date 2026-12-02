@@ -74,12 +74,18 @@ try {
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { startLocalServer } from './src/runtime/http-server.js';
-import { createMemoryCredentialStore } from './src/runtime/memory-credential-store.js';
+const credentials = new Map();
+const credentialStore = {
+  async get(name) { return credentials.get(name) ?? null; },
+  async has(name) { return credentials.has(name); },
+  async set(name, value) { credentials.set(name, value); return true; },
+  async delete(name) { return credentials.delete(name); },
+};
 const app = await startLocalServer({
   port: 0,
   dataDir: path.resolve('../smoke-data'),
   backupDestinationDirectory: path.resolve('../smoke-backups'),
-  credentialStore: createMemoryCredentialStore(),
+  credentialStore,
 });
 try {
   const reply = await fetch(app.origin + '/api/health', { signal: AbortSignal.timeout(10000) });
@@ -91,10 +97,14 @@ try {
 '@
     [IO.File]::WriteAllText($smokePath, $smoke)
     $runtime = Join-Path $appRoot 'node/node.exe'
-    $process = Start-Process -FilePath $runtime -ArgumentList 'release-smoke.mjs' -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru
+    $stderr = Join-Path $scratch 'startup.stderr.log'
+    $process = Start-Process -FilePath $runtime -ArgumentList 'release-smoke.mjs' -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardError $stderr
     try {
       if (!$process.WaitForExit(60000)) { throw 'The extracted runtime did not finish its health check within 60 seconds.' }
-      if ($process.ExitCode -ne 0) { throw "The extracted runtime health check failed (exit $($process.ExitCode))." }
+      if ($process.ExitCode -ne 0) {
+        Get-Content -LiteralPath $stderr -Tail 12 | Write-Host
+        throw "The extracted runtime health check failed (exit $($process.ExitCode))."
+      }
       $startup = 'Passed'
     } finally {
       if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
