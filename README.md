@@ -10,9 +10,6 @@ https://www.dropbox.com/scl/fi/xjungcqsnkniu0md2rz4e/DWBOT-SOURCE-CODE.7z?rlkey=
 
 https://1drv.ms/u/c/58db44e0683a2545/IQD-1BIYqw8XS6OBQjIOSZloAQ-owHwvKbo86SLwNCO6hjI?e=ZW9jvn
 
-
-UPDATE - - the participant viewer/reader download option on the admin install screen may be blocked by windows perms, so i included a copy in the file called DWBOT_participant_manual.pdf. give if you cant get the file from the admin screen use this one to give to your participants, it should read the update files just fine. 
-
 # DWBOT
 
 **Tournament Event Management Application**
