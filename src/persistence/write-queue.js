@@ -28,9 +28,10 @@ export function createWriteQueue() {
         } finally {
           lastOperationDurationMs = Math.max(0, Date.now() - startedAt);
           maxOperationDurationMs = Math.max(maxOperationDurationMs, lastOperationDurationMs);
+          pending -= 1;
         }
       });
-      tail = result.catch(() => {}).finally(() => { pending -= 1; });
+      tail = result.catch(() => {});
       return result;
     },
     get pending() { return pending; },

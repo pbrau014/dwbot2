@@ -37,3 +37,15 @@ test('tracks queued operations, duration, failures, and SQLite busy outcomes', a
   assert.equal(queue.metrics.failedOperations, 1);
   assert.equal(queue.metrics.busyFailures, 1);
 });
+
+test('pending metrics reflect settled success and failure immediately to callers', async () => {
+  const queue = createWriteQueue();
+  await queue.run(() => 'saved');
+  assert.equal(queue.pending, 0);
+  assert.equal(queue.metrics.pendingOperations, 0);
+  try { await queue.run(() => { throw new Error('failed'); }); assert.fail('expected failure'); }
+  catch (error) { assert.equal(error.message, 'failed'); }
+  assert.equal(queue.pending, 0);
+  assert.equal(await queue.run(() => 'recovered'), 'recovered');
+  assert.equal(queue.metrics.pendingOperations, 0);
+});
