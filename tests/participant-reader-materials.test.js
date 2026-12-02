@@ -24,6 +24,7 @@ test('participant reader presents compact slideshow and the downloadable YOLO No
   assert.match(html, /href="\/resources\/participant-materials\.zip"[^>]*download/);
   assert.match(css, /\.rules-slideshow-frame\s*\{[^}]*height:\s*240px/s);
   assert.match(css, /\.rules-slideshow-frame--expanded\s*\{[^}]*height:\s*min\(72vh,\s*820px\)/s);
+  assert.match(css, /@media\(max-width:650px\)[\s\S]*?\.rules-material-actions\{[^}]*flex-direction:\s*column/);
   assert.match(js, /rules-slideshow-toggle/);
   assert.match(js, /rules-slideshow-frame--expanded/);
 });
