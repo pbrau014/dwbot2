@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mergeParticipantEventProfiles, normalizeParticipantEventProfile, participantEventProfileLimits } from './event-profile.js';
@@ -24,10 +24,24 @@ export function createParticipantEventProfileStore({ dataDirectory } = {}) {
   let writes = Promise.resolve();
 
   async function readProfiles(targetPath) {
-    let raw;
-    try { raw = await readFile(targetPath); }
+    let handle;
+    try { handle = await open(targetPath, 'r'); }
     catch (error) { if (error?.code === 'ENOENT') return []; throw error; }
-    if (raw.byteLength > MAX_STORE_BYTES) throw new Error('Participant event profile library exceeds its supported size.');
+    let raw;
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) throw new Error('Participant event profile library is not a regular file.');
+      if (info.size > MAX_STORE_BYTES) throw new Error('Participant event profile library exceeds its supported size.');
+      const bytes = Buffer.alloc(info.size + 1);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      if (offset > info.size) throw new Error('Participant event profile library changed while being read.');
+      raw = bytes.subarray(0, offset);
+    } finally { await handle.close(); }
     let document;
     try { document = JSON.parse(raw.toString('utf8')); } catch { throw new Error('Participant event profile library is malformed.'); }
     if (!document || typeof document !== 'object' || Array.isArray(document) || Object.keys(document).sort().join(',') !== 'profiles,schemaVersion' ||
@@ -45,10 +59,16 @@ export function createParticipantEventProfileStore({ dataDirectory } = {}) {
     if (bytes.byteLength > MAX_STORE_BYTES) throw new Error('Participant event profile library exceeds its supported size.');
     await mkdir(directory, { recursive: true });
     const temporaryPath = path.join(directory, '.event-profiles-' + randomUUID() + '.tmp');
+    let handle;
     try {
-      await writeFile(temporaryPath, bytes, { flag: 'wx', mode: 0o600 });
+      handle = await open(temporaryPath, 'wx', 0o600);
+      await handle.writeFile(bytes);
+      await handle.sync();
+      await handle.close();
+      handle = null;
       await rename(temporaryPath, targetPath);
     } catch (error) {
+      if (handle) await handle.close().catch(() => {});
       await rm(temporaryPath, { force: true }).catch(() => {});
       throw error;
     }
@@ -95,6 +115,20 @@ export function createParticipantEventProfileStore({ dataDirectory } = {}) {
         const current = profiles.find(profile => profile.eventCode === eventCode);
         if (!current || !current.snapshotPublicKeyPem) throw new Error('A trusted participant event profile is required to save a signed update.');
         const updated = normalizeParticipantEventProfile({ ...current, initialSnapshot: envelope });
+        // Recheck inside the serialized write, not only in the HTTP request handler.
+        const prior = current.initialSnapshot;
+        const incoming = updated.initialSnapshot;
+        if (prior) {
+          const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+          const priorSequence = prior.updateSequence ?? null;
+          const incomingSequence = incoming.updateSequence ?? null;
+          if (digest(prior) === digest(incoming)) return current;
+          const conflict = (message) => Object.assign(new Error(message), { status: 409 });
+          if (incomingSequence === null || (priorSequence !== null && incomingSequence < priorSequence)) throw conflict('signed_update_stale');
+          if (priorSequence !== null && incomingSequence === priorSequence) throw conflict('signed_update_sequence_conflict');
+          if (priorSequence === null && Date.parse(incoming.snapshot.dataAsOf) < Date.parse(prior.snapshot.dataAsOf) &&
+              incoming.snapshot.sourceVersion <= prior.snapshot.sourceVersion) throw conflict('signed_update_stale');
+        }
         await saveProfiles([...profiles.filter(profile => profile.eventCode !== eventCode), updated]);
         return updated;
       });
