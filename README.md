@@ -2,6 +2,12 @@
 
 DWBOT is a Windows desktop application for managing tournament events. It provides an organizer interface, a participant-facing reader, local event storage, and pinned Node.js/Python runtimes for supported workflows.
 
+## Operating a tournament
+
+- Read [OPERATOR_RUNBOOK.md](OPERATOR_RUNBOOK.md) for first launch, Discord permissions, participant access, incident response, backups, and recovery.
+- The participant reader is read-only; registration, evidence submissions, corrections, appeals and private support use the authorized Discord workflows.
+- Review [PRIVACY.md](PRIVACY.md) before handling participant information or sharing backups.
+
 ## Build and test
 
 - Requires Windows x64, Node.js 26.13.1, and Python 3.15.2 for runtime packaging.
