@@ -17,6 +17,8 @@ These rules replace the previous project-specific rule set. They apply to work i
 
 13. **Continue silently and automatically.** This preference applies to this chat and the project. Move directly to the next authorized roadmap task after saving each milestone. Record routine progress and results in the roadmap. Omit routine chat updates and result summaries. Communicate only when required or when a decision or blocker needs the user's attention.
 
+14. **Minimize `python.log` data.** DWBOT and the Participant Reader must not transmit or require the full `python.log` for participant scoring. Extract and send only fields explicitly approved for the configured score calculation, with the minimum provenance needed to validate and attribute them. Treat all other log content as out of scope. The score workflow must not read, retain, display, log, or transmit unrelated log content. Missing or unsupported score fields must produce a clear validation result and must never trigger a fallback to full-file handling. Verify whitelist enforcement, score-calculation compatibility, and that raw log content does not enter requests or persisted evidence.
+
 ## Current operations
 
 - Continue the Participant Reader resilience and recovery roadmap already recorded in `MASTER_PRODUCTION_ROADMAP_STATUS.md`.
