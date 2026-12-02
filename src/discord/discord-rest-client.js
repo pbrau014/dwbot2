@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto';
+import { readDiscordResponseJson as responseJson } from './bounded-response.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
-async function responseJson(response, maximumBytes = 64 * 1024) {
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > maximumBytes) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
-  if (response.status === 204 || bytes.byteLength === 0) return null;
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
-  catch { throw Object.assign(new Error('Discord returned invalid JSON.'), { code: 'discord_invalid_response', retryable: false }); }
-}
-
 function retryAfterMilliseconds(response, result) {
   const header = response.headers.get('retry-after');
   const value = header ?? result?.retry_after;
