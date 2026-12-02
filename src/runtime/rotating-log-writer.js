@@ -1,6 +1,7 @@
 import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Writable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -71,12 +72,15 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
     },
   });
 
+  let closing;
   return Object.freeze({
     stream: writer,
-    close: () => new Promise((resolve, reject) => {
-      if (writer.destroyed || writer.writableEnded) { resolve(); return; }
-      writer.once('error', reject);
-      writer.end(resolve);
-    }),
+    close: () => {
+      if (!closing) {
+        closing = finished(writer, { cleanup: true });
+        if (!writer.writableEnded && !writer.destroyed) writer.end();
+      }
+      return closing;
+    },
   });
 }
