@@ -2,8 +2,36 @@ const RELEASES_ENDPOINT = 'https://api.github.com/repos/pbrau014/dwbot2/releases
 const RELEASES_PAGE = 'https://github.com/pbrau014/dwbot2/releases';
 const CACHE_MS = 6 * 60 * 60 * 1000;
 const TIMEOUT_MS = 3000;
+const MAX_RELEASE_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 const BETA_RELEASES_ENDPOINT = 'https://api.github.com/repos/pbrau014/dwbot2/releases?per_page=100';
+
+async function readReleaseJson(response) {
+  // Native fetch streams the decoded response, so the cap also covers compressed bodies.
+  if (typeof response.body?.getReader !== 'function') return response.json();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const parts = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array) || value.byteLength > MAX_RELEASE_RESPONSE_BYTES - total) {
+        throw new Error('release_response_invalid_or_oversized');
+      }
+      total += value.byteLength;
+      if (value.byteLength) parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return JSON.parse(parts.join(''));
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 function parseVersion(value) {
   if (typeof value !== 'string') return null;
@@ -68,7 +96,7 @@ export function createUpdateCheckService({ currentVersion, releaseChannel = 'sta
             headers: { accept: 'application/vnd.github+json', 'user-agent': 'DWBOT-update-check' },
           });
           if (!response.ok) throw new Error('release_lookup_failed');
-          return response.json();
+          return readReleaseJson(response);
         })();
         const release = await Promise.race([deadline, request]);
         const selected = selectRelease(release, releaseChannel);
