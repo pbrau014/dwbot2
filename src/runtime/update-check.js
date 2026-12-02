@@ -30,19 +30,28 @@ export function createUpdateCheckService({ currentVersion, fetchImpl = globalThi
   async function check({ force = false } = {}) {
     const now = clock();
     if (!Number.isFinite(now)) throw new Error('Update check clock is invalid.');
-    if (!force && cached && now - cachedAt < cacheMs) return cached;
+    if (!force && cached && now >= cachedAt && now - cachedAt < cacheMs) return cached;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-      timer.unref?.();
+      let timer;
+      const deadline = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error('release_lookup_timed_out');
+          reject(error);
+          controller.abort(error);
+        }, TIMEOUT_MS);
+      });
       try {
-        const response = await fetchImpl(RELEASES_ENDPOINT, {
-          method: 'GET', redirect: 'error', signal: controller.signal,
-          headers: { accept: 'application/vnd.github+json', 'user-agent': 'DWBOT-update-check' },
-        });
-        if (!response.ok) throw new Error('release_lookup_failed');
-        const release = await response.json();
+        const request = (async () => {
+          const response = await fetchImpl(RELEASES_ENDPOINT, {
+            method: 'GET', redirect: 'error', signal: controller.signal,
+            headers: { accept: 'application/vnd.github+json', 'user-agent': 'DWBOT-update-check' },
+          });
+          if (!response.ok) throw new Error('release_lookup_failed');
+          return response.json();
+        })();
+        const release = await Promise.race([deadline, request]);
         const version = typeof release?.tag_name === 'string' && parseVersion(release.tag_name) ? release.tag_name.replace(/^v/, '') : null;
         if (!version) throw new Error('release_version_invalid');
         const result = Object.freeze({
