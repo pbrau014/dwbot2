@@ -5,20 +5,26 @@ export async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs =
 
   const controller = new AbortController();
   const callerSignal = options.signal;
-  let timedOut = false;
-  const abortFromCaller = () => controller.abort(callerSignal.reason);
-  if (callerSignal?.aborted) abortFromCaller();
-  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  if (callerSignal?.aborted) throw callerSignal.reason;
+  let rejectAbort;
+  const abortPromise = new Promise((_resolve, reject) => { rejectAbort = reject; });
+  const abort = (reason) => {
+    rejectAbort(reason);
+    controller.abort(reason);
+  };
+  const abortFromCaller = () => abort(callerSignal.reason);
+  callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => {
+    const timeoutError = new Error('request_timed_out');
+    timeoutError.code = 'request_timed_out';
+    abort(timeoutError);
+  }, timeoutMs);
   try {
-    return await fetchImpl(url, { ...options, signal: controller.signal });
-  } catch (error) {
-    if (timedOut) {
-      const timeoutError = new Error('request_timed_out');
-      timeoutError.code = 'request_timed_out';
-      throw timeoutError;
-    }
-    throw error;
+    const request = Promise.resolve().then(() => {
+      if (controller.signal.aborted) throw controller.signal.reason;
+      return fetchImpl(url, { ...options, signal: controller.signal });
+    });
+    return await Promise.race([abortPromise, request]);
   } finally {
     clearTimeout(timer);
     callerSignal?.removeEventListener('abort', abortFromCaller);

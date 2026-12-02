@@ -26,6 +26,7 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
 
   async function rotate() {
     await closeCurrent();
+    if (fileCount === 1) await rm(currentPath, { force: true });
     for (let index = fileCount - 1; index >= 1; index -= 1) {
       const source = getPath(index - 1);
       const destination = getPath(index);
@@ -57,7 +58,7 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
         if (byteCount + bytes.length > maxBytes) await rotate();
         const bounded = bytes.length > maxBytes ? bytes.subarray(bytes.length - maxBytes) : bytes;
         if (!handle) handle = await open(currentPath, 'a', 0o600);
-        await handle.write(bounded);
+        await handle.writeFile(bounded);
         byteCount += bounded.length;
       };
       writeChunk().then(() => callback(), callback);
