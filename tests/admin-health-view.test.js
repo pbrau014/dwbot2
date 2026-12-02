@@ -37,7 +37,7 @@ test('renders only non-sensitive SQLite, local disk, and write-queue status fiel
     },
     databasePath: 'C:\\private\\event.sqlite3',
   }, createElement);
-  assert.equal(rendered, 30);
+  assert.equal(rendered, 31);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Database integrity' && value === 'Healthy'));
   assert.ok(rows.some(([label, value]) => label === 'Replay ship mapping' && value === 'Missing; automatic replay ship class and tier mapping is unavailable'));
@@ -63,7 +63,7 @@ test('handles incomplete runtime metrics without claiming a backup exists', () =
   const rendered = renderAdminPersistenceHealth(target, {
     persistence: { freeBytes: null, writeQueue: null },
   }, createElement);
-  assert.equal(rendered, 30);
+  assert.equal(rendered, 31);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Free local disk' && value === 'Unavailable'));
   assert.ok(rows.some(([label, value]) => label === 'Data folder access' && value === 'Unavailable'));
@@ -75,15 +75,16 @@ test('handles incomplete runtime metrics without claiming a backup exists', () =
 test('shows bounded Discord Gateway connection health without exposing endpoint or credential data', () => {
   const target = createElement('dl');
   const rendered = renderAdminPersistenceHealth(target, {
-    discordGateway: { state: 'connected', lastConnectedAt: '2026-11-14T12:00:00.000Z', reconnectAttempt: 0, replayIntakeCatchup: 'pending',
+    discordGateway: { state: 'connected', lastConnectedAt: '2026-11-14T12:00:00.000Z', reconnectAttempt: 0, replayIntakeCatchup: 'pending', outageTrackingState: 'ready',
       endpoint: 'wss://secret.example/?token=do-not-show', botToken: 'do-not-show' },
   }, createElement);
-  assert.equal(rendered, 30);
+  assert.equal(rendered, 31);
   const rows = getRows(target);
   assert.ok(rows.some(([label, value]) => label === 'Discord Gateway' && value === 'Connected'));
   assert.ok(rows.some(([label, value]) => label === 'Discord last connected' && value === new Date('2026-11-14T12:00:00.000Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })));
   assert.ok(rows.some(([label, value]) => label === 'Discord reconnect attempts' && value === '0'));
   assert.ok(rows.some(([label, value]) => label === 'Replay intake history' && value === 'More history queued'));
+  assert.ok(rows.some(([label, value]) => label === 'Appeal deadline outage tracking' && value === 'Ready'));
   assert.ok(rows.some(([label, value]) => label === 'Replay ship mapping' && value === 'Status unavailable'));
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('secret.example'), false);
   assert.equal(target.children.map((node) => node.textContent).join(' ').includes('do-not-show'), false);

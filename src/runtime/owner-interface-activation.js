@@ -17,8 +17,13 @@ export function ownerActivationEndpoint(dataDir, instanceId) {
 }
 
 /** Local IPC can only request opening the current in-memory owner URL; it never returns that URL or a session token. */
-export async function startOwnerInterfaceActivation({ dataDir, lock, openInterface, requestShutdown }) {
+export async function startOwnerInterfaceActivation({ dataDir, lock, openInterface, requestShutdown, logger = (...args) => console.warn(...args) } = {}) {
   if (!SECRET.test(lock?.activationSecret || '') || typeof openInterface !== 'function') throw new Error('Owner activation is not configured.');
+  if (typeof logger !== 'function') throw new TypeError('Owner activation logger must be a function.');
+  function reportFailure(message, error) {
+    const code = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code) ? error.code : 'unclassified';
+    try { logger(message, code); } catch {}
+  }
   const sockets = new Set();
   let handlingAction = false;
   let lastActionAt = 0;
@@ -47,7 +52,12 @@ export async function startOwnerInterfaceActivation({ dataDir, lock, openInterfa
         handlingAction = true;
         socket.end('{"state":"stop_requested"}\n', () => {
           // Flush the acknowledgement before the owner closes this IPC listener.
-          setImmediate(() => { try { requestShutdown(); } catch {} });
+          setImmediate(() => {
+            Promise.resolve().then(() => requestShutdown()).catch(error => {
+              handlingAction = false;
+              reportFailure('DWBOT could not request graceful owner shutdown.', error);
+            });
+          });
         });
         return;
       }
@@ -55,7 +65,7 @@ export async function startOwnerInterfaceActivation({ dataDir, lock, openInterfa
       handlingAction = true;
       try { await openInterface(); lastActionAt = Date.now(); socket.end('{"state":"requested"}\n'); }
       catch (error) {
-        console.warn('DWBOT could not reopen the owner interface in a browser.', error?.code || error?.name || 'browser_error');
+        reportFailure('DWBOT could not reopen the owner interface in a browser.', error);
         socket.end('{"state":"browser_unavailable"}\n');
       }
       finally { handlingAction = false; }

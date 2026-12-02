@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDiscordRestClient } from '../src/discord/discord-rest-client.js';
+import { runWithTraceId } from '../src/context/trace-context.js';
 
 const guildId = '12345678901234567';
 const channelId = '22345678901234567';
@@ -221,7 +222,7 @@ test('Discord participant command responses are ephemeral and never ping users o
   client.clear();
 });
 
-for (const [commandName, methodName] of [['event-status', 'registerParticipantEventStatusCommand'], ['schedule', 'registerParticipantScheduleCommand']]) {
+for (const [commandName, methodName] of [['event-status', 'registerParticipantEventStatusCommand'], ['schedule', 'registerParticipantScheduleCommand'], ['status', 'registerParticipantStatusCommand']]) {
   test(`Discord REST client registers the participant ${commandName} command with only event scope`, async () => {
     const calls = [];
     const client = createDiscordRestClient({ botToken: token, fetchImpl: async (url, init) => {
@@ -237,6 +238,19 @@ for (const [commandName, methodName] of [['event-status', 'registerParticipantEv
     client.clear();
   });
 }
+
+test('Discord REST client registers /receipt without extra participant lookup inputs', async () => {
+  const calls = [];
+  const client = createDiscordRestClient({ botToken: token, fetchImpl: async (_url, init) => {
+    calls.push(init);
+    return new Response(JSON.stringify(calls.length === 1 ? [] : { id: '92345678901234568', name: 'receipt' }), { status: 200 });
+  } });
+  await client.registerParticipantReceiptCommand({ applicationId: '12345678901234567', guildId });
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    name: 'receipt', description: 'Privately show your latest submission receipt and available file checksums.', type: 1,
+  });
+  client.clear();
+});
 
 test('Discord REST client waits for Discord rate limits and retries command registration within a bound', async () => {
   const calls = [];
@@ -375,5 +389,32 @@ test('Discord REST client requests a bounded, validated channel history page', a
   assert.equal(new URL(calls[1]).searchParams.get('before'), id);
   await assert.rejects(client.listChannelMessages({ channelId, after, before: id }), /invalid/);
   await assert.rejects(client.listChannelMessages({ channelId, limit: 101 }), /invalid/);
+  client.clear();
+});
+
+test('Discord REST telemetry records latency, retries, low rate-limit state, and the active trace without secrets', async () => {
+  const logs = [];
+  const responses = [
+    new Response(JSON.stringify({ retry_after: 0.01 }), { status: 429, headers: { 'retry-after': '0', 'x-ratelimit-remaining': '0' } }),
+    new Response(JSON.stringify({ id: '32345678901234567' }), { status: 200, headers: { 'x-ratelimit-remaining': '2' } }),
+  ];
+  const client = createDiscordRestClient({
+    botToken: token, sleepImpl: async () => {},
+    fetchImpl: async () => responses.shift(),
+    logger: (event, details) => logs.push({ event, details }),
+  });
+  const result = await runWithTraceId('trace_rest_test_1', () => client.getCurrentUser());
+  assert.equal(result.id, '32345678901234567');
+  const responsesLogged = logs.filter((entry) => entry.event === 'discord_rest_response');
+  assert.equal(responsesLogged.length, 2);
+  assert.equal(responsesLogged[0].details.status, 429);
+  assert.equal(responsesLogged[1].details.status, 200);
+  assert.equal(responsesLogged[1].details.retryCount, 1);
+  assert.equal(responsesLogged[1].details.route, '/users/@me');
+  assert.equal(responsesLogged[1].details.traceId, 'trace_rest_test_1');
+  assert.ok(Number.isInteger(responsesLogged[1].details.latencyMs));
+  assert.ok(logs.some((entry) => entry.event === 'discord_rest_rate_limit_low'));
+  assert.doesNotMatch(JSON.stringify(logs), new RegExp(token));
+  assert.doesNotMatch(JSON.stringify(logs), /32345678901234567/);
   client.clear();
 });

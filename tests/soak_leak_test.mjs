@@ -81,9 +81,9 @@ try {
   assert.ok(socket.heartbeats >= ticks, 'Expected a heartbeat response for each refresh');
   const warmed = samples.filter((sample) => sample.elapsedMs >= 60_000);
   const baseline = warmed[0];
-  console.log(JSON.stringify({ ticks, heartbeats: socket.heartbeats, samples }));
   assert.ok(warmed.every((sample) => sample.rss <= baseline.rss + 64 * 1024 * 1024), 'Working set exceeded the warmed baseline by 64 MiB');
   assert.ok(warmed.every((sample) => sample.resources <= baseline.resources + 8), 'Active Node resources exceeded the warmed baseline by eight');
+  console.log(JSON.stringify({ completed: true, ticks, heartbeats: socket.heartbeats, samples }));
 } finally {
   try { await logger?.close(); }
   finally {

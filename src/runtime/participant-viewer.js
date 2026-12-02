@@ -1,11 +1,11 @@
-import { startParticipantViewer } from '../participant-viewer/server.js';
 import { openDefaultBrowser } from './launcher.js';
+import { startParticipantViewerWithReplay } from './participant-viewer-host.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadParticipantViewerPackageConfig, resolveParticipantViewerConfigPath } from '../participant-viewer/package-config.js';
 import { createParticipantEventProfileStore, resolveLegacyParticipantEventProfileDataDirectory, resolveParticipantEventProfileDataDirectory } from '../participant-viewer/event-profile-store.js';
 import { migrateParticipantViewerDataDirectory } from '../participant-viewer/data-migration.js';
-import { bindParticipantViewerWithFallback, loadOrCreateParticipantViewerPort } from '../participant-viewer/stable-origin-port.js';
+import { loadOrCreateParticipantViewerPort } from '../participant-viewer/stable-origin-port.js';
 import { createRotatingLogWriter } from './rotating-log-writer.js';
 import { PARTICIPANT_DIAGNOSTICS_FILE_COUNT, PARTICIPANT_DIAGNOSTICS_LOG_NAME, PARTICIPANT_DIAGNOSTICS_MAX_BYTES, resolveParticipantDiagnosticsLogDirectory } from '../participant-viewer/diagnostics-log.js';
 
@@ -24,9 +24,8 @@ let app;
 let diagnosticsLogWriter;
 try {
   diagnosticsLogWriter = await createRotatingLogWriter({ directory: resolveParticipantDiagnosticsLogDirectory(), fileName: PARTICIPANT_DIAGNOSTICS_LOG_NAME, maxBytes: PARTICIPANT_DIAGNOSTICS_MAX_BYTES, fileCount: PARTICIPANT_DIAGNOSTICS_FILE_COUNT });
-  app = await bindParticipantViewerWithFallback(port, (candidate) =>
-    startParticipantViewer({ ...config, initialSignedUpdateEnvelope, eventProfileStore, port: candidate, diagnosticsLogWriter,
-      replayOutboxDirectory: path.join(dataDirectory, 'replay-outbox') }));
+  app = await startParticipantViewerWithReplay({ preferredPort: port, config, initialSignedUpdateEnvelope,
+    eventProfileStore, diagnosticsLogWriter, dataDirectory });
   if (Number(new URL(app.origin).port) !== port) {
     console.warn('The usual Participant Reader address is busy. Saved browser drafts and uploads will be available again when you reopen the Reader at its usual address.');
   }

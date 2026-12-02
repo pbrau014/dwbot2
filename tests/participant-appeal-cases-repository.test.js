@@ -20,6 +20,9 @@ test('participant appeal cases persist idempotently and retain append-only adjud
     const duplicate=repository.create(input);
     assert.equal(first.appealId,duplicate.appealId);
     assert.equal(first.status,'received');
+    assert.equal(first.originalDeadlineAt,deadline);
+    assert.equal(first.deadlineGraceMs,0);
+    assert.deepEqual(first.deadlineGraceOutageIds,[]);
     assert.equal(repository.listForEvent({eventId}).items.length,1);
     assert.throws(()=>opened.db.prepare('UPDATE participant_appeal_cases SET received_at=? WHERE appeal_id=?').run('2026-11-17T15:01:00.000Z',first.appealId),/immutable/);
     assert.throws(()=>repository.create({...input,requestHash:'b'.repeat(64)}),/idempotency conflict/);
@@ -34,7 +37,13 @@ test('participant appeal cases persist idempotently and retain append-only adjud
     assert.deepEqual(repository.listForParticipant({eventId,participantId,limit:10}).items.map((item) => item.appealId), [first.appealId]);
     opened.db.prepare("INSERT INTO participants(participant_id,discord_user_id,display_name,created_at,updated_at) VALUES(?,?, 'Other player',?,?)").run('appeal_player_2','22345678901234567',now,now);
     opened.db.prepare("INSERT INTO event_participants(event_id,participant_id,event_role,joined_at) VALUES(?,?,'participant',?)").run(eventId,'appeal_player_2',now);
-    const other=repository.create({...input,participantId:'appeal_player_2',idempotencyKey:'appeal-discord-interaction-002',requestHash:'c'.repeat(64)});
+    const outageId='dgo_0123456789abcdef0123456789abcdef';
+    const other=repository.create({...input,participantId:'appeal_player_2',idempotencyKey:'appeal-discord-interaction-002',requestHash:'c'.repeat(64),
+      originalDeadlineAt:'2026-11-18T13:59:00.000Z',deadlineAt:deadline,deadlineGraceMs:60000,deadlineGraceOutageIds:[outageId]});
+    assert.equal(other.originalDeadlineAt,'2026-11-18T13:59:00.000Z');
+    assert.equal(other.deadlineGraceMs,60000);
+    assert.deepEqual(other.deadlineGraceOutageIds,[outageId]);
+    assert.throws(()=>opened.db.prepare('UPDATE participant_appeal_deadline_grace SET deadline_grace_ms=0 WHERE appeal_id=?').run(other.appealId),/immutable/);
     assert.deepEqual(repository.listForParticipant({eventId,participantId,limit:10}).items.map((item) => item.appealId), [first.appealId]);
     assert.deepEqual(repository.listForParticipant({eventId,participantId:'appeal_player_2',limit:10}).items.map((item) => item.appealId), [other.appealId]);
     assert.equal(repository.listHistory({appealId:first.appealId}).length,3);

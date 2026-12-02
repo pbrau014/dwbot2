@@ -21,6 +21,6 @@ These rules replace the previous project-specific rule set. They apply to work i
 
 - Continue the Participant Reader resilience and recovery roadmap already recorded in `MASTER_PRODUCTION_ROADMAP_STATUS.md`.
 - Follow the newly incorporated Unified Master Production Prompt addendum in `MASTER_PRODUCTION_ROADMAP.txt`, completing Part I implementation before Part II testing and release gates. Preserve the existing rule against removing Mark-of-the-Web or testing destructively against public tournament records.
-- Add concise first-screen Admin setup guidance explaining that DWBOT must be running for live participant features, the current AutoStart behavior, and where the app can be uninstalled.
-- Reader evidence now has a five-item-per-event IndexedDB FIFO and an opt-in, atomic local disk mirror that remains until confirmed or explicitly deleted. Continue validating automatic recovery from disk-only pending uploads, native file-picker/receipt interaction, production-runtime startup with replay enabled, and soak coverage.
+- The first-screen Admin usage note is in place and was visually verified at 665×593: it occupies three lines and leaves the setup actions visible. Continue the remaining Admin and Participant Reader screen review.
+- Reader evidence now has a five-item-per-event IndexedDB FIFO and an opt-in, atomic local disk mirror that remains until confirmed or explicitly deleted. Runtime-host startup with the replay outbox enabled is now source-integration tested on loopback. Continue validating automatic recovery from disk-only pending uploads, native file-picker/receipt interaction, packaged-executable startup, and soak coverage.
 - Do not build a release package unless package behavior itself needs to be verified or the user requests one.

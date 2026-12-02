@@ -1,5 +1,17 @@
 import { FOUR_NIGHT_BETA_FORMAT, SINGLE_NIGHT_PILOT_FORMAT } from '../domain/four-night-beta.js';
 
+export function createPilotRuntimeNotice() {
+  const usageNote=document.createElement('section');
+  usageNote.className='notice';
+  usageNote.setAttribute('role','note');
+  const usageHeading=document.createElement('strong');
+  usageHeading.textContent='Keep DWBOT running for live participant features';
+  const usageCopy=document.createElement('p');
+  usageCopy.textContent='Keep DWBOT open throughout the event so participants can use all live features. AutoStart is off; open DWBOT after signing in. Uninstall from Settings > Apps > Installed apps and choose whether to keep tournament data.';
+  usageNote.append(usageHeading,usageCopy);
+  return usageNote;
+}
+
 export async function mountPilotSetup(options) {
   const {root,request}=options;
   async function open(state,format) {
@@ -20,14 +32,7 @@ export async function mountPilotSetup(options) {
     document.body.dataset.tournament='choose';
     const heading=document.createElement('h1');
     heading.textContent='One-night or four-night tournament?';
-    const usageNote=document.createElement('section');
-    usageNote.className='notice';
-    usageNote.setAttribute('role','note');
-    const usageHeading=document.createElement('strong');
-    usageHeading.textContent='Keep DWBOT running for live participant features';
-    const usageCopy=document.createElement('p');
-    usageCopy.textContent='Live participant features, including Discord commands and submissions, are available only while DWBOT is running on this PC. The installer does not enable AutoStart, so open DWBOT from the Start menu or Desktop after you sign in. To uninstall it later, use Windows Settings > Apps > Installed apps.';
-    usageNote.append(usageHeading,usageCopy);
+    const usageNote=createPilotRuntimeNotice();
     root.replaceChildren(heading);
     const form=document.createElement('form');
     const choices=document.createElement('fieldset');

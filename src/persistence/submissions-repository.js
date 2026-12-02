@@ -1,4 +1,5 @@
 import { FIELD_NAMES } from '../domain/field-candidate-parser.js';
+import { createTraceId, getCurrentTraceId } from '../context/trace-context.js';
 
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,80}$/;
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
@@ -81,6 +82,9 @@ export function createSubmissionsRepository(opened) {
     'INSERT INTO submissions (submission_id, event_id, participant_id, idempotency_key, status, received_at, event_metadata_json) ' +
     "VALUES (?, ?, ?, ?, 'received', ?, ?)",
   );
+  const insertTraceStatement = db.prepare(
+    'INSERT INTO submission_trace_context (submission_id, trace_id, created_at) VALUES (?, ?, ?)',
+  );
   const statusStatement = db.prepare(
     'UPDATE submissions SET status = ? WHERE submission_id = ? AND status = ?',
   );
@@ -92,6 +96,16 @@ export function createSubmissionsRepository(opened) {
     'SELECT s.submission_id FROM submissions s JOIN events e ON e.event_id = s.event_id ' +
     'WHERE s.event_id = ? AND s.participant_id = ? AND e.event_code = ? ' +
     'ORDER BY s.received_at DESC, s.submission_id DESC LIMIT ?',
+  );
+  const latestParticipantReceipt = db.prepare(
+    'SELECT s.submission_id, s.received_at, e.event_code, s.event_metadata_json, st.trace_id, ' +
+    "(SELECT a.sha256 FROM image_artifacts a WHERE a.submission_id=s.submission_id AND a.artifact_kind='original_image' ORDER BY a.created_at DESC,a.artifact_id DESC LIMIT 1) AS image_sha256, " +
+    '(SELECT r.sha256 FROM replay_artifacts r WHERE r.submission_id=s.submission_id ORDER BY r.created_at DESC,r.replay_artifact_id DESC LIMIT 1) AS replay_sha256 ' +
+    'FROM participants p JOIN event_participants ep ON ep.participant_id=p.participant_id ' +
+    'JOIN events e ON e.event_id=ep.event_id JOIN submissions s ON s.event_id=e.event_id AND s.participant_id=p.participant_id ' +
+    'LEFT JOIN submission_trace_context st ON st.submission_id=s.submission_id ' +
+    "WHERE p.discord_user_id=? AND p.deletion_state='active' AND ep.event_role IN ('participant','captain') " +
+    'ORDER BY s.received_at DESC,s.submission_id DESC LIMIT 1',
   );
   const participantStatusRecord = db.prepare(
     'SELECT rr.record_id, rr.status, rr.selected_at FROM reconciled_records rr ' +
@@ -161,6 +175,7 @@ export function createSubmissionsRepository(opened) {
     db.exec('BEGIN IMMEDIATE');
     try {
       insertStatement.run(validSubmissionId, validEventId, validParticipantId, validKey, validTimestamp, metadataJson);
+      insertTraceStatement.run(validSubmissionId, getCurrentTraceId() || createTraceId(), validTimestamp);
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -261,5 +276,19 @@ export function createSubmissionsRepository(opened) {
       .map((row) => row.submission_id));
   }
 
-  return Object.freeze({ getParticipantConsent, getEventMembership, findOriginalByIdempotencyKey, findByIdempotencyKey, createReceived, updateStatus, getParticipantStatus, listParticipantSubmissionIds });
+  function getLatestParticipantReceipt({ discordUserId } = {}) {
+    if (typeof discordUserId !== 'string' || !/^\d{17,24}$/.test(discordUserId)) throw new Error('A valid Discord user ID is required.');
+    const row = latestParticipantReceipt.get(discordUserId);
+    if (!row) return null;
+    let metadata;
+    try { metadata = JSON.parse(row.event_metadata_json); } catch { throw new Error('Stored participant receipt metadata is invalid.'); }
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('Stored participant receipt metadata is invalid.');
+    return Object.freeze({ submissionId: row.submission_id, traceId: row.trace_id ?? null, receivedAt: row.received_at, eventCode: row.event_code,
+      imageSha256: row.image_sha256 ?? null, replaySha256: row.replay_sha256 ?? null,
+      eventMetadata: Object.freeze({ image_sha256: metadata.image_sha256 ?? null, original_sha256: metadata.original_sha256 ?? null,
+        replay_sha256: metadata.replay_sha256 ?? null, battle_log_sha256: metadata.battle_log_sha256 ?? null }) });
+  }
+
+  return Object.freeze({ getParticipantConsent, getEventMembership, findOriginalByIdempotencyKey, findByIdempotencyKey, createReceived,
+    updateStatus, getParticipantStatus, listParticipantSubmissionIds, getLatestParticipantReceipt });
 }

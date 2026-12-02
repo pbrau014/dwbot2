@@ -23,6 +23,7 @@ const ASSETS = new Map([
   ['/evidence-recovery.js', ['evidence-recovery.js', 'text/javascript; charset=utf-8']],
   ['/evidence-tab-sync.js', ['evidence-tab-sync.js', 'text/javascript; charset=utf-8']],
   ['/browser-diagnostics.js', ['browser-diagnostics.js', 'text/javascript; charset=utf-8']],
+  ['/public-standings.js', ['public-standings.js', 'text/javascript; charset=utf-8']],
   ['/viewer.css', ['viewer.css', 'text/css; charset=utf-8']],
 ]);
 const SLIDESHOW_CSP = "default-src 'none'; img-src 'self' data: https://wowsp-wows-eu.wgcdn.co https://wows-wowsp-global.gcdn.co https://wows-web-static.wgcdn.co https://shared.fastly.steamstatic.com https://www.4gamer.net; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'";
@@ -155,7 +156,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
   for (const [code, profile] of profiles) {
     const configuredRoot = profile.gatewayUrl == null ? null : feedRoot(profile.gatewayUrl, allowInsecureLocalhost);
     const snapshot = profile.initialSnapshot ? verifySignedPublicSnapshot(profile.initialSnapshot, { publicKey: profile.snapshotPublicKeyPem, expectedEventCode: code, expectedKeyId: profile.snapshotKeyId }) : null;
-    if (snapshot) initialSnapshots.set(code, Object.freeze({ snapshot, sha256: createHash('sha256').update(JSON.stringify(profile.initialSnapshot)).digest('hex'),
+    if (snapshot) initialSnapshots.set(code, Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot),
       lastRefreshedAt: new Date().toISOString(), stale: false, source: 'signed_package_snapshot' }));
     if (configuredRoot === null && !profile.snapshotPublicKeyPem && !profile.feedUrl) throw new Error('Participant event profile is missing a gateway and signed-update trust.');
   }
@@ -392,7 +393,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
           profiles.set(normalized.eventCode, normalized);
           if (normalized.initialSnapshot) {
             const snapshot = verifySignedPublicSnapshot(normalized.initialSnapshot, { publicKey: normalized.snapshotPublicKeyPem, expectedEventCode: normalized.eventCode, expectedKeyId: normalized.snapshotKeyId });
-            lastSnapshots.set(normalized.eventCode, Object.freeze({ snapshot, sha256: createHash('sha256').update(JSON.stringify(normalized.initialSnapshot)).digest('hex'), lastRefreshedAt: new Date().toISOString(), stale: true, source: 'signed_package_snapshot' }));
+            lastSnapshots.set(normalized.eventCode, Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: new Date().toISOString(), stale: true, source: 'signed_package_snapshot' }));
           }
         }
         await clearActiveSession();
@@ -481,7 +482,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         if (priorEnvelope && incomingDigest === priorDigest) {
           await clearActiveSession();
           activeProfileCode = incomingCode;
-          lastSnapshot = lastSnapshots.get(incomingCode) || Object.freeze({ snapshot, sha256: incomingDigest, lastRefreshedAt: new Date().toISOString(), stale: false, source: 'signed_discord_update' });
+          lastSnapshot = lastSnapshots.get(incomingCode) || Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: new Date().toISOString(), stale: false, source: 'signed_discord_update' });
           lastSnapshots.set(incomingCode, lastSnapshot);
           send(response, 200, { snapshot: lastSnapshot.snapshot, lastRefreshedAt: lastSnapshot.lastRefreshedAt, source: lastSnapshot.source || 'signed_discord_update', reused: true });
           return;
@@ -493,7 +494,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         await clearActiveSession();
         activeProfileCode = incomingCode;
         const importedAt = new Date().toISOString();
-        lastSnapshot = Object.freeze({ snapshot, sha256: incomingDigest, lastRefreshedAt: importedAt, stale: false, source: 'signed_discord_update' });
+        lastSnapshot = Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: importedAt, stale: false, source: 'signed_discord_update' });
         lastSnapshots.set(activeProfileCode, lastSnapshot);
         send(response, 200, { snapshot, lastRefreshedAt: importedAt, source: 'signed_discord_update' });
       } catch (error) { send(response, error?.status === 409 ? 409 : 400, { error: error?.status === 409 ? error.message : 'signed_update_invalid_or_untrusted' }); }

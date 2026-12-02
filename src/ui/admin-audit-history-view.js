@@ -23,6 +23,10 @@ function safeTimestamp(value) {
   return new Date(value).toLocaleString();
 }
 
+function safeTraceId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(value) ? value : 'Unavailable';
+}
+
 function sanitize(value, key = '', seen = new WeakSet(), depth = 0) {
   if (SENSITIVE_KEY.test(key)) return '[REDACTED]';
   if (depth > 5) return '[DEPTH_LIMIT]';
@@ -73,7 +77,8 @@ export function renderAdminAuditHistory(target, payload, createElement = (tag) =
     heading.textContent = safeText(item.action, 100);
     const summary = createElement('small');
     summary.textContent = safeActorIdentity(item.actorIdentity) + ' · ' + safeText(item.actorRole, 40) + ' · ' +
-      safeText(item.targetType, 60) + ' · ' + safeTargetId(item.targetId, item.targetType) + ' · ' + safeTimestamp(item.occurredAt);
+      safeText(item.targetType, 60) + ' · ' + safeTargetId(item.targetId, item.targetType) + ' · ' + safeTimestamp(item.occurredAt) +
+      ' · Trace ' + safeTraceId(item.traceId);
     const details = createElement('details');
     const summaryLabel = createElement('summary');
     summaryLabel.textContent = 'View recorded details';

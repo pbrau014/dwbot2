@@ -86,5 +86,7 @@ test('Discord closeout requires a current published hub, starts the real-end app
     const archived = events.transitionStatus({ eventId, nextStatus: 'archived', actor: admin, reason: 'Appeal window elapsed and case resolved', occurredAt: '2026-11-16T00:52:00.000Z' }).event;
     assert.equal(archived.status, 'archived');
     assert.equal(archived.archivedAt, '2026-11-16T00:52:00.000Z');
+    assert.equal(events.findAppealEventByParticipant({ eventCode: 'CLOSEOUT_1', participantId }).status, 'archived',
+      'archived events stay addressable during a verified outage extension');
   } finally { opened.close(); await fs.rm(root, { recursive: true, force: true }); }
 });

@@ -3,6 +3,7 @@ import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTIC
 
 const EVENT_CODE = /^[A-Z0-9_-]{1,40}$/;
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,100}$/;
+const TRACE_ID = /^[A-Za-z0-9_-]{1,120}$/;
 const DISCORD_USER_ID = /^\d{17,24}$/;
 const SUBMISSION_STATUSES = new Set(['received', 'queued', 'processing', 'review_required', 'completed', 'failed', 'cancelled']);
 const RESULT_STATUSES = new Set(['not_ready', 'incomplete', 'conflicted', 'review_required', 'complete', 'corrected']);
@@ -24,7 +25,7 @@ function validOptionalUtc(value) {
     !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value);
 }
 
-export function createDiscordParticipantStatusService({ eventsRepository, submissionsRepository, eventGamesRepository = null, projectionService, participantAppealCasesRepository = null } = {}) {
+export function createDiscordParticipantStatusService({ eventsRepository, submissionsRepository, eventGamesRepository = null, projectionService, participantAppealCasesRepository = null, clock = () => Date.now() } = {}) {
   if (!eventsRepository || typeof eventsRepository.findActiveEventByCode !== 'function' ||
       typeof eventsRepository.findActiveEventParticipant !== 'function' ||
       typeof submissionsRepository?.getParticipantStatus !== 'function') {
@@ -62,6 +63,30 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
     if (eventGamesRepository) result.activeScoring = getParticipantScoringSummary({ eventGamesRepository, eventId: event.eventId,
       participantId: event.participantId, submissionId: selectedSubmissionId });
     return Object.freeze(result);
+  }
+
+  function getMyLatestSubmissionReceipt({ discordUserId } = {}) {
+    if (!DISCORD_USER_ID.test(discordUserId || '') || typeof submissionsRepository.getLatestParticipantReceipt !== 'function') return null;
+    const receipt = submissionsRepository.getLatestParticipantReceipt({ discordUserId });
+    if (!receipt || !IDENTIFIER.test(receipt.submissionId || '') || !TRACE_ID.test(receipt.traceId || '') || !EVENT_CODE.test(receipt.eventCode || '') ||
+        !validOptionalUtc(receipt.receivedAt) || receipt.receivedAt === null) return null;
+    const metadata = receipt.eventMetadata;
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+    const candidates = [
+      { label: 'Original file', sha256: receipt.imageSha256 || metadata.image_sha256 || metadata.original_sha256 },
+      { label: 'Replay', sha256: receipt.replaySha256 || metadata.replay_sha256 },
+      { label: 'Battle log', sha256: metadata.battle_log_sha256 },
+    ];
+    const fileHashes = [];
+    for (const item of candidates) {
+      if (item.sha256 == null) continue;
+      if (typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256)) return null;
+      if (!fileHashes.some((existing) => existing.label === item.label && existing.sha256 === item.sha256)) {
+        fileHashes.push(Object.freeze(item));
+      }
+    }
+    return Object.freeze({ eventCode: receipt.eventCode, submissionId: receipt.submissionId, traceId: receipt.traceId,
+      receivedAt: receipt.receivedAt, fileHashes: Object.freeze(fileHashes) });
   }
 
   function getMySubmissions({ discordUserId, eventCode } = {}) {
@@ -158,8 +183,7 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
     return snapshot;
   }
 
-  function getEventStatus({ discordUserId, eventCode } = {}) {
-    const snapshot = getApprovedEventProjection({ discordUserId, eventCode });
+  function eventStatusFromSnapshot(snapshot) {
     if (!snapshot) return null;
     const event = snapshot.event;
     return Object.freeze({ eventCode: event.eventCode, dataAsOf: snapshot.dataAsOf,
@@ -168,6 +192,36 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
       timezone: typeof event.timezone === 'string' ? event.timezone.slice(0, 80) : null,
       startsAt: typeof event.startsAt === 'string' ? event.startsAt : null,
       endsAt: typeof event.endsAt === 'string' ? event.endsAt : null });
+  }
+
+  function getEventStatus({ discordUserId, eventCode } = {}) {
+    return eventStatusFromSnapshot(getApprovedEventProjection({ discordUserId, eventCode }));
+  }
+
+  function getLiveStatus({ discordUserId, eventCode } = {}) {
+    const snapshot = getApprovedEventProjection({ discordUserId, eventCode });
+    const status = eventStatusFromSnapshot(snapshot);
+    if (!status || !Array.isArray(snapshot.schedule)) return null;
+    const clockValue = clock();
+    const now = clockValue instanceof Date ? clockValue.getTime() : clockValue;
+    if (!Number.isFinite(now)) return null;
+    const schedule = snapshot.schedule.filter((item) => item &&
+      (item.title === null || typeof item.title === 'string') &&
+      validOptionalUtc(item.startsAt ?? null) && validOptionalUtc(item.endsAt ?? null) &&
+      (item.status === null || READABLE_EVENT_STATUSES.has(item.status)));
+    const current = schedule.filter((item) => {
+      const start = item.startsAt === null ? null : Date.parse(item.startsAt);
+      const end = item.endsAt === null ? null : Date.parse(item.endsAt);
+      return item.status === 'active' && (start === null || start <= now) && (end === null || end >= now) ||
+        start !== null && start <= now && (end === null || end >= now) && !['closed', 'archived'].includes(item.status);
+    }).sort((left, right) => Date.parse(right.startsAt || '1970-01-01T00:00:00.000Z') - Date.parse(left.startsAt || '1970-01-01T00:00:00.000Z'));
+    const upcoming = schedule.filter((item) => item.startsAt !== null && Date.parse(item.startsAt) > now &&
+      !['closed', 'archived'].includes(item.status)).sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt));
+    const activity = current[0] || upcoming[0] || null;
+    const activityState = current.length ? 'current' : activity ? 'upcoming' : null;
+    return Object.freeze({ ...status, activity: activity ? Object.freeze({ title: activity.title,
+      status: activity.status, startsAt: activity.startsAt, endsAt: activity.endsAt }) : null,
+      activityState, countdownAt: activity ? activityState === 'current' ? activity.endsAt : activity.startsAt : null });
   }
 
   function getSchedule({ discordUserId, eventCode, page = 1 } = {}) {
@@ -192,7 +246,8 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
       entries: Object.freeze(entries), occurrences: Object.freeze(occurrences) });
   }
 
-  return Object.freeze({ getMyEvents, getMyAppeals, getMySubmissionStatus, getMySubmissions, getStandings, getEventStatus, getSchedule });
+  return Object.freeze({ getMyEvents, getMyAppeals, getMySubmissionStatus, getMyLatestSubmissionReceipt, getMySubmissions,
+    getStandings, getEventStatus, getLiveStatus, getSchedule });
 }
 
 const STATUS = new Set(['received','under_review','upheld','denied','withdrawn','invalid']);

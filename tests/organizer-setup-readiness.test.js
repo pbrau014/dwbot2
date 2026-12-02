@@ -118,6 +118,8 @@ test('required checks with unknown statuses and missing check provider fail clos
   const status = await missing.getStatus({ actor: admin });
   assert.equal(status.canConfirm, false);
   assert.ok(status.blockers.some((item) => item.id === 'prerequisite-checks-unavailable'));
+  assert.equal(status.checks.find((item) => item.id === 'prerequisite-checks-unavailable').detail,
+    'Setup checks are unavailable. Refresh this screen, then retry any connection or backup check that remains missing.');
 });
 
 test('an overlong prerequisite detail is bounded without discarding its actual status', async () => {

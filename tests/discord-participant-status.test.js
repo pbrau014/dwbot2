@@ -278,3 +278,44 @@ test('Discord event status and schedule require membership and expose only their
   assert.equal(service.getSchedule({ discordUserId: '12345678901234567', eventCode: 'YOLO', page: 10001 }), null);
   assert.equal(service.getSchedule({ discordUserId: '22345678901234567', eventCode: 'YOLO' }), null);
 });
+
+test('Discord /status returns the member event state and current activity with its relative deadline source', () => {
+  const service = createDiscordParticipantStatusService({
+    eventsRepository: { findActiveEventByCode: ({ eventCode }) => ({ eventId: 'event-1', eventCode }),
+      findActiveEventParticipant: ({ discordUserId }) => discordUserId === '12345678901234567' ? { participantId: 'p-1' } : null },
+    submissionsRepository: { getParticipantStatus() {} },
+    projectionService: { buildPreview: () => ({ event: { eventCode: 'YOLO', status: 'active', name: 'Event' },
+      dataAsOf: '2026-11-10T12:00:00.000Z', schedule: [
+        { title: 'Round 2', status: 'active', startsAt: '2026-11-10T11:00:00.000Z', endsAt: '2026-11-10T13:00:00.000Z', timezone: 'UTC' },
+        { title: 'Round 3', status: 'scheduled', startsAt: '2026-11-10T14:00:00.000Z', endsAt: null, timezone: 'UTC' },
+      ] }) },
+    clock: () => Date.parse('2026-11-10T12:00:00.000Z'),
+  });
+  assert.deepEqual(service.getLiveStatus({ discordUserId: '12345678901234567', eventCode: 'YOLO' }), {
+    eventCode: 'YOLO', dataAsOf: '2026-11-10T12:00:00.000Z', name: 'Event', status: 'active', timezone: null,
+    startsAt: null, endsAt: null,
+    activity: { title: 'Round 2', status: 'active', startsAt: '2026-11-10T11:00:00.000Z', endsAt: '2026-11-10T13:00:00.000Z' },
+    activityState: 'current', countdownAt: '2026-11-10T13:00:00.000Z',
+  });
+  assert.equal(service.getLiveStatus({ discordUserId: '22345678901234567', eventCode: 'YOLO' }), null);
+});
+
+test('Discord /receipt returns only the latest member receipt fields and rejects malformed stored hashes', () => {
+  const receipt = { submissionId: 'submission-1', traceId: 'trace_receipt_1', eventCode: 'YOLO', receivedAt: '2026-11-10T12:00:00.000Z',
+    imageSha256: null, replaySha256: 'a'.repeat(64), eventMetadata: { battle_log_sha256: 'b'.repeat(64), battle_log_source_path: 'C:\\private\\python.log' } };
+  const service = createDiscordParticipantStatusService({
+    eventsRepository: { findActiveEventByCode() {}, findActiveEventParticipant() {} },
+    submissionsRepository: { getParticipantStatus() {}, getLatestParticipantReceipt: () => receipt },
+  });
+  assert.deepEqual(service.getMyLatestSubmissionReceipt({ discordUserId: '12345678901234567' }), {
+    eventCode: 'YOLO', submissionId: 'submission-1', traceId: 'trace_receipt_1', receivedAt: '2026-11-10T12:00:00.000Z',
+    fileHashes: [{ label: 'Replay', sha256: 'a'.repeat(64) }, { label: 'Battle log', sha256: 'b'.repeat(64) }],
+  });
+  assert.equal(JSON.stringify(service.getMyLatestSubmissionReceipt({ discordUserId: '12345678901234567' })).includes('private'), false);
+  receipt.traceId = 'invalid trace id';
+  assert.equal(service.getMyLatestSubmissionReceipt({ discordUserId: '12345678901234567' }), null);
+  receipt.traceId = 'trace_receipt_1';
+  receipt.eventMetadata.battle_log_sha256 = 'not-a-hash';
+  assert.equal(service.getMyLatestSubmissionReceipt({ discordUserId: '12345678901234567' }), null);
+  assert.equal(service.getMyLatestSubmissionReceipt({ discordUserId: 'invalid' }), null);
+});

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createTraceId, getCurrentTraceId } from '../context/trace-context.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
@@ -28,30 +29,56 @@ function canRetryTransientRequest(method, pathname, body) {
     body?.enforce_nonce === true && typeof body.nonce === 'string' && body.nonce.length > 0;
 }
 
-export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3, maxTransientRetries = 2 } = {}) {
+function safeRouteLabel(pathname) {
+  const route = String(pathname).split('?')[0].replace(/\d{17,24}/g, ':id').replace(/[^A-Za-z0-9_:/@-]/g, '').slice(0, 120);
+  return route || 'unknown';
+}
+
+export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3, maxTransientRetries = 2, logger = () => {} } = {}) {
   let protectedBotToken = botToken;
   if (typeof protectedBotToken !== 'string' || protectedBotToken.length < 40 || /[\r\n]/.test(protectedBotToken)) throw new Error('A protected Discord bot token is required.');
   if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5 ||
       !Number.isSafeInteger(maxTransientRetries) || maxTransientRetries < 0 || maxTransientRetries > 5) {
-    throw new Error('Discord REST transport settings are invalid.');
+      throw new Error('Discord REST transport settings are invalid.');
   }
   async function request(method, pathname, body, maximumResponseBytes = 64 * 1024) {
     let rateLimitRetries = 0;
     let transientRetries = 0;
     const transientRetrySafe = canRetryTransientRequest(method, pathname, body);
+    const traceId = getCurrentTraceId() || createTraceId();
+    const route = safeRouteLabel(pathname);
+    const report = (event, details) => { try { logger(event, { ...details, traceId }); } catch {} };
     while (true) {
-      const response = await fetchImpl(API_ROOT + pathname, {
-        method, redirect: 'error', signal: AbortSignal.timeout(15000),
-        headers: { authorization: 'Bot ' + protectedBotToken, 'content-type': 'application/json', 'user-agent': 'DWBOT local client' },
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      const attemptStartedAt = performance.now();
+      let response;
+      try {
+        response = await fetchImpl(API_ROOT + pathname, {
+          method, redirect: 'error', signal: AbortSignal.timeout(15000),
+          headers: { authorization: 'Bot ' + protectedBotToken, 'content-type': 'application/json', 'user-agent': 'DWBOT local client' },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (error) {
+        const errorCode = /^[A-Za-z0-9_.-]{1,64}$/.test(error?.code || '') ? error.code : 'network_error';
+        report('discord_rest_transport_failed', { method, route, status: null, latencyMs: Math.max(0, Math.round(performance.now() - attemptStartedAt)), retryCount: rateLimitRetries + transientRetries, errorCode });
+        throw error;
+      }
       let result = null;
       let parseError = null;
       try { result = await responseJson(response, maximumResponseBytes); }
       catch (error) { parseError = error; }
+      const remainingHeader = response.headers?.get?.('x-ratelimit-remaining');
+      const rateLimitRemaining = remainingHeader !== null && remainingHeader !== undefined && /^\d+(?:\.\d+)?$/.test(remainingHeader)
+        ? Number(remainingHeader) : null;
+      const telemetry = {
+        method, route, status: response.status,
+        latencyMs: Math.max(0, Math.round(performance.now() - attemptStartedAt)),
+        retryCount: rateLimitRetries + transientRetries, rateLimitRemaining,
+      };
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
         const retryAfterMs = retryAfterMilliseconds(response, result);
+        report('discord_rest_response', { ...telemetry, retryAfterMs });
+        if (rateLimitRemaining !== null && rateLimitRemaining <= 3) report('discord_rest_rate_limit_low', { ...telemetry });
         if (response.status === 429 && rateLimitRetries < maxRateLimitRetries) {
           rateLimitRetries += 1;
           await sleepImpl(retryAfterMs > 0 ? retryAfterMs : 1000);
@@ -67,7 +94,12 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
           code: `discord_http_${response.status}`, status: response.status, retryable, retryAfterMs,
         });
       }
-      if (parseError) throw parseError;
+      if (parseError) {
+        report('discord_rest_invalid_response', { ...telemetry, errorCode: parseError.code || 'discord_invalid_response' });
+        throw parseError;
+      }
+      report('discord_rest_response', telemetry);
+      if (rateLimitRemaining !== null && rateLimitRemaining <= 3) report('discord_rest_rate_limit_low', telemetry);
       return result;
     }
   }
@@ -215,6 +247,23 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
         { name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
         { name: 'submission_id', description: 'Optional: show this submission instead of your latest one.', type: 3, required: false, min_length: 1, max_length: 100 },
       ] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantStatusCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'status', description: 'Privately check your event status, current round, or next scheduled session.', type: 1,
+      options: [{ name: 'event_code', description: 'The active tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 }] };
+    const existing = await request('GET', collection);
+    const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
+    return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerParticipantReceiptCommand({ applicationId, guildId } = {}) {
+    if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
+    const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
+    const command = { name: 'receipt', description: 'Privately show your latest submission receipt and available file checksums.', type: 1 };
     const existing = await request('GET', collection);
     const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
     return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
@@ -370,7 +419,8 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     return interactionRequest('PATCH', `/webhooks/${applicationId}/${encodeURIComponent(interactionToken)}/messages/@original`, { content, allowed_mentions: { parse: [], users: [], roles: [] } });
   }
   return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
-    registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
+    registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantStatusCommand, registerParticipantReceiptCommand,
+    registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,
     registerParticipantResultCommand,
     registerParticipantScreenshotCommand,

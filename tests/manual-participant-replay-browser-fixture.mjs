@@ -43,6 +43,7 @@ await writeFile(path.join(gameRoot, 'profile', 'python.log'), 'Synthetic browser
 const receipts = new Map();
 let uploadedCount = 0;
 let nextMessageId = 22345678901234560n;
+const holdUploadsPending = process.argv.includes('--hold-uploads-pending');
 const fetchImpl = async (url, options = {}) => {
   const parsed = new URL(url);
   const route = parsed.pathname;
@@ -56,6 +57,7 @@ const fetchImpl = async (url, options = {}) => {
   if (route.endsWith(`/v1/events/${eventCode}/replay-submissions`) && options.method === 'POST') {
     const submissionId = options.headers?.['x-dwbot-idempotency-key'];
     if (typeof submissionId !== 'string') return Response.json({ error: 'invalid_submission_id' }, { status: 400 });
+    if (holdUploadsPending) return Response.json({ error: 'synthetic_delivery_unavailable' }, { status: 503 });
     const bytes = Buffer.from(options.body || []);
     const fingerprint = createHash('sha256').update(bytes).digest('hex');
     const previous = receipts.get(submissionId);
@@ -131,6 +133,7 @@ try {
   console.log(`Synthetic Reader UI: http://127.0.0.1:${redirectServer.address().port}/`);
   console.log(`Synthetic-only test details: connect with ${eventCode} and code ${viewerCode}; choose ${gameRoot} when prompted.`);
   console.log('Refresh, hard-refresh, browser storage, retries, receipts, and tab synchronization are isolated from Discord and real tournament records. Ctrl+C stops the fixture and removes its temporary data.');
+  if (holdUploadsPending) console.log('Synthetic delivery is held at HTTP 503; disk recovery files remain pending for browser-storage reset checks.');
   process.once('SIGINT', async () => { await stop(); process.exit(0); });
   process.once('SIGTERM', async () => { await stop(); process.exit(0); });
   await new Promise(() => {});

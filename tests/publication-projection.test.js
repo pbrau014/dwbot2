@@ -426,6 +426,40 @@ test('manual publication refresh rolls back queued work when its audit write fai
   });
 });
 
+test('startup recovers interrupted feed and Discord publication jobs without duplicating outbox rows', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-publication-recovery-'));
+  let opened = openDatabase({ dataDir });
+  try {
+    seedEvent(opened);
+    const repository = opened.repositories.publicationOutbox;
+    const configuredAt = '2026-11-08T12:05:00.000Z';
+    repository.configureFeedTarget({ eventId: 'e1', endpoint: 'https://feed.example', now: configuredAt });
+    repository.configureDiscordPublication({ publicationId: 'pub1', eventId: 'e1', channelId: '333333333333333333', now: configuredAt });
+    const claimAt = '2026-11-08T12:06:00.000Z';
+    assert.ok(repository.claimNextFeedJob({ now: claimAt }));
+    assert.ok(repository.claimNextDiscordPublication({ now: claimAt }));
+
+    opened.close();
+    opened = openDatabase({ dataDir });
+    const restartedRepository = opened.repositories.publicationOutbox;
+    const recoveredAt = '2026-11-08T12:07:00.000Z';
+    assert.deepEqual(restartedRepository.recoverInterrupted({ now: recoveredAt }), { feed: 1, discord: 1 });
+    assert.deepEqual(restartedRepository.recoverInterrupted({ now: recoveredAt }), { feed: 0, discord: 0 });
+
+    const feed = opened.db.prepare("SELECT state,attempt_count,redacted_error_code FROM participant_feed_outbox WHERE event_id='e1'").get();
+    const discord = opened.db.prepare("SELECT state,attempt_count,redacted_error_code FROM discord_publication_outbox WHERE publication_id='pub1'").get();
+    assert.deepEqual({ ...feed }, { state: 'retry', attempt_count: 1, redacted_error_code: 'process_interrupted' });
+    assert.deepEqual({ ...discord }, { state: 'retry', attempt_count: 1, redacted_error_code: 'process_interrupted' });
+    assert.ok(restartedRepository.claimNextFeedJob({ now: recoveredAt }));
+    assert.ok(restartedRepository.claimNextDiscordPublication({ now: recoveredAt }));
+    assert.equal(opened.db.prepare("SELECT COUNT(*) AS count FROM participant_feed_outbox WHERE event_id='e1'").get().count, 1);
+    assert.equal(opened.db.prepare("SELECT COUNT(*) AS count FROM discord_publication_outbox WHERE publication_id='pub1'").get().count, 1);
+  } finally {
+    opened.close();
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('participant projection separates aggregate round score details from per-battle scores', () => {
   const repository = {
     getEventById: () => ({ event_id: 'e1', event_code: 'SYN', name: 'Synthetic Pilot', format: 'pilot', timezone: 'UTC', status: 'active', starts_at: null, ends_at: null }),

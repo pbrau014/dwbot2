@@ -60,7 +60,10 @@ export function sanitizeSupportDiagnostics(input = {}) {
   const writeQueue = persistence.writeQueue && typeof persistence.writeQueue === 'object' ? persistence.writeQueue : {};
   const gateway = health.discordGateway && typeof health.discordGateway === 'object' ? health.discordGateway : {};
   const sleepGuard = health.activeSessionSleepGuard && typeof health.activeSessionSleepGuard === 'object' ? health.activeSessionSleepGuard : {};
+  const sessionLifecycle = health.sessionLifecycle && typeof health.sessionLifecycle === 'object' ? health.sessionLifecycle : {};
   const participantViewerEvents = sanitizeParticipantDiagnosticEvents(Array.isArray(input.participantViewerEvents) ? input.participantViewerEvents : []);
+  const participantViewerEventsState = input.participantViewerEventsState === 'unavailable'
+    ? 'unavailable' : participantViewerEvents.length > 0 ? 'included' : 'empty';
   const checkedDate = input.createdAt instanceof Date ? input.createdAt : new Date(input.createdAt);
   if (!Number.isFinite(checkedDate.getTime())) throw new Error('Support bundle timestamp is invalid.');
   return Object.freeze({
@@ -74,6 +77,11 @@ export function sanitizeSupportDiagnostics(input = {}) {
       sqliteVersion: safeVersion(health.sqliteVersion),
       schemaVersion: nonnegative(health.schemaVersion),
       journalMode: ['wal', 'delete', 'truncate', 'persist', 'memory', 'off'].includes(health.journalMode) ? health.journalMode : null,
+      sessionLifecycle: Object.freeze({
+        currentState: sessionLifecycle.currentState === 'running' ? 'running' : 'unknown',
+        previousExitState: ['first_run', 'clean', 'interrupted', 'unknown'].includes(sessionLifecycle.previousExitState)
+          ? sessionLifecycle.previousExitState : 'unknown',
+      }),
       discordGateway: Object.freeze({
         state: ['connected', 'connecting', 'reconnecting', 'unavailable', 'stopped', 'not_started', 'not_enabled', 'configuration_required', 'not_configured'].includes(gateway.state) ? gateway.state : 'unknown',
         reconnectAttempt: nonnegative(gateway.reconnectAttempt),
@@ -99,6 +107,7 @@ export function sanitizeSupportDiagnostics(input = {}) {
     }),
     includedLogs: false,
     includedSanitizedReaderEvents: participantViewerEvents.length > 0,
+    participantViewerEventsState,
     participantViewerEvents: Object.freeze(participantViewerEvents),
     privacyNote: 'Participant records, tournament event names, account identifiers, credentials, local paths, raw log contents, and user supplied content are not included. Only allow-listed Reader diagnostic event types, timestamps, and generic error classes may appear.',
   });
@@ -110,8 +119,15 @@ export function createSupportBundleService({ getDiagnostics, getParticipantViewe
     const now = clock();
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new Error('Support bundle clock is invalid.');
     let participantViewerEvents = [];
-    try { participantViewerEvents = await getParticipantViewerEvents(); } catch {}
-    const diagnostics = sanitizeSupportDiagnostics({ ...(await getDiagnostics()), participantViewerEvents, createdAt: now });
+    let participantViewerEventsState = 'unavailable';
+    try {
+      const collected = await getParticipantViewerEvents();
+      if (!Array.isArray(collected)) throw new TypeError('Reader diagnostics did not return a list.');
+      participantViewerEvents = sanitizeParticipantDiagnosticEvents(collected);
+      participantViewerEventsState = participantViewerEvents.length ? 'included' : 'empty';
+    } catch {}
+    const diagnostics = sanitizeSupportDiagnostics({ ...(await getDiagnostics()), participantViewerEvents,
+      participantViewerEventsState, createdAt: now });
     const contents = JSON.stringify(diagnostics, null, 2) + '\n';
     const bytes = zipSingleFile('support-diagnostics.json', contents, now);
     const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');

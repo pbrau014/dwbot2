@@ -1,5 +1,6 @@
 function text(value){return value==null?'':String(value);}
 function label(value){return text(value).replaceAll('_',' ');}
+function durationLabel(milliseconds){let minutes=Math.ceil(milliseconds/60000);const hours=Math.floor(minutes/60);minutes%=60;return [hours&&`${hours} hour${hours===1?'':'s'}`,minutes&&`${minutes} minute${minutes===1?'':'s'}`].filter(Boolean).join(' ');}
 
 export function renderAdminAppealCases(target,items,{document=target?.ownerDocument||globalThis.document,requestJson,onSaved=async()=>{}}={}){
   if(!target||!document||typeof requestJson!=='function')throw new Error('The administrator appeal view requires a target and local request function.');
@@ -8,7 +9,9 @@ export function renderAdminAppealCases(target,items,{document=target?.ownerDocum
   for(const item of cases){
     const card=document.createElement('section');card.className='screenshot-review-item';
     const heading=document.createElement('h4');heading.textContent=`${text(item.eventId)} · ${text(item.appealId)} · ${label(item.status)}`;
-    const reference=document.createElement('p');reference.textContent=`Participant: ${text(item.participantId)} · Reference: ${text(item.reference)} · Received: ${text(item.receivedAt)} · Appeal deadline: ${item.deadlineAt||'assigned from the event policy at closeout'}`;
+    const grace=Number.isSafeInteger(item.deadlineGraceMs)&&item.deadlineGraceMs>0
+      ? ` · Original deadline: ${text(item.originalDeadlineAt)} · Discord outage extension: ${durationLabel(item.deadlineGraceMs)}` : '';
+    const reference=document.createElement('p');reference.textContent=`Participant: ${text(item.participantId)} · Reference: ${text(item.reference)} · Received: ${text(item.receivedAt)} · Appeal deadline: ${item.deadlineAt||'assigned from the event policy at closeout'}${grace}`;
     const details=document.createElement('p');details.textContent=text(item.details);
     const notification=document.createElement('p');notification.className='help';notification.textContent=item.notificationStatus==='delivered'?'Private Discord admin notice delivered.':'Private Discord notice is pending; the case is still saved locally in this queue.';
     card.append(heading,reference,details,notification);

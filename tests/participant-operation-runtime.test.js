@@ -7,6 +7,11 @@ const CHANNEL_ID = '22345678901234568';
 const GUILD_ID = '22345678901234569';
 const EVENT_ID = 'event_runtime_1';
 const PARTICIPANT_ID = 'participant_runtime_1';
+const DISCORD_EPOCH_MS = 1_420_070_400_000;
+const APPEAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+function discordInteractionIdAt(timestamp) {
+  return (((BigInt(Date.parse(timestamp) - DISCORD_EPOCH_MS)) << 22n) | 1n).toString();
+}
 
 test('Discord runtime prepares a preselected least-privilege install link and checks live guild permissions', async () => {
   const applicationId = '12345678901234567';
@@ -202,7 +207,7 @@ test('selected Discord participant view registers its commands and connects from
     await runtime.start();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(commandCalls.filter((call) => call.method === 'POST').map((call) => call.body.name).sort(),
-      ['event-status', 'my-appeals', 'my-events', 'my-score', 'my-submissions', 'schedule', 'standings']);
+      ['event-status', 'my-appeals', 'my-events', 'my-score', 'my-submissions', 'receipt', 'schedule', 'standings', 'status']);
     assert.equal(SyntheticWebSocket.current.url, 'wss://gateway.discord.gg/?v=10&encoding=json');
     SyntheticWebSocket.current.emit('message', { op: 0, t: 'READY', s: 1, d: { session_id: 'synth-session', resume_gateway_url: 'wss://resume.discord.gg' } });
     assert.equal(runtime.discordGatewayStatus.state, 'connected');
@@ -213,9 +218,13 @@ test('saved Discord workspace enables native participant support requests withou
   const applicationId = '82345678901234567';
   const userId = '92345678901234567';
   const interactionId = '92345678901234568';
-  const appealInteractionId = '92345678901234569';
+  const publishedAt = new Date(Date.now() - APPEAL_WINDOW_MS - 5 * 60 * 1000).toISOString();
+  const appealDeadlineAt = new Date(Date.parse(publishedAt) + APPEAL_WINDOW_MS).toISOString();
+  const appealInteractionId = discordInteractionIdAt(new Date(Date.parse(appealDeadlineAt) - 60 * 1000).toISOString());
+  const lateAppealInteractionId = discordInteractionIdAt(new Date(Date.parse(appealDeadlineAt) + 60 * 1000).toISOString());
   const interactionToken = 'synthetic-interaction-token-support-12345';
   const appealInteractionToken = 'synthetic-interaction-token-appeal-12345';
+  const lateAppealInteractionToken = 'synthetic-interaction-token-late-appeal-12345';
   const commandNames = [];
   const registeredCommands = new Map();
   const receipts = [];
@@ -241,6 +250,8 @@ test('saved Discord workspace enables native participant support requests withou
     if (target.pathname === `/api/v10/webhooks/${applicationId}/${interactionToken}/messages/@original`) return new Response('{}', { status: 200 });
     if (target.pathname === `/api/v10/interactions/${appealInteractionId}/${appealInteractionToken}/callback`) return new Response(null, { status: 204 });
     if (target.pathname === `/api/v10/webhooks/${applicationId}/${appealInteractionToken}/messages/@original`) return new Response('{}', { status: 200 });
+    if (target.pathname === `/api/v10/interactions/${lateAppealInteractionId}/${lateAppealInteractionToken}/callback`) return new Response(null, { status: 204 });
+    if (target.pathname === `/api/v10/webhooks/${applicationId}/${lateAppealInteractionToken}/messages/@original`) return new Response('{}', { status: 200 });
     if (target.pathname === `/api/v10/channels/${CHANNEL_ID}/messages`) {
       discordMessages.push(JSON.parse(options.body));
       return new Response(JSON.stringify({ id: MESSAGE_ID }), { status: 200 });
@@ -252,7 +263,7 @@ test('saved Discord workspace enables native participant support requests withou
     repositories: {
       publicationOutbox: { claimNextFeedJob() { return null; }, claimNextDiscordPublication() { return null; },
         listEventPublicationTargets() { return { targets: [{ destination: 'discord', purpose: 'participant_hub', visibility: 'public', enabled: true,
-          status: 'pending', sourceVersion: 5, publishedVersion: 4, lastPublishedAt: '2026-11-15T23:00:00.000Z' }] }; } },
+          status: 'pending', sourceVersion: 5, publishedVersion: 4, lastPublishedAt: publishedAt }] }; } },
       discordWorkspaces: {
         listWorkspaces() { return [{ guildId: GUILD_ID, participantCommandsEnabled: true }]; },
         getForGuild({ guildId }) { return guildId === GUILD_ID ? { guildId, participantCommandsEnabled: true,
@@ -273,13 +284,14 @@ test('saved Discord workspace enables native participant support requests withou
         findByActionId() { return null; }, findByIdempotencyKey() { return null; },
         record(value) { receipts.push(value); return value; },
       },
-      eventConfigurations:{getLatest(){return {configuration:{rulePackage:{evidenceCollectionPolicy:{appealWindow:{choiceId:'one_hour_after_last_game'}}}}};}},
+      eventConfigurations:{getLatest(){return {configuration:{rulePackage:{evidenceCollectionPolicy:{appealWindow:{choiceId:'24_hours'}}}}};}},
       participantAppealCases:{
         items:new Map(),
         findByIdempotencyKey({eventId,participantId,idempotencyKey}){return this.items.get([eventId,participantId,idempotencyKey].join(':'))||null;},
-        create(input){const appeal={...input,appealId:'apl_0123456789abcdef0123456789abcdef',status:'received',notificationStatus:'pending'};this.items.set([input.eventId,input.participantId,input.idempotencyKey].join(':'),appeal);return appeal;},
+        create(input){if(input.deadlineAt&&input.receivedAt>input.deadlineAt)throw new Error('The appeal window has expired.');const appeal={...input,appealId:'apl_0123456789abcdef0123456789abcdef',status:'received',notificationStatus:'pending'};this.items.set([input.eventId,input.participantId,input.idempotencyKey].join(':'),appeal);return appeal;},
         markNotificationDelivered({appealId,discordMessageId}){const item=[...this.items.values()].find(value=>value.appealId===appealId);item.notificationStatus='delivered';item.discordMessageId=discordMessageId;return item;},
       },
+      discordGatewayOutages:{listForAppealGrace(){return []; }},
       publicTournamentProjection: { getEventByCode() { return null; }, getEventById() { return null; }, getFeedTarget() { return null; },
         getEnabledDiscordSourceVersion() { return null; }, getPublicProjectionRows() { return null; } },
     },
@@ -314,6 +326,18 @@ test('saved Discord workspace enables native participant support requests withou
     assert.equal(discordMessages[1].content.includes('apl_0123456789abcdef0123456789abcdef'), true);
     assert.equal(discordMessages[1].content.includes('game-7'), true);
     assert.equal(discordMessages[1].content.includes('Please review the posted result'), true);
+    const savedAppeal=[...opened.repositories.participantAppealCases.items.values()][0];
+    assert.equal(savedAppeal.deadlineAt, appealDeadlineAt);
+    assert.equal(savedAppeal.receivedAt, new Date(Date.parse(appealDeadlineAt) - 60 * 1000).toISOString());
+    assert.ok(Date.now() > Date.parse(appealDeadlineAt), 'synthetic interaction is handled after the local deadline');
+    await runtime.gateway.handleInteractionForDevelopment({ type: 2, application_id: applicationId, guild_id: GUILD_ID,
+      id: lateAppealInteractionId, token: lateAppealInteractionToken, member: { user: { id: userId } },
+      data: { name: 'support-request', options: [
+        { name: 'event_code', value: 'RUNTIME_1' }, { name: 'category', value: 'appeal' },
+        { name: 'reference', value: 'game-8' }, { name: 'details', value: 'This request was created after the appeal deadline.' },
+      ] } });
+    assert.equal(opened.repositories.participantAppealCases.items.size, 1, 'a post-deadline interaction is not saved');
+    assert.equal(discordMessages.length, 2, 'a post-deadline interaction is not forwarded to administrators');
     assert.deepEqual(receipts.map((receipt) => [receipt.operationId, receipt.status, receipt.discordMessageId]),
       [['submit-support-request', 'completed', MESSAGE_ID]]);
     assert.equal(runtime.participantOperationRelayStatus, 'not_enabled');

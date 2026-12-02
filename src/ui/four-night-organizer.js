@@ -2,6 +2,7 @@ import { createFourNightSchedule } from '../domain/four-night-beta.js';
 import { CHANNELS, EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
   pilotDetailDefault, utcFromLocal, discordTarget, getPilotIssues, localDateTime, pilotOptionAvailable, resolveFourNightSetup, starterRoster } from '../domain/pilot-setup.js';
 import { readOrganizerPanelState, writeOrganizerPanelState } from './organizer-panel-state.js';
+import { createPilotRuntimeNotice } from './pilot-setup.js';
 
 const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
   scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
@@ -383,6 +384,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     root.replaceChildren();
     if(state.event&&(state.complete||!draft)) {renderEvent(root,state.event);return;}
     node('h1','Four-night Beta setup',root);
+    root.append(createPilotRuntimeNotice());
 
     const head=node('div','',root);head.className='pilot-actions';
     const saveText=node('span',saveError?'Couldn’t save · Retry':dirty?'Saving':'Saved',head); saveText.id='pilot-save-state';saveText.setAttribute('role','status');

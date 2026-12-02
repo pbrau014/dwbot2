@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { openDatabase } from '../src/persistence/database.js';
+import { runWithTraceId } from '../src/context/trace-context.js';
 
 async function withDataDir(fn) {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-submission-repository-'));
@@ -47,11 +48,12 @@ test('submission repository validates inputs and returns typed consent, membersh
         submissionId: 's-bad', eventId: 'e1', participantId: 'p1', idempotencyKey: 'key-bad',
         receivedAt: '2026-11-08T12:00:00.000Z', eventMetadata: [],
       }), /metadata/i);
-      const created = repository.createReceived({
+      const created = runWithTraceId('submission-trace-test-1', () => repository.createReceived({
         submissionId: 's1', eventId: 'e1', participantId: 'p1', idempotencyKey: 'key-1',
         receivedAt: '2026-11-08T12:00:00.000Z', eventMetadata: { original_sha256: 'a'.repeat(64) },
-      });
+      }));
       assert.deepEqual(created, { submissionId: 's1', status: 'received' });
+      assert.equal(opened.db.prepare('SELECT trace_id FROM submission_trace_context WHERE submission_id = ?').get('s1').trace_id, 'submission-trace-test-1');
       assert.equal(repository.updateStatus({ submissionId: 's1', expectedStatus: 'received', nextStatus: 'queued' }), true);
       assert.equal(repository.updateStatus({ submissionId: 's1', expectedStatus: 'received', nextStatus: 'failed' }), false);
       assert.throws(() => repository.updateStatus({ submissionId: 's1', expectedStatus: 'queued', nextStatus: 'draft' }), /status transition/i);

@@ -41,6 +41,12 @@ export function submissionEvidenceRows(evidence) {
     ['Participant', display(submission.participantId)],
     ['Received', display(submission.receivedAt)],
   ];
+  const duplicateReview = submission.metadata?.cross_participant_duplicate_review;
+  if (duplicateReview?.status === 'needs_review' && duplicateReview.reason_code === 'replay_sha256_shared_across_participants') {
+    const related = safeArray(duplicateReview.related_submissions).map((item) => item?.submissionId)
+      .filter((value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value)).slice(0, 10);
+    rows.push(['Needs review', `The same replay file appears in another participant’s submission${related.length ? ` (${related.join(', ')})` : ''}. A shared file is a review signal, not proof of misconduct; verify participant identity and event evidence before deciding.`]);
+  }
 
   const artifacts = safeArray(evidence.artifacts);
   appendGroup(rows, 'Artifacts', artifacts, (artifact, index) => {

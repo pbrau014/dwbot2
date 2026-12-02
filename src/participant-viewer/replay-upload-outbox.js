@@ -48,7 +48,7 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
     }
   }
 
-  async function pendingUsage() {
+  async function pendingUsage(eventCode) {
     let names;
     try { names = await fs.readdir(directory); }
     catch (error) { if (error?.code === 'ENOENT') return { entries: 0, bytes: 0, latestCreatedAt: 0 }; throw error; }
@@ -65,9 +65,11 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
         throw outboxError('replay_outbox_corrupt', 503);
       }
       if (manifest.state === 'pending') {
-        entries++;
         bytes += manifest.byteLength;
-        latestCreatedAt = Math.max(latestCreatedAt, Date.parse(manifest.createdAt));
+        if (manifest.eventCode === eventCode) {
+          entries++;
+          latestCreatedAt = Math.max(latestCreatedAt, Date.parse(manifest.createdAt));
+        }
         pendingPackages.add(`${stem(manifest.eventCode, manifest.submissionId)}.dwbevid`);
       } else await fs.rm(packagePath(stem(manifest.eventCode, manifest.submissionId)), { force: true });
     }
@@ -98,7 +100,7 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
         return { state: 'pending', sha256 };
       }
 
-      const usage = await pendingUsage();
+      const usage = await pendingUsage(eventCode);
       if (usage.entries >= maxEntries || usage.bytes + payload.byteLength > maxBytes) throw outboxError('replay_outbox_full', 429);
       await fs.mkdir(directory, { recursive: true, mode: 0o700 });
       const currentTime = now();

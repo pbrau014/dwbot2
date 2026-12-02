@@ -4,7 +4,7 @@ import { createParticipantViewerGateway } from '../src/discord/participant-viewe
 
 const applicationId = '12345678901234567';
 const guildId = '22345678901234567';
-const expected = ['my-score', 'my-submissions', 'my-appeals', 'my-events', 'standings', 'event-status', 'schedule'];
+const expected = ['my-score', 'status', 'receipt', 'my-submissions', 'my-appeals', 'my-events', 'standings', 'event-status', 'schedule'];
 
 function createGateway(commandNames) {
   const registrationCalls = [];
@@ -21,6 +21,8 @@ function createGateway(commandNames) {
   };
   for (const name of expected) {
     const method = name === 'my-score' ? 'registerParticipantScoreCommand'
+      : name === 'status' ? 'registerParticipantStatusCommand'
+        : name === 'receipt' ? 'registerParticipantReceiptCommand'
       : name === 'my-submissions' ? 'registerParticipantSubmissionsCommand'
         : name === 'my-appeals' ? 'registerParticipantAppealsCommand'
           : name === 'my-events' ? 'registerParticipantEventsCommand'
@@ -30,7 +32,7 @@ function createGateway(commandNames) {
     restClient[method] = async (input) => { registrationCalls.push([name, input]); return { name }; };
   }
   const participantStatusService = Object.fromEntries([
-    'getMySubmissionStatus', 'getMyAppeals', 'getMyEvents', 'getStandings', 'getEventStatus', 'getSchedule',
+    'getMySubmissionStatus', 'getMyLatestSubmissionReceipt', 'getMyAppeals', 'getMyEvents', 'getStandings', 'getEventStatus', 'getLiveStatus', 'getSchedule',
   ].map((method) => [method, async () => ({})]));
   const gateway = createParticipantViewerGateway({
     botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId, guildId,

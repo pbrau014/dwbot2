@@ -58,6 +58,7 @@ test('opens a local SQLite database, applies immutable migrations, and records l
       assert.equal(opened.connection.foreignKeys, 1);
       assert.equal(opened.connection.synchronous, 2);
       assert.ok(opened.connection.busyTimeoutMs > 0);
+      assert.equal(opened.db.prepare('PRAGMA wal_autocheckpoint').get().wal_autocheckpoint, 1000);
       assert.equal(opened.connection.dataDirectoryPermissions, process.platform === 'win32' ? 'restricted-to-current-windows-account' : 'not-applied-not-windows');
 
       const tables = opened.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);

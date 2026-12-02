@@ -34,6 +34,8 @@ async function withSubmissions(fn) {
 
 test('searches only authorized event submissions by ID or participant display name', async () => {
   await withSubmissions(async ({ opened, first, second }) => {
+    opened.db.prepare('UPDATE submissions SET event_metadata_json=? WHERE submission_id=?')
+      .run(JSON.stringify({ cross_participant_duplicate_review: { status: 'needs_review' } }), second.submissionId);
     const requests = [];
     const service = createSubmissionSearchService({
       searchRepository: createSubmissionSearchRepository(opened),
@@ -43,6 +45,8 @@ test('searches only authorized event submissions by ID or participant display na
     assert.equal(result.items.length, 2);
     assert.deepEqual(new Set(result.items.map((item) => item.submissionId)), new Set([first.submissionId, second.submissionId]));
     assert.equal(result.items[0].participantDisplayName, 'Synthetic Pilot');
+    assert.equal(result.items.find((item) => item.submissionId === second.submissionId).crossParticipantDuplicateReview, true);
+    assert.equal(result.items.find((item) => item.submissionId === first.submissionId).crossParticipantDuplicateReview, false);
     assert.equal(Object.hasOwn(result.items[0], 'discordUserId'), false);
     assert.equal(Object.hasOwn(result.items[0], 'storageKey'), false);
     assert.equal(requests[0].scope.eventId, 'e1');

@@ -156,7 +156,7 @@ async function requestJson(url, options = {}) {
 }
 
 async function maybeCheckForUpdates() {
-  if (!sessionToken || updateCheckStarted) return;
+  if (!sessionToken || health?.simulationMode || updateCheckStarted) return;
   updateCheckStarted = true;
   try {
     const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000 });
@@ -187,7 +187,7 @@ async function downloadSupportBundle() {
     const link = document.createElement('a'); link.href = objectUrl; link.download = name; link.hidden = true;
     document.body.append(link); link.click();
     setTimeout(() => { URL.revokeObjectURL(objectUrl); link.remove(); }, 1000);
-    statusText('support-bundle-status', 'Support diagnostics downloaded. Review the file before sharing it.', 'success');
+    statusText('support-bundle-status', 'Support diagnostics downloaded. Review the Reader diagnostics status and privacy note inside the file before sharing it.', 'success');
   } catch {
     statusText('support-bundle-status', 'The support file could not be prepared. No data was changed; try again when local storage is available.', 'error');
   } finally { button.disabled = !sessionToken; }
@@ -424,7 +424,7 @@ function clearPublicationTargetEdit() {
   byId('publication-discord-channel').value = '';
   byId('publication-discord-purpose').value = 'participant_hub';
   byId('publication-discord-visibility').value = 'public';
-  byId('publication-enabled').checked = true;
+  byId('publication-enabled').checked = false;
   byId('publication-reason').value = '';
   byId('save-publication').textContent = 'Add publication destination';
   byId('cancel-publication-edit').hidden = true;
@@ -825,6 +825,8 @@ async function loadEventParticipants() {
 async function refreshStatus() {
   try {
     health = await requestJson('/api/health');
+    const simulationBanner = byId('simulation-mode-banner');
+    if (simulationBanner) simulationBanner.hidden = health.simulationMode !== true;
     void maybeCheckForUpdates();
     setEnabled(Boolean(sessionToken));
     updateAdminAuditHistoryControls();

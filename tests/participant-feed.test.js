@@ -319,6 +319,45 @@ test('participant viewer keeps the last verified snapshot visible after the one-
   } finally { await viewer.close(); }
 });
 
+test('participant live-gateway accepts the unchanged signed package snapshot during refresh', async () => {
+  const { generateKeyPairSync } = await import('node:crypto');
+  const keys = generateKeyPairSync('ed25519');
+  const publicKeyPem = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const keyId = createHash('sha256').update(keys.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
+  const snapshot = sampleSnapshot();
+  const envelope = createSignedPublicSnapshot(snapshot, { privateKey: keys.privateKey, keyId, updateSequence: 1 });
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-feed-initial-snapshot-'));
+  const eventProfileStore = createParticipantEventProfileStore({ dataDirectory: directory });
+  await eventProfileStore.add({ schemaVersion: 1, eventCode: 'PILOT_1', displayName: 'Synthetic Pilot', gatewayUrl: 'https://feed.example',
+    snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId, manifestVersion: 1, initialSnapshot: envelope });
+  const viewer = await startParticipantViewer({ eventProfileStore, fetchImpl: async (url, options = {}) => {
+    if (url.endsWith('/v1/viewer-sessions') && options.method === 'POST') {
+      return Response.json({ eventCode: 'PILOT_1', token: 's'.repeat(40), expiresAt: Date.now() + 3600000, replayUploadAvailable: false });
+    }
+    if (url.endsWith('/v1/events/PILOT_1/snapshot')) {
+      return Response.json({ eventCode: 'PILOT_1', snapshot, sha256: publicSnapshotSha256(snapshot), signedSnapshot: envelope,
+        dataAsOf: snapshot.dataAsOf, replayUploadAvailable: false });
+    }
+    if (options.method === 'DELETE') return new Response(null, { status: 204 });
+    throw new Error('unexpected synthetic feed request');
+  } });
+  try {
+    const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
+    const headers = { origin: viewer.origin, 'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken };
+    const exchange = await fetch(viewer.origin + '/api/exchange', { method: 'POST', headers,
+      body: JSON.stringify({ eventCode: 'PILOT_1', code: 'synthetic-viewer-code-000001' }) });
+    assert.equal(exchange.status, 201);
+    const connected = await exchange.json();
+    assert.equal(connected.stale, false);
+    assert.equal(connected.snapshot.sourceVersion, snapshot.sourceVersion);
+    assert.equal(connected.staleReason, null);
+    const refreshed = await fetch(viewer.origin + '/api/snapshot').then((response) => response.json());
+    assert.equal(refreshed.viewerSessionActive, true);
+    assert.equal(refreshed.stale, false);
+    assert.equal(refreshed.snapshot.event.eventCode, 'PILOT_1');
+  } finally { await viewer.close(); await fs.rm(directory, { recursive: true, force: true }); }
+});
+
 test('read-only participant sessions reject replay uploads without forwarding user file bytes', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-viewer-read-only-upload-'));
   const feedToken = 'feed-owner-token-'.padEnd(48, 'x');

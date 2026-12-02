@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 const CHECK_ID = /^[a-z][a-z0-9-]{1,79}$/;
 const CHECK_STATES = new Set(['ready', 'pending', 'blocked', 'unavailable', 'not_applicable']);
+const PREREQUISITE_UNAVAILABLE_DETAIL = 'Setup checks are unavailable. Refresh this screen, then retry any connection or backup check that remains missing.';
 
 function validateActor(actor) {
   const identity = typeof actor?.identity === 'string' ? actor.identity.trim() : '';
@@ -38,7 +39,7 @@ function safePrerequisites(payload) {
   const checks = payload.checks.map(normalizeCheck);
   if (checks.length === 0) checks.push(Object.freeze({
     id: 'prerequisite-checks-unavailable', label: 'Required setup checks', status: 'unavailable', required: true,
-    detail: 'Credential, Discord, provider, backup, and selected deployment checks are not connected in this build.',
+    detail: PREREQUISITE_UNAVAILABLE_DETAIL,
   }));
   const ids = new Set();
   for (const check of checks) {
@@ -114,7 +115,7 @@ export function createOrganizerSetupReadinessService({ setupDraftService, reposi
     } catch {
       prerequisiteChecks = safePrerequisites({ checks: [{
         id: 'prerequisite-checks-unavailable', label: 'Required setup checks', status: 'unavailable', required: true,
-        detail: 'Credential, Discord, provider, backup, and selected deployment checks could not be confirmed.',
+        detail: PREREQUISITE_UNAVAILABLE_DETAIL,
       }] });
     }
     checks.push(...prerequisiteChecks);

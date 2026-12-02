@@ -21,7 +21,7 @@ test('renders audit entries as inert text and omits Discord snowflakes and secre
   const target = createElement('ul');
   const result = renderAdminAuditHistory(target, {
     items: [{
-      actorIdentity: 'discord:22345678901234568', actorRole: 'administrator', action: 'publication.configure',
+      auditEventId: 'audit-1', traceId: 'trace-example-1', actorIdentity: 'discord:22345678901234568', actorRole: 'administrator', action: 'publication.configure',
       targetType: 'discord_publication', targetId: '22345678901234568', occurredAt: '2026-11-09T12:00:00.000Z',
       redactedBefore: { channelId: '22345678901234568', enabled: false },
       redactedAfter: { enabled: true, webhookSecret: 'must not appear', localPath: 'C:\\private\\replay.wowsreplay', note: '<script>bad()</script>' },
@@ -33,6 +33,7 @@ test('renders audit entries as inert text and omits Discord snowflakes and secre
   assert.equal(result.hasMore, false);
   const rendered = allText(target);
   assert.match(rendered, /publication\.configure/);
+  assert.match(rendered, /Trace trace-example-1/);
   assert.match(rendered, /enabled/);
   assert.match(rendered, /\[REDACTED\]/);
   assert.doesNotMatch(rendered, /22345678901234568|must not appear|private|replay\.wowsreplay|not part of the audited projection/);

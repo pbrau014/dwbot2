@@ -38,6 +38,13 @@ export function renderAdminSubmissionSearch(target, payload, createElement) {
       button.setAttribute('aria-label', 'Open evidence for submission ' + item.submissionId);
       row.append(button);
     }
+    if (item?.crossParticipantDuplicateReview === true) {
+      const badge = makeElement('span');
+      badge.className = 'badge';
+      badge.setAttribute('role', 'status');
+      badge.textContent = 'Needs review · replay shared across participants';
+      row.append(badge);
+    }
     target.append(row);
   }
   return Object.freeze({

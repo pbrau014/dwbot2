@@ -85,6 +85,23 @@ test('stores replay locally as evidence without invoking the held score parser',
     assert.equal(opened.db.prepare("SELECT verification_status FROM replay_identity_reviews").get().verification_status, 'pending');
     assert.equal(opened.db.prepare('SELECT COUNT(*) AS count FROM provider_requests').get().count, 0);
     assert.equal(opened.db.prepare('SELECT status FROM submissions WHERE submission_id = ?').get(result.submissionId).status, 'review_required');
+    const secondParticipant='p2';
+    const duplicateAt = new Date().toISOString();
+    opened.db.prepare('INSERT INTO participants (participant_id,discord_user_id,display_name,created_at,updated_at,deletion_state) VALUES (?,?,?,?,?,?)')
+      .run(secondParticipant,'synthetic-second','Synthetic Second',duplicateAt,duplicateAt,'active');
+    opened.db.prepare('INSERT INTO event_participants (event_id,participant_id,event_role,joined_at) VALUES (?,?,?,?)')
+      .run('e1',secondParticipant,'participant',duplicateAt);
+    const shared = await service.submitScoreCollection({
+      eventId: 'e1', participantId: secondParticipant, idempotencyKey: 'shared-replay-synthetic',
+      replay: { bytes, filename: 'shared-battle.wowsreplay' },
+    });
+    assert.equal(shared.status, 'review_required');
+    assert.equal(parserCalls, 0);
+    for (const submissionId of [result.submissionId, shared.submissionId]) {
+      const metadata = JSON.parse(opened.db.prepare('SELECT event_metadata_json FROM submissions WHERE submission_id=?').get(submissionId).event_metadata_json);
+      assert.equal(metadata.cross_participant_duplicate_review.status, 'needs_review');
+    }
+    assert.equal(opened.db.prepare("SELECT count(*) AS n FROM admin_audit_events WHERE action='submission.shared_replay_hash.flagged'").get().n, 1);
     assert.equal(dataDir.includes('OneDrive'), false);
   });
 });
@@ -493,6 +510,22 @@ test('active confirmed event policy overrides development requirements and prese
   const sameBattle = await service.submitScoreCollection({eventId:'e1',participantId:'p1',idempotencyKey:'same-battle-other-bytes',replay:{bytes:replayBytes('different synthetic replay'),filename:'other.wowsreplay'}});
   assert.equal(sameBattle.status,'cancelled');
   assert.equal(sameBattle.originalSubmissionId,result.submissionId);
+  const secondParticipant='p2';
+  opened.db.prepare('INSERT INTO participants (participant_id,discord_user_id,display_name,created_at,updated_at,deletion_state) VALUES (?,?,?,?,?,?)')
+    .run(secondParticipant,'synthetic-second','Synthetic Second',time,time,'active');
+  opened.db.prepare('INSERT INTO event_participants (event_id,participant_id,event_role,joined_at) VALUES (?,?,?,?)')
+    .run('e1',secondParticipant,'participant',time);
+  const sharedReplay = await service.submitScoreCollection({eventId:'e1',participantId:secondParticipant,idempotencyKey:'cross-participant-shared-replay',replay:{bytes:replayBytes(),filename:'shared.wowsreplay'}});
+  assert.equal(sharedReplay.status,'review_required');
+  assert.equal(sharedReplay.acceptanceReasonCode,'cross_participant_replay_hash_match');
+  assert.equal(opened.db.prepare("SELECT status FROM submissions WHERE submission_id=?").get(sharedReplay.submissionId).status,'review_required');
+  const priorReview=JSON.parse(opened.db.prepare('SELECT event_metadata_json FROM submissions WHERE submission_id=?').get(result.submissionId).event_metadata_json).cross_participant_duplicate_review;
+  const currentReview=JSON.parse(opened.db.prepare('SELECT event_metadata_json FROM submissions WHERE submission_id=?').get(sharedReplay.submissionId).event_metadata_json).cross_participant_duplicate_review;
+  assert.equal(priorReview.status,'needs_review');
+  assert.equal(currentReview.status,'needs_review');
+  assert.deepEqual(priorReview.related_submissions.map(item=>item.submissionId),[sharedReplay.submissionId]);
+  assert.deepEqual(currentReview.related_submissions.map(item=>item.submissionId),[result.submissionId]);
+  assert.equal(opened.db.prepare("SELECT count(*) AS n FROM admin_audit_events WHERE action='submission.shared_replay_hash.flagged'").get().n,1);
   assert.equal(opened.db.prepare("SELECT count(*) AS n FROM submissions WHERE event_id='e1' AND status='completed'").get().n,1);
   assert.equal(opened.db.prepare('SELECT count(*) AS n FROM reconciled_records').get().n,1);
  });

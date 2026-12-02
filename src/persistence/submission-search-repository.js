@@ -11,6 +11,7 @@ const EVENT_ID = /^[A-Za-z0-9_-]{1,80}$/;
  *   participantId: string,
  *   participantDisplayName: string,
  *   status: string,
+ *   crossParticipantDuplicateReview: boolean,
  *   receivedAt: string
  * }} SubmissionSearchItem
  * @typedef {{ items: ReadonlyArray<SubmissionSearchItem>, hasMore: boolean }} SubmissionSearchPage
@@ -32,7 +33,7 @@ export function createSubmissionSearchRepository(opened) {
   const searchStatement = opened.db.prepare(
     'SELECT s.submission_id, s.event_id, e.event_code, s.participant_id, ' +
     "CASE WHEN p.deletion_state = 'active' THEN p.display_name ELSE 'Former participant' END AS participant_display_name, " +
-    's.status, s.received_at ' +
+    "s.status, CASE WHEN json_extract(s.event_metadata_json, '$.cross_participant_duplicate_review.status') = 'needs_review' THEN 1 ELSE 0 END AS duplicate_review, s.received_at " +
     'FROM submissions s JOIN events e ON e.event_id = s.event_id ' +
     'JOIN participants p ON p.participant_id = s.participant_id ' +
     'WHERE s.event_id = ? AND (length(?) = 0 OR instr(lower(s.submission_id), lower(?)) > 0 OR instr(lower(p.display_name), lower(?)) > 0) ' +
@@ -64,6 +65,7 @@ export function createSubmissionSearchRepository(opened) {
       participantId: row.participant_id,
       participantDisplayName: row.participant_display_name,
       status: row.status,
+      crossParticipantDuplicateReview: row.duplicate_review === 1,
       receivedAt: row.received_at,
     }));
     return Object.freeze({ items: Object.freeze(items), hasMore: rows.length > limit });

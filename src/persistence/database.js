@@ -21,6 +21,7 @@ import { createSubmissionEvidenceRepository } from './submission-evidence-reposi
 import { createReaderRunsRepository } from './reader-runs-repository.js';
 import { createDiscordInteractionsRepository } from './discord-interactions-repository.js';
 import { createDiscordGatewaySessionsRepository } from './discord-gateway-sessions-repository.js';
+import { createDiscordGatewayOutagesRepository } from './discord-gateway-outages-repository.js';
 import { createDiscordReplayIntakeCursorsRepository } from './discord-replay-intake-cursors-repository.js';
 import { createReconciliationsRepository } from './reconciliations-repository.js';
 import { createScoreResultsRepository } from './score-results-repository.js';
@@ -42,6 +43,7 @@ import { createEventSideAwardsRepository } from './event-side-awards-repository.
 
 export const MIGRATION_TOOL_VERSION = '0.1.0';
 export const SQLITE_BUSY_TIMEOUT_MS = 5000;
+const SQLITE_WAL_AUTOCHECKPOINT_PAGES = 1000;
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDirectory = path.join(moduleDirectory, 'migrations');
@@ -207,11 +209,12 @@ export function openDatabase(options = {}) {
     const journalMode = db.prepare('PRAGMA journal_mode = WAL').get().journal_mode;
     db.exec('PRAGMA synchronous = FULL');
     db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
+    db.exec(`PRAGMA wal_autocheckpoint = ${SQLITE_WAL_AUTOCHECKPOINT_PAGES}`);
     const { migrationBackupPath, migrationBackupPruneWarning } = applyMigrations(db, dataDir);
     const schemaVersion = db.prepare('SELECT MAX(migration_id) AS version FROM schema_migrations').get().version;
     const adminAudit = createAdminAuditRepository({ db });
     const eventGames = createEventGamesRepository({ db, adminAudit });
-    const replayArtifacts = createReplayArtifactsRepository({ db, eventGames });
+    const replayArtifacts = createReplayArtifactsRepository({ db, eventGames, adminAudit });
     const corrections = createCorrectionsRepository({ db });
     const repositories = Object.freeze({
       submissionSearch: createSubmissionSearchRepository({ db }),
@@ -230,6 +233,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       readerRuns: createReaderRunsRepository({ db }),
       discordInteractions: createDiscordInteractionsRepository({ db }),
       discordGatewaySessions: createDiscordGatewaySessionsRepository({ db }),
+      discordGatewayOutages: createDiscordGatewayOutagesRepository({ db }),
       discordReplayIntakeCursors: createDiscordReplayIntakeCursorsRepository({ db }),
       reconciliations: createReconciliationsRepository({ db, adminAudit }),
       scoreResults: createScoreResultsRepository({ db, adminAudit }),

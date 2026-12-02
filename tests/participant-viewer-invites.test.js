@@ -32,6 +32,54 @@ test('organizer can issue an event-scoped viewer invite for an active roster par
   assert.equal(JSON.stringify(audit[0]).includes(result.code), false);
 });
 
+test('concurrent clicks for one participant share a single one-use invite and audit record', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const calls = [];
+  const { service, audit } = makeService({ createViewerCode: async (input) => {
+    calls.push(input);
+    await gate;
+    return { eventCode: input.eventCode, code: 'synthetic-one-use-code-0123456789', expiresAt: 1_800_000_000_000 };
+  } });
+  const request = { actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1', participantId: 'player-1' };
+  const first = service.issue(request);
+  const second = service.issue(request);
+  const third = service.issue(request);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.length, 1);
+  release();
+  const results = await Promise.all([first, second, third]);
+  assert.equal(results[0].code, results[1].code);
+  assert.equal(results[1].code, results[2].code);
+  assert.equal(audit.length, 1);
+});
+
+test('failed invite issuance releases its rate-limit reservation for a safe retry', async () => {
+  let attempts = 0;
+  const { service, audit } = makeService({ createViewerCode: async (input) => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('synthetic provider failure');
+    return { eventCode: input.eventCode, code: 'synthetic-one-use-code-0123456789', expiresAt: 1_800_000_000_000 };
+  } });
+  const request = { actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1', participantId: 'player-1' };
+  await assert.rejects(service.issue(request), /synthetic provider failure/);
+  const retry = await service.issue(request);
+  assert.equal(retry.code, 'synthetic-one-use-code-0123456789');
+  assert.equal(attempts, 2);
+  assert.equal(audit.length, 1);
+});
+
+test('viewer invite rate limiting blocks a fourth sequential issuance in the same fifteen-minute window', async () => {
+  const { service, calls, audit } = makeService();
+  const request = { actor: { identity: 'owner', role: 'administrator' }, eventId: 'event-1', participantId: 'player-1' };
+  await service.issue(request);
+  await service.issue(request);
+  await service.issue(request);
+  await assert.rejects(service.issue(request), /too many times/);
+  assert.equal(calls.length, 3);
+  assert.equal(audit.length, 3);
+});
+
 test('participant cannot issue organizer viewer invites', async () => {
   const { service, calls, audit } = makeService();
   await assert.rejects(service.issue({ actor: { identity: 'player', role: 'participant' }, eventId: 'event-1', participantId: 'player-1' }), /administrator/);

@@ -32,6 +32,51 @@ test('owner startup checks SQLite after an interrupted session and records a cle
   }
 });
 
+test('owner support bundle reports an interrupted prior session and only sanitized Reader JSONL events', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-support-session-'));
+  const dataDir = path.join(root, 'data');
+  const localAppData = path.join(root, 'AppData', 'Local');
+  const diagnosticsDirectory = path.join(localAppData, 'dwbot2', 'logs');
+  await fs.mkdir(dataDir, { recursive: true });
+  await fs.mkdir(diagnosticsDirectory, { recursive: true });
+  const marker = path.join(dataDir, 'owner-session.json');
+  await fs.writeFile(marker, JSON.stringify({ event: 'SESSION_START' }));
+  const diagnosticAt = new Date().toISOString();
+  await fs.writeFile(path.join(diagnosticsDirectory, 'participant-viewer.jsonl'), JSON.stringify({
+    timestamp: diagnosticAt, event: 'page_error', errorName: 'TypeError', message: 'synthetic secret text',
+  }) + '\n');
+  let app;
+  try {
+    app = await startLocalServer({ dataDir, backupDestinationDirectory: path.join(root, 'backups'), trackSessionLifecycle: true,
+      env: { LOCALAPPDATA: localAppData }, resolveLocalActor: async () => ({ identity: 'synthetic-admin', role: 'administrator' }), port: 0 });
+    const launched = await fetch(app.origin + '/api/session', {
+      method: 'POST', headers: { origin: app.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ launchToken: app.launchToken }),
+    });
+    assert.equal(launched.status, 201);
+    const { sessionToken } = await launched.json();
+    const response = await fetch(app.origin + '/api/admin/support-bundle', {
+      headers: { origin: app.origin, 'x-dwbot-session-token': sessionToken },
+    });
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const nameLength = bytes.readUInt16LE(26);
+    const extraLength = bytes.readUInt16LE(28);
+    const contentsLength = bytes.readUInt32LE(22);
+    const report = JSON.parse(bytes.subarray(30 + nameLength + extraLength, 30 + nameLength + extraLength + contentsLength).toString('utf8'));
+    assert.deepEqual(report.health.sessionLifecycle, { currentState: 'running', previousExitState: 'interrupted' });
+    assert.equal(report.participantViewerEventsState, 'included');
+    assert.deepEqual(report.participantViewerEvents, [{ timestamp: diagnosticAt, event: 'page_error', errorName: 'TypeError' }]);
+    assert.doesNotMatch(bytes.toString('utf8'), /synthetic secret text|LOCALAPPDATA|participantViewerEvents.*message/);
+    await app.close();
+    app = null;
+    assert.equal(JSON.parse(await fs.readFile(marker, 'utf8')).event, 'SESSION_CLEAN_EXIT');
+  } finally {
+    await app?.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test('owner startup refuses an unhealthy database and preserves the interrupted-session marker', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-owner-corrupt-session-'));
   const dataDir = path.join(root, 'data');
@@ -239,6 +284,29 @@ test('the stop shortcut requests graceful shutdown only through the instance-bou
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(shutdowns, 1);
     assert.equal(JSON.parse(await fs.readFile(lock.lockPath, 'utf8')).pid, process.pid, 'IPC requests shutdown; it never terminates the process itself');
+  } finally { await listener?.close(); lock.release(); await fs.rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('a failed graceful shutdown is logged safely and releases the activation guard', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-stop-owner-failure-'));
+  const lock = acquireInstanceLock(dataDir);
+  const warnings = [];
+  let opened = 0;
+  let reportFailure;
+  const failed = new Promise(resolve => { reportFailure = resolve; });
+  let listener;
+  try {
+    listener = await activation.startOwnerInterfaceActivation({
+      dataDir, lock, openInterface: async () => { opened++; },
+      requestShutdown: () => { throw Object.assign(new Error('private shutdown detail'), { code: 'EFAIL' }); },
+      logger: (message, code) => { warnings.push({ message, code }); reportFailure(); },
+    });
+    assert.deepEqual(await activation.requestOwnerInstanceStop({ dataDir }), { state: 'stop_requested' });
+    await Promise.race([failed, new Promise((_, reject) => setTimeout(() => reject(new Error('shutdown failure was not reported')), 500))]);
+    assert.deepEqual(warnings, [{ message: 'DWBOT could not request graceful owner shutdown.', code: 'EFAIL' }]);
+    assert.deepEqual(await activation.requestOwnerInterfaceActivation({ dataDir }), { state: 'requested' });
+    assert.equal(opened, 1, 'a rejected shutdown request must not permanently disable later activation');
+    assert.doesNotMatch(JSON.stringify(warnings), /private shutdown detail|activationSecret/);
   } finally { await listener?.close(); lock.release(); await fs.rm(dataDir, { recursive: true, force: true }); }
 });
 

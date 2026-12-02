@@ -10,18 +10,36 @@ function time(value, label, nullable = false) {
   if (typeof value !== 'string' || !UTC.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString() !== value) throw new Error(label + ' must be normalized UTC.');
   return value;
 }
-function map(row) { return row ? Object.freeze({ appealId:row.appeal_id,eventId:row.event_id,participantId:row.participant_id,submissionId:row.submission_id,
-  reference:row.reference,details:row.details,status:row.status,resultPostedAt:row.result_posted_at,deadlineAt:row.deadline_at,receivedAt:row.received_at,
+function map(row) {
+  if (!row) return null;
+  let deadlineGraceOutageIds;
+  try { deadlineGraceOutageIds = JSON.parse(row.deadline_grace_outage_ids_json ?? '[]'); }
+  catch { throw new Error('Saved appeal deadline-grace evidence is invalid.'); }
+  if (!Array.isArray(deadlineGraceOutageIds) || deadlineGraceOutageIds.some((id) => typeof id !== 'string' || !/^dgo_[a-f0-9]{32}$/.test(id))) {
+    throw new Error('Saved appeal deadline-grace evidence is invalid.');
+  }
+  const deadlineGraceMs=row.deadline_grace_ms??0;
+  if(!Number.isSafeInteger(deadlineGraceMs)||deadlineGraceMs<0||deadlineGraceMs>180*24*60*60*1000||new Set(deadlineGraceOutageIds).size!==deadlineGraceOutageIds.length||
+     (deadlineGraceMs===0)!==(deadlineGraceOutageIds.length===0))throw new Error('Saved appeal deadline-grace evidence is invalid.');
+  return Object.freeze({ appealId:row.appeal_id,eventId:row.event_id,participantId:row.participant_id,submissionId:row.submission_id,
+  reference:row.reference,details:row.details,status:row.status,resultPostedAt:row.result_posted_at,deadlineAt:row.deadline_at,
+  originalDeadlineAt:row.original_deadline_at ?? row.deadline_at, deadlineGraceMs,
+  deadlineGraceOutageIds:Object.freeze(deadlineGraceOutageIds), receivedAt:row.received_at,
   adjudicator:row.adjudicator,decisionReason:row.decision_reason,decidedAt:row.decided_at,impartialityConfirmed:Boolean(row.impartiality_confirmed),
-  notificationStatus:row.notification_status,discordMessageId:row.discord_message_id||null }) : null; }
+  notificationStatus:row.notification_status,discordMessageId:row.discord_message_id||null });
+}
 
 export function createParticipantAppealCasesRepository({ db } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.exec !== 'function') throw new Error('An open appeal-case database is required.');
-  const byKey = db.prepare('SELECT * FROM participant_appeal_cases WHERE event_id=? AND participant_id=? AND idempotency_key=?');
-  const byId = db.prepare('SELECT * FROM participant_appeal_cases WHERE appeal_id=?');
+  const byKey = db.prepare(`SELECT a.*,g.original_deadline_at,g.deadline_grace_ms,g.outage_ids_json AS deadline_grace_outage_ids_json
+    FROM participant_appeal_cases a LEFT JOIN participant_appeal_deadline_grace g ON g.appeal_id=a.appeal_id
+    WHERE a.event_id=? AND a.participant_id=? AND a.idempotency_key=?`);
+  const byId = db.prepare(`SELECT a.*,g.original_deadline_at,g.deadline_grace_ms,g.outage_ids_json AS deadline_grace_outage_ids_json
+    FROM participant_appeal_cases a LEFT JOIN participant_appeal_deadline_grace g ON g.appeal_id=a.appeal_id WHERE a.appeal_id=?`);
   const insert = db.prepare(`INSERT INTO participant_appeal_cases(appeal_id,event_id,participant_id,submission_id,reference,details,request_hash,idempotency_key,result_posted_at,deadline_at,received_at,status,created_at,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,'received',?,?)`);
   const history = db.prepare('INSERT INTO participant_appeal_case_history(history_id,appeal_id,previous_status,next_status,actor_type,actor_reference,reason,created_at) VALUES(?,?,?,?,?,?,?,?)');
+  const insertDeadlineGrace = db.prepare('INSERT INTO participant_appeal_deadline_grace(appeal_id,original_deadline_at,deadline_grace_ms,outage_ids_json) VALUES(?,?,?,?)');
   function create(input={}) {
     const eventId=text(input.eventId,80,'Event ID'); const participantId=text(input.participantId,80,'Participant ID');
     if (!ID.test(eventId)||!ID.test(participantId)) throw new Error('Appeal scope is invalid.');
@@ -31,12 +49,24 @@ export function createParticipantAppealCasesRepository({ db } = {}) {
     if(Date.parse(received)<Date.parse(posted)) throw new Error('An appeal cannot be received before its result is published.');
     const deadline=time(input.deadlineAt,'Appeal deadline',true);
     if(deadline && Date.parse(received)>Date.parse(deadline)) throw new Error('The appeal window has expired.');
+    const originalDeadline=time(input.originalDeadlineAt ?? deadline,'Original appeal deadline',true);
+    const deadlineGraceMs=input.deadlineGraceMs ?? 0;
+    const deadlineGraceOutageIds=input.deadlineGraceOutageIds ?? [];
+    if(!Number.isSafeInteger(deadlineGraceMs)||deadlineGraceMs<0||deadlineGraceMs>180*24*60*60*1000||
+       !Array.isArray(deadlineGraceOutageIds)||deadlineGraceOutageIds.length>1000||
+       deadlineGraceOutageIds.some((id)=>typeof id!=='string'||!/^dgo_[a-f0-9]{32}$/.test(id))||new Set(deadlineGraceOutageIds).size!==deadlineGraceOutageIds.length||
+       (deadlineGraceMs===0)!==(deadlineGraceOutageIds.length===0)||
+       (originalDeadline===null)!==(deadline===null)||
+       (deadlineGraceMs===0&&originalDeadline!==deadline)||
+       (deadlineGraceMs>0&&Date.parse(deadline)-Date.parse(originalDeadline)!==deadlineGraceMs)||
+       (originalDeadline&&deadline&&Date.parse(deadline)<Date.parse(originalDeadline))) throw new Error('Appeal deadline-grace evidence is invalid.');
     const submissionId=input.submissionId==null?null:text(input.submissionId,100,'Submission ID');
     const existing=byKey.get(eventId,participantId,idempotencyKey);
     if(existing) { if(existing.request_hash!==requestHash) throw new Error('Appeal idempotency conflict.'); return map(existing); }
     const appealId='apl_'+randomUUID().replaceAll('-',''); const reference=text(input.reference,100,'Appeal reference'); const details=text(input.details,1600,'Appeal details');
     db.exec('BEGIN IMMEDIATE');
     try { insert.run(appealId,eventId,participantId,submissionId,reference,details,requestHash,idempotencyKey,posted,deadline,received,received,received);
+      if(deadlineGraceMs>0)insertDeadlineGrace.run(appealId,originalDeadline,deadlineGraceMs,JSON.stringify(deadlineGraceOutageIds));
       history.run('aph_'+randomUUID().replaceAll('-',''),appealId,null,'received','participant',participantId,'Appeal submitted',received);
       db.exec('COMMIT'); return map(byId.get(appealId));
     } catch(error) { db.exec('ROLLBACK'); throw error; }

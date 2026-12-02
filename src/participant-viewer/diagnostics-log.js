@@ -1,9 +1,13 @@
 import path from 'node:path';
 import os from 'node:os';
 
-export const PARTICIPANT_DIAGNOSTICS_LOG_NAME = 'participant-viewer.log';
+export const PARTICIPANT_DIAGNOSTICS_LOG_NAME = 'participant-viewer.jsonl';
 export const PARTICIPANT_DIAGNOSTICS_MAX_BYTES = 2 * 1024 * 1024;
 export const PARTICIPANT_DIAGNOSTICS_FILE_COUNT = 3;
+export const PARTICIPANT_DIAGNOSTICS_LOG_FILES = Object.freeze([
+  'participant-viewer.log.2', 'participant-viewer.log.1', 'participant-viewer.log',
+  'participant-viewer.jsonl.2', 'participant-viewer.jsonl.1', 'participant-viewer.jsonl',
+]);
 export const PARTICIPANT_DIAGNOSTIC_EVENT_TYPES = Object.freeze([
   'viewer_opened', 'page_error', 'unhandled_rejection', 'offline', 'online', 'tab_resumed',
   'gateway_connect_started', 'gateway_connect_succeeded', 'gateway_connect_failed',

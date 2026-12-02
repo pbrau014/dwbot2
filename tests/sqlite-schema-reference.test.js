@@ -28,7 +28,9 @@ test('schema reference records exact table SQL, columns, foreign keys, and index
       assert.match(markdown, /0024_participant_correction_operations\.sql/);
       assert.match(markdown, /0025_ten_field_result_contract\.sql/);
       assert.match(markdown, /0026_replay_metric_candidates\.sql/);
-      assert.equal((markdown.match(/^- \d{4}_[a-z0-9_]+\.sql$/gmi) ?? []).length, 70);
+      const migrationFiles = (await fs.readdir(new URL('../src/persistence/migrations/', import.meta.url)))
+        .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/i.test(name));
+      assert.equal((markdown.match(/^- \d{4}_[a-z0-9_]+\.sql$/gmi) ?? []).length, migrationFiles.length);
       assert.match(markdown, /0027_participant_game_accounts\.sql/);
       assert.match(markdown, /0028_reconciled_replay_lineage\.sql/);
       assert.match(markdown, /selected_replay_candidate_id/);
@@ -69,6 +71,8 @@ test('schema reference records exact table SQL, columns, foreign keys, and index
       assert.match(markdown, /0067_discord_gateway_sessions\.sql/);
       assert.match(markdown, /0068_evidence_retention_undo_window\.sql/);
       assert.match(markdown, /0069_discord_replay_intake_cursors\.sql/);
+      assert.match(markdown, /0071_discord_gateway_outages\.sql/);
+      assert.match(markdown, /0072_appeal_gateway_deadline_grace\.sql/);
       assert.match(markdown, /'damage','kills','damage_received'/);
       assert.match(markdown, /### `event_scoring_coefficient_versions`/);
       assert.match(markdown, /selected_python_log_candidate_id/);

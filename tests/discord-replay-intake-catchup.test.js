@@ -8,7 +8,7 @@ const guildId = '22345678901234567';
 const channelId = '32345678901234567';
 const firstId = '42345678901234567';
 
-function fixture({ cursor = firstId, history = [], checkpointUpdatedAt = null, listChannelMessages = null } = {}) {
+function fixture({ cursor = firstId, history = [], checkpointUpdatedAt = null, listChannelMessages = null, logger = () => {} } = {}) {
   let saved = cursor ? { messageId: cursor, updatedAt: '2026-12-01T00:00:00.000Z' } : null;
   const processed = [];
   const calls = [];
@@ -27,7 +27,7 @@ function fixture({ cursor = firstId, history = [], checkpointUpdatedAt = null, l
       .slice(0, request.limit || 100);
   } };
   return { opened, replayIntakeHandler, restClient, processed, calls, getSaved: () => saved,
-    create: () => createReplayIntakeCatchup({ applicationId, guildId, opened, restClient, replayIntakeHandler, checkpointUpdatedAt }) };
+    create: () => createReplayIntakeCatchup({ applicationId, guildId, opened, restClient, replayIntakeHandler, checkpointUpdatedAt, logger }) };
 }
 
 function message(id) { return { id, guild_id: guildId, channel_id: channelId, webhook_id: '52345678901234567', content: '' }; }
@@ -41,6 +41,20 @@ test('replay catch-up processes history oldest-first and persists only successfu
   assert.deepEqual(fx.processed, [older, newer]);
   assert.equal(fx.getSaved().messageId, newer);
   assert.equal(catchup.getStatus(), 'ready');
+  await catchup.close();
+});
+
+test('replay catch-up records bounded replay counts and a correlation ID without message content', async () => {
+  const logs = [];
+  const fx = fixture({ history: [message('42345678901234569'), message('42345678901234568')], logger: (event, details) => logs.push({ event, details }) });
+  const catchup = fx.create();
+  await catchup.enqueueCatchup();
+  const record = logs.find((item) => item.event === 'replay_catchup_completed');
+  assert.equal(record.details.status, 'ready');
+  assert.equal(record.details.historyRequests, 1);
+  assert.equal(record.details.messagesReplayed, 2);
+  assert.match(record.details.traceId, /^[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(logs), /webhook_id|content|42345678901234568/);
   await catchup.close();
 });
 

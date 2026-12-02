@@ -77,3 +77,25 @@ test('participant replay outbox rejects unsafe identifiers and fails closed on c
   await assert.rejects(outbox.enqueue({ eventCode: 'SYNTHETIC_EVENT', submissionId: 'synthetic-disk-outbox-0004', bytes: Buffer.from('x') }),
     (error) => error.statusCode === 503 && error.message === 'replay_outbox_unavailable');
 });
+
+test('participant replay outbox enforces FIFO capacity independently for each event', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-replay-event-capacity-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const outbox = createParticipantReplayDiskOutbox({ directory, maxEntries: 2, now: () => 1000 });
+  const firstEventIds = ['synthetic-event-a-0001', 'synthetic-event-a-0002'];
+  const secondEventIds = ['synthetic-event-b-0001', 'synthetic-event-b-0002'];
+
+  for (const submissionId of firstEventIds) {
+    await outbox.enqueue({ eventCode: 'SYNTHETIC_A', submissionId, bytes: Buffer.from(submissionId) });
+  }
+  await assert.rejects(outbox.enqueue({ eventCode: 'SYNTHETIC_A', submissionId: 'synthetic-event-a-0003', bytes: Buffer.from('third') }),
+    (error) => error.statusCode === 429 && error.message === 'replay_outbox_full');
+
+  for (const submissionId of secondEventIds) {
+    await outbox.enqueue({ eventCode: 'SYNTHETIC_B', submissionId, bytes: Buffer.from(submissionId) });
+  }
+  await assert.rejects(outbox.enqueue({ eventCode: 'SYNTHETIC_B', submissionId: 'synthetic-event-b-0003', bytes: Buffer.from('third') }),
+    (error) => error.statusCode === 429 && error.message === 'replay_outbox_full');
+  assert.deepEqual((await outbox.listPending({ eventCode: 'SYNTHETIC_A' })).map((item) => item.submissionId), firstEventIds);
+  assert.deepEqual((await outbox.listPending({ eventCode: 'SYNTHETIC_B' })).map((item) => item.submissionId), secondEventIds);
+});

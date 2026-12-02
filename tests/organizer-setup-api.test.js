@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { openDatabase } from '../src/persistence/database.js';
@@ -19,23 +18,6 @@ async function withServer(fn, actor = { identity: 'synthetic-admin', role: 'admi
   const app = await startLocalServer({ dataDir, opened, ...actorOption, ...extraOptions });
   try { await fn({ app, opened }); }
   finally { await app.close(); opened.close(); await fs.rm(dataDir, { recursive: true, force: true }); }
-}
-
-async function findAvailableParticipantGatewayTestPort() {
-  for (let port = 42_000; port <= 61_999; port += 1) {
-    const probe = net.createServer();
-    try {
-      await new Promise((resolve, reject) => {
-        probe.once('error', reject);
-        probe.listen(port, '127.0.0.1', resolve);
-      });
-      await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
-      return port;
-    } catch {
-      try { probe.close(); } catch {}
-    }
-  }
-  throw new Error('No available participant gateway test port was found.');
 }
 
 async function establishSession(app) {
@@ -389,7 +371,7 @@ test('external route readiness requires a one-use separate-network confirmation'
 });
 
 test('administrator receives safe selected-provider gateway tunnel guidance', async () => {
-  const participantGatewayPort = await findAvailableParticipantGatewayTestPort();
+  const participantGatewayPort = 42_101;
   await withServer(async ({ app }) => {
     const sessionToken = await establishSession(app);
     const answers = completePilotAnswers(QUESTIONNAIRE_CATALOG, {
@@ -463,7 +445,13 @@ test('administrator receives safe selected-provider gateway tunnel guidance', as
     const invalidId = await fetch(app.origin + '/api/setup/participant-gateway/tunnel-command', { headers: headers(app, sessionToken) });
     assert.equal(invalidId.status, 409);
     assert.deepEqual(await invalidId.json(), { error: 'invalid_cloudflare_tunnel_id' });
-  }, undefined, { participantGatewayPort });
+  }, undefined, { participantGatewayPort,
+    startParticipantReadOnlyGatewayServer: async ({ port }) => ({
+      getStatus: () => ({ state: 'ready', routeState: 'pending', port }),
+      setAllowedHosts() {},
+      async close() {},
+    }),
+  });
 });
 
 test('Cloudflare local executable check is protected and only reports availability', async () => {

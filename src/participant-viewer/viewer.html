@@ -44,8 +44,8 @@
           <label for="event-profile-file">Tournament profile (.json)</label><input id="event-profile-file" type="file" accept="application/json,.json">
           <label class="acknowledgement"><input id="event-profile-trust" type="checkbox"> I trust this profile because it came from the tournament organizer.</label>
           <button id="import-event-profile" type="button">Add tournament</button>
-          <p id="event-profile-status" class="status" role="status" aria-live="polite"></p>
         </details>
+        <p id="event-profile-status" class="status" role="status" aria-live="polite"></p>
       </section>
       <form id="access-form" hidden>
         <label for="event-code">Selected tournament code</label><input id="event-code" autocomplete="off" maxlength="40" readonly>
@@ -257,7 +257,8 @@
       </section>
       <div class="grid">
         <section class="card" data-view-pages="team_roster standings battle_scores round_scores"><div class="section-heading"><div><p class="eyebrow">CURRENT RESULTS</p><h2>Tournament results <span class="beta-availability">Beta · Available</span></h2></div><span id="standing-count" class="pill"></span></div>
-          <div class="table-wrap"><table><thead><tr><th data-public-field="overall_standing">Place</th><th data-public-field="player_display_name">Player</th><th data-public-field="team_label">Team</th><th data-public-field="total_score">Total score</th><th data-public-field="published_battle_score">Battle scores</th><th data-public-field="published_round_score">Round scores</th></tr></thead><tbody id="standings"></tbody></table></div>
+          <p id="no-public-results" class="muted" role="status" hidden></p>
+          <div id="standings-table-wrap" class="table-wrap" role="region" aria-label="Public tournament results" tabindex="0"><table><thead><tr><th data-public-field="overall_standing">Place</th><th data-public-field="player_display_name">Player</th><th data-public-field="team_label">Team</th><th data-public-field="total_score">Total score</th><th data-public-field="published_battle_score">Battle scores</th><th data-public-field="published_round_score">Round scores</th></tr></thead><tbody id="standings"></tbody></table></div>
         </section>
         <section class="card" data-view-page="event_schedule"><p class="eyebrow">EVENT TIMELINE</p><h2>Schedule <span class="beta-availability">Beta · Available</span></h2><ol id="schedule" class="schedule"></ol><p id="no-schedule" class="muted" hidden>No public schedule items are listed.</p></section>
         <section class="card" data-view-page="awards"><p class="eyebrow">PRIZES AND RECOGNITION</p><h2>Public side awards <span class="beta-availability beta-unavailable">Not available in this beta</span></h2><p class="hint">Side-award displays remain planned and are not part of the pilot beta.</p><ol id="public-awards" class="schedule" hidden></ol><p id="no-public-awards" class="muted" hidden>No host-approved public side-award details are listed.</p><p class="hint">Only descriptions the organizer approved for publication appear here. Recipient identities and private fulfillment notes are not part of this viewer.</p></section>

@@ -83,7 +83,16 @@ try {
   results.push({ check: 'bot_identity', status: 'PASS' });
   await client.listGuildChannels({ guildId });
   const commands = await client.listGuildCommands({ applicationId, guildId });
-  results.push({ check: 'registered_commands_read', status: Array.isArray(commands) ? 'PASS' : 'FAIL', count: Array.isArray(commands) ? commands.length : 0 });
+  const registeredNames = Array.isArray(commands) ? new Set(commands.map((command) => command?.name).filter(Boolean)) : new Set();
+  const requiredParticipantCommands = ['status', 'receipt'];
+  const missingParticipantCommands = requiredParticipantCommands.filter((name) => !registeredNames.has(name));
+  results.push({
+    check: 'registered_commands_read',
+    status: Array.isArray(commands) && missingParticipantCommands.length === 0 ? 'PASS' : 'FAIL',
+    count: Array.isArray(commands) ? commands.length : 0,
+    names: [...registeredNames].sort(),
+    missing: missingParticipantCommands,
+  });
   await connectGateway(token);
   results.push({ check: 'gateway_identify_ready_close', status: 'PASS' });
   let channel = null;

@@ -211,7 +211,11 @@ export function createBackupScheduler({
     } catch (error) {
       lastFailureAt = iso(now());
       lastFailureMessage = safeError(error);
-      try { await inventoryAndPrune(); } catch {}
+      try { await inventoryAndPrune(); } catch (cleanupError) {
+        const failure = safeError(error).slice(0, 100);
+        const cleanup = safeError(cleanupError).slice(0, 100);
+        lastFailureMessage = `${failure}; backup retention cleanup also failed: ${cleanup}`.slice(0, 240);
+      }
       schedule(Math.min(intervalMs, BACKUP_FAILURE_RETRY_MS));
       state = 'error';
     }

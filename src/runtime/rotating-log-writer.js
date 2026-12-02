@@ -6,7 +6,7 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 
 export async function createRotatingLogWriter({ directory, fileName, maxBytes = DEFAULT_MAX_BYTES, fileCount = 3 } = {}) {
   if (typeof directory !== 'string' || !path.isAbsolute(directory) || typeof fileName !== 'string' ||
-      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.log$/.test(fileName) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.(?:log|jsonl)$/.test(fileName) ||
       !Number.isSafeInteger(maxBytes) || maxBytes < 1024 || !Number.isSafeInteger(fileCount) || fileCount < 1 || fileCount > 10) {
     throw new TypeError('Rolling log configuration is invalid.');
   }

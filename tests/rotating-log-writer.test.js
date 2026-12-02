@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createRotatingLogWriter } from '../src/runtime/rotating-log-writer.js';
+import { setupRotatingConsoleLogs } from '../src/runtime/console-log-setup.js';
 
 async function withDirectory(run) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-logs-'));
@@ -64,4 +65,56 @@ test('rotation blocked by the filesystem reports the write failure and closes th
       await logger.close();
     }
   });
+});
+
+test('partial startup log initialization closes the first stream and continues on the original console', async () => {
+  let closeCount = 0;
+  const output = { stdout: { write() { return true; } }, stderr: { write() { return true; } } };
+  const originalStdoutWrite = output.stdout.write;
+  const originalStderrWrite = output.stderr.write;
+  let fallback = '';
+  const setup = await setupRotatingConsoleLogs({
+    directory: os.tmpdir(), output,
+    createWriter: async ({ fileName }) => {
+      if (fileName === 'startup-errors.log') throw new Error('synthetic second-stream failure');
+      return { stream: { on() {}, write() { return true; } }, async close() { closeCount += 1; } };
+    },
+    reportFallback: (message) => { fallback += message; },
+  });
+  assert.equal(setup.enabled, false);
+  assert.equal(closeCount, 1);
+  assert.equal(output.stdout.write, originalStdoutWrite);
+  assert.equal(output.stderr.write, originalStderrWrite);
+  assert.match(fallback, /continuing without file logging/);
+});
+
+test('startup logging rejects a relative folder with an actionable console notice', async () => {
+  let fallback = '';
+  const setup = await setupRotatingConsoleLogs({ directory: 'relative-log-folder', reportFallback: (message) => { fallback += message; } });
+  assert.equal(setup.enabled, false);
+  assert.match(fallback, /must be an absolute path/);
+});
+
+test('startup console redirection restores both streams after idempotent close', async () => {
+  const output = { stdout: { write() { return true; } }, stderr: { write() { return true; } } };
+  const originalStdoutWrite = output.stdout.write;
+  const originalStderrWrite = output.stderr.write;
+  const writes = [];
+  const closes = [];
+  const setup = await setupRotatingConsoleLogs({
+    directory: os.tmpdir(), output,
+    createWriter: async ({ fileName }) => ({
+      stream: { on() {}, write(...args) { writes.push([fileName, ...args]); return true; } },
+      async close() { closes.push(fileName); },
+    }),
+  });
+  assert.equal(setup.enabled, true);
+  output.stdout.write('start');
+  output.stderr.write('error');
+  await setup.close();
+  await setup.close();
+  assert.deepEqual(writes, [['startup.log', 'start'], ['startup-errors.log', 'error']]);
+  assert.deepEqual(closes.sort(), ['startup-errors.log', 'startup.log']);
+  assert.equal(output.stdout.write, originalStdoutWrite);
+  assert.equal(output.stderr.write, originalStderrWrite);
 });

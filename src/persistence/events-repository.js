@@ -61,7 +61,7 @@ export function createEventsRepository({ db, adminAudit } = {}) {
     "SELECT e.event_id,e.event_code,e.name,e.status,e.timezone,e.closed_at,e.appeal_deadline_at,p.participant_id,p.display_name,ep.event_role " +
     "FROM events e JOIN event_participants ep ON ep.event_id=e.event_id JOIN participants p ON p.participant_id=ep.participant_id " +
     "WHERE e.event_code=? AND ep.participant_id=? AND p.deletion_state='active' AND ep.event_role IN ('participant','captain') " +
-    "AND e.status IN ('active','paused','closed')",
+    "AND e.status IN ('active','paused','closed','archived')",
   );
   const participantEventByCode = db.prepare(
     "SELECT e.event_id,e.event_code,e.name,e.status,e.timezone,e.starts_at,e.ends_at,p.participant_id,p.display_name,ep.event_role " +

@@ -35,7 +35,9 @@ export function createReplayArtifactsRepository(opened) {
   }
   const db = opened.db;
   const eventGames = opened.eventGames;
+  const adminAudit = opened.adminAudit;
   if (typeof eventGames?.assignMatchingReplay !== 'function') throw new Error('An event-game repository is required for replay acceptance.');
+  if (typeof adminAudit?.insertInTransaction !== 'function') throw new Error('An administrator audit repository is required for replay review flags.');
   const insertArtifact = db.prepare(
     'INSERT INTO replay_artifacts (replay_artifact_id, submission_id, storage_key, sha256, media_type, byte_length, original_filename, game_client_version, battle_time, map_name, game_mode, created_at, retention_expires_at, deletion_state) ' +
     "VALUES (?, ?, ?, ?, 'application/x-world-of-warships-replay', ?, ?, ?, ?, ?, ?, ?, NULL, 'present')",
@@ -55,6 +57,83 @@ export function createReplayArtifactsRepository(opened) {
   const updateArtifactMetadata = db.prepare(
     'UPDATE replay_artifacts SET game_client_version = ?, battle_time = ?, map_name = ?, game_mode = ? WHERE replay_artifact_id = ?',
   );
+  const currentReplaySubmission = db.prepare(
+    "SELECT a.replay_artifact_id, a.sha256, a.deletion_state, s.submission_id, s.event_id, s.participant_id, s.event_metadata_json " +
+    'FROM replay_artifacts a JOIN submissions s ON s.submission_id=a.submission_id WHERE a.replay_artifact_id=?',
+  );
+  const crossParticipantReplayMatches = db.prepare(
+    "SELECT DISTINCT s.submission_id, s.participant_id, s.event_metadata_json " +
+    'FROM replay_artifacts match_artifact JOIN submissions s ON s.submission_id=match_artifact.submission_id ' +
+    "WHERE match_artifact.sha256=? AND match_artifact.deletion_state='present' AND s.event_id=? AND s.participant_id<>? " +
+    "AND s.status NOT IN ('cancelled','failed') AND s.submission_id<>? " +
+    'ORDER BY s.submission_id LIMIT 26',
+  );
+  const readSubmissionMetadata = db.prepare('SELECT event_metadata_json FROM submissions WHERE submission_id=?');
+  const writeSubmissionMetadata = db.prepare('UPDATE submissions SET event_metadata_json=? WHERE submission_id=?');
+
+  function applyCrossParticipantDuplicateReview({ replayArtifactId, detectedAt } = {}) {
+    const current = currentReplaySubmission.get(id(replayArtifactId, 'Replay artifact ID'));
+    if (!current || current.deletion_state !== 'present') return null;
+    const matches = crossParticipantReplayMatches.all(current.sha256, current.event_id, current.participant_id, current.submission_id);
+    if (!matches.length) return null;
+    const related = [
+      { submissionId: current.submission_id, participantId: current.participant_id },
+      ...matches.slice(0, 25).map((row) => ({ submissionId: row.submission_id, participantId: row.participant_id })),
+    ];
+    const affectedSubmissionIds = [];
+    for (const target of related) {
+      const row = readSubmissionMetadata.get(target.submissionId);
+      if (!row) throw new Error('A shared replay submission disappeared during review flagging.');
+      let metadata;
+      try { metadata = JSON.parse(row.event_metadata_json); }
+      catch { throw new Error('Shared replay submission metadata is invalid.'); }
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('Shared replay submission metadata is invalid.');
+      const previous = metadata.cross_participant_duplicate_review;
+      const relatedSubmissions = new Map();
+      for (const item of Array.isArray(previous?.relatedSubmissions) ? previous.relatedSubmissions : []) {
+        if (typeof item?.submissionId === 'string' && typeof item?.participantId === 'string') {
+          relatedSubmissions.set(item.submissionId, { submissionId: item.submissionId, participantId: item.participantId });
+        }
+      }
+      for (const item of related) if (item.submissionId !== target.submissionId) relatedSubmissions.set(item.submissionId, item);
+      const allRelated = [...relatedSubmissions.values()].sort((left, right) => left.submissionId.localeCompare(right.submissionId));
+      const review = {
+        status: 'needs_review',
+        reason_code: 'replay_sha256_shared_across_participants',
+        detected_at: previous?.detected_at || detectedAt,
+        related_submissions: allRelated.slice(0, 25),
+        related_count: allRelated.length,
+        truncated: allRelated.length > 25 || matches.length > 25,
+      };
+      if (JSON.stringify(previous) === JSON.stringify(review)) continue;
+      writeSubmissionMetadata.run(JSON.stringify({ ...metadata, cross_participant_duplicate_review: review }), target.submissionId);
+      affectedSubmissionIds.push(target.submissionId);
+    }
+    if (affectedSubmissionIds.length) {
+      adminAudit.insertInTransaction({
+        actor: { identity: 'dwbot:shared-replay-detector', role: 'technical_operator' },
+        action: 'submission.shared_replay_hash.flagged', targetType: 'submission', targetId: current.submission_id,
+        occurredAt: detectedAt,
+        after: { status: 'needs_review', reasonCode: 'replay_sha256_shared_across_participants',
+          relatedSubmissionIds: related.filter((item) => item.submissionId !== current.submission_id).map((item) => item.submissionId),
+          flaggedSubmissionIds: affectedSubmissionIds },
+      });
+    }
+    return Object.freeze({ status: 'needs_review', relatedCount: matches.length, relatedSubmissionIds: Object.freeze(matches.slice(0, 25).map((row) => row.submission_id)) });
+  }
+
+  function flagCrossParticipantDuplicate({ replayArtifactId, detectedAt } = {}) {
+    timestamp(detectedAt, 'Duplicate review time');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = applyCrossParticipantDuplicateReview({ replayArtifactId, detectedAt });
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
 
   function createArtifact({ artifact } = {}) {
     if (!artifact || typeof artifact !== 'object') throw new Error('Replay artifact record is invalid.');
@@ -222,7 +301,7 @@ export function createReplayArtifactsRepository(opened) {
     id(replayRunId, 'Replay run ID'); id(recordId, 'Record ID'); timestamp(acceptedAt, 'Acceptance time');
     db.exec('BEGIN IMMEDIATE');
     try {
-      const run = db.prepare('SELECT r.*, s.submission_id, s.event_id, s.participant_id, s.status AS submission_status FROM replay_parse_runs r JOIN replay_artifacts a ON a.replay_artifact_id=r.replay_artifact_id JOIN submissions s ON s.submission_id=a.submission_id WHERE r.replay_run_id=?').get(replayRunId);
+      const run = db.prepare('SELECT r.*, s.submission_id, s.event_id, s.participant_id, s.status AS submission_status, s.event_metadata_json FROM replay_parse_runs r JOIN replay_artifacts a ON a.replay_artifact_id=r.replay_artifact_id JOIN submissions s ON s.submission_id=a.submission_id WHERE r.replay_run_id=?').get(replayRunId);
       if (!run) throw new Error('Replay run not found.');
       if (run.submission_status !== 'review_required') throw new Error('Submission is not ready for acceptance.');
       if (!run.output_storage_key || !run.output_sha256 || !Number.isSafeInteger(run.output_byte_length) || run.output_byte_length <= 0) {
@@ -232,9 +311,6 @@ export function createReplayArtifactsRepository(opened) {
       if (metadata.eligibilityAssessment?.eligible !== true || !metadata.eventConfigurationId || !Array.isArray(metadata.requiredFields)) throw new Error('Replay is not eligible for automatic acceptance.');
       const currentConfig = db.prepare('SELECT event_configuration_id FROM event_configuration_versions WHERE event_id=? ORDER BY configuration_version DESC LIMIT 1').get(run.event_id);
       if (currentConfig?.event_configuration_id !== metadata.eventConfigurationId) throw new Error('Event configuration changed before acceptance.');
-      const identity = metadata.replayIdentity;
-      const link = db.prepare('SELECT * FROM participant_game_accounts WHERE participant_id=? AND realm=? AND account_db_id=? AND revoked_at IS NULL').get(run.participant_id, identity?.realm ?? '', identity?.accountDbId ?? '');
-      if (!link) throw new Error('Verified account link is no longer active.');
       const event = db.prepare('SELECT status, starts_at AS startsAt, ends_at AS endsAt FROM events WHERE event_id=?').get(run.event_id);
       const member = db.prepare("SELECT p.deletion_state FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id WHERE ep.event_id=? AND ep.participant_id=? AND ep.event_role IN ('participant','captain')").get(run.event_id,run.participant_id);
       if (!evaluateReplayEventWindow({event,membershipActive:member?.deletion_state==='active',battleStartUtc:metadata.battleStartUtc}).matches) throw new Error('Event association is no longer valid.');
@@ -260,6 +336,17 @@ export function createReplayArtifactsRepository(opened) {
       if (metadata.scheduledGameAssessment?.matches !== true || metadata.scheduledGameAssessment?.matchingGameCount !== 1 || !currentScheduleAssessment.matches || !currentScheduleAssessment.matchedGameId) {
         return recordAcceptanceFailure('scheduled_game_changed_before_acceptance',currentScheduleAssessment.matchingGameCount);
       }
+      const sharedReplayReview = applyCrossParticipantDuplicateReview({ replayArtifactId: run.replay_artifact_id, detectedAt: acceptedAt });
+      let storedMetadata;
+      try { storedMetadata = JSON.parse(run.event_metadata_json || '{}'); }
+      catch { throw new Error('Replay submission metadata is invalid.'); }
+      if (sharedReplayReview || storedMetadata.cross_participant_duplicate_review?.status === 'needs_review') {
+        const relatedCount = sharedReplayReview?.relatedCount ?? storedMetadata.cross_participant_duplicate_review?.related_count ?? 1;
+        return recordAcceptanceFailure('cross_participant_replay_hash_match', relatedCount);
+      }
+      const identity = metadata.replayIdentity;
+      const link = db.prepare('SELECT * FROM participant_game_accounts WHERE participant_id=? AND realm=? AND account_db_id=? AND revoked_at IS NULL').get(run.participant_id, identity?.realm ?? '', identity?.accountDbId ?? '');
+      if (!link) throw new Error('Verified account link is no longer active.');
       const duplicate = db.prepare("SELECT other.submission_id FROM replay_artifacts original JOIN replay_artifacts repeated ON (repeated.sha256=original.sha256 OR (? IS NOT NULL AND EXISTS (SELECT 1 FROM replay_parse_runs prior_run WHERE prior_run.replay_artifact_id=repeated.replay_artifact_id AND json_extract(prior_run.metadata_json,'$.arenaUniqueId')=?))) JOIN submissions other ON other.submission_id=repeated.submission_id WHERE original.replay_artifact_id=? AND other.event_id=? AND other.participant_id=? AND other.status='completed' AND other.submission_id!=? LIMIT 1").get(metadata.arenaUniqueId ?? null,metadata.arenaUniqueId ?? null,run.replay_artifact_id,run.event_id,run.participant_id,run.submission_id);
       if (duplicate) {
         const changed = db.prepare("UPDATE submissions SET status='cancelled',event_metadata_json=json_set(event_metadata_json,'$.duplicate_of_submission_id',?) WHERE submission_id=? AND status='review_required'").run(duplicate.submission_id,run.submission_id);
@@ -284,7 +371,7 @@ export function createReplayArtifactsRepository(opened) {
       return Object.freeze({recordId,status:'completed',identityStatus:'confirmed',gameAssignment});
     } catch(error) {db.exec('ROLLBACK');throw error;}
   }
-  return Object.freeze({ createArtifact, createParseEvidence, listForSubmission, acceptEligibleRun });
+  return Object.freeze({ createArtifact, createParseEvidence, listForSubmission, flagCrossParticipantDuplicate, acceptEligibleRun });
 }
 
 

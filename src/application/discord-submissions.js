@@ -4,8 +4,13 @@ import { createReplaySubmissionService } from './replay-submissions.js';
 import { createWriteQueue } from '../persistence/write-queue.js';
 import { IMAGE_PROCESSING_HOLD, assertImageProcessingAvailable } from '../config/runtime-feature-state.js';
 import { DEFAULT_MAX_BATTLE_LOG_BYTES } from '../domain/replay-submission-package.js';
+import { discordSnowflakeTimestamp } from '../discord/snowflake-time.js';
 
 const DISCORD_ATTACHMENT_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
+
+function interactionReceivedAt(interactionId) {
+  return discordSnowflakeTimestamp(interactionId) || new Date().toISOString();
+}
 
 function requiredText(value, label, maximumLength = 200) {
   if (typeof value !== 'string' || !value.trim() || value.length > maximumLength) {
@@ -102,7 +107,7 @@ export function createDiscordSubmissionHandler({
       userId: discordUserId,
       eventId,
       commandOrAction: 'submit-screenshot',
-      receivedAt: new Date().toISOString(),
+      receivedAt: interactionReceivedAt(interactionId),
     }));
     if (registered.duplicate) {
       await deferEphemeral(interactionId);
@@ -275,7 +280,7 @@ export function createDiscordScoreCollectionHandler({
     const participant = await eventService.resolveDiscordParticipant({ discordUserId, eventId, actor });
     const registered = await writeQueue.run(() => interactionRepository.beginInteraction({
       interactionId, userId: discordUserId, eventId, commandOrAction: 'submit-score-collection',
-      receivedAt: new Date().toISOString(),
+      receivedAt: interactionReceivedAt(interactionId),
     }));
     if (registered.duplicate) {
       await deferEphemeral(interactionId);

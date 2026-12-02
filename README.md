@@ -10,6 +10,10 @@ For development, use Windows x64, Node.js **26.13.1**, and Python **3.15.2** for
 
 Run the regular checks with `npm test`. Run adversarial submission and recovery fixtures with `npm run test:synthetic`. These tests use generated data and temporary databases; they do not need a live tournament or Discord test messages.
 
+## Keeping participant features available
+
+Keep DWBOT open on this PC during the event for live participant features such as Discord commands, live updates, participant messaging, and evidence submissions. The installer does not enable AutoStart, so start DWBOT manually after signing in to Windows. To uninstall it, open **Windows Settings > Apps > Installed apps**, select **DWBOT**, and choose whether to keep local tournament data.
+
 ## Discord connection
 
 Connect the bot through the organizer setup screens and use their connection and permission checks. DWBOT stores the bot credential through Windows Credential Manager on supported Windows installations; it does not need to be copied into source files, `.env` files, command arguments, or logs.

@@ -61,7 +61,7 @@ export function formatPublicTournamentMessage(snapshot) {
     'Full standings: use /standings (20 participants per page; set the page option to continue).',
     'Event details: use /event-status and /schedule (schedule also has a page option).',
     'Discord displays event times in your local time zone.',
-    'Your records: use /my-score with the event code for your latest score, or add a submission ID to check a specific result; /my-submissions lists your recent entries.',
+    'Your records: use /status with your event code for the current round or next session, /receipt for your latest submission, /my-score for your latest score, or /my-submissions for recent entries.',
     'Not on the event roster? Contact the Tournament Administrator to link your Discord account privately.',
   ];
   const omissionNotice = 'Some approved entries are omitted from this channel post; use the commands below for complete pages.';

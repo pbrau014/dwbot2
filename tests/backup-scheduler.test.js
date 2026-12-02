@@ -33,6 +33,7 @@ test('an unavailable local backup destination schedules a retry in five minutes'
   assert.equal(result.intervalHours, 6);
   assert.equal(result.nextRunAt, '2026-12-01T12:05:00.000Z');
   assert.equal(result.lastFailureAt, now().toISOString());
+  assert.match(result.lastFailureMessage, /backup retention cleanup also failed/i);
   assert.equal(result.backupExists, false);
 
   await unlink(destinationDirectory);

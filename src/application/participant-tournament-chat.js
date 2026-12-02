@@ -3,7 +3,8 @@ import { validateParticipantOperationEnvelope } from '../feed/participant-operat
 import { deriveRequiredManualRewardMetrics } from '../domain/manual-reward-requirements.js';
 import { METRIC_CATALOG, METRIC_CATALOG_VERSION, createMetricCollectionPolicy } from '../scoring/metric-catalog.js';
 import { getParticipantScoringSummary } from './participant-scoring-summary.js';
-import { calculateAppealDeadline } from '../domain/appeal-window.js';
+import { applyGatewayOutageDeadlineGrace, calculateAppealDeadline } from '../domain/appeal-window.js';
+import { discordSnowflakeTimestamp } from '../discord/snowflake-time.js';
 
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
 const ACTION_ID = /^act_[A-Fa-f0-9]{32}$/;
@@ -141,6 +142,13 @@ function manualMetricDefinitionsFor(ids) {
 function escapeDiscordDisplay(value) {
   return value.replace(/[\\_*~|>]/g, (character) => '\\' + character).replace(/@/g, '@\u200b');
 }
+function formatGraceDuration(milliseconds) {
+  let minutes=Math.ceil(milliseconds/60000);
+  const days=Math.floor(minutes/1440); minutes%=1440;
+  const hours=Math.floor(minutes/60); minutes%=60;
+  return [days&&`${days} day${days===1?'':'s'}`,hours&&`${hours} hour${hours===1?'':'s'}`,minutes&&`${minutes} minute${minutes===1?'':'s'}`]
+    .filter(Boolean).join(' ');
+}
 function requestHash(envelope) {
   return createHash('sha256').update(JSON.stringify({ operationId: envelope.operationId, schemaVersion: envelope.schemaVersion, payload: envelope.payload }), 'utf8').digest('hex');
 }
@@ -181,7 +189,8 @@ export function createParticipantDiscordOperationsService({ opened, discordClien
     const cases=opened.repositories.participantAppealCases;
     if(!cases||typeof cases.create!=='function'||typeof cases.findByIdempotencyKey!=='function'||
        typeof events.findAppealEventByParticipant!=='function'||typeof opened.repositories.eventConfigurations?.getLatest!=='function'||
-       typeof opened.repositories.publicationOutbox?.listEventPublicationTargets!=='function') {
+       typeof opened.repositories.publicationOutbox?.listEventPublicationTargets!=='function'||
+       typeof opened.repositories.discordGatewayOutages?.listForAppealGrace!=='function') {
       return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'workspace_unavailable'})});
     }
     const event=events.findAppealEventByParticipant({eventCode:request.eventCode,participantId:request.participantId});
@@ -201,22 +210,38 @@ export function createParticipantDiscordOperationsService({ opened, discordClien
     const rulePackage=config?.rulePackage;
     const choiceId=rulePackage?.evidenceCollectionPolicy?.appealWindow?.choiceId??rulePackage?.evidenceRetentionPolicy?.appealWindow?.choiceId;
     if(typeof choiceId!=='string')return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'workspace_unavailable'})});
+    const interactionSnowflake=/^discord-(\d{17,20})$/.exec(request.idempotencyKey)?.[1];
+    const interactionAt=(interactionSnowflake&&discordSnowflakeTimestamp(interactionSnowflake))||null;
     let deadlineAt=null;
-    if(event.status==='closed')deadlineAt=event.appealDeadlineAt;
+    if(event.status==='closed'||event.status==='archived')deadlineAt=event.appealDeadlineAt;
     else if(choiceId!=='one_hour_after_last_game'){
       try{deadlineAt=calculateAppealDeadline({choiceId,resultPostedAt:resultPost.lastPublishedAt});}
       catch{return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'workspace_unavailable'})});}
     }
+    let deadlineGrace={deadlineAt,originalDeadlineAt:deadlineAt,graceAppliedMs:0,outagesApplied:0,outageIdsApplied:[]};
+    if(deadlineAt){
+      try{
+        if(opened.repositories.discordGatewayOutages.getTrackingState?.()&&opened.repositories.discordGatewayOutages.getTrackingState()!=='ready')
+          throw new Error('Discord Gateway outage tracking is degraded.');
+        const asOf=interactionAt||currentUtc();
+        const outages=await opened.writeQueue.run(()=>opened.repositories.discordGatewayOutages.listForAppealGrace({guildId,asOf}));
+        deadlineGrace=applyGatewayOutageDeadlineGrace({deadlineAt,outages,asOf});
+        deadlineAt=deadlineGrace.deadlineAt;
+      }catch{return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'workspace_unavailable'})});}
+    }
+    if(event.status==='archived'&&deadlineGrace.graceAppliedMs===0)return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'event_inactive'})});
     let submissionId=null;
     if(/^[A-Za-z0-9_-]{1,80}$/.test(request.payload.reference)){
       const related=opened.repositories.submissions.getParticipantStatus({eventCode:event.eventCode,eventId:event.eventId,participantId:event.participantId,submissionId:request.payload.reference});
       if(related)submissionId=request.payload.reference;
     }
     let appeal;
+    const receivedAt=interactionAt||currentUtc();
     try{
       appeal=cases.create({eventId:event.eventId,participantId:event.participantId,submissionId,reference:request.payload.reference,
         details:request.payload.message,requestHash:digest,idempotencyKey:request.idempotencyKey,resultPostedAt:resultPost.lastPublishedAt,
-        deadlineAt,receivedAt:currentUtc()});
+        deadlineAt,originalDeadlineAt:deadlineGrace.originalDeadlineAt,deadlineGraceMs:deadlineGrace.graceAppliedMs,
+        deadlineGraceOutageIds:deadlineGrace.outageIdsApplied,receivedAt});
     }catch(error){
       if(/appeal window has expired/i.test(String(error?.message)))return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'appeal_deadline_expired'})});
       return Object.freeze({status:'declined',result:Object.freeze({reasonCode:'invalid_request'})});
@@ -225,20 +250,25 @@ export function createParticipantDiscordOperationsService({ opened, discordClien
   }
 
   async function deliverAppealNotice({event,appeal}) {
-    if(appeal.notificationStatus==='delivered')return Object.freeze({status:'completed',result:Object.freeze({appealCaseId:appeal.appealId,notificationStatus:'delivered'})});
+    const result=()=>Object.freeze({appealCaseId:appeal.appealId,notificationStatus:appeal.notificationStatus||'pending',
+      deadlineAt:appeal.deadlineAt||null,originalDeadlineAt:appeal.originalDeadlineAt||appeal.deadlineAt||null,deadlineGraceMs:appeal.deadlineGraceMs||0});
+    if(appeal.notificationStatus==='delivered')return Object.freeze({status:'completed',result:result()});
     const workspace=discordWorkspaces.getForGuild({guildId});
     const channel=workspace?.channels?.['admin-operations'];
-    if(!channel||channel.visibility!=='private')return Object.freeze({status:'completed',result:Object.freeze({appealCaseId:appeal.appealId,notificationStatus:'pending'})});
+    if(!channel||channel.visibility!=='private')return Object.freeze({status:'completed',result:result()});
     const configuredDeadline=appeal.deadlineAt||'the event appeal policy applies; the deadline is assigned when the event closes';
+    const graceLines=appeal.deadlineGraceMs>0
+      ? [`Original deadline: ${appeal.originalDeadlineAt}`,`Discord outage extension: ${formatGraceDuration(appeal.deadlineGraceMs)}`] : [];
     const content=['**Formal participant appeal received**',`Case: ${appeal.appealId}`,`Event: ${event.eventCode}`,
       `Participant: ${escapeDiscordDisplay(event.displayName)}`,`Reference: ${escapeDiscordDisplay(appeal.reference)}`,
-      `Deadline: ${configuredDeadline}`,'Details:',escapeDiscordDisplay(appeal.details)].join('\n');
+      `Deadline: ${configuredDeadline}`,...graceLines,'Details:',escapeDiscordDisplay(appeal.details)].join('\n');
     try{
       const sent=await discordClient.publishMessage({channelId:channel.channelId,content,idempotencyKey:createHash('sha256').update('dwbot-appeal-notice:'+appeal.appealId,'utf8').digest('hex')});
       if(!SNOWFLAKE.test(sent?.messageId||''))throw new Error('Invalid Discord appeal notification receipt.');
       const updated=opened.repositories.participantAppealCases.markNotificationDelivered({appealId:appeal.appealId,discordMessageId:sent.messageId});
-      return Object.freeze({status:'completed',result:Object.freeze({appealCaseId:updated.appealId,notificationStatus:'delivered'})});
-    }catch{return Object.freeze({status:'completed',result:Object.freeze({appealCaseId:appeal.appealId,notificationStatus:'pending'})});}
+      appeal=updated;
+      return Object.freeze({status:'completed',result:result()});
+    }catch{return Object.freeze({status:'completed',result:result()});}
   }
 
   function storedResponse(receipt, operationId, request = null) {

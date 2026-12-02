@@ -22,7 +22,7 @@ async function fixture() {
   };
   for (const relative of [
     'src/config/runtime-feature-state.js',
-    'src/runtime/participant-viewer.js', 'src/runtime/launcher.js', 'src/runtime/rotating-log-writer.js', 'src/persistence/atomic-file.js',
+    'src/runtime/participant-viewer.js', 'src/runtime/participant-viewer-host.js', 'src/runtime/launcher.js', 'src/runtime/rotating-log-writer.js', 'src/persistence/atomic-file.js',
     'src/participant-viewer/replay-upload-outbox.js',
     'src/participant-viewer', 'src/domain/field-candidate-parser.js', 'src/domain/image-contract.js',
     'src/domain/manual-metric-claims.js', 'src/domain/replay-contract.js', 'src/domain/replay-submission-package.js',
@@ -70,7 +70,7 @@ test('builds a self-contained participant viewer bundle with only non-secret eve
     assert.ok((await readFile(path.join(f.outputPath, 'Start-DWBOT-Participant.cmd'), 'utf8')).includes('node\\node.exe'));
     assert.equal(JSON.parse(await readFile(path.join(f.outputPath, 'package.json'), 'utf8')).type, 'module');
     const paths = new Set(result.manifest.files.map((entry) => entry.path));
-    for (const required of ['node/node.exe', 'participant-config.json', 'participant-event-profile.json', 'src/runtime/participant-viewer.js', 'src/runtime/rotating-log-writer.js', 'src/participant-viewer/data-migration.js', 'src/participant-viewer/stable-origin-port.js', 'src/participant-viewer/diagnostics-log.js', 'src/participant-viewer/browser-diagnostics.js', 'src/participant-viewer/evidence-tab-sync.js', 'src/participant-viewer/viewer.html', 'src/participant-viewer/session-recovery.js']) assert.ok(paths.has(required), required);
+    for (const required of ['node/node.exe', 'participant-config.json', 'participant-event-profile.json', 'src/runtime/participant-viewer.js', 'src/runtime/participant-viewer-host.js', 'src/runtime/rotating-log-writer.js', 'src/participant-viewer/data-migration.js', 'src/participant-viewer/stable-origin-port.js', 'src/participant-viewer/diagnostics-log.js', 'src/participant-viewer/browser-diagnostics.js', 'src/participant-viewer/evidence-tab-sync.js', 'src/participant-viewer/public-standings.js', 'src/participant-viewer/viewer.html', 'src/participant-viewer/session-recovery.js']) assert.ok(paths.has(required), required);
     assert.equal([...paths].some((item) => /(?:discord|credential|database|admin|\.env|one-use)/i.test(item)), false);
     for (const resource of [
       'src/participant-viewer/resources/manifest.json',

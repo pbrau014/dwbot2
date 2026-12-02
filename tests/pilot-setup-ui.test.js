@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { mountPilotSetup } from '../src/ui/pilot-setup.js';
 import { SINGLE_NIGHT_PILOT_FORMAT } from '../src/domain/four-night-beta.js';
 
@@ -53,12 +54,22 @@ test('shows first-run guidance about live availability, AutoStart, and uninstall
     const note = root.children.find((node) => node.tagName === 'section');
     assert.equal(note.attributes.get('role'), 'note');
     const text = note.children.map((node) => node.textContent || node.children?.map((child) => child.textContent).join(' ') || '').join(' ');
-    assert.match(text, /Live participant features.*only while DWBOT is running/i);
-    assert.match(text, /does not enable AutoStart/i);
-    assert.match(text, /Start menu or Desktop/i);
-    assert.match(text, /Windows Settings > Apps > Installed apps/i);
+    assert.match(text, /Keep DWBOT open throughout the event/i);
+    assert.match(text, /participants can use all live features/i);
+    assert.match(text, /AutoStart is off/i);
+    assert.match(text, /open DWBOT after signing in/i);
+    assert.match(text, /Settings > Apps > Installed apps/i);
+    assert.match(text, /choose whether to keep tournament data/i);
   } finally {
     if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
     if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;
+  }
+});
+
+test('shows the shared runtime notice on both organizer setup formats', async () => {
+  for (const file of ['single-night-organizer.js', 'four-night-organizer.js']) {
+    const source = await fs.readFile(new URL(`../src/ui/${file}`, import.meta.url), 'utf8');
+    assert.match(source, /import \{ createPilotRuntimeNotice \} from '\.\/pilot-setup\.js'/);
+    assert.match(source, /root\.append\(createPilotRuntimeNotice\(\)\)/);
   }
 });

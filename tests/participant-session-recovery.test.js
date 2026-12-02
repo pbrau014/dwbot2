@@ -252,3 +252,24 @@ test('blocked IndexedDB opens time out and close a connection that opens later',
   assert.equal(records.has('EVENT_1'), false);
   assert.equal(stats.closedConnections, 1);
 });
+
+test('IndexedDB evidence capacity is five FIFO submissions independently for each event', async () => {
+  const { factory } = memoryIndexedDB();
+  const eventIds = ['EVENT_1', 'EVENT_2'];
+  const savedIds = new Map();
+  for (const eventCode of eventIds) {
+    const ids = [];
+    for (let index = 1; index <= 5; index += 1) {
+      const submissionId = `synthetic-queue-${eventCode}-${String(index).padStart(4, '0')}`;
+      const replay = new File([`${eventCode} replay ${index}`], `battle-${index}.wowsreplay`);
+      assert.equal(await savePendingEvidence(eventCode, { replay, submissionId }, { indexedDBImpl: factory }), true);
+      ids.push(submissionId);
+    }
+    const overflowReplay = new File([`${eventCode} overflow`], 'overflow.wowsreplay');
+    assert.equal(await savePendingEvidence(eventCode, { replay: overflowReplay, submissionId: `synthetic-queue-${eventCode}-0006` },
+      { indexedDBImpl: factory }), false);
+    assert.deepEqual((await loadPendingEvidenceQueue(eventCode, { indexedDBImpl: factory })).map((item) => item.submissionId), ids);
+    savedIds.set(eventCode, ids);
+  }
+  assert.equal(savedIds.size, 2);
+});

@@ -221,6 +221,18 @@ function safeParticipantStatus(value) {
 
 function safeResult(operationId, status, value) {
   if (status === 'completed' && operationId === 'get-my-submission-status') return safeParticipantStatus(value);
+  if (status === 'completed' && operationId === 'submit-support-request' &&
+      exactKeys(value, ['appealCaseId', 'notificationStatus', 'deadlineAt', 'originalDeadlineAt', 'deadlineGraceMs']) &&
+      typeof value.appealCaseId === 'string' && /^apl_[A-Fa-f0-9]{32}$/.test(value.appealCaseId) &&
+      ['delivered', 'pending'].includes(value.notificationStatus) &&
+      (value.deadlineAt === null || validUtc(value.deadlineAt)) &&
+      (value.originalDeadlineAt === null || validUtc(value.originalDeadlineAt)) &&
+      Number.isSafeInteger(value.deadlineGraceMs) && value.deadlineGraceMs >= 0 && value.deadlineGraceMs <= 180 * 24 * 60 * 60 * 1000 &&
+      ((value.deadlineGraceMs === 0 && value.deadlineAt === value.originalDeadlineAt) ||
+       (value.deadlineGraceMs > 0 && value.deadlineAt !== null && value.originalDeadlineAt !== null && Date.parse(value.deadlineAt) > Date.parse(value.originalDeadlineAt)))) {
+    return Object.freeze({ appealCaseId: value.appealCaseId, notificationStatus: value.notificationStatus,
+      deadlineAt: value.deadlineAt, originalDeadlineAt: value.originalDeadlineAt, deadlineGraceMs: value.deadlineGraceMs });
+  }
   if (status === 'completed' && operationId === 'correct-own-submission-field' &&
       exactKeys(value, ['correctionRecorded']) && value.correctionRecorded === true) {
     return Object.freeze({ correctionRecorded: true });

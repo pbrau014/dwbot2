@@ -67,6 +67,7 @@ import { createOrganizerSetupPrerequisitesProvider } from '../application/organi
 import { createParticipantActionHistoryService } from '../application/participant-action-history.js';
 import { createCredentialSetupService } from '../application/credential-setup.js';
 import { createAdminAuditService } from '../application/admin-audit.js';
+import { createTraceId, runWithTraceId } from '../context/trace-context.js';
 import { createDiscordBotTokenValidator } from './discord-bot-token-validator.js';
 import { QUESTIONNAIRE_CATALOG, evaluateQuestionnaireAnswers } from '../setup/tournament-questionnaire.js';
 import { createLocalOwnerActorResolver, createAcceptedPilotAccessCheck } from './first-run-local-actor.js';
@@ -76,8 +77,10 @@ import { createLocalMapModeVerifier } from '../ocr/map-mode-verifier.js';
 import { createLocalMapModeCorroborationService } from '../application/local-map-mode-corroboration.js';
 import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
 import { createSupportBundleService } from './support-bundle.js';
-import { sanitizeParticipantDiagnosticEvents, resolveParticipantDiagnosticsLogDirectory, PARTICIPANT_DIAGNOSTICS_MAX_BYTES } from '../participant-viewer/diagnostics-log.js';
+import { sanitizeParticipantDiagnosticEvents, resolveParticipantDiagnosticsLogDirectory, PARTICIPANT_DIAGNOSTICS_MAX_BYTES,
+  PARTICIPANT_DIAGNOSTICS_LOG_FILES } from '../participant-viewer/diagnostics-log.js';
 import { createUpdateCheckService } from './update-check.js';
+import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
 import { createActiveSessionSleepGuard } from './active-session-sleep-guard.js';
 
@@ -401,6 +404,20 @@ function parseMultipart(contentType, bytes, {
 
 export async function startLocalServer(options = {}) {
   options = { ...options };
+  const runtimeEnv = options.env || process.env;
+  const simulationMode = runtimeEnv.DWBOT_SIMULATION_MODE === '1';
+  if (simulationMode) {
+    assertSyntheticTestDataDirectory({ env: runtimeEnv, dataDirectory: options.dataDir || options.opened?.dataDir });
+    if (options.credentialStore || options.publicationCredentialStore || options.apiServices?.credentialSetup) {
+      throw new Error('Simulation mode cannot start with Discord credentials or credential setup services.');
+    }
+    const denyOutboundRequest = async () => {
+      throw Object.assign(new Error('External network requests are disabled in simulation mode.'), { code: 'simulation_network_disabled' });
+    };
+    options.fetchImpl = denyOutboundRequest;
+    options.updateFetchImpl = denyOutboundRequest;
+    options.participantGatewayFetchImpl = denyOutboundRequest;
+  }
   let packageMetadata;
   try { packageMetadata = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')); }
   catch { throw new Error('DWBOT package version metadata is unavailable; startup cannot determine its release version.'); }
@@ -416,6 +433,7 @@ export async function startLocalServer(options = {}) {
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
   let lock;
   let writeSessionMarker;
+  let previousSessionExitState = 'unknown';
   let server;
   let boundAddress;
   let backupScheduler;
@@ -808,8 +826,11 @@ export async function startLocalServer(options = {}) {
       try {
         prior = JSON.parse(await readFile(markerPath, 'utf8'));
       } catch (error) {
-        if (error?.code !== 'ENOENT') prior = { event: 'UNKNOWN' };
+        if (error?.code === 'ENOENT') previousSessionExitState = 'first_run';
+        else prior = { event: 'UNKNOWN' };
       }
+      if (prior?.event === 'SESSION_CLEAN_EXIT') previousSessionExitState = 'clean';
+      else if (prior?.event === 'SESSION_START') previousSessionExitState = 'interrupted';
       writeSessionMarker = async (event) => {
         const entry = {
           event, timestamp: new Date().toISOString(), pid: process.pid, applicationVersion,
@@ -858,6 +879,7 @@ export async function startLocalServer(options = {}) {
           application: 'DWBOT', state: 'ready', database: 'ready',
           sqliteVersion: opened.connection.sqliteVersion, schemaVersion: opened.schemaVersion,
           journalMode: opened.connection.journalMode,
+          sessionLifecycle: { currentState: 'running', previousExitState: previousSessionExitState },
           discordGateway: publicationRuntime?.discordGatewayStatus || { state: 'not_configured', reconnectAttempt: 0 },
           persistence: getPersistenceHealthSnapshot(opened, { backupScheduler }),
           activeSessionSleepGuard: activeSessionSleepGuard?.getStatus?.() || { state: 'not_started', active: false, supported: false },
@@ -866,11 +888,12 @@ export async function startLocalServer(options = {}) {
       getParticipantViewerEvents: async () => {
         const directory = resolveParticipantDiagnosticsLogDirectory({ env: options.env || process.env });
         const lines = [];
-        for (const name of ['participant-viewer.log', 'participant-viewer.log.1', 'participant-viewer.log.2']) {
+        for (const name of PARTICIPANT_DIAGNOSTICS_LOG_FILES) {
           try {
             const bytes = await readFile(path.join(directory, name));
-            if (bytes.length <= PARTICIPANT_DIAGNOSTICS_MAX_BYTES) lines.push(...bytes.toString('utf8').split(/\r?\n/).filter(Boolean));
-          } catch (error) { if (error?.code !== 'ENOENT') continue; }
+            if (bytes.length > PARTICIPANT_DIAGNOSTICS_MAX_BYTES) throw new Error('Participant diagnostic log exceeds its configured bound.');
+            lines.push(...bytes.toString('utf8').split(/\r?\n/).filter(Boolean));
+          } catch (error) { if (error?.code !== 'ENOENT') throw error; }
         }
         return sanitizeParticipantDiagnosticEvents(lines, { limit: 100 });
       },
@@ -915,7 +938,10 @@ export async function startLocalServer(options = {}) {
       await pilotStarter.prepare({ actor });
       await pilotStarter.complete({ actor });
     }
-    server = http.createServer(async (request, response) => {
+    server = http.createServer((request, response) => {
+      const traceId = createTraceId();
+      response.setHeader('X-DWBOT-Trace-ID', traceId);
+      return runWithTraceId(traceId, async () => {
       // Preserve the address captured at listen time: during graceful shutdown
       // server.address() becomes null while already accepted requests may finish.
       const address = boundAddress;
@@ -959,6 +985,7 @@ export async function startLocalServer(options = {}) {
       }
 
       if (url.pathname === '/api/admin/update-check' && request.method === 'GET') {
+        if (simulationMode) { sendJson(response, 409, { error: 'disabled_in_simulation' }); return; }
         const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
           operation: 'check-for-updates', details: {} });
         if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
@@ -1003,6 +1030,7 @@ export async function startLocalServer(options = {}) {
         sendJson(response, 200, {
           application: 'DWBOT',
           state: 'ready',
+          simulationMode,
           database: 'ready',
           sqliteVersion: opened.connection.sqliteVersion,
           schemaVersion: version,
@@ -3064,6 +3092,7 @@ if (publicationTargetMatch && request.method === 'GET') {
         return;
       }
       sendJson(response, 404, { error: 'not_found' });
+      });
     });
 
     server.on('clientError', (_error, socket) => {

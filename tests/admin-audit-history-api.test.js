@@ -40,8 +40,10 @@ test('local admin audit-history route returns only bounded owner-admin audit dat
     const payload = await response.json();
     assert.equal(response.status, 200, JSON.stringify(payload));
     assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.match(response.headers.get('x-dwbot-trace-id') || '', /^[0-9a-f-]{36}$/i);
     assert.equal(payload.items.length, 1);
     assert.equal(payload.items[0].action, 'event.create');
+    assert.match(payload.items[0].traceId, /^trace_[A-Za-z0-9_-]+$/);
     assert.equal(payload.items[0].redactedAfter.status, 'draft');
     assert.equal(payload.hasMore, false);
   });

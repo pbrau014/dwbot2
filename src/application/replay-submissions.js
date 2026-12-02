@@ -164,7 +164,7 @@ export function createReplaySubmissionService({
 } = {}) {
   const submissionRepository = opened?.repositories?.submissions;
   const replayRepository = opened?.repositories?.replayArtifacts;
-  if (!submissionRepository || !replayRepository || typeof opened?.artifactsPath !== 'string' || typeof storeReplayResultOutputImpl !== 'function' || typeof verifyReplayResultOutputImpl !== 'function') {
+  if (!submissionRepository || typeof replayRepository?.flagCrossParticipantDuplicate !== 'function' || typeof opened?.artifactsPath !== 'string' || typeof storeReplayResultOutputImpl !== 'function' || typeof verifyReplayResultOutputImpl !== 'function') {
     throw new Error('An open DWBOT persistence context with replay repositories is required.');
   }
   if (opened.writeQueue && writeQueue !== opened.writeQueue) throw new Error('Persistence services must share the database write queue.');
@@ -324,6 +324,7 @@ export function createReplaySubmissionService({
       try {
         const storedImage = image ? await storeCanonicalOriginal({ opened, submissionId, original: image, insideWriteQueue: true }) : null;
         const storedReplay = replay ? await storeReplayArtifact({ opened, submissionId, replay }) : null;
+        if (storedReplay) replayRepository.flagCrossParticipantDuplicate({ replayArtifactId: storedReplay.replayArtifactId, detectedAt: receivedAt });
         const storedBattleLog = battleLog ? await storeParticipantBattleLogArtifact({ opened, submissionId, battleLog }) : null;
         return { duplicate: false, submissionId, status: 'received', receivedAt, image: storedImage, replay: storedReplay, battleLog: storedBattleLog };
       } catch (error) {

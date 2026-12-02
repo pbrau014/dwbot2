@@ -1,6 +1,7 @@
 import { createParticipantViewerCodeService } from '../application/participant-viewer-code-service.js';
 import { createReplayIntakeCatchup } from './replay-intake-catchup.js';
 import { createHash } from 'node:crypto';
+import { createTraceId, getCurrentTraceId, runWithTraceId } from '../context/trace-context.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const MAX_RECONNECT_ATTEMPT_COUNT = 99;
@@ -33,6 +34,12 @@ function discordLocalTimestamp(value) {
   if (typeof value !== 'string') return null;
   const milliseconds = Date.parse(value);
   return Number.isFinite(milliseconds) ? `<t:${Math.floor(milliseconds / 1000)}:f>` : null;
+}
+
+function discordRelativeTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) ? `<t:${Math.floor(milliseconds / 1000)}:R>` : null;
 }
 
 function boundedDiscordReply(lines) {
@@ -70,6 +77,16 @@ function participantScoreReply(status) {
       ? 'A current score is not available because this result needs review.'
       : 'A score has not been calculated for this result yet.');
   }
+  return boundedDiscordReply(lines);
+}
+
+function participantReceiptReply(receipt) {
+  if (!receipt) return 'DWBOT could not find a submission linked to your Discord account. Check that you are on the event roster and contact the Tournament Administrator if needed.';
+  const lines = [`Latest submission receipt · ${safeDiscordLabel(receipt.eventCode, 40)}`,
+    `Receipt / trace reference: ${safeDiscordLabel(receipt.traceId, 100)}.`,
+    `Received: ${safeDiscordLabel(receipt.receivedAt, 28)} UTC.`];
+  for (const item of receipt.fileHashes.slice(0, 3)) lines.push(`${safeDiscordLabel(item.label, 24)} SHA-256: ${safeDiscordLabel(item.sha256, 64)}.`);
+  if (receipt.fileHashes.length === 0) lines.push('This submission has no file checksum available.');
   return boundedDiscordReply(lines);
 }
 
@@ -111,7 +128,7 @@ function participantEventsReply(events) {
     const timezone = event.timezone ? ` · event time zone ${safeDiscordLabel(event.timezone, 28)}` : '';
     lines.push(`• ${safeDiscordLabel(event.eventCode, 40)} — ${name} · ${status}${timing}${timezone}`);
   }
-  lines.push('Use an event code with /event-status, /schedule, /standings, /my-submissions, or /my-score. Event times use your Discord local time zone.');
+  lines.push('Use an event code with /status, /event-status, /schedule, /standings, /my-submissions, or /my-score. Use /receipt for your latest submission. Event times use your Discord local time zone.');
   return boundedDiscordReply(lines);
 }
 
@@ -144,6 +161,20 @@ function participantEventStatusReply(result) {
   return boundedDiscordReply(lines);
 }
 
+function participantLiveStatusReply(result) {
+  if (!result) return 'DWBOT could not retrieve your live event status. Confirm your event code and roster membership, then try again or contact the Tournament Administrator.';
+  const lines = [`Event ${safeDiscordLabel(result.eventCode, 40)} · ${safeDiscordLabel(result.status || 'status unavailable', 40)}`];
+  if (result.activity) {
+    const current = result.activityState === 'current';
+    lines.push(`${current ? 'Current round or activity' : 'Next scheduled round or activity'}: ${safeDiscordLabel(result.activity.title || 'Scheduled activity', 100)}.`);
+    const timestamp = discordRelativeTimestamp(result.countdownAt);
+    if (timestamp) lines.push(`${current ? 'Scheduled end' : 'Starts'} ${timestamp} (${discordLocalTimestamp(result.countdownAt)}).`);
+    else if (current) lines.push('No end time is published for this activity.');
+  } else lines.push('No active round or upcoming session is published in the approved schedule.');
+  lines.push(`Data as of: ${safeDiscordLabel(result.dataAsOf, 28)} UTC.`);
+  return boundedDiscordReply(lines);
+}
+
 function participantScheduleReply(result) {
   if (!result) return 'DWBOT could not retrieve the approved event schedule. Confirm your active event membership and contact the event administrator if the problem continues.';
   const lines = [`Approved schedule for ${safeDiscordLabel(result.eventCode, 40)} · page ${result.page} of ${result.pageCount} · data as of ${safeDiscordLabel(result.dataAsOf, 28)} UTC`,
@@ -170,18 +201,36 @@ function participantScheduleReply(result) {
 
 export function createParticipantViewerGateway({ botToken, applicationId, guildId, opened, feedClient, restClient, participantStatusService = null, replayIntakeHandler = null,
   participantOperationsService = null, participantReaderUpdateService = null, scoreCollectionHandler = null, screenshotEvidenceHandler = null,
-  WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {} } = {}) {
+  WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {}, clock = () => new Date() } = {}) {
   if (typeof botToken !== 'string' || botToken.length < 40) throw new Error('A protected Discord bot token is required.');
   if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
   if (!opened?.repositories?.events || !restClient) throw new Error('Local event identity and Discord adapters are required.');
   if (feedClient && !opened.repositories.discordInteractions) throw new Error('Discord interaction persistence is required for viewer-code requests.');
-  if (typeof WebSocketImpl !== 'function' || typeof fetchImpl !== 'function') throw new Error('The runtime does not provide a Discord Gateway WebSocket.');
+  if (typeof WebSocketImpl !== 'function' || typeof fetchImpl !== 'function' || typeof clock !== 'function') throw new Error('The runtime does not provide the Discord Gateway dependencies.');
   if (replayIntakeHandler !== null && typeof replayIntakeHandler.handleMessageCreate !== 'function') throw new Error('The replay intake message handler is invalid.');
   if (participantStatusService !== null && typeof participantStatusService.getMySubmissionStatus !== 'function') throw new Error('The participant status service is invalid.');
   if (participantOperationsService !== null && typeof participantOperationsService.dispatch !== 'function') throw new Error('The local participant operations service is invalid.');
   if (participantReaderUpdateService !== null && typeof participantReaderUpdateService.issueUpdate !== 'function') throw new Error('The participant reader update service is invalid.');
   if (scoreCollectionHandler !== null && typeof scoreCollectionHandler.handleScoreCollection !== 'function') throw new Error('The Discord score collection handler is invalid.');
   if (screenshotEvidenceHandler !== null && typeof screenshotEvidenceHandler.handleScreenshotEvidence !== 'function') throw new Error('The Discord screenshot evidence handler is invalid.');
+
+  function logGatewayEvent(event, details = {}) {
+    try { logger(event, { ...details, traceId: getCurrentTraceId() || createTraceId() }); } catch {}
+  }
+  function safeInteractionError(error) {
+    return {
+      errorType: ['Error', 'TypeError', 'RangeError', 'SyntaxError'].includes(error?.name) ? error.name : 'Error',
+      errorCode: typeof error?.code === 'string' && /^discord_http_[0-9]{3}$/.test(error.code) ? error.code : 'unclassified',
+    };
+  }
+  async function replyAfterCommandFailure(interaction, command, error, content) {
+    logGatewayEvent('participant_command_failed', { command, stage: 'handler', ...safeInteractionError(error) });
+    try {
+      await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
+    } catch (replyError) {
+      logGatewayEvent('participant_command_fallback_reply_failed', { command, ...safeInteractionError(replyError) });
+    }
+  }
 
   async function handleParticipantOperation(interaction) {
     const command = interaction.data?.name;
@@ -229,9 +278,13 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     if (result?.status === 'completed') {
       if (command === 'report-values') return 'Your values were saved for administrator review. They are not yet verified or scored. If this event requires screenshots, follow its screenshot submission instructions.';
       if (command === 'correct-result') return 'Your correction was recorded. Any prior score may need administrator review and recalculation; check /my-score for the updated status.';
-      if (command === 'support-request' && typeof result.result?.appealCaseId === 'string') return result.result.notificationStatus === 'delivered'
-        ? `Your formal appeal was recorded as ${result.result.appealCaseId} and sent privately to the tournament administrators. It does not change your score automatically.`
-        : `Your formal appeal was recorded as ${result.result.appealCaseId}, but its Discord notice is pending. Keep this reference and contact the Tournament Administrator through the event's private support route. The appeal is saved locally and does not change your score automatically.`;
+      if (command === 'support-request' && typeof result.result?.appealCaseId === 'string') {
+        const grace=result.result.deadlineGraceMs>0&&typeof result.result.deadlineAt==='string'
+          ? ` The deadline was extended to ${result.result.deadlineAt} because Discord was unavailable.` : '';
+        return result.result.notificationStatus === 'delivered'
+          ? `Your formal appeal was recorded as ${result.result.appealCaseId} and sent privately to the tournament administrators.${grace} It does not change your score automatically.`
+          : `Your formal appeal was recorded as ${result.result.appealCaseId}, but its Discord notice is pending. Keep this reference and contact the Tournament Administrator through the event's private support route.${grace} The appeal is saved locally and does not change your score automatically.`;
+      }
       return 'Your request was sent privately to the tournament administrator.';
     }
     const reason = result?.result?.reasonCode;
@@ -307,13 +360,57 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     ? gatewaySessions.load({ applicationId, guildId }) : null;
   const replayCatchup = replayIntakeHandler ? createReplayIntakeCatchup({
     applicationId, guildId, opened, restClient, replayIntakeHandler,
-    checkpointUpdatedAt: savedSession?.updatedAt || null, logger,
+    checkpointUpdatedAt: savedSession?.updatedAt || null, logger: logGatewayEvent,
   }) : null;
   let sequence = savedSession?.sequence ?? null; let sessionId = savedSession?.sessionId ?? null;
   let resumeGatewayUrl = savedSession?.resumeGatewayUrl ?? null; let reconnectDelayOverride = null;
   let lastCheckpointPersistAt = 0; let checkpointWrite = Promise.resolve();
   let stopped = false; let reconnectAttempt = 0; let runPromise = null; let activeDiscoveryController = null;
   let connectionState = 'not_started'; let lastConnectedAt = null;
+  const gatewayOutages = opened.repositories.discordGatewayOutages;
+  let outageOpen = false; let outageWrite = Promise.resolve();
+  let outageTrackingState = gatewayOutages ? 'ready' : 'unavailable';
+
+  function outageTimestamp() {
+    const value=clock(); const at=value instanceof Date?value.toISOString():value;
+    if(typeof at!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(at)||!Number.isFinite(Date.parse(at))||new Date(at).toISOString()!==at) {
+      throw new Error('Discord Gateway outage clock did not return normalized UTC.');
+    }
+    return at;
+  }
+
+  function queueOutageWrite(method, values) {
+    if (typeof gatewayOutages?.[method] !== 'function') { outageTrackingState='unavailable'; return outageWrite; }
+    outageTrackingState='recording';
+    outageWrite=outageWrite.then(async()=>{
+      let failure;
+      for(let attempt=0;attempt<3;attempt+=1){
+        try{
+          return await (opened.writeQueue?.run
+            ? opened.writeQueue.run(()=>gatewayOutages[method]({guildId,...values}))
+            : gatewayOutages[method]({guildId,...values}));
+        }catch(error){failure=error;if(attempt<2)await new Promise((resolve)=>setTimeout(resolve,50*(attempt+1)));}
+      }
+      throw failure;
+    })
+      .then(()=>{ outageTrackingState=gatewayOutages.getTrackingState?.()||'ready'; })
+      .catch(()=>{ outageTrackingState='degraded'; gatewayOutages.markTrackingFailure?.(); logGatewayEvent('gateway_outage_persistence_failed'); });
+    return outageWrite;
+  }
+
+  function beginGatewayOutage() {
+    if (outageOpen) return outageWrite;
+    outageOpen=true;
+    try { return queueOutageWrite('begin',{startedAt:outageTimestamp()}); }
+    catch { outageTrackingState='degraded'; logGatewayEvent('gateway_outage_clock_failed'); return outageWrite; }
+  }
+
+  function finishGatewayOutage() {
+    if (!outageOpen) return outageWrite;
+    outageOpen=false;
+    try { return queueOutageWrite('finish',{endedAt:outageTimestamp()}); }
+    catch { outageTrackingState='degraded'; logGatewayEvent('gateway_outage_clock_failed'); return outageWrite; }
+  }
 
   function persistGatewayCheckpoint(force = false) {
     if (typeof gatewaySessions?.save !== 'function' || !sessionId || !resumeGatewayUrl || !Number.isSafeInteger(sequence) || sequence < 0) return checkpointWrite;
@@ -323,7 +420,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     lastCheckpointPersistAt = now;
     checkpointWrite = checkpointWrite.then(() => opened.writeQueue?.run
       ? opened.writeQueue.run(() => gatewaySessions.save(checkpoint))
-      : gatewaySessions.save(checkpoint)).catch(() => { try { logger('gateway_checkpoint_failed'); } catch {} });
+      : gatewaySessions.save(checkpoint)).catch(() => { logGatewayEvent('gateway_checkpoint_failed'); });
     return checkpointWrite;
   }
 
@@ -332,11 +429,15 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     if (typeof gatewaySessions?.clear !== 'function') return checkpointWrite;
     checkpointWrite = checkpointWrite.then(() => opened.writeQueue?.run
       ? opened.writeQueue.run(() => gatewaySessions.clear({ applicationId, guildId }))
-      : gatewaySessions.clear({ applicationId, guildId })).catch(() => { try { logger('gateway_checkpoint_clear_failed'); } catch {} });
+      : gatewaySessions.clear({ applicationId, guildId })).catch(() => { logGatewayEvent('gateway_checkpoint_clear_failed'); });
     return checkpointWrite;
   }
 
   async function handleInteraction(interaction) {
+    return runWithTraceId(createTraceId(), () => handleInteractionInTrace(interaction));
+  }
+
+  async function handleInteractionInTrace(interaction) {
     if (interaction?.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId) return;
     if (interaction.data?.name === 'reader-update') {
       try {
@@ -357,9 +458,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
             ? 'This signed update is too large to send privately. Ask the tournament administrator to share the signed update file in the tournament-information channel.'
             : 'No readable event was found for your Discord account and that event code. Check the code or contact the tournament administrator.';
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not create a signed Participant Reader update. Try again or contact the tournament administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'reader-update', error,
+          'DWBOT could not create a signed Participant Reader update. Try again or contact the tournament administrator.');
       }
       return;
     }
@@ -386,9 +487,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           ...(battleLogAttachment ? { battleLogAttachment } : {}), ...(replayAttachment ? { replayAttachment } : {}),
         });
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: scoreCollectionReply(result) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not accept this result. Confirm the event code, scheduled game, filenames, and evidence requirements, then try again or contact the tournament administrator privately.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'submit-result', error,
+          'DWBOT could not accept this result. Confirm the event code, scheduled game, filenames, and evidence requirements, then try again or contact the tournament administrator privately.');
       }
       return;
     }
@@ -411,9 +512,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           privacyAcknowledged: option('private_evidence_acknowledged') === true, attachment,
         });
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: screenshotEvidenceReply(result) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not accept this screenshot. Check the selected screen category, privacy acknowledgment, event code, and evidence instructions, then try again or contact the Tournament Administrator privately.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'submit-screenshot', error,
+          'DWBOT could not accept this screenshot. Check the selected screen category, privacy acknowledgment, event code, and evidence instructions, then try again or contact the Tournament Administrator privately.');
       }
       return;
     }
@@ -429,12 +530,29 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
             ...(typeof submissionId === 'string' ? { submissionId } : {}) }) : null;
         if (status && typeof userId === 'string' && typeof eventCode === 'string' && status.submissionId) {
           try { status = { ...status, requiredManualMetricLabels: await loadRequiredManualMetricLabels({ interaction, discordUserId: userId, eventCode, submissionId: status.submissionId }) }; }
-          catch { status = { ...status, requiredManualMetricLabels: [] }; }
+          catch (error) {
+            logGatewayEvent('participant_score_metric_labels_failed', safeInteractionError(error));
+            status = { ...status, requiredManualMetricLabels: [] };
+          }
         }
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantScoreReply(status) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve this participant score. Try again or contact the event administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'my-score', error,
+          'DWBOT could not retrieve this participant score. Try again or contact the event administrator.');
+      }
+      return;
+    }
+    if (interaction.data?.name === 'receipt') {
+      try {
+        await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
+        const userId = interaction.member?.user?.id || interaction.user?.id;
+        const receipt = participantStatusService && typeof userId === 'string' &&
+          typeof participantStatusService.getMyLatestSubmissionReceipt === 'function'
+          ? await participantStatusService.getMyLatestSubmissionReceipt({ discordUserId: userId }) : null;
+        await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantReceiptReply(receipt) });
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'receipt', error,
+          'DWBOT could not retrieve your latest submission receipt. Try again or contact the Tournament Administrator.');
       }
       return;
     }
@@ -446,9 +564,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const submissions = participantStatusService && typeof userId === 'string' && typeof eventCode === 'string'
           ? await participantStatusService.getMySubmissions({ discordUserId: userId, eventCode }) : null;
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantSubmissionsReply(submissions) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve your submissions. Try again or contact the event administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'my-submissions', error,
+          'DWBOT could not retrieve your submissions. Try again or contact the event administrator.');
       }
       return;
     }
@@ -462,9 +580,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           ? await participantStatusService.getMyAppeals({ discordUserId: userId, eventCode }) : null;
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
           content: participantAppealsReply(eventCode, appeals) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve your appeal status. Try again or contact the event administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'my-appeals', error,
+          'DWBOT could not retrieve your appeal status. Try again or contact the event administrator.');
       }
       return;
     }
@@ -479,11 +597,10 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         stage = 'reply';
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantEventsReply(events) });
       } catch (error) {
-        const errorCode = typeof error?.code === 'string' && /^discord_http_[0-9]{3}$/.test(error.code) ? error.code : 'unclassified';
-        const errorType = ['Error', 'TypeError', 'RangeError', 'SyntaxError'].includes(error?.name) ? error.name : 'Error';
-        try { logger('participant_my_events_failed', { stage, errorType, errorCode }); } catch {}
+        logGatewayEvent('participant_my_events_failed', { stage, ...safeInteractionError(error) });
         try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve your event list. Try again or contact the event administrator.' }); } catch {}
+          content: 'DWBOT could not retrieve your event list. Try again or contact the event administrator.' }); }
+        catch (replyError) { logGatewayEvent('participant_command_fallback_reply_failed', { command: 'my-events', ...safeInteractionError(replyError) }); }
       }
       return;
     }
@@ -494,9 +611,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const result = await handleParticipantOperation(interaction);
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
           content: participantOperationReply(command, result) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not complete that private participant request. Check the event instructions and try again.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, command, error,
+          'DWBOT could not complete that private participant request. Check the event instructions and try again.');
       }
       return;
     }
@@ -510,13 +627,13 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const result = participantStatusService && typeof userId === 'string' && typeof eventCode === 'string'
           ? await participantStatusService.getStandings({ discordUserId: userId, eventCode, page }) : null;
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: participantStandingsReply(result) });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve standings. Try again or contact the event administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, 'standings', error,
+          'DWBOT could not retrieve standings. Try again or contact the event administrator.');
       }
       return;
     }
-    if (interaction.data?.name === 'event-status' || interaction.data?.name === 'schedule') {
+    if (interaction.data?.name === 'status' || interaction.data?.name === 'event-status' || interaction.data?.name === 'schedule') {
       const commandName = interaction.data.name;
       try {
         await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
@@ -524,15 +641,16 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
         const pageOption = interaction.data?.options?.find((option) => option.name === 'page')?.value;
         const page = pageOption === undefined ? 1 : pageOption;
-        const serviceMethod = commandName === 'event-status' ? 'getEventStatus' : 'getSchedule';
+        const serviceMethod = commandName === 'status' ? 'getLiveStatus' : commandName === 'event-status' ? 'getEventStatus' : 'getSchedule';
         const result = participantStatusService && typeof participantStatusService[serviceMethod] === 'function' &&
             typeof userId === 'string' && typeof eventCode === 'string'
           ? await participantStatusService[serviceMethod]({ discordUserId: userId, eventCode, ...(commandName === 'schedule' ? { page } : {}) }) : null;
-        const content = commandName === 'event-status' ? participantEventStatusReply(result) : participantScheduleReply(result);
+        const content = commandName === 'status' ? participantLiveStatusReply(result)
+          : commandName === 'event-status' ? participantEventStatusReply(result) : participantScheduleReply(result);
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
-      } catch {
-        try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'DWBOT could not retrieve the approved event information. Try again or contact the event administrator.' }); } catch {}
+      } catch (error) {
+        await replyAfterCommandFailure(interaction, commandName, error,
+          'DWBOT could not retrieve the approved event information. Try again or contact the event administrator.');
       }
       return;
     }
@@ -542,7 +660,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
           content: 'The participant viewer code service is not configured on this DWBOT installation.' });
-      } catch {}
+      } catch (error) {
+        logGatewayEvent('participant_viewer_code_unavailable_reply_failed', safeInteractionError(error));
+      }
       return;
     }
     const eventCode = interaction.data?.options?.find((option) => option.name === 'event_code')?.value;
@@ -550,9 +670,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
     try {
       await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
       await viewerCodeService.issueViewerCode({ interaction, eventCode });
-    } catch {
-      try { await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-        content: 'DWBOT could not issue a viewer code. Confirm your event membership and try again, or contact the event administrator.' }); } catch {}
+    } catch (error) {
+      await replyAfterCommandFailure(interaction, 'dwbot-view', error,
+        'DWBOT could not issue a viewer code. Confirm your event membership and try again, or contact the event administrator.');
     }
   }
   function sendGateway(payload) {
@@ -634,9 +754,12 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           }
           socket?.close(4001, 'reconnect requested');
         }
-        else if (packet.op === 0 && packet.t === 'INTERACTION_CREATE') void handleInteraction(packet.d);
+        else if (packet.op === 0 && packet.t === 'INTERACTION_CREATE') {
+          void handleInteraction(packet.d).catch(() => logGatewayEvent('interaction_dispatch_failed'));
+        }
         else if (packet.op === 0 && packet.t === 'MESSAGE_CREATE' && replayIntakeHandler) {
-          void replayCatchup.enqueueMessage(packet.d);
+          void runWithTraceId(createTraceId(), () => replayCatchup.enqueueMessage(packet.d))
+            .catch(() => logGatewayEvent('replay_intake_dispatch_failed'));
         }
         else if (packet.op === 0 && packet.t === 'READY') {
           const nextSessionId = packet.d?.session_id;
@@ -647,27 +770,33 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           } else clearGatewayCheckpoint();
           void persistGatewayCheckpoint(true);
           void replayCatchup?.enqueueCatchup();
-          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
+          void finishGatewayOutage();
+          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logGatewayEvent('connected');
         }
         else if (packet.op === 0 && packet.t === 'RESUMED') {
           void persistGatewayCheckpoint(true);
           void replayCatchup?.enqueueCatchup();
-          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logger('connected');
+          void finishGatewayOutage();
+          reconnectAttempt = 0; connectionState = 'connected'; lastConnectedAt = new Date().toISOString(); logGatewayEvent('connected');
         }
         if (packet.op === 0) void persistGatewayCheckpoint();
       });
-      connectionSocket.addEventListener('close', () => {
+      connectionSocket.addEventListener('close', (event) => {
         if (socket !== connectionSocket) return;
+        const closeCode = Number.isInteger(event?.code) && event.code >= 1000 && event.code <= 4999 ? event.code : null;
+        logGatewayEvent('gateway_closed', { closeCode, wasClean: event?.wasClean === true });
         clearHeartbeat(); socket = null;
-        if (stopped) connectionState = 'stopped'; else scheduleReconnect();
+        if (stopped) connectionState = 'stopped'; else { void beginGatewayOutage(); scheduleReconnect(); }
       });
       connectionSocket.addEventListener('error', () => {
         if (stopped || socket !== connectionSocket) return;
-        connectionState = 'unavailable'; logger('gateway_error');
+        connectionState = 'unavailable'; logGatewayEvent('gateway_error'); void beginGatewayOutage();
+        try { connectionSocket.close(4000, 'gateway transport error'); } catch { socket=null; scheduleReconnect(); }
       });
     } catch {
       if (stopped) return;
-      connectionState = 'unavailable'; logger('gateway_unavailable'); scheduleReconnect();
+      void beginGatewayOutage();
+      connectionState = 'unavailable'; logGatewayEvent('gateway_unavailable'); scheduleReconnect();
     } finally {
       if (activeDiscoveryController === discoveryController) activeDiscoveryController = null;
     }
@@ -680,6 +809,8 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const register = async (name, method) => { await method({ applicationId, guildId }); expectedCommands.push(name); };
         if (viewerCodeService) await register('dwbot-view', restClient.registerParticipantViewerCommand.bind(restClient));
         if (participantStatusService) await register('my-score', restClient.registerParticipantScoreCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getLiveStatus === 'function') await register('status', restClient.registerParticipantStatusCommand.bind(restClient));
+        if (participantStatusService && typeof participantStatusService.getMyLatestSubmissionReceipt === 'function') await register('receipt', restClient.registerParticipantReceiptCommand.bind(restClient));
         if (participantStatusService) await register('my-submissions', restClient.registerParticipantSubmissionsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyAppeals === 'function') await register('my-appeals', restClient.registerParticipantAppealsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyEvents === 'function') await register('my-events', restClient.registerParticipantEventsCommand.bind(restClient));
@@ -703,11 +834,12 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
           });
         }
       }
-      if (!runPromise) { connectionState = 'connecting'; runPromise = connect(); }
+      if (!runPromise) { connectionState = 'connecting'; await beginGatewayOutage(); runPromise = connect(); }
     },
     async close() {
       stopped = true;
       connectionState = 'stopped';
+      await finishGatewayOutage();
       await replayCatchup?.close();
       await persistGatewayCheckpoint(true);
       activeDiscoveryController?.abort();
@@ -718,6 +850,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
       await runPromise;
     },
     getStatus() { return Object.freeze({ state: connectionState, lastConnectedAt, reconnectAttempt,
+      ...(gatewayOutages ? { outageTrackingState } : {}),
       ...(replayCatchup ? { replayIntakeCatchup: replayCatchup.getStatus() } : {}) }); },
     async handleInteractionForDevelopment(interaction) { return handleInteraction(interaction); },
   });

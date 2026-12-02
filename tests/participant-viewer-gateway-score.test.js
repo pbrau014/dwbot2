@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createParticipantViewerGateway } from '../src/discord/participant-viewer-gateway.js';
+import { getCurrentTraceId } from '../src/context/trace-context.js';
 
 test('Discord Gateway exposes truthful connection lifecycle status without connection details', async () => {
   class FakeWebSocket {
@@ -849,7 +850,11 @@ test('Discord /my-events logs only a safe failure stage and still gives a privat
     member: { user: { id: '42345678901234567' } } });
   assert.equal(replies.length, 1);
   assert.match(replies[0].content, /Try again or contact the event administrator/);
-  assert.deepEqual(logs, [{ event: 'participant_my_events_failed', details: { stage: 'lookup', errorType: 'Error', errorCode: 'discord_http_503' } }]);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].event, 'participant_my_events_failed');
+  assert.deepEqual({ stage: logs[0].details.stage, errorType: logs[0].details.errorType, errorCode: logs[0].details.errorCode },
+    { stage: 'lookup', errorType: 'Error', errorCode: 'discord_http_503' });
+  assert.match(logs[0].details.traceId, /^[0-9a-f-]{36}$/);
   assert.doesNotMatch(JSON.stringify(logs), /sensitive details|42345678901234567|interaction-token/);
 });
 
@@ -992,4 +997,125 @@ test('Discord /reader-update privately returns a signed compact update for the p
   assert.match(replies[1][1].content, /Participant Reader/i);
   assert.match(replies[1][1].content, /DWBOT2\.synthetic-signed-update/);
   assert.doesNotMatch(replies[1][1].content, /@everyone|@here/);
+});
+
+test('Discord /status acknowledges first and privately returns the approved current-round countdown', async () => {
+  const calls = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: {} } },
+    restClient: { deferViewerInteraction: async () => calls.push('defer'), editViewerInteractionReply: async (input) => calls.push(input) },
+    participantStatusService: { getMySubmissionStatus() {}, getLiveStatus: async (input) => {
+      calls.push(input);
+      return { eventCode: 'YOLO', status: 'active', dataAsOf: '2026-11-10T12:00:00.000Z', activityState: 'current',
+        activity: { title: 'Round 4', status: 'active' }, countdownAt: '2026-11-10T13:00:00.000Z' };
+    } },
+    WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
+  });
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234567', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'status', options: [{ name: 'event_code', value: 'YOLO' }] } });
+  assert.equal(calls[0], 'defer');
+  assert.deepEqual(calls[1], { discordUserId: '42345678901234567', eventCode: 'YOLO' });
+  assert.match(calls[2].content, /Current round or activity: Round 4/);
+  assert.match(calls[2].content, /<t:1794315600:R>/);
+});
+
+test('Discord /receipt acknowledges first and returns only the caller receipt and hashes', async () => {
+  const calls = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: {} } },
+    restClient: { deferViewerInteraction: async () => calls.push('defer'), editViewerInteractionReply: async (input) => calls.push(input) },
+    participantStatusService: { getMySubmissionStatus() {}, getMyLatestSubmissionReceipt: async (input) => {
+      calls.push(input);
+      return { eventCode: 'YOLO', traceId: 'submission-reference', receivedAt: '2026-11-10T12:00:00.000Z',
+        fileHashes: [{ label: 'Replay', sha256: 'a'.repeat(64) }] };
+    } },
+    WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
+  });
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234567', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'receipt' } });
+  assert.equal(calls[0], 'defer');
+  assert.deepEqual(calls[1], { discordUserId: '42345678901234567' });
+  assert.match(calls[2].content, /submission-reference/);
+  assert.match(calls[2].content, /Replay SHA-256: a{64}/);
+  assert.doesNotMatch(calls[2].content, /C:\\|@everyone|@here/);
+});
+
+test('Discord participant command and fallback reply failures are logged without sensitive error text', async () => {
+  const replies = []; const logs = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: {} } },
+    restClient: {
+      deferViewerInteraction: async () => {},
+      editViewerInteractionReply: async (input) => { replies.push(input); throw new Error('fallback contains private response token'); },
+    },
+    participantStatusService: { getMySubmissionStatus() {}, getMyLatestSubmissionReceipt: async () => {
+      throw Object.assign(new Error('database password must not appear in logs'), { code: 'discord_http_503' });
+    } },
+    logger: (event, details) => logs.push({ event, details }),
+    WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
+  });
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234567', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'receipt' } });
+  assert.equal(replies.length, 1);
+  assert.equal(logs.filter((record) => record.event === 'participant_command_failed').length, 1);
+  assert.equal(logs.filter((record) => record.event === 'participant_command_fallback_reply_failed').length, 1);
+  assert.deepEqual({ command: logs[0].details.command, stage: logs[0].details.stage, errorType: logs[0].details.errorType, errorCode: logs[0].details.errorCode },
+    { command: 'receipt', stage: 'handler', errorType: 'Error', errorCode: 'discord_http_503' });
+  assert.doesNotMatch(JSON.stringify(logs), /database password|fallback contains private response token|42345678901234567|interaction-token/);
+});
+
+test('Discord participant interactions run under a generated trace context', async () => {
+  const observedTraceIds = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: {} } },
+    restClient: {
+      deferViewerInteraction: async () => observedTraceIds.push(getCurrentTraceId()),
+      editViewerInteractionReply: async () => observedTraceIds.push(getCurrentTraceId()),
+    },
+    participantStatusService: { getMySubmissionStatus() {}, getMyLatestSubmissionReceipt: async () => null },
+    WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
+  });
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234567', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'receipt' } });
+  assert.equal(observedTraceIds.length, 2);
+  assert.match(observedTraceIds[0], /^[0-9a-f-]{36}$/);
+  assert.equal(observedTraceIds[1], observedTraceIds[0]);
+  assert.equal(getCurrentTraceId(), null);
+});
+
+test('Discord Gateway logs close codes with a correlation ID and no close reason', async () => {
+  class FakeWebSocket {
+    static current;
+    listeners = new Map();
+    constructor() { FakeWebSocket.current = this; }
+    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    send() {}
+    close(code = 1000) { this.listeners.get('close')?.({ code, wasClean: true, reason: 'synthetic secret-like reason' }); }
+    emit(type, data = {}) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+  }
+  const logs = [];
+  const gateway = createParticipantViewerGateway({
+    botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
+    opened: { repositories: { events: {} } }, restClient: {}, WebSocketImpl: FakeWebSocket,
+    fetchImpl: async () => new Response(JSON.stringify({ url: 'wss://gateway.discord.gg' }), { status: 200 }),
+    logger: (event, details) => logs.push({ event, details }),
+  });
+  await gateway.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  FakeWebSocket.current.emit('message', { op: 0, t: 'READY', s: 1 });
+  FakeWebSocket.current.close(4004);
+  const record = logs.find((item) => item.event === 'gateway_closed');
+  assert.equal(record.details.closeCode, 4004);
+  assert.equal(record.details.wasClean, true);
+  assert.match(record.details.traceId, /^[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(logs), /synthetic secret-like reason/);
+  await gateway.close();
 });

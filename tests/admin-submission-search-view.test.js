@@ -18,7 +18,7 @@ test('renders scoped submission matches using text nodes and offers evidence nav
   const payload = {
     items: [{
       submissionId: 'submission-1', eventCode: 'SYN1', participantDisplayName: '<img src=x onerror=alert(1)>',
-      status: 'review_required', receivedAt: '2026-11-08T12:00:00.000Z', discordUserId: 'private-id',
+      status: 'review_required', crossParticipantDuplicateReview: true, receivedAt: '2026-11-08T12:00:00.000Z', discordUserId: 'private-id',
     }],
     hasMore: false,
     limit: 50,
@@ -32,6 +32,8 @@ test('renders scoped submission matches using text nodes and offers evidence nav
   assert.equal(nodes[2].tagName, 'button');
   assert.equal(nodes[2].dataset.evidenceId, 'submission-1');
   assert.equal(nodes[2].textContent, 'Open submission evidence');
+  assert.equal(nodes[3].textContent, 'Needs review · replay shared across participants');
+  assert.equal(nodes[3].role, 'status');
   assert.equal(Object.hasOwn(result, 'discordUserId'), false);
   assert.ok(nodes.every((node) => node.innerHTML === undefined));
 });

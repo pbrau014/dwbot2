@@ -55,6 +55,21 @@ test('reports absent OCR, reconciliation, and score data explicitly and rejects 
   assert.throws(() => submissionEvidenceRows({ format: 'unknown', formatVersion: 99 }), /unsupported evidence format/i);
 });
 
+test('shows cross-participant shared replay hashes as a review signal without alleging misconduct', () => {
+  const rows = submissionEvidenceRows({
+    format: 'dwbot-submission-evidence', formatVersion: 3,
+    submission: { submissionId: 'sub-shared', status: 'review_required', event: {}, metadata: {
+      cross_participant_duplicate_review: { status: 'needs_review', reason_code: 'replay_sha256_shared_across_participants',
+        related_submissions: [{ submissionId: 'sub-related', participantId: 'participant-other' }] },
+    } },
+    artifacts: [], providerRequests: [], readerRuns: [], reconciliations: [], scores: [], evidence: [],
+  });
+  const row = rows.find(([label]) => label === 'Needs review');
+  assert.ok(row);
+  assert.match(row[1], /sub-related/);
+  assert.match(row[1], /not proof of misconduct/);
+});
+
 test('shows policy-approved python.log candidates with distinct Ship XP and Credits cautions', () => {
   const rows = submissionEvidenceRows({
     format: 'dwbot-submission-evidence', formatVersion: 3,

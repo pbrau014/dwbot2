@@ -1,3 +1,5 @@
+import { createTraceId, getCurrentTraceId, runWithTraceId } from '../context/trace-context.js';
+
 const DISCORD_EPOCH_MS = 1420070400000;
 const PAGE_SIZE = 100;
 const MAX_PAGES_PER_PASS = 10;
@@ -56,23 +58,25 @@ export function createReplayIntakeCatchup({ applicationId, guildId, opened, rest
     if (persist && status !== 'blocked') await saveCursor(message.id);
   }
 
-  async function initializeCursor() {
+  async function initializeCursor(metrics) {
     if (cursor) return;
     const checkpointCursor = messageIdAt(checkpointUpdatedAt || '');
     if (checkpointCursor) {
       await saveCursor(checkpointCursor);
       return;
     }
+    metrics.historyRequests += 1;
     const latest = await restClient.listChannelMessages({ channelId: scope.channelId, limit: 1 });
     const newest = latest.slice().sort((a,b) => BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0)[0];
     if (newest) await saveCursor(newest.id);
   }
 
-  async function drainHistory() {
-    await initializeCursor();
+  async function drainHistory(metrics) {
+    await initializeCursor(metrics);
     if (!cursor) return false;
     for (let pageNumber = 0; pageNumber < MAX_PAGES_PER_PASS; pageNumber += 1) {
       if (stopped) return false;
+      metrics.historyRequests += 1;
       const page = await restClient.listChannelMessages({ channelId: scope.channelId, after: cursor, limit: PAGE_SIZE });
       if (stopped) return false;
       if (!Array.isArray(page)) throw Object.assign(new Error('Replay history response is invalid.'), { code: 'discord_invalid_response', retryable: false });
@@ -83,7 +87,7 @@ export function createReplayIntakeCatchup({ applicationId, guildId, opened, rest
         if (stopped) return false;
         if (BigInt(message.id) <= BigInt(cursor)) continue;
         await processMessage(message);
-        if (cursor === message.id) advanced = true;
+        if (cursor === message.id) { advanced = true; metrics.messagesReplayed += 1; }
       }
       if (page.length < PAGE_SIZE) return false;
       if (!advanced) throw Object.assign(new Error('Replay history cursor did not advance.'), { code: 'discord_invalid_response', retryable: false });
@@ -101,34 +105,38 @@ export function createReplayIntakeCatchup({ applicationId, guildId, opened, rest
     if (stopped || catchupQueued) return queue;
     catchupQueued = true;
     status = 'syncing';
-    const result = enqueue(async () => {
+    const traceId = getCurrentTraceId() || createTraceId();
+    const result = enqueue(() => runWithTraceId(traceId, async () => {
+      const metrics = { historyRequests: 0, messagesReplayed: 0 };
       try {
-        const hasMore = await drainHistory();
+        const hasMore = await drainHistory(metrics);
         retryAttempt = 0;
         status = hasMore ? 'pending' : 'ready';
+        try { logger('replay_catchup_completed', { status, ...metrics, traceId }); } catch {}
         if (hasMore) scheduleRetry(1000);
       } catch (error) {
         status = 'blocked';
         retryAttempt = Math.min(retryAttempt + 1, 6);
-        try { logger('replay_catchup_failed', { code: safeErrorCode(error) }); } catch {}
+        try { logger('replay_catchup_failed', { code: safeErrorCode(error), ...metrics, traceId }); } catch {}
         if (error?.retryable !== false && error?.status !== 403) scheduleRetry(Math.min(60_000, 1000 * (2 ** retryAttempt)));
       } finally { catchupQueued = false; }
-    });
+    }));
     await result;
     return queue;
   }
 
   function enqueueMessage(message) {
-    return enqueue(async () => {
+    const traceId = getCurrentTraceId() || createTraceId();
+    return enqueue(() => runWithTraceId(traceId, async () => {
       // While history is pending, live traffic must not move the cursor past
       // older messages that have not yet been backfilled. They will be replayed
       // idempotently from history after the gap closes.
       try { await processMessage(message, { persist: status === 'ready' }); }
       catch (error) {
         status = 'blocked';
-        try { logger('replay_intake_failed', { code: safeErrorCode(error) }); } catch {}
+        try { logger('replay_intake_failed', { code: safeErrorCode(error), traceId }); } catch {}
       }
-    });
+    }));
   }
 
   async function close() {

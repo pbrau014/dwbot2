@@ -11,11 +11,23 @@ try {
             try { $samples.Add($run.HandleCount) }
             catch [InvalidOperationException] { if (!$run.HasExited) { throw } }
         }
-        if ($run.ExitCode -ne 0) {
-            Get-Content -LiteralPath $errorPath -Tail 20
-            throw "Soak worker exited with code $($run.ExitCode)."
+        $run.WaitForExit()
+        $run.Refresh()
+        $exitCode = $run.ExitCode
+        $errorText = Get-Content -LiteralPath $errorPath -Raw
+        $outputText = Get-Content -LiteralPath $outputPath -Raw
+        $result = $null
+        if ($outputText) {
+            try { $result = $outputText | ConvertFrom-Json }
+            catch { throw 'Soak worker output is not valid JSON.' }
         }
-        $result = Get-Content -LiteralPath $outputPath -Raw | ConvertFrom-Json
+        if ($null -eq $exitCode -and $result -and $result.completed -eq $true -and [string]::IsNullOrWhiteSpace($errorText)) { $exitCode = 0 }
+        if ($null -eq $exitCode -or $exitCode -ne 0) {
+            Get-Content -LiteralPath $errorPath -Tail 20
+            Get-Content -LiteralPath $outputPath -Tail 12
+            throw "Soak worker exited with code $exitCode."
+        }
+        if (!$result -or $result.completed -ne $true) { throw 'Soak worker did not report a completed measurement set.' }
         $warm = @($samples | Select-Object -Skip 12)
         if ($warm.Count -lt 20) { throw 'Too few Windows handle samples.' }
         $peak = ($warm | Measure-Object -Maximum).Maximum

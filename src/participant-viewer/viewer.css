@@ -46,7 +46,8 @@
 #dashboard .rules-slideshow-frame { height: 190px; }
 #dashboard .rules-slideshow-frame--expanded { height: min(72vh, 820px); }
 #dashboard .table-wrap { max-height: 56vh; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-#dashboard .table-wrap table { min-width: 680px; margin-top: 0; }
+#dashboard .table-wrap table { margin-top: 0; }
+#dashboard .table-wrap:focus-visible { outline: 3px solid #ffe0a0; outline-offset: 2px; }
 #dashboard .novella-panel { padding: 12px 14px; }
 #dashboard .footer-note { padding: 0 3px; }
 .copy-text:focus-visible, #signed-update-import input:focus-visible,

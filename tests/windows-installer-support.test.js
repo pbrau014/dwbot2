@@ -573,9 +573,9 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   }
 
   function run(choice) {
-    return spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', uninstallScript,
-      '-TestRegistrySoftwareRoot', registryRoot, '-TestDesktopPath', desktop, '-TestChoice', choice],
-    { encoding: 'utf8', env, timeout: 30000 });
+    const script = `function Get-CimInstance { [CmdletBinding()] param([string]$ClassName,[string]$Filter); return @() }; & '${uninstallScript.replaceAll("'", "''")}' -TestRegistrySoftwareRoot '${registryRoot}' -TestDesktopPath '${desktop.replaceAll("'", "''")}' -TestChoice '${choice}'`;
+    return spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      { encoding: 'utf8', env, timeout: 30000 });
   }
 
   async function readTestRegistry() {

@@ -343,7 +343,7 @@ test('local API wires the built-in bounded submission search for the installed a
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
       items: [{ submissionId: 'submission-one', eventId: 'e1', eventCode: 'SYN1', participantId: 'p1',
-        participantDisplayName: 'Synthetic Pilot Player', status: 'review_required', receivedAt: now }],
+        participantDisplayName: 'Synthetic Pilot Player', status: 'review_required', crossParticipantDuplicateReview: false, receivedAt: now }],
       limit: 5,
       hasMore: false,
     });

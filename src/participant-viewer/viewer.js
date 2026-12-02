@@ -3,6 +3,7 @@ import { clearAllParticipantDrafts, loadParticipantDraft, saveParticipantDraft }
 import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence, loadPendingEvidenceQueue, markPendingEvidenceQueued, savePendingEvidence } from './evidence-recovery.js';
 import { installParticipantBrowserDiagnostics } from './browser-diagnostics.js';
 import { createEvidenceTabSync } from './evidence-tab-sync.js';
+import { publicStandingColumns, visiblePublicStandingFields } from './public-standings.js';
 
 const statusNode = document.querySelector('#status');
 const connectionIndicator = document.querySelector('#connection-indicator');
@@ -387,7 +388,7 @@ function restoreParticipantDraft() {
   participantSupportRetryEnvelope = validRetry(retries.support) ? retries.support : null;
   participantCorrectionRetryEnvelope = validRetry(retries.correction) ? retries.correction : null;
   participantRewardRetryEnvelope = validRetry(retries.reward) ? retries.reward : null;
-  if (participantDraftNotice) participantDraftNotice.textContent = 'Draft text and unresolved requests were restored from this browser profile. Battle files are restored if you opted in to recovery. Signing out clears text drafts and keeps unconfirmed battle files.';
+  if (participantDraftNotice) participantDraftNotice.textContent = 'Draft text and unresolved requests were restored from this browser. If you opted in, saved battle files are restored on this device too. Signing out clears text drafts and keeps unconfirmed battle files.';
 }
 
 for (const draftForm of participantDraftForms) {
@@ -477,19 +478,21 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
     evidenceRecoveryEvent = event.eventCode;
     evidenceRestorePromise = restorePendingEvidence(event.eventCode);
   }
-  const pages = new Set(snapshot.view.pageIds); const fields = new Set(snapshot.view.publicFieldIds);
+  const pages = new Set(snapshot.view.pageIds);
+  const visibleStandingFields = new Set(visiblePublicStandingFields(snapshot.view));
   document.querySelectorAll('[data-view-page]').forEach((node) => { node.hidden = !pages.has(node.dataset.viewPage); });
   document.querySelectorAll('[data-view-pages]').forEach((node) => { node.hidden = !node.dataset.viewPages.split(/\s+/).some((page) => pages.has(page)); });
   document.querySelectorAll('[data-public-field]').forEach((node) => {
     const field = node.dataset.publicField;
-    const requiredPage = field === 'published_battle_score' ? 'battle_scores' : field === 'published_round_score' ? 'round_scores' : ['overall_standing', 'total_score'].includes(field) ? 'standings' : null;
-    node.hidden = !fields.has(field) || Boolean(requiredPage && !pages.has(requiredPage));
+    node.hidden = !visibleStandingFields.has(field);
   });
   document.querySelector('#event-name').textContent = event.name || 'Tournament';
   document.querySelector('#event-meta').textContent = [event.eventCode, event.status, event.timezone].filter(Boolean).join(' · ');
   document.querySelector('#data-as-of').textContent = `Data as of ${safeDate(snapshot.dataAsOf)}`;
   document.querySelector('#last-refresh').textContent = `Last refreshed ${safeDate(lastRefreshedAt)}`;
-  document.querySelector('#standing-count').textContent = `${snapshot.standings.length} players`;
+  const standingCount = document.querySelector('#standing-count');
+  standingCount.hidden = visibleStandingFields.size === 0;
+  standingCount.textContent = `${snapshot.standings.length} players`;
   const standings = document.querySelector('#standings'); standings.replaceChildren();
   for (const row of snapshot.standings) {
     const tr = document.createElement('tr');
@@ -497,11 +500,22 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
     const roundScores = Array.isArray(row.roundScores) && row.roundScores.length
       ? row.roundScores.map((item) => `Round ${item.roundNumber}: ${score(item.scoreMicrounits)}`).join(' · ')
       : '—';
-    for (const value of [row.rank ?? '—', row.displayName ?? '—', row.team ?? '—', row.scoreTotalMicrounits === null ? '—' : score(row.scoreTotalMicrounits), battleScores, roundScores]) {
+    const columns = publicStandingColumns({ pageIds: snapshot.view.pageIds, publicFieldIds: snapshot.view.publicFieldIds, values: {
+      overall_standing: row.rank ?? '—', player_display_name: row.displayName ?? '—', team_label: row.team ?? '—',
+      total_score: row.scoreTotalMicrounits === null ? '—' : score(row.scoreTotalMicrounits),
+      published_battle_score: battleScores, published_round_score: roundScores,
+    } });
+    for (const { value } of columns) {
       const td = document.createElement('td'); td.textContent = String(value); tr.append(td);
     }
     standings.append(tr);
   }
+  const tableWrap = document.querySelector('#standings-table-wrap');
+  const noPublicResults = document.querySelector('#no-public-results');
+  const hasPublishedColumns = visibleStandingFields.size > 0;
+  tableWrap.hidden = !hasPublishedColumns || snapshot.standings.length === 0;
+  noPublicResults.hidden = !tableWrap.hidden;
+  noPublicResults.textContent = hasPublishedColumns ? 'No results have been published yet.' : 'The organizer has not selected standings details for publication.';
   const schedule = document.querySelector('#schedule'); schedule.replaceChildren();
   for (const item of snapshot.schedule) {
     const li = document.createElement('li'); const time = document.createElement('time');
@@ -1325,6 +1339,9 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
       selectedGameFiles = null;
       showSavedEvidenceControls(false);
     } else showSavedEvidenceControls(recoveryStored && !cleared);
+    if (cleared && !remainingQueue.length && currentEvent === submissionEvent && participantDraftNotice) {
+      participantDraftNotice.textContent = '';
+    }
     if (!cleared && participantDraftNotice) participantDraftNotice.textContent = 'The upload was accepted, but this browser could not delete its saved copy. Use Delete saved files; another retry uses the same request ID.';
     lastReplayReceipt = { ...body, eventCode: submissionEvent, gameId, filename: replayFile?.name || 'python.log' };
     replayReceiptTrace.textContent = lastReplayReceipt.submissionId;
@@ -1367,7 +1384,7 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
     } else if (currentEvent === submissionEvent) replayStatus.textContent = error.message === 'replay_upload_queued'
       ? 'This upload is saved behind an earlier one. DWBOT will send saved uploads in order.'
       : selectedGameFiles?.queued
-      ? 'Your interrupted submission is saved in this browser. It will retry after the connection returns; you can also select Retry saved files.'
+      ? 'Your unfinished battle uploads are saved on this device. DWBOT will retry them after the connection returns; choose Retry saved files to try now.'
       : error.message === 'replay_upload_unavailable'
         ? 'Replay upload is not available for this event. Contact the tournament administrator using the support route in the event rules.'
         : 'Replay could not be submitted. Check your connection and viewer session, then try again or use the support route in the event rules.';
@@ -1451,8 +1468,8 @@ async function restorePendingEvidence(eventCode, saved) {
   if (participantDraftNotice) participantDraftNotice.textContent = saved.held === true
     ? 'These saved files need review before they can be sent again. You can delete the local copy here.'
     : saved.queued
-    ? 'Saved battle uploads and their request IDs were restored from this browser profile. DWBOT sends them in order after you reconnect; they remain saved until confirmed or deleted.'
-    : 'Unsent battle files saved in this browser profile were restored. Review the event checklist, then choose Retry saved files to send them. They remain saved until deleted.';
+    ? 'Saved battle uploads and their request IDs were restored on this device. DWBOT sends them in order after you reconnect; they remain saved until confirmed or deleted.'
+    : 'Unsent battle files saved on this device were restored. Review the event checklist, then choose Retry saved files to send them. They remain saved until deleted.';
 }
 
 async function withEvidenceSubmissionLock(eventCode, task, { automatic = false } = {}) {
@@ -1694,7 +1711,11 @@ form.addEventListener('submit', async (event) => {
       }
       if (body.staleReason === 'snapshot_cache_write_failed') participantDiagnostics.record('snapshot_cache_write_failed');
     }
-    else { access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = false; status('Code accepted. Select Refresh to load the tournament view.'); }
+    else {
+      participantDiagnostics.record('snapshot_refresh_failed');
+      access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = false;
+      status('The code was accepted, but the tournament view could not be loaded yet. Select Refresh to try again.', true);
+    }
     if (!body.snapshot) {
       evidenceRecoveryEvent = body.eventCode;
       evidenceRestorePromise = restorePendingEvidence(body.eventCode);

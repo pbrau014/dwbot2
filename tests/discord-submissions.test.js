@@ -156,6 +156,16 @@ test('authenticated linked participant screenshot attaches to the active event w
   });
 });
 
+test('Discord submission receipt time follows the server-assigned interaction snowflake', async () => {
+  await withDataDir(async (opened) => {
+    const { handler } = makeHandler(opened);
+    const id = '175928847299117063';
+    await handler.handleScreenshotSubmission({ ...interaction(), id });
+    const row = opened.db.prepare('SELECT received_at FROM discord_interactions WHERE interaction_id=?').get(id);
+    assert.equal(row.received_at, '2016-04-30T11:18:25.796Z');
+  });
+});
+
 test('production-default screenshot handling is held before Discord downloads the attachment', async () => {
   await withDataDir(async (opened) => {
     const { handler, calls } = makeHandler(opened, { imageProcessingHold: true });

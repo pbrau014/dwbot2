@@ -5,6 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { openDatabase } from '../src/persistence/database.js';
 import { createAdminAuditService } from '../src/application/admin-audit.js';
+import { runWithTraceId } from '../src/context/trace-context.js';
 
 async function withDatabase(fn) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-audit-'));
@@ -20,16 +21,19 @@ test('authorized admin audit appends bounded before/after details and redacts se
       authorizeAudit: (actor) => actor.identity === 'synthetic-admin',
       now: () => '2026-11-08T12:00:00.000Z',
     });
-    const event = await audit.append({
+    const traceId = 'synthetic_trace_audit_1';
+    const event = await runWithTraceId(traceId, () => audit.append({
       actor: { identity: 'synthetic-admin', role: 'administrator' },
       action: 'event.roster.update',
       targetType: 'event_roster',
       targetId: 'event-1',
       before: { team: 'Blue', apiKey: 'do-not-retain', discordUserId: 'private-id' },
       after: { team: 'Red', memberCount: 4 },
-    });
+    }));
     assert.equal(event.action, 'event.roster.update');
+    assert.equal(event.traceId, traceId);
     const row = opened.db.prepare('SELECT * FROM admin_audit_events WHERE audit_event_id = ?').get(event.auditEventId);
+    assert.equal(opened.db.prepare('SELECT trace_id FROM admin_audit_trace_context WHERE audit_event_id = ?').get(event.auditEventId).trace_id, traceId);
     const before = JSON.parse(row.redacted_before_json);
     assert.equal(before.team, 'Blue');
     assert.equal(before.apiKey, '[REDACTED]');

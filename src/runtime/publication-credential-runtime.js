@@ -65,7 +65,7 @@ export async function createPublicationCredentialRuntime({ store = createWindows
   } catch { discordToken = null; }
   const hasDiscordToken = typeof discordToken === 'string' && discordToken.length >= 40;
   const status = hasDiscordToken ? 'discord_configured' : 'first_run_setup_required';
-  const discordClient = hasDiscordToken ? createDiscordRestClient({ botToken: discordToken, fetchImpl }) : null;
+  const discordClient = hasDiscordToken ? createDiscordRestClient({ botToken: discordToken, fetchImpl, logger }) : null;
   let guildDirectoryCache = null;
   let guildDirectoryLoadedAt = 0;
   async function knownGuilds() {
@@ -257,7 +257,11 @@ export async function createPublicationCredentialRuntime({ store = createWindows
     const replayIntakeCatchup = catchupStates.includes('blocked') ? 'blocked'
       : catchupStates.includes('pending') ? 'pending'
         : catchupStates.includes('syncing') ? 'syncing' : catchupStates.length ? 'ready' : null;
-    const catchupHealth = replayIntakeCatchup ? { replayIntakeCatchup } : {};
+    const outageStates = statuses.map((item) => item.outageTrackingState).filter(Boolean);
+    const outageTrackingState = outageStates.includes('degraded') ? 'degraded'
+      : outageStates.includes('unavailable') || (statuses.length > 0 && outageStates.length !== statuses.length) ? 'unavailable'
+        : outageStates.length ? 'ready' : null;
+    const catchupHealth = { ...(replayIntakeCatchup ? { replayIntakeCatchup } : {}), ...(outageTrackingState ? { outageTrackingState } : {}) };
     const states = [...statuses.map((item) => item.state), ...participantGatewayStates.values()];
     if (states.includes('connected')) return Object.freeze({ state: 'connected', lastConnectedAt: statuses.map((item) => item.lastConnectedAt).filter(Boolean).sort().at(-1) || null,
       reconnectAttempt: Math.max(0, ...statuses.map((item) => item.reconnectAttempt || 0)), ...catchupHealth });

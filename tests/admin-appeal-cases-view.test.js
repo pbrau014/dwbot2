@@ -31,3 +31,14 @@ test('reports a saved appeal decision when refreshing the case list fails', asyn
   assert.match(form.textContent, /decision was saved, but the case list could not refresh/);
   assert.equal(form.find((node) => node.tagName === 'button').disabled, true);
 });
+
+test('shows the original appeal deadline and outage extension to administrators', () => {
+  const target = new Element('div');
+  const document = { createElement: (tag) => new Element(tag), createTextNode: (text) => ({ textContent: String(text) }) };
+  renderAdminAppealCases(target, [{ appealId: 'apl_0123456789abcdef0123456789abcdef', eventId: 'event-1', participantId: 'participant-1',
+    reference: 'match-1', receivedAt: '2026-11-16T02:30:00.000Z', deadlineAt: '2026-11-16T03:00:00.000Z',
+    originalDeadlineAt: '2026-11-16T00:00:00.000Z', deadlineGraceMs: 3 * 60 * 60 * 1000, details: 'Review request',
+    notificationStatus: 'pending', status: 'received' }], { document, requestJson: async () => ({}) });
+  assert.match(target.children[0].textContent, /Original deadline: 2026-11-16T00:00:00\.000Z/);
+  assert.match(target.children[0].textContent, /Discord outage extension: 3 hours/);
+});
