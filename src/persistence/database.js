@@ -27,6 +27,7 @@ import { createScoreResultsRepository } from './score-results-repository.js';
 import { createReplayArtifactsRepository } from './replay-artifacts-repository.js';
 import { createLocalMapModeOcrRepository } from './local-map-mode-ocr-repository.js';
 import { createPublicationOutboxRepository } from './publication-outbox-repository.js';
+import { createParticipantReplayDeliveryRepository } from './participant-replay-delivery-repository.js';
 import { createOrganizerSetupDraftsRepository } from './organizer-setup-drafts-repository.js';
 import { createOrganizerSetupReadinessRepository } from './organizer-setup-readiness-repository.js';
 import { createDiscordWorkspacesRepository } from './discord-workspaces-repository.js';
@@ -185,6 +186,12 @@ function applyMigrations(db, dataDir) {
   return { migrationBackupPath, migrationBackupPruneWarning: migrationBackupPath ? pruneMigrationBackups(dataDir) : null };
 }
 
+export function verifyDatabaseIntegrity({ db }) {
+  if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') {
+    throw new Error('DWBOT found a database integrity problem after an interrupted session. Restore a verified backup before resuming.');
+  }
+}
+
 export function openDatabase(options = {}) {
   const dataDir = resolveDataDirectory(options);
   const databaseDirectory = path.join(dataDir, 'db');
@@ -230,6 +237,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       localMapModeOcr: createLocalMapModeOcrRepository({ db }),
       participantGameAccounts: createParticipantGameAccountsRepository({ db }),
       publicationOutbox: createPublicationOutboxRepository({ db }),
+      participantReplayDelivery: createParticipantReplayDeliveryRepository(db),
       organizerSetupDrafts: createOrganizerSetupDraftsRepository({ db, adminAudit }),
       organizerSetupReadiness: createOrganizerSetupReadinessRepository({ db, adminAudit }),
       discordWorkspaces: createDiscordWorkspacesRepository({ db, adminAudit }),

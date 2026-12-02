@@ -3,18 +3,49 @@ import { openDefaultBrowser } from './launcher.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadParticipantViewerPackageConfig, resolveParticipantViewerConfigPath } from '../participant-viewer/package-config.js';
-import { createParticipantEventProfileStore, resolveParticipantEventProfileDataDirectory } from '../participant-viewer/event-profile-store.js';
+import { createParticipantEventProfileStore, resolveLegacyParticipantEventProfileDataDirectory, resolveParticipantEventProfileDataDirectory } from '../participant-viewer/event-profile-store.js';
+import { migrateParticipantViewerDataDirectory } from '../participant-viewer/data-migration.js';
+import { bindParticipantViewerWithFallback, loadOrCreateParticipantViewerPort } from '../participant-viewer/stable-origin-port.js';
+import { createRotatingLogWriter } from './rotating-log-writer.js';
+import { PARTICIPANT_DIAGNOSTICS_FILE_COUNT, PARTICIPANT_DIAGNOSTICS_LOG_NAME, PARTICIPANT_DIAGNOSTICS_MAX_BYTES, resolveParticipantDiagnosticsLogDirectory } from '../participant-viewer/diagnostics-log.js';
 
 const runtimeDirectory = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(runtimeDirectory, '../..');
 const configPath = resolveParticipantViewerConfigPath({ runtimeDirectory, override: process.env.DWBOT_PARTICIPANT_CONFIG_PATH || null });
 const config = await loadParticipantViewerPackageConfig({ configPath });
-const eventProfileStore = createParticipantEventProfileStore({ dataDirectory: resolveParticipantEventProfileDataDirectory() });
+const dataDirectory = resolveParticipantEventProfileDataDirectory();
+await migrateParticipantViewerDataDirectory({ sourceDirectory: resolveLegacyParticipantEventProfileDataDirectory(), targetDirectory: dataDirectory });
+const eventProfileStore = createParticipantEventProfileStore({ dataDirectory });
+const port = await loadOrCreateParticipantViewerPort({ dataDirectory });
 let initialSignedUpdateEnvelope = null;
 try { initialSignedUpdateEnvelope = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(packageRoot, 'initial-signed-update.json'), 'utf8')); }
 catch (error) { if (error?.code !== 'ENOENT') throw new Error('The participant package initial update is unreadable.'); }
-const app = await startParticipantViewer({ ...config, initialSignedUpdateEnvelope, eventProfileStore });
-await openDefaultBrowser(app.launchUrl);
+let app;
+let diagnosticsLogWriter;
+try {
+  diagnosticsLogWriter = await createRotatingLogWriter({ directory: resolveParticipantDiagnosticsLogDirectory(), fileName: PARTICIPANT_DIAGNOSTICS_LOG_NAME, maxBytes: PARTICIPANT_DIAGNOSTICS_MAX_BYTES, fileCount: PARTICIPANT_DIAGNOSTICS_FILE_COUNT });
+  app = await bindParticipantViewerWithFallback(port, (candidate) =>
+    startParticipantViewer({ ...config, initialSignedUpdateEnvelope, eventProfileStore, port: candidate, diagnosticsLogWriter,
+      replayOutboxDirectory: path.join(dataDirectory, 'replay-outbox') }));
+  if (Number(new URL(app.origin).port) !== port) {
+    console.warn('The usual Participant Reader address is busy. Saved browser drafts and uploads will be available again when you reopen the Reader at its usual address.');
+  }
+}
+catch (error) {
+  await diagnosticsLogWriter?.close().catch(() => {});
+  throw error;
+}
+const launchUrl = new URL(app.launchUrl);
+if (Number(launchUrl.port) !== port) {
+  const launchParameters = new URLSearchParams(launchUrl.hash.slice(1));
+  launchParameters.set('temporary-address', '1');
+  launchUrl.hash = launchParameters.toString();
+}
+try { await openDefaultBrowser(launchUrl.href); }
+catch {
+  await app.close().catch(() => {});
+  throw new Error('Windows could not open a browser for the Participant Viewer. Check your default browser, then start the viewer again.');
+}
 console.log('DWBOT Participant Viewer is running on this computer at ' + app.url);
 console.log('The viewer is read-only. It refreshes through an organizer-configured gateway or imports signed update files or text from Discord.');
 console.log('Press Ctrl+C to close the viewer and clear its in-memory session.');

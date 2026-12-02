@@ -58,7 +58,6 @@ function normalizeInput(input = {}) {
   const participantRoleIds = safeRoles(input.participantRoleIds || [], 'Participant roles', guildId);
   if (input.includeReplayIntake !== true) throw new Error('The private replay-intake channel is required in the organizer workspace.');
   if (typeof input.enableReplayRelay !== 'boolean') throw new Error('Participant replay relay selection is required.');
-  if (input.enableReplayRelay) throw new Error('Participant browser-to-Discord replay relay setup is held and unavailable.');
   return { guildId, existingChannelId, botUserId, ownerUserId, categoryName, administratorRoleIds, participantRoleIds,
     includeReplayIntake: input.includeReplayIntake, enableReplayRelay: input.enableReplayRelay };
 }
@@ -68,7 +67,7 @@ function channelPlan(input) {
     { purpose: 'tournament-information', name: 'tournament-information', visibility: 'public', topic: WORKSPACE_MARKER + 'tournament-information; bot-published standings, schedule, and event status.' },
     { purpose: 'tournament-chat', name: 'tournament-chat', visibility: 'public', topic: WORKSPACE_MARKER + 'tournament-chat; participant conversation.' },
     { purpose: 'tournament-help', name: 'tournament-help', visibility: 'public', topic: WORKSPACE_MARKER + 'tournament-help; participant questions and structured support.' },
-    { purpose: 'replay-intake', name: 'replay-intake', visibility: 'private', topic: WORKSPACE_MARKER + 'replay-intake; reserved private evidence channel; participant relay is disabled in this beta.' },
+    { purpose: 'replay-intake', name: 'replay-intake', visibility: 'private', topic: WORKSPACE_MARKER + 'replay-intake; private evidence channel.' },
     { purpose: 'admin-operations', name: 'admin-operations', visibility: 'private', topic: WORKSPACE_MARKER + 'admin-operations; restricted operational coordination.' },
   ];
   return Object.freeze(channels.map((channel) => Object.freeze({
@@ -108,8 +107,10 @@ function normalizedPermissions(channel) {
 function channelMatchesPlan(channel, planned, categoryId) {
   const actual = normalizedPermissions(channel);
   const expected = normalizedPermissions({ permissionOverwrites: planned.permissionOverwrites });
+  const legacyIntakeTopic = planned.purpose === 'replay-intake' &&
+    channel.topic === WORKSPACE_MARKER + 'replay-intake; reserved private evidence channel; participant relay is disabled in this beta.';
   return isTextChannel(channel) && channel.name === planned.name && channel.type === planned.type &&
-    channelParent(channel) === categoryId && channel.topic === planned.topic && actual !== null &&
+    channelParent(channel) === categoryId && (channel.topic === planned.topic || legacyIntakeTopic) && actual !== null &&
     JSON.stringify(actual) === JSON.stringify(expected);
 }
 async function createGuildChannel(discordClient, input) {
@@ -207,9 +208,10 @@ export function createDiscordWorkspaceProvisioner({ discordClient, storeReplayWe
       const intakeChannelId = createdResources['replay-intake']?.channelId;
       const existingWebhooks = await discordClient.listChannelWebhooks({ channelId: intakeChannelId });
       if (!Array.isArray(existingWebhooks)) throw new Error('Discord replay webhook inventory is unavailable.');
-      let webhook = existingWebhooks.find((item) => item?.name === WEBHOOK_NAME);
+      let webhook = existingWebhooks.find((item) => item?.name === WEBHOOK_NAME &&
+        (item.channel_id ?? item.channelId) === intakeChannelId && typeof item.token === 'string');
       if (!webhook) webhook = await discordClient.createIncomingWebhook({ channelId: intakeChannelId, name: WEBHOOK_NAME });
-      if (webhook?.channel_id && webhook.channel_id !== intakeChannelId && webhook.channelId !== intakeChannelId) {
+      if ((webhook?.channel_id ?? webhook?.channelId) !== intakeChannelId) {
         throw new Error('The replay webhook is not attached to the private replay-intake channel.');
       }
       const intakeWebhookUrl = buildWebhookUrl(webhook);

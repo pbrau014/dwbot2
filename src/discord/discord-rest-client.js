@@ -129,11 +129,13 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     }
     return Object.freeze({ id: result.id, guildId: result.guild_id, type: result.type });
   }
-  async function listChannelMessages({ channelId, after = null, limit = 100 } = {}) {
+  async function listChannelMessages({ channelId, after = null, before = null, limit = 100 } = {}) {
     if (!/^\d{17,24}$/.test(channelId || '') || (after !== null && !/^\d{17,24}$/.test(after)) ||
+        (before !== null && !/^\d{17,24}$/.test(before)) || (after !== null && before !== null) ||
         !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Discord message history request is invalid.');
     const params = new URLSearchParams({ limit: String(limit) });
     if (after) params.set('after', after);
+    if (before) params.set('before', before);
     const result = await request('GET', `/channels/${channelId}/messages?${params}`, undefined, 1024 * 1024);
     if (!Array.isArray(result) || result.some(message => !/^\d{17,24}$/.test(message?.id || '') || message.channel_id !== channelId)) {
       throw Object.assign(new Error('Discord returned an invalid message history page.'), { code: 'discord_invalid_response', retryable: false });

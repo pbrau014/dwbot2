@@ -3,13 +3,48 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
-import { openDatabase } from '../src/persistence/database.js';
+import { openDatabase, verifyDatabaseIntegrity } from '../src/persistence/database.js';
 
 async function withDataDir(fn) {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-persistence-'));
   try { await fn(parent); } finally { await fs.rm(parent, { recursive: true, force: true }); }
 }
+
+test('forced process exit rolls back pending SQLite writes and retains committed writes', { timeout: 20000 }, async () => {
+  await withDataDir(async (dataDir) => {
+    const initial = openDatabase({ dataDir });
+    try { initial.db.exec('CREATE TABLE soak_crash_probe (value TEXT NOT NULL)'); }
+    finally { initial.close(); }
+    const moduleUrl = new URL('../src/persistence/database.js', import.meta.url).href;
+    const source = `
+      import { openDatabase } from ${JSON.stringify(moduleUrl)};
+      const opened = openDatabase({ dataDir: process.argv[1] });
+      opened.db.exec("BEGIN IMMEDIATE; INSERT INTO soak_crash_probe VALUES ('committed'); COMMIT;");
+      opened.db.exec("BEGIN IMMEDIATE; INSERT INTO soak_crash_probe VALUES ('uncommitted');");
+      process.send('transaction open');
+      setInterval(() => {}, 1000);
+    `;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, dataDir],
+      { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true });
+    const exited = once(child, 'exit');
+    try {
+      const reached = once(child, 'message', { signal: AbortSignal.timeout(8000) }).then(([message]) => message);
+      assert.equal(await Promise.race([reached, exited.then(() => 'exited early')]), 'transaction open');
+    } finally {
+      child.kill('SIGKILL');
+      await exited;
+    }
+    const restored = openDatabase({ dataDir });
+    try {
+      verifyDatabaseIntegrity(restored);
+      const values = restored.db.prepare('SELECT value FROM soak_crash_probe').all().map((row) => row.value);
+      assert.deepEqual(values, ['committed']);
+    } finally { restored.close(); }
+  });
+});
 
 test('opens a local SQLite database, applies immutable migrations, and records local connection settings', async () => {
   await withDataDir(async (dataDir) => {

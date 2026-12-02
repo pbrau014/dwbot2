@@ -151,7 +151,8 @@
         </div>
         <p id="discord-authorization-status" class="result-message" role="status" aria-live="polite">After approving the link in Discord, return here and check the bot’s permissions before creating the channel set.</p>
       </div>
-        <label class="setup-checkbox"><input id="discord-workspace-confirm" type="checkbox"><span>I reviewed the channel list and participant commands above, and authorize DWBOT to create these resources and register the selected commands in this server.</span></label>
+        <label class="setup-checkbox"><input id="discord-workspace-replay-relay" type="checkbox"><span>Let participants upload replay and log files from the Reader to the private replay intake channel. This requires one saved Discord workspace and the bot’s Manage Webhooks permission. Restart DWBOT after setup.</span></label>
+        <label class="setup-checkbox"><input id="discord-workspace-confirm" type="checkbox"><span>I reviewed the channel list and authorize DWBOT to create the selected resources and register participant commands in this server.</span></label>
         <div class="action-row"><button type="button" id="create-discord-workspace" class="button primary" disabled>Create Discord participant hub</button></div>
         <p id="discord-workspace-status" class="result-message" role="status" aria-live="polite">Complete the event-discovery questionnaire first. Discord resources and commands are configured only after this confirmation.</p>
       </form>
@@ -256,7 +257,7 @@
           <p class="help">Local activity counters reset when DWBOT restarts. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
         </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
-        <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle contains system and service health only. It excludes participant records, event names, credentials, local paths, and log contents.</p>
+        <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle includes system health and a small, sanitized set of Participant Reader event types. It excludes participant records, tournament names, credentials, local paths, raw log contents, and user supplied text.</p>
       </section>
       <div class="two-column admin-columns">
         <form id="event-form" class="card form-stack">

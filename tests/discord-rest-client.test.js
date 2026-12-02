@@ -371,6 +371,9 @@ test('Discord REST client requests a bounded, validated channel history page', a
   assert.equal(url.pathname, `/api/v10/channels/${channelId}/messages`);
   assert.equal(url.searchParams.get('after'), after);
   assert.equal(url.searchParams.get('limit'), '25');
+  await client.listChannelMessages({ channelId, before: id, limit: 10 });
+  assert.equal(new URL(calls[1]).searchParams.get('before'), id);
+  await assert.rejects(client.listChannelMessages({ channelId, after, before: id }), /invalid/);
   await assert.rejects(client.listChannelMessages({ channelId, limit: 101 }), /invalid/);
   client.clear();
 });

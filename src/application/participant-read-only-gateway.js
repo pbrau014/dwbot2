@@ -14,10 +14,12 @@ function bearerToken(value) {
 }
 function result(status, body, extra = {}) { return Object.freeze({ status, body: Object.freeze(body), ...extra }); }
 
-export function createParticipantReadOnlyGateway({ eventsRepository, projection, auditRepository, getRouteStatus = () => ({ state: 'pending', routeState: 'pending' }), routeReadiness = null, clock = () => Date.now(), randomBytes = cryptoRandomBytes, sessionTtlMs = 4 * 60 * 60 * 1000 } = {}) {
+export function createParticipantReadOnlyGateway({ eventsRepository, projection, auditRepository, signer = null, acceptReplaySubmission = null, replayEnabled = () => true, getRouteStatus = () => ({ state: 'pending', routeState: 'pending' }), routeReadiness = null, clock = () => Date.now(), randomBytes = cryptoRandomBytes, sessionTtlMs = 4 * 60 * 60 * 1000 } = {}) {
+  const replayAvailable = () => typeof acceptReplaySubmission === 'function' && replayEnabled() === true;
   if (typeof eventsRepository?.getEventDetails !== 'function') throw new Error('The local event repository is required.');
   if (typeof projection?.buildPreview !== 'function') throw new Error('The public tournament projection service is required.');
   if (typeof auditRepository?.append !== 'function') throw new Error('The administrator audit repository is required.');
+  if (signer !== null && typeof signer.sign !== 'function') throw new Error('The participant snapshot signer is invalid.');
   if (typeof getRouteStatus !== 'function' || typeof clock !== 'function' || typeof randomBytes !== 'function' || !Number.isSafeInteger(sessionTtlMs) || sessionTtlMs < 60_000 || sessionTtlMs > 24 * 60 * 60 * 1000) {
     throw new Error('Gateway clock, randomness, or session lifetime is invalid.');
   }
@@ -99,21 +101,33 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
     const expiresAt = now + sessionTtlMs;
     sessions.set(hash(token), { eventId: invitation.eventId, eventCode: invitation.eventCode, participantId: invitation.participantId, expiresAt });
     failedExchanges.delete(key);
-    return Object.freeze({ eventCode: invitation.eventCode, token, expiresAt });
+    return Object.freeze({ eventCode: invitation.eventCode, token, expiresAt,
+      ...(replayAvailable() ? { replayUploadAvailable: true } : {}),
+    });
   }
 
-  function readSnapshot({ eventCode, authorization } = {}) {
+  function requireActiveSession(eventCode, authorization) {
     cleanExpired();
     const token = bearerToken(authorization);
     const session = token ? sessions.get(hash(token)) : null;
     if (!session) throw Object.assign(new Error('Viewer session is not authorized.'), { status: 401 });
     if (session.expiresAt <= clock()) { sessions.delete(hash(token)); throw Object.assign(new Error('Viewer session expired.'), { status: 401 }); }
     if (session.eventCode !== eventCode || !activeParticipant(session.eventId, session.eventCode, session.participantId)) throw Object.assign(new Error('Viewer session is not authorized.'), { status: 403 });
+    return session;
+  }
+
+  function readSnapshot({ eventCode, authorization } = {}) {
+    const session = requireActiveSession(eventCode, authorization);
     const snapshot = projection.buildPreview({ eventId: session.eventId });
     validatePublicTournamentSnapshot(snapshot, { expectedEventCode: session.eventCode });
     const bytes = Buffer.byteLength(JSON.stringify(snapshot), 'utf8');
     if (bytes > publicSnapshotLimits().maxBytes) throw Object.assign(new Error('Public snapshot exceeds its size limit.'), { status: 503 });
-    return Object.freeze({ eventCode: session.eventCode, snapshot, sha256: publicSnapshotSha256(snapshot), dataAsOf: snapshot.dataAsOf });
+    const publicResult = { eventCode: session.eventCode, snapshot, sha256: publicSnapshotSha256(snapshot), dataAsOf: snapshot.dataAsOf,
+      ...(typeof acceptReplaySubmission === 'function' ? { replayUploadAvailable: replayAvailable() } : {}),
+    };
+    if (!signer) return Object.freeze(publicResult);
+    return Promise.resolve(signer.sign(snapshot)).then((signedSnapshot) => Object.freeze({ ...publicResult, signedSnapshot }))
+      .catch(() => { throw Object.assign(new Error('The signed tournament update is temporarily unavailable.'), { status: 503 }); });
   }
 
   function revokeViewerSession({ authorization } = {}) {
@@ -123,7 +137,7 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
     return Object.freeze({ revoked: true });
   }
 
-  async function dispatch({ method, pathname, headers = {}, body = null, clientKey } = {}) {
+  async function dispatch({ method, pathname, headers = {}, body = null, readReplayPackage, clientKey } = {}) {
     if (method === 'GET' && pathname === '/healthz') return result(200, { service: 'dwbot-participant-read-only-gateway', state: 'ready', gatewayInstanceId });
     const externalCheckMatch = method === 'GET' ? /^\/external-check\/([A-Za-z0-9_-]{40,64})$/.exec(pathname || '') : null;
     if (externalCheckMatch) {
@@ -133,6 +147,22 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
         : result(404, { error: 'external_check_link_invalid_expired_or_used' });
     }
     try {
+      const replayMatch = method === 'POST' && /^\/v1\/events\/([A-Z0-9][A-Z0-9_-]{0,39})\/replay-submissions$/.exec(pathname || '');
+      if (replayMatch) {
+        if (!replayAvailable()) return result(404, { error: 'not_found' });
+        const session = requireActiveSession(replayMatch[1], headers.authorization);
+        const submissionId = headers['x-dwbot-idempotency-key'];
+        if (typeof submissionId !== 'string' || !/^[A-Za-z0-9_-]{16,100}$/.test(submissionId)) return result(400, { error: 'invalid_submission_id' });
+        return await acceptReplaySubmission({
+          eventId: session.eventId, eventCode: session.eventCode, participantId: session.participantId,
+          submissionId, gameId: headers['x-dwbot-occurrence-id'] || null,
+          readReplayPackage: async (maxBytes) => {
+            const bytes = await readReplayPackage(maxBytes);
+            requireActiveSession(replayMatch[1], headers.authorization);
+            return bytes;
+          },
+        });
+      }
       if (method === 'POST' && pathname === '/v1/viewer-sessions') {
         if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).sort().join(',') !== 'code,eventCode' || !EVENT_CODE.test(body.eventCode || '')) return result(400, { error: 'invalid_viewer_code' });
         const session = exchangeViewerCode({ ...body, clientKey });
@@ -140,13 +170,13 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
       }
       if (method === 'GET') {
         const match = /^\/v1\/events\/([A-Z0-9][A-Z0-9_-]{0,39})\/snapshot$/.exec(pathname || '');
-        if (match) return result(200, readSnapshot({ eventCode: match[1], authorization: headers.authorization }));
+        if (match) return result(200, await readSnapshot({ eventCode: match[1], authorization: headers.authorization }));
       }
       if (method === 'DELETE' && pathname === '/v1/viewer-sessions') return result(200, revokeViewerSession({ authorization: headers.authorization }));
       return result(404, { error: 'not_found' }, { allow: 'GET, POST, DELETE' });
     } catch (error) {
       const status = Number.isInteger(error?.status) ? error.status : 400;
-      const errorCode = status === 429 ? 'rate_limited' : status === 401 ? 'viewer_session_required' : status === 403 ? 'viewer_code_invalid_or_expired' : 'invalid_request';
+      const errorCode = status === 429 ? 'rate_limited' : status === 401 ? 'viewer_session_required' : status === 403 ? 'viewer_code_invalid_or_expired' : status === 503 ? 'snapshot_signing_unavailable' : 'invalid_request';
       return result(status, { error: errorCode });
     }
   }

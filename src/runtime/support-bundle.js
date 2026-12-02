@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import os from 'node:os';
+import { sanitizeParticipantDiagnosticEvents } from '../participant-viewer/diagnostics-log.js';
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -59,10 +60,11 @@ export function sanitizeSupportDiagnostics(input = {}) {
   const writeQueue = persistence.writeQueue && typeof persistence.writeQueue === 'object' ? persistence.writeQueue : {};
   const gateway = health.discordGateway && typeof health.discordGateway === 'object' ? health.discordGateway : {};
   const sleepGuard = health.activeSessionSleepGuard && typeof health.activeSessionSleepGuard === 'object' ? health.activeSessionSleepGuard : {};
+  const participantViewerEvents = sanitizeParticipantDiagnosticEvents(Array.isArray(input.participantViewerEvents) ? input.participantViewerEvents : []);
   const checkedDate = input.createdAt instanceof Date ? input.createdAt : new Date(input.createdAt);
   if (!Number.isFinite(checkedDate.getTime())) throw new Error('Support bundle timestamp is invalid.');
   return Object.freeze({
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdAt: checkedDate.toISOString(),
     application: Object.freeze({ name: 'DWBOT', version: safeVersion(input.applicationVersion) }),
     system: Object.freeze({ platform: process.platform, architecture: process.arch, osRelease: os.release(), nodeVersion: process.version }),
@@ -96,16 +98,20 @@ export function sanitizeSupportDiagnostics(input = {}) {
       }),
     }),
     includedLogs: false,
-    privacyNote: 'Participant records, event names, account identifiers, credentials, local paths, and log contents are not included.',
+    includedSanitizedReaderEvents: participantViewerEvents.length > 0,
+    participantViewerEvents: Object.freeze(participantViewerEvents),
+    privacyNote: 'Participant records, tournament event names, account identifiers, credentials, local paths, raw log contents, and user supplied content are not included. Only allow-listed Reader diagnostic event types, timestamps, and generic error classes may appear.',
   });
 }
 
-export function createSupportBundleService({ getDiagnostics, clock = () => new Date() } = {}) {
-  if (typeof getDiagnostics !== 'function' || typeof clock !== 'function') throw new TypeError('Support diagnostics and clock functions are required.');
+export function createSupportBundleService({ getDiagnostics, getParticipantViewerEvents = async () => [], clock = () => new Date() } = {}) {
+  if (typeof getDiagnostics !== 'function' || typeof getParticipantViewerEvents !== 'function' || typeof clock !== 'function') throw new TypeError('Support diagnostics and clock functions are required.');
   async function create() {
     const now = clock();
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new Error('Support bundle clock is invalid.');
-    const diagnostics = sanitizeSupportDiagnostics({ ...(await getDiagnostics()), createdAt: now });
+    let participantViewerEvents = [];
+    try { participantViewerEvents = await getParticipantViewerEvents(); } catch {}
+    const diagnostics = sanitizeSupportDiagnostics({ ...(await getDiagnostics()), participantViewerEvents, createdAt: now });
     const contents = JSON.stringify(diagnostics, null, 2) + '\n';
     const bytes = zipSingleFile('support-diagnostics.json', contents, now);
     const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');

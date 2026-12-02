@@ -36,7 +36,7 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
         else if (info.isFile()) await rm(source, { force: true });
       } catch (error) { if (error?.code !== 'ENOENT') throw error; }
     }
-    handle = await open(currentPath, 'a', 0o600);
+    handle = await open(currentPath, fileCount === 1 ? 'w' : 'a', 0o600);
     byteCount = 0;
   }
 
@@ -57,7 +57,7 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
         if (byteCount + bytes.length > maxBytes) await rotate();
         const bounded = bytes.length > maxBytes ? bytes.subarray(bytes.length - maxBytes) : bytes;
         if (!handle) handle = await open(currentPath, 'a', 0o600);
-        await handle.write(bounded);
+        await handle.writeFile(bounded);
         byteCount += bounded.length;
       };
       writeChunk().then(() => callback(), callback);
@@ -69,6 +69,10 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
       closeCurrent().then(() => callback(error), callback);
     },
   });
+
+  // The write callback reports I/O failures to the caller. Consume the stream's
+  // second notification so a failed log write cannot terminate the application.
+  writer.on('error', () => {});
 
   return Object.freeze({
     stream: writer,

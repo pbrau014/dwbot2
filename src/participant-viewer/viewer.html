@@ -11,20 +11,21 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <main id="main-content" class="shell" tabindex="-1">
     <header class="topbar">
-      <div><p class="eyebrow">WORLD OF WARSHIPS TOURNAMENT</p><h1>DWBOT participant viewer <span class="beta-availability">Beta · Available</span></h1><p class="hint">View tournament results through your organizer’s secure read-only connection or signed updates from Discord. Use Discord for participant actions.</p></div>
+      <div><p class="eyebrow">WORLD OF WARSHIPS TOURNAMENT</p><h1>DWBOT participant viewer <span class="beta-availability">Beta · Available</span></h1><p class="hint">Tournament results are read-only. Connect to your organizer or load signed updates from Discord. Your organizer may enable private evidence submission and participant messaging.</p></div>
       <div class="actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
     </header>
+    <p id="temporary-address-notice" class="status" hidden>The Reader’s usual local address is busy. Saved drafts and uploads belong to the address where you created them. Reopen the Reader at that address to continue working with those files.</p>
     <p id="status" class="status" role="status" aria-live="polite">Choose the tournament profile supplied by your organizer. If a secure live connection is available, connect with a one-use private code; otherwise, import a signed update shared through Discord. This viewer does not read Discord messages automatically.</p>
     <section class="next-steps discord-next-steps" aria-labelledby="discord-next-steps-title">
       <h2 id="discord-next-steps-title">What to do next <span class="beta-availability">Beta · Available</span></h2>
-      <p>Use your tournament’s Discord server for participant actions. This viewer cannot run commands or send messages for you.</p>
+      <p>Use Discord for slash commands and event instructions. This viewer can submit evidence or send private participant messages only when those options are enabled for the event.</p>
       <p class="hint"><strong>Discord browser or desktop app:</strong> either works when you are signed into the same account. Keeping both open does not make DWBOT submit twice. For one result, send the command and attachment once in one client; if you submit it again from the other client, Discord creates a separate request.</p>
       <label for="discord-next-steps-text">Discord instructions</label>
       <textarea id="discord-next-steps-text" class="copy-text" rows="7" readonly>1. In your tournament Discord server, open #tournament-help and choose the /my-events slash command from Discord’s command picker. Discord replies privately with events linked to your account.
 2. If no event appears, ask the Tournament Administrator to link your Discord account and confirm the event is published.
 3. Start from the participant package supplied by your organizer; it includes the public event profile. If you already have the viewer, add the profile from your participant materials once.
 4. Select the event here. If the organizer enabled a live viewer connection, choose Connect to organizer and enter the private one-use code from Discord. Otherwise, open #tournament-information and import the latest signed DWBOT update.
-5. Use Discord and the event’s published instructions for registration, score or evidence reporting, appeals, and support. This viewer does not upload files or read Discord messages.</textarea>
+5. Follow Discord and the event’s published instructions for registration, scores, appeals, and support. If enabled, submit checklist-approved evidence through this viewer’s private intake. This viewer does not read Discord messages automatically.</textarea>
       <button id="copy-discord-next-steps" class="quiet" type="button">Copy instructions</button>
       <p id="discord-next-steps-status" class="status" role="status" aria-live="polite">Use the live connection when the organizer enables it; otherwise import signed updates shared in Discord.</p>
     </section>
@@ -51,7 +52,7 @@
         <label for="viewer-code">One-use code from your Tournament Administrator</label><input id="viewer-code" autocomplete="off" spellcheck="false" maxlength="64">
         <button type="submit">Connect to tournament</button>
       </form>
-      <p class="hint">This viewer is read-only. If the organizer configured a live gateway, results refresh automatically while you are connected. Otherwise, import a newer signed update shared in Discord.</p>
+      <p class="hint">Tournament results cannot be edited here. If your organizer enabled a live gateway, results refresh automatically while connected; otherwise, import signed updates from Discord. Evidence submission and participant messaging appear only when enabled for this event.</p>
       <section id="signed-update-import" class="card" hidden aria-labelledby="signed-update-import-title">
         <h2 id="signed-update-import-title">Load a tournament update from Discord <span class="beta-availability">Beta · Available</span></h2>
         <p class="hint">Open the public tournament-information channel in Discord to download the signed update file, or run <code>/reader-update</code> for a private signed text update when that command is enabled. Paste the text here. The viewer checks the tournament, signature, and update sequence before saving. Importing an update does not send your files or information.</p>
@@ -64,10 +65,11 @@
       <p class="hint">To find events linked to your Discord account, open <code>#tournament-help</code> in the tournament server and run <code>/my-events</code>. Discord replies privately.</p>
     </section>
     <section id="dashboard" hidden>
-      <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved send requests are kept in this browser tab for up to 24 hours. If you opt in below, selected replay and log files stay in this browser profile on this PC for up to 24 hours; they are not encrypted by this app or uploaded until you retry. Confirmed uploads and sign-out delete them. Clearing browser data or reopening the viewer at a different local address can make them unavailable.</p>
+      <p id="connection-indicator" class="connection-indicator" role="status" hidden></p>
+      <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved requests are kept in this browser profile for up to 24 hours. If you opt in below, selected battle files are saved unencrypted in this browser and on this PC until the private intake confirms delivery. Choosing “Find allowed battle files and send” starts the upload. Sign-out clears text drafts but keeps unconfirmed uploads for recovery; clearing browser data removes the browser copy.</p>
       <aside id="read-only-gateway-notice" class="score-evidence-warning" role="note" hidden>
-        <h2>Live tournament view is display-only</h2>
-        <p>This connection refreshes the approved public tournament information. It does not send chat, replay files, <code>python.log</code>, screenshots, corrections, or support requests. Use the event’s Discord server and the instructions in the event rules for those actions.</p>
+        <h2>Where to submit evidence</h2>
+        <p>Use the battle file controls below when your organizer enables them. For screenshots, corrections, chat, and support, follow the event rules in Discord. If the battle file controls are unavailable, use the Discord evidence instructions too.</p>
       </aside>
       <section class="card event-card">
         <div><p class="eyebrow">EVENT STATUS</p><h2 id="event-name"></h2><p id="event-meta" class="muted"></p><span class="beta-availability">Beta · Available</span></div>
@@ -216,11 +218,19 @@
         </div>
         <input id="replay-file" type="file" accept=".wowsreplay,application/x-world-of-warships-replay" hidden aria-label="Choose a World of Warships replay file">
         <input id="python-log-file" type="file" accept="python.log,.log,text/plain" hidden aria-label="Choose the World of Warships profile python.log file">
-        <label class="hint evidence-recovery-consent"><input id="save-evidence-for-recovery" type="checkbox"> Keep selected battle files in this browser for up to 24 hours so I can retry after a refresh</label>
+        <label class="hint evidence-recovery-consent"><input id="save-evidence-for-recovery" type="checkbox"> Keep selected battle files unencrypted in this browser and on this PC until the private intake confirms delivery, so an interrupted upload can retry after reconnecting</label>
         <div class="actions replay-actions"><button id="retry-saved-evidence" type="button" hidden>Retry saved files</button><button id="clear-saved-evidence" class="quiet" type="button" hidden>Delete saved files</button></div>
         <label class="hint" for="battle-log-source-path">If you choose python.log manually, select its location:</label>
         <select id="battle-log-source-path" aria-label="python.log location"><option value="profile/python.log">World of Warships profile folder</option><option value="python.log">World of Warships installation root</option></select>
-        <p id="replay-upload-status" class="status" role="status" aria-live="polite">Sign in to submit battle evidence.</p>
+        <p id="replay-upload-status" class="status" role="status" aria-live="polite">Connect to the tournament to see whether evidence submission is available.</p>
+        <p id="replay-recovery-status" class="status" role="status" aria-live="polite"></p>
+        <section id="replay-receipt-card" class="result-details replay-receipt-card" aria-labelledby="replay-receipt-title" hidden>
+          <h3 id="replay-receipt-title">Submission receipt</h3>
+          <p><strong>Trace ID:</strong> <span id="replay-receipt-trace"></span></p>
+          <p><strong>Received (UTC):</strong> <time id="replay-receipt-time"></time></p>
+          <p><strong>Round:</strong> <span id="replay-receipt-round"></span></p>
+          <p id="replay-receipt-hashes"></p>
+        </section>
         <section class="next-steps" aria-labelledby="replay-next-steps-title">
           <h3 id="replay-next-steps-title">What to do next</h3>
           <p>Choose the game installation folder when prompted. The viewer selects the newest replay and/or newest available <code>python.log</code> only when each file is allowed by the selected checklist. Required files must be present; Optional files can be skipped. A log without a replay remains unmatched evidence and does not produce automatic score values. Use the separate screenshot section for each Required or Optional screenshot; it sends the original privately for administrator review. The owner’s DWBOT stores all evidence locally.</p>

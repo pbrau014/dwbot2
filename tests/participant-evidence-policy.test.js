@@ -66,7 +66,7 @@ test('unknown policy scopes cannot enable evidence controls', () => {
 test('participant viewer refreshes checklist and button policy when occurrence changes', async () => {
   const source = await fs.readFile(path.join(root, 'src/participant-viewer/viewer.js'), 'utf8');
   assert.match(source, /evidenceOccurrence\.addEventListener\('change',[\s\S]*?updateEvidencePolicyPresentation\(\)/);
-  assert.match(source, /chooseReplayButton\.disabled = replayUploadInProgress \|\| !replayAllowed/);
+  assert.match(source, /chooseReplayButton\.disabled = !replayUploadAvailable \|\| replayUploadInProgress \|\| !replayAllowed/);
   assert.match(source, /if\(!currentEvidencePolicy\|\|!\['tournament_wide','per_occurrence_override'\]\.includes\(currentEvidencePolicy\.scope\)\)/);
   assert.doesNotMatch(source, /occurrences\s*\|\|\s*\[\]\)\.some\(item=>Array\.isArray\(item\.items\).*replay/);
 });

@@ -17,20 +17,26 @@ const candidates = [
 test('participant roster CSV export falls back from protected folders and neutralizes spreadsheet formulas', async () => {
   const attempted = [];
   let saved;
-  const service = createParticipantRosterExportService({ getEvent: async () => eventDetails, directoryCandidates: () => candidates,
+  const unicodeName = '山田太郎 — Олена';
+  const service = createParticipantRosterExportService({ getEvent: async () => ({ ...eventDetails,
+    participants: [...eventDetails.participants, { ...eventDetails.participants[0], displayName: unicodeName }],
+  }), directoryCandidates: () => candidates,
     clock: () => new Date('2026-12-01T12:34:56.000Z'),
     writeAtomic: async (filePath, bytes, options) => {
       attempted.push(filePath);
       assert.deepEqual(options, { mode: 0o600, replace: false });
       if (attempted.length < 3) throw Object.assign(new Error('blocked'), { code: 'EPERM' });
-      saved = { filePath, text: Buffer.from(bytes).toString('utf8') };
+      saved = { filePath, bytes: Buffer.from(bytes) };
     } });
   const result = await service.exportRoster({ eventId: 'event-1', format: 'csv', actor });
   assert.equal(result.destination, 'LocalAppData');
   assert.equal(attempted.length, 3);
   assert.equal(saved.filePath, candidates[2].directory + '\\' + result.fileName);
-  assert.match(saved.text, /"'=HYPERLINK\(""bad""\)"/);
-  assert.doesNotMatch(saved.text, /private-id|123456789012345678/);
+  assert.equal(saved.bytes.subarray(0, 3).toString('hex'), 'efbbbf');
+  const csv = saved.bytes.subarray(3).toString('utf8');
+  assert.ok(csv.includes(unicodeName));
+  assert.match(csv, /"'=HYPERLINK\(""bad""\)"/);
+  assert.doesNotMatch(csv, /private-id|123456789012345678/);
 });
 
 test('participant roster JSON export contains only display fields and uses no fallback unless needed', async () => {

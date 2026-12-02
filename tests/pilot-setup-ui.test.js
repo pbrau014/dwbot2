@@ -42,3 +42,23 @@ test('keeps setup errors visible without making an unhandled second request', as
     globalThis.FormData = previous.FormData;
   }
 });
+
+test('shows first-run guidance about live availability, AutoStart, and uninstall', async () => {
+  const previous = { document: globalThis.document, history: globalThis.history };
+  globalThis.document = { body: { dataset: {} }, createElement: (tag) => new Element(tag), createTextNode: (text) => ({ textContent: String(text) }) };
+  globalThis.history = { replaceState() {} };
+  try {
+    const root = new Element('main');
+    await mountPilotSetup({ root, request: async () => ({ revision: 1, draft: {} }) });
+    const note = root.children.find((node) => node.tagName === 'section');
+    assert.equal(note.attributes.get('role'), 'note');
+    const text = note.children.map((node) => node.textContent || node.children?.map((child) => child.textContent).join(' ') || '').join(' ');
+    assert.match(text, /Live participant features.*only while DWBOT is running/i);
+    assert.match(text, /does not enable AutoStart/i);
+    assert.match(text, /Start menu or Desktop/i);
+    assert.match(text, /Windows Settings > Apps > Installed apps/i);
+  } finally {
+    if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
+    if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;
+  }
+});

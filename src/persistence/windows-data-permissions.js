@@ -143,8 +143,8 @@ export function secureWindowsDataDirectory(dataDir, options = {}) {
       ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
       : verifyDataDirectoryRestricted(dataDir, sid, normalizedSystemRoot, run);
     if (!isRestrictedAfter) throw new Error('The final DWBOT data ACL check found additional access entries.');
-  } catch {
-    throw new Error('Failed to restrict DWBOT data directory permissions to the current Windows account.');
+  } catch (cause) {
+    throw new Error('Failed to restrict DWBOT data directory permissions to the current Windows account.', { cause });
   }
 
   return { applied: true };

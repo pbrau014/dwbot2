@@ -1,13 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { openDatabase } from 'file:///C:/Users/boo_t/AppData/Local/Programs/DWBOT/src/persistence/database.js';
-import { createMetricCollectionPolicy, getDefaultMetricPolicyAnswers } from 'file:///C:/Users/boo_t/AppData/Local/Programs/DWBOT/src/scoring/metric-catalog.js';
+const installedRoot = process.env.DWBOT_INSTALLED_ROOT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs', 'DWBOT');
+const databaseModule = path.join(installedRoot, 'src', 'persistence', 'database.js');
+const scoringModule = path.join(installedRoot, 'src', 'scoring', 'metric-catalog.js');
+const installedModulesAvailable = existsSync(databaseModule) && existsSync(scoringModule);
+const { openDatabase } = installedModulesAvailable
+  ? await import(pathToFileURL(databaseModule).href)
+  : await import('../src/persistence/database.js');
+const { createMetricCollectionPolicy, getDefaultMetricPolicyAnswers } = installedModulesAvailable
+  ? await import(pathToFileURL(scoringModule).href)
+  : await import('../src/scoring/metric-catalog.js');
 
-test('Discord closeout requires a current published hub, starts the real-end appeal window, and gates archive', async () => {
+test('installed DWBOT closeout requires a current published hub, starts the real-end appeal window, and gates archive', { skip: !installedModulesAvailable }, async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-discord-closeout-'));
   const opened = openDatabase({ dataDir: path.join(root, 'data') });
   const admin = { identity: 'synthetic-admin', role: 'administrator' };

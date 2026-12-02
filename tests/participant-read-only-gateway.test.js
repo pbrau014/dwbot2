@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createParticipantReadOnlyGateway } from '../src/application/participant-read-only-gateway.js';
+import { createSignedPublicSnapshot, verifySignedPublicSnapshot } from '../src/feed/signed-public-snapshot.js';
 
-function fixture() {
+function fixture({ signer = null, acceptReplaySubmission = null } = {}) {
   let now = 1_800_000_000_000;
   let entropy = 0;
   const audit = [];
@@ -14,12 +16,40 @@ function fixture() {
     } : null },
     projection: { buildPreview: ({ eventId }) => { projections.push(eventId); return { schemaVersion: 3, view: { pageIds: ['standings'], publicFieldIds: ['overall_standing', 'total_score'] }, event: { eventCode: 'YOLO-1', name: null, format: null, timezone: null, status: null, startsAt: null, endsAt: null }, sourceVersion: 1, dataAsOf: '2026-11-13T12:00:00.000Z', publishedAt: '2026-11-13T12:00:00.000Z', standings: [], schedule: [] }; } },
     auditRepository: { append: (entry) => audit.push(entry) },
+    signer,
+    acceptReplaySubmission,
     getRouteStatus: () => ({ state: 'ready', routeState: 'ready' }),
     clock: () => now,
     randomBytes: (size) => Buffer.alloc(size, ++entropy),
   });
   return { gateway, audit, projections, advance: (ms) => { now += ms; } };
 }
+
+test('owner-local gateway can attach an organizer-signed snapshot for verified restart recovery', async () => {
+  const pair = generateKeyPairSync('ed25519');
+  const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const keyId = createHash('sha256').update(pair.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
+  let updateSequence = 0;
+  const signer = { sign: async (snapshot) => {
+    updateSequence += 1;
+    return createSignedPublicSnapshot(snapshot, { privateKey: pair.privateKey, keyId, updateSequence });
+  } };
+  const { gateway } = fixture({ signer });
+  const invite = await gateway.issueInvite({ actor: { role: 'administrator', identity: 'owner' }, eventId: 'event-1', participantId: 'player-1' });
+  const session = await gateway.exchangeViewerCode({ eventCode: invite.eventCode, code: invite.code });
+  const response = await gateway.dispatch({ method: 'GET', pathname: '/v1/events/YOLO-1/snapshot', headers: { authorization: `Bearer ${session.token}` } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(verifySignedPublicSnapshot(response.body.signedSnapshot, { publicKey: publicKeyPem, expectedEventCode: 'YOLO-1', expectedKeyId: keyId }), response.body.snapshot);
+  assert.equal(response.body.signedSnapshot.updateSequence, 1);
+});
+
+test('owner gateway fails the snapshot request clearly when signing is unavailable', async () => {
+  const { gateway } = fixture({ signer: { async sign() { throw new Error('synthetic credential-store failure'); } } });
+  const invite = await gateway.issueInvite({ actor: { role: 'administrator', identity: 'owner' }, eventId: 'event-1', participantId: 'player-1' });
+  const session = await gateway.exchangeViewerCode({ eventCode: invite.eventCode, code: invite.code });
+  const response = await gateway.dispatch({ method: 'GET', pathname: '/v1/events/YOLO-1/snapshot', headers: { authorization: `Bearer ${session.token}` } });
+  assert.deepEqual(response, { status: 503, body: { error: 'snapshot_signing_unavailable' } });
+});
 
 test('only an administrator can issue a short-lived invite for an active event participant', async () => {
   const { gateway, audit } = fixture();
@@ -107,6 +137,39 @@ test('gateway dispatch exposes only health, exchange, read, and revoke operation
   assert.equal((await gateway.dispatch({ method: 'POST', pathname: '/v1/events/YOLO-1/replay-submissions', body: {} })).status, 404);
   assert.equal((await gateway.dispatch({ method: 'GET', pathname: '/v1/events/YOLO-1/snapshot' })).status, 401);
   assert.equal((await gateway.dispatch({ method: 'DELETE', pathname: '/v1/viewer-sessions', headers: {} })).status, 401);
+});
+
+test('opt-in replay dispatch binds the participant and rejects unauthorized bodies before reading them', async () => {
+  let reads = 0;
+  const { gateway } = fixture({ acceptReplaySubmission: async ({ eventId, participantId, readReplayPackage }) => {
+    assert.equal(eventId, 'event-1');
+    assert.equal(participantId, 'player-1');
+    await readReplayPackage(1024);
+    return { status: 202, body: {} };
+  } });
+  const invite = await gateway.issueInvite({ actor: { role: 'administrator', identity: 'owner' }, eventId: 'event-1', participantId: 'player-1' });
+  const exchanged = await gateway.dispatch({ method: 'POST', pathname: '/v1/viewer-sessions', body: { eventCode: invite.eventCode, code: invite.code }, clientKey: 'synthetic-client' });
+  const request = {
+    method: 'POST', pathname: '/v1/events/YOLO-1/replay-submissions',
+    headers: { 'x-dwbot-idempotency-key': 'synthetic-test-id' },
+    readReplayPackage: async () => { reads++; return Buffer.alloc(0); },
+  };
+  assert.equal((await fixture().gateway.dispatch(request)).status, 404);
+  assert.equal((await gateway.dispatch(request)).status, 401);
+  request.headers.authorization = 'Bearer ' + exchanged.body.token;
+  assert.equal((await gateway.dispatch({ ...request, pathname: '/v1/events/OTHER/replay-submissions' })).status, 403);
+  assert.equal((await gateway.dispatch({ ...request, headers: { authorization: request.headers.authorization } })).status, 400);
+  assert.equal(reads, 0);
+  assert.equal((await gateway.dispatch(request)).status, 202);
+  assert.equal(reads, 1);
+  const revokedDuringRead = await gateway.dispatch({
+    ...request,
+    readReplayPackage: async () => {
+      await gateway.dispatch({ method: 'DELETE', pathname: '/v1/viewer-sessions', headers: request.headers });
+      return Buffer.alloc(0);
+    },
+  });
+  assert.equal(revokedDuringRead.status, 401);
 });
 
 test('gateway HTTP dispatch completes viewer-code exchange and current snapshot refresh', async () => {

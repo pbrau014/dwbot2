@@ -49,6 +49,7 @@ async function startNewOwnerInstance() {
 
   app = await startDWBOTWithBrowser({
     startServer: () => startLocalServer({
+      trackSessionLifecycle: true,
       publicationCredentialStore: credentialStore,
       credentialStore,
       openOwnerInterface: (url) => openDefaultBrowser(url),

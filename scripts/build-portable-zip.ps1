@@ -68,9 +68,11 @@ try {
   & $signer -StagePath $appRoot -CertificateThumbprint $thumbprint -SignToolPath $SignToolPath -LocalDevelopmentSigning
   if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'Local development signing failed.' }
 
-  $howToRun = Join-Path $projectRoot 'HOW_TO_RUN.md'
-  if (-not (Test-Path -LiteralPath $howToRun -PathType Leaf)) { throw 'HOW_TO_RUN.md is required in the portable package.' }
-  Copy-Item -LiteralPath $howToRun -Destination (Join-Path $tempRoot 'HOW_TO_RUN.md')
+  foreach ($document in @('HOW_TO_RUN.md', 'LICENSE', 'PRIVACY.md')) {
+    $documentPath = Join-Path $projectRoot $document
+    if (-not (Test-Path -LiteralPath $documentPath -PathType Leaf)) { throw "$document is required in the portable package." }
+    Copy-Item -LiteralPath $documentPath -Destination (Join-Path $tempRoot $document)
+  }
   Copy-Item -LiteralPath $certificateFile -Destination (Join-Path $tempRoot 'dev-signing.cer')
   $appManifest = Get-Content -LiteralPath (Join-Path $appRoot 'application-stage-manifest.json') -Raw | ConvertFrom-Json
   $builtAtUtc = [DateTime]::UtcNow.ToString('o')

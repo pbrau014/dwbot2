@@ -18,7 +18,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDatabase } from '../persistence/database.js';
+import { openDatabase, verifyDatabaseIntegrity } from '../persistence/database.js';
 import { writeFileAtomically } from '../persistence/atomic-file.js';
 import { getPersistenceHealthSnapshot } from '../persistence/health.js';
 import { createBackupScheduler } from './backup-scheduler.js';
@@ -37,13 +37,16 @@ import { createPythonLogCandidateParser } from '../replay/python-log-candidate-p
 import { acquireInstanceLock } from './instance-lock.js';
 import { startOwnerInterfaceActivation } from './owner-interface-activation.js';
 import { canAccessOperation } from '../application/role-access-policy.js';
-import { createPublicationCredentialRuntime } from './publication-credential-runtime.js';
+import { createPublicationCredentialRuntime, DISCORD_REPLAY_WEBHOOK_CREDENTIAL_NAME } from './publication-credential-runtime.js';
+import { createDiscordReplayRelay } from '../feed/discord-replay-relay.js';
 import { createPublicationRefreshToken } from '../persistence/publication-outbox-repository.js';
 import { formatPublicTournamentMessage } from '../discord/public-tournament-message.js';
 import { publicSnapshotSha256 } from '../feed/public-feed-contract.js';
 import { createPublicTournamentProjectionService } from '../application/public-tournament-projection.js';
 import { createParticipantReadOnlyGateway } from '../application/participant-read-only-gateway.js';
+import { createParticipantReplayDelivery, createReplayEvidenceAuthorizer } from '../application/participant-replay-delivery.js';
 import { startParticipantReadOnlyGatewayServer } from './participant-read-only-gateway-server.js';
+import { createDiscordRestClient } from '../discord/discord-rest-client.js';
 import { loadOrCreateParticipantGatewayPort } from './participant-gateway-port.js';
 import { createParticipantViewerPackageExportService } from '../application/participant-viewer-package-export.js';
 import { createParticipantViewerPackageBuilder } from './participant-viewer-package-builder.js';
@@ -73,6 +76,7 @@ import { createLocalMapModeVerifier } from '../ocr/map-mode-verifier.js';
 import { createLocalMapModeCorroborationService } from '../application/local-map-mode-corroboration.js';
 import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
 import { createSupportBundleService } from './support-bundle.js';
+import { sanitizeParticipantDiagnosticEvents, resolveParticipantDiagnosticsLogDirectory, PARTICIPANT_DIAGNOSTICS_MAX_BYTES } from '../participant-viewer/diagnostics-log.js';
 import { createUpdateCheckService } from './update-check.js';
 import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
 import { createActiveSessionSleepGuard } from './active-session-sleep-guard.js';
@@ -411,12 +415,14 @@ export async function startLocalServer(options = {}) {
   const ownsPersistence = !options.opened;
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
   let lock;
+  let writeSessionMarker;
   let server;
   let boundAddress;
   let backupScheduler;
   let publicationRuntime;
   let participantGateway;
   let participantGatewayServer;
+  let participantReplayHistoryClient;
   let ownerInterfaceActivation;
   let participantGatewayRouteReadiness;
   let publicationTimer;
@@ -630,10 +636,58 @@ export async function startLocalServer(options = {}) {
     clock: options.participantGatewayRouteClock || (() => new Date()),
     ...(options.participantGatewayRouteRandomBytes ? { randomBytes: options.participantGatewayRouteRandomBytes } : {}),
   });
+  let participantReplayRelay = options.participantReplayRelay;
+  let replayWorkspaceStillEnabled = () => true;
+  if (!participantReplayRelay && PARTICIPANT_LIVE_GATEWAY_ENABLED && options.credentialStore) {
+    const workspaces = opened.repositories.discordWorkspaces.listWorkspaces();
+    const workspace = workspaces.length === 1 ? workspaces[0] : null;
+    const intake = workspace?.channels['replay-intake'];
+    if (workspace?.replayRelayEnabled && intake?.visibility === 'private') {
+      try {
+        const webhookUrl = await options.credentialStore.get(DISCORD_REPLAY_WEBHOOK_CREDENTIAL_NAME);
+        if (webhookUrl) {
+          const botToken = await options.credentialStore.get('discord-bot-token');
+          if (botToken) participantReplayHistoryClient = createDiscordRestClient({ botToken, fetchImpl: options.fetchImpl });
+          participantReplayRelay = createDiscordReplayRelay({
+            webhookUrl,
+            expectedChannelId: intake.channelId,
+            fetchImpl: options.fetchImpl,
+            listChannelMessages: participantReplayHistoryClient ? ({ after, limit }) => {
+              if (!replayWorkspaceStillEnabled()) return [];
+              return participantReplayHistoryClient.listChannelMessages({ channelId: intake.channelId, after, limit });
+            } : null,
+          });
+          replayWorkspaceStillEnabled = () => {
+            const current = opened.repositories.discordWorkspaces.listWorkspaces();
+            const currentIntake = current[0]?.channels['replay-intake'];
+            return current.length === 1 && current[0].workspaceId === workspace.workspaceId && current[0].replayRelayEnabled &&
+              currentIntake?.visibility === 'private' && currentIntake.channelId === intake.channelId;
+          };
+        }
+      } catch {
+        // Keep the Reader available in read-only mode when intake credentials are unavailable.
+      }
+    }
+  }
+  const authorizeReplayEvidence = options.authorizeParticipantReplayEvidence || createReplayEvidenceAuthorizer({
+    projection: apiServices.publicTournamentProjection,
+    eventGames: opened.repositories.eventGames,
+  });
+  const acceptReplaySubmission = participantReplayRelay
+    ? createParticipantReplayDelivery({
+      repository: opened.repositories.participantReplayDelivery,
+      replayRelay: participantReplayRelay,
+      authorizeEvidence: (request) => replayWorkspaceStillEnabled() && authorizeReplayEvidence(request),
+      clock: options.participantGatewayClock || Date.now,
+    })
+    : null;
   participantGateway = options.participantReadOnlyGateway || createParticipantReadOnlyGateway({
     eventsRepository: opened.repositories.events,
     projection: apiServices.publicTournamentProjection,
     auditRepository: apiServices.adminAuditHistory || opened.repositories.adminAudit,
+    signer: participantSnapshotSigner,
+    acceptReplaySubmission,
+    replayEnabled: replayWorkspaceStillEnabled,
     getRouteStatus: () => participantGatewayServer?.getStatus?.() || ({ state: 'pending', routeState: 'pending' }),
     routeReadiness: participantGatewayRouteReadiness,
     clock: options.participantGatewayClock || (() => Date.now()),
@@ -748,6 +802,28 @@ export async function startLocalServer(options = {}) {
 
   try {
     lock = acquireInstanceLock(opened.dataDir);
+    if (options.trackSessionLifecycle === true) {
+      const markerPath = path.join(opened.dataDir, 'owner-session.json');
+      let prior;
+      try {
+        prior = JSON.parse(await readFile(markerPath, 'utf8'));
+      } catch (error) {
+        if (error?.code !== 'ENOENT') prior = { event: 'UNKNOWN' };
+      }
+      writeSessionMarker = async (event) => {
+        const entry = {
+          event, timestamp: new Date().toISOString(), pid: process.pid, applicationVersion,
+          schemaVersion: opened.schemaVersion, osRelease: os.release(),
+        };
+        await writeFileAtomically(markerPath, JSON.stringify(entry));
+        console.log(JSON.stringify(entry));
+      };
+      await writeSessionMarker('SESSION_START');
+      if (prior && prior.event !== 'SESSION_CLEAN_EXIT') {
+        verifyDatabaseIntegrity(opened);
+        console.warn('DWBOT checked the local database after an interrupted session. SQLite reported no integrity errors.');
+      }
+    }
     const participantGatewayPort = PARTICIPANT_LIVE_GATEWAY_ENABLED
       ? Number.isInteger(options.participantGatewayPort) ? options.participantGatewayPort : await loadOrCreateParticipantGatewayPort({ dataDir: opened.dataDir })
       : null;
@@ -787,6 +863,17 @@ export async function startLocalServer(options = {}) {
           activeSessionSleepGuard: activeSessionSleepGuard?.getStatus?.() || { state: 'not_started', active: false, supported: false },
         },
       }),
+      getParticipantViewerEvents: async () => {
+        const directory = resolveParticipantDiagnosticsLogDirectory({ env: options.env || process.env });
+        const lines = [];
+        for (const name of ['participant-viewer.log', 'participant-viewer.log.1', 'participant-viewer.log.2']) {
+          try {
+            const bytes = await readFile(path.join(directory, name));
+            if (bytes.length <= PARTICIPANT_DIAGNOSTICS_MAX_BYTES) lines.push(...bytes.toString('utf8').split(/\r?\n/).filter(Boolean));
+          } catch (error) { if (error?.code !== 'ENOENT') continue; }
+        }
+        return sanitizeParticipantDiagnosticEvents(lines, { limit: 100 });
+      },
     });
     apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, fetchImpl: options.updateFetchImpl || globalThis.fetch });
     if (options.publicationCredentialStore) {
@@ -1904,7 +1991,8 @@ export async function startLocalServer(options = {}) {
               !validOwnerReference(body.ownerUserId) || typeof body.categoryName !== 'string' || body.categoryName.length > 100 ||
               !Array.isArray(body.administratorRoleIds) || body.administratorRoleIds.length > 50 ||
               !Array.isArray(body.participantRoleIds) || body.participantRoleIds.length > 50 ||
-                body.includeReplayIntake !== true || typeof body.enableReplayRelay !== 'boolean' || body.enableReplayRelay !== false ||
+                body.includeReplayIntake !== true || typeof body.enableReplayRelay !== 'boolean' ||
+                (body.enableReplayRelay && !options.credentialStore) ||
               body.enableParticipantCommands !== true || body.confirmCreate !== true) {
             sendJson(response, 400, { error: 'invalid_discord_workspace_request' }); return;
           }
@@ -2993,6 +3081,9 @@ if (publicationTargetMatch && request.method === 'GET') {
     });
 
     const address = server.address();
+    if (writeSessionMarker) {
+      console.log(JSON.stringify({ event: 'SESSION_READY', timestamp: new Date().toISOString(), pid: process.pid, port: address.port }));
+    }
     boundAddress = address;
     const origin = 'http://127.0.0.1:' + address.port;
     if (typeof options.openOwnerInterface === 'function') {
@@ -3025,12 +3116,14 @@ if (publicationTargetMatch && request.method === 'GET') {
           publicationPumpPromise,
           publicationRuntime,
           participantGatewayServer,
+          participantReplayHistoryClient,
           backupScheduler,
           activeSessionSleepGuard,
           server,
           opened,
           ownsPersistence,
           lock,
+          writeSessionMarker,
         });
       },
     };
@@ -3043,6 +3136,7 @@ if (publicationTargetMatch && request.method === 'GET') {
         publicationPumpPromise,
         publicationRuntime,
         participantGatewayServer,
+        participantReplayHistoryClient,
         backupScheduler,
         activeSessionSleepGuard,
         server,
@@ -3064,11 +3158,13 @@ async function closeLocalServerResources({
   publicationRuntime,
   activeSessionSleepGuard,
   participantGatewayServer,
+  participantReplayHistoryClient,
   backupScheduler,
   server,
   opened,
   ownsPersistence,
   lock,
+  writeSessionMarker,
 }) {
   const failures = [];
   const attempt = async (label, operation) => {
@@ -3084,6 +3180,7 @@ async function closeLocalServerResources({
   await attempt('Publication worker completion', () => publicationPumpPromise);
   await attempt('Publication runtime cleanup', () => publicationRuntime?.close());
   await attempt('Participant gateway cleanup', () => participantGatewayServer?.close?.());
+  await attempt('Replay reconciliation client cleanup', () => participantReplayHistoryClient?.clear());
   await attempt('Backup scheduler cleanup', () => backupScheduler?.stop());
   if (server?.listening) {
     await attempt('HTTP server cleanup', () => new Promise((resolve, reject) => {
@@ -3092,6 +3189,9 @@ async function closeLocalServerResources({
   }
   await attempt('Database write queue drain', () => opened.writeQueue?.drain?.());
   if (ownsPersistence) await attempt('Database cleanup', () => opened.close());
+  if (failures.length === 0 && writeSessionMarker) {
+    await attempt('Clean exit marker', () => writeSessionMarker('SESSION_CLEAN_EXIT'));
+  }
   await attempt('Instance lock release', () => lock?.release());
 
   if (failures.length) throw new AggregateError(failures, 'DWBOT shutdown completed with cleanup errors.');

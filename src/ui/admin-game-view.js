@@ -24,7 +24,10 @@ export function renderAdminGames(target,{games=[]}={},eventId){
     transition.append(label, submit, status);
     item.append(transition);
   }
-  const policyForm=document.createElement('form');policyForm.dataset.occurrenceEvidencePolicy=game.game_id;const policyTitle=document.createElement('h4');policyTitle.textContent='Evidence required for this game';policyForm.append(policyTitle);
+  const policyForm=document.createElement('form');policyForm.dataset.occurrenceEvidencePolicy=game.game_id;const policyTitle=document.createElement('h4');policyTitle.textContent='Evidence settings for this game';policyForm.append(policyTitle);
+  const policyScopeNote = document.createElement('p');
+  policyScopeNote.textContent = 'The Participant Reader shows these settings only when the tournament uses per-game evidence overrides. With a tournament-wide policy, participants see the tournament checklist.';
+  policyForm.append(policyScopeNote);
   const categories=[['personal_score','Personal Score'],['team_score','Team Score'],['detailed_report','Detailed Report'],['credits_xp','Credits and XP'],['replay','Replay'],['python_log','python.log']];
   const prior=new Map((Array.isArray(game.evidencePolicy)?game.evidencePolicy:[]).map(entry=>[entry.id,entry.status]));
   for(const [id,label] of categories){const wrapper=document.createElement('label');wrapper.textContent=label+' ';const select=document.createElement('select');select.name=id;for(const [value,text] of [['required','Required'],['optional','Optional'],['not_collected','Not collected']]){const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);}select.value=prior.get(id)||'not_collected';wrapper.append(select);policyForm.append(wrapper);}

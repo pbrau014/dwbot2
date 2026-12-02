@@ -1011,7 +1011,7 @@ test('saved Discord information-channel lookup requires an unambiguous workspace
   }, scopedActor, { provisionDiscordWorkspace });
 });
 
-test('Discord workspace setup rejects the held participant relay before provisioning channels', async () => {
+test('Discord workspace setup rejects replay relay opt-in without protected credential storage', async () => {
   const scopedActor = { identity: 'windows:event-owner', role: 'administrator', authorizationScope: 'first_run_organizer_setup' };
   let provisioned = false;
   const provisionDiscordWorkspace = async () => { provisioned = true; throw new Error('should not provision'); };

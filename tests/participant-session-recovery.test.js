@@ -1,44 +1,127 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearParticipantDraft, loadParticipantDraft, saveParticipantDraft } from '../src/participant-viewer/session-recovery.js';
-import { clearPendingEvidence, loadPendingEvidence, savePendingEvidence } from '../src/participant-viewer/evidence-recovery.js';
+import { clearAllParticipantDrafts, clearParticipantDraft, loadParticipantDraft, saveParticipantDraft } from '../src/participant-viewer/session-recovery.js';
+import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence, loadPendingEvidenceQueue, markPendingEvidenceQueued, savePendingEvidence } from '../src/participant-viewer/evidence-recovery.js';
+import { decodeReplaySubmissionPackage } from '../src/domain/replay-submission-package.js';
 import { startParticipantViewer } from '../src/participant-viewer/server.js';
 
-function memoryStorage() {
-  const values = new Map();
-  return { values, getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+test('Reader Blob upload preserves both files and the game assignment in the server wire format', async () => {
+  const replayBytes = Buffer.from([0x12, 0x32, 0x34, 0x11, 0x01]);
+  const replay = new File([replayBytes], 'battle.wowsreplay');
+  const log = new File(['synthetic log'], 'python.log', { lastModified: 1000 });
+  const body = buildReplayUpload(replay, log, 'profile/python.log', 'game_1');
+  const parsed = decodeReplaySubmissionPackage({ bytes: Buffer.from(await body.arrayBuffer()) });
+  assert.deepEqual(parsed.replay.bytes, replayBytes);
+  assert.equal(parsed.battleLog.bytes.toString(), 'synthetic log');
+  assert.equal(parsed.gameId, 'game_1');
+});
+
+test('recovered replay packages reproduce the original upload bytes and reject truncation', async () => {
+  const replay = new File(['replay bytes'], '戦闘.wowsreplay');
+  const log = new File(['synthetic log'], 'python.log', { lastModified: 1000 });
+  for (const [replayFile, logFile] of [[replay, log], [replay, null], [null, log]]) {
+    const original = Buffer.from(await buildReplayUpload(replayFile, logFile, 'python.log', 'game_1').arrayBuffer());
+    const restored = decodeReplayUploadPackage(original);
+    const rebuilt = buildReplayUpload(restored.replay, restored.log, restored.logSourcePath, restored.gameId);
+    assert.deepEqual(Buffer.from(await rebuilt.arrayBuffer()), original);
+    assert.throws(() => decodeReplayUploadPackage(original.subarray(0, -1)), /invalid_replay_package/);
+  }
+});
+
+function memoryStorage(values = new Map()) {
+  return { values, get length() { return values.size; }, key: (index) => [...values.keys()][index] ?? null,
+    getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
 }
 
-function memoryIndexedDB() {
+function memoryIndexedDB({ abortTransactions = false, blockedOpenDelayMs = null } = {}) {
   const records = new Map();
+  const stats = { closedConnections: 0 };
   const factory = { open() {
-    const request = { result: {
+    const db = {
       objectStoreNames: { contains: () => true },
       createObjectStore() {},
-      transaction() { return { objectStore() { return {
-        put(value) { records.set(value.eventCode, value); return requestResult(value); },
-        get(key) { return requestResult(records.get(key)); },
-        delete(key) { records.delete(key); return requestResult(undefined); },
-      }; } }; },
-      close() {},
-    } };
-    queueMicrotask(() => request.onsuccess?.());
+      transaction() {
+        const transaction = { error: null, objectStore() { return {
+          put(value) { return requestResult(value, transaction, () => records.set(value.eventCode, value)); },
+          get(key) { return requestResult(records.get(key), transaction); },
+          delete(key) { return requestResult(undefined, transaction, () => records.delete(key)); },
+        }; } };
+        return transaction;
+      },
+      close() { stats.closedConnections += 1; },
+    };
+    const request = { result: db };
+    if (blockedOpenDelayMs === null) queueMicrotask(() => request.onsuccess?.());
+    else {
+      queueMicrotask(() => request.onblocked?.());
+      setTimeout(() => request.onsuccess?.(), blockedOpenDelayMs);
+    }
     return request;
   } };
-  function requestResult(result) {
+  function requestResult(result, transaction, commit) {
     const request = { result };
-    queueMicrotask(() => request.onsuccess?.());
+    queueMicrotask(() => {
+      request.onsuccess?.();
+      queueMicrotask(() => {
+        if (abortTransactions) {
+          transaction.error = new Error('synthetic_transaction_aborted');
+          transaction.onabort?.();
+        } else {
+          commit?.();
+          transaction.oncomplete?.();
+        }
+      });
+    });
     return request;
   }
-  return { factory, records };
+  return { factory, records, stats };
 }
 
-test('participant drafts survive a page refresh within the same event browser session', () => {
+test('participant drafts survive a refresh and a reopened tab in the same browser profile', () => {
   const storage = memoryStorage();
   const draft = { fields: { chat: 'Please check my score' }, retry: { idempotencyKey: 'stable-key' } };
   assert.equal(saveParticipantDraft('EVENT_1', draft, { storage, now: () => 1000 }), true);
-  assert.deepEqual(loadParticipantDraft('EVENT_1', { storage, now: () => 2000 }), draft);
-  assert.equal(loadParticipantDraft('EVENT_2', { storage, now: () => 2000 }), null);
+  const reopenedTabStorage = memoryStorage(storage.values);
+  assert.deepEqual(loadParticipantDraft('EVENT_1', { storage: reopenedTabStorage, now: () => 2000 }), draft);
+  assert.equal(loadParticipantDraft('EVENT_2', { storage: reopenedTabStorage, now: () => 2000 }), null);
+});
+
+test('legacy session-only drafts migrate to persistent browser-profile storage', () => {
+  const local = memoryStorage();
+  const legacySession = memoryStorage();
+  const draft = { fields: { support: 'Synthetic question' } };
+  legacySession.setItem('dwbot-participant-draft-v1:EVENT_1', JSON.stringify({ savedAt: 1000, draft }));
+  assert.deepEqual(loadParticipantDraft('EVENT_1', { storage: local, legacyStorage: legacySession, now: () => 2000 }), draft);
+  assert.equal(local.getItem('dwbot-participant-draft-v1:EVENT_1') !== null, true);
+  assert.equal(legacySession.getItem('dwbot-participant-draft-v1:EVENT_1'), null);
+  assert.equal(clearParticipantDraft('EVENT_1', { storage: local, legacyStorage: legacySession }), true);
+  assert.equal(local.getItem('dwbot-participant-draft-v1:EVENT_1'), null);
+});
+
+test('sign-out clears every event draft from browser profile and legacy tab storage', () => {
+  const local = memoryStorage();
+  const legacySession = memoryStorage();
+  local.setItem('dwbot-participant-draft-v1:EVENT_1', 'one');
+  local.setItem('dwbot-participant-draft-v1:EVENT_2', 'two');
+  local.setItem('unrelated-browser-key', 'keep');
+  legacySession.setItem('dwbot-participant-draft-v1:EVENT_3', 'three');
+  assert.equal(clearAllParticipantDrafts({ storage: local, legacyStorage: legacySession }), true);
+  assert.equal(local.getItem('dwbot-participant-draft-v1:EVENT_1'), null);
+  assert.equal(local.getItem('dwbot-participant-draft-v1:EVENT_2'), null);
+  assert.equal(legacySession.getItem('dwbot-participant-draft-v1:EVENT_3'), null);
+  assert.equal(local.getItem('unrelated-browser-key'), 'keep');
+});
+
+test('sign-out reports failure when persistent draft storage cannot be cleared', () => {
+  const blocked = { get length() { throw new Error('blocked'); }, key() { return null; }, removeItem() { throw new Error('blocked'); } };
+  assert.equal(clearAllParticipantDrafts({ storage: blocked }), false);
+});
+
+test('sign-out does not report complete cleanup when only legacy tab storage is available', () => {
+  const legacySession = memoryStorage();
+  legacySession.setItem('dwbot-participant-draft-v1:EVENT_1', 'synthetic-draft');
+  assert.equal(clearAllParticipantDrafts({ legacyStorage: legacySession }), false);
+  assert.equal(legacySession.getItem('dwbot-participant-draft-v1:EVENT_1'), null);
 });
 
 test('expired, oversized, malformed, and invalid-event drafts are rejected', () => {
@@ -71,10 +154,13 @@ test('participant viewer serves the draft-recovery module to the browser', async
     const evidenceResponse = await fetch(app.origin + '/evidence-recovery.js');
     assert.equal(evidenceResponse.status, 200);
     assert.match(await evidenceResponse.text(), /savePendingEvidence/);
+    const tabSyncResponse = await fetch(app.origin + '/evidence-tab-sync.js');
+    assert.equal(tabSyncResponse.status, 200);
+    assert.match(await tabSyncResponse.text(), /createEvidenceTabSync/);
   } finally { await app.close(); }
 });
 
-test('selected evidence is opt-in, event-scoped, size-validated, and expires after 24 hours', async () => {
+test('selected evidence is opt-in, event-scoped, size-validated, and retained until confirmed or deleted', async () => {
   const { factory, records } = memoryIndexedDB();
   const replay = new File([new Uint8Array(5)], 'battle.wowsreplay');
   const log = new File(['synthetic log'], 'python.log');
@@ -85,10 +171,84 @@ test('selected evidence is opt-in, event-scoped, size-validated, and expires aft
   assert.equal(restored.replay.name, 'battle.wowsreplay');
   assert.equal(restored.submissionId, submissionId);
   assert.equal(restored.gameId, 'game_1');
+  assert.equal(restored.queued, false);
   assert.equal(await loadPendingEvidence('EVENT_2', { indexedDBImpl: factory, now: () => 2000 }), null);
   assert.equal(await savePendingEvidence('../EVENT', { replay, submissionId }, { indexedDBImpl: factory }), false);
   assert.equal(await savePendingEvidence('EVENT_2', { replay: new File(['bad'], 'bad.txt'), submissionId }, { indexedDBImpl: factory }), false);
-  assert.equal(await loadPendingEvidence('EVENT_1', { indexedDBImpl: factory, now: () => 1000 + 24 * 60 * 60 * 1000 + 1 }), null);
-  assert.equal(records.has('EVENT_1'), false);
+  assert.equal((await loadPendingEvidence('EVENT_1', { indexedDBImpl: factory, now: () => 1000 + 30 * 24 * 60 * 60 * 1000 })).submissionId, submissionId);
+  assert.equal(records.has('EVENT_1'), true);
   assert.equal(await clearPendingEvidence('EVENT_1', { indexedDBImpl: factory }), true);
+});
+
+test('evidence outbox retains multiple submissions in FIFO order and mutates only the matching request', async () => {
+  const { factory, records } = memoryIndexedDB();
+  const replay = new File([new Uint8Array(5)], 'battle.wowsreplay');
+  const firstId = 'synthetic-outbox-request-0001';
+  const secondId = 'synthetic-outbox-request-0002';
+  const unknownId = 'synthetic-outbox-request-0003';
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId: firstId }, { indexedDBImpl: factory, now: () => 1000 }), true);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId: secondId, queued: true }, { indexedDBImpl: factory, now: () => 2000 }), true);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', unknownId, { indexedDBImpl: factory }), false);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', firstId, { indexedDBImpl: factory, now: () => 2000 }), true);
+  assert.equal((await loadPendingEvidence('EVENT_1', { indexedDBImpl: factory, now: () => 2000 })).queued, true);
+  assert.deepEqual((await loadPendingEvidenceQueue('EVENT_1', { indexedDBImpl: factory, now: () => 3000 })).map((item) => item.submissionId), [firstId, secondId]);
+  await loadPendingEvidenceQueue('EVENT_1', { indexedDBImpl: factory, now: () => 3000, diskOrder: [secondId, firstId] });
+  assert.deepEqual((await loadPendingEvidenceQueue('EVENT_1', { indexedDBImpl: factory, now: () => 3000 })).map((item) => item.submissionId), [secondId, firstId]);
+  assert.equal(await clearPendingEvidence('EVENT_1', { indexedDBImpl: factory, submissionId: secondId }), true);
+  assert.equal(records.get('EVENT_1').queue[0].submissionId, firstId);
+  assert.equal(await clearPendingEvidence('EVENT_1', { indexedDBImpl: factory, submissionId: firstId }), true);
+});
+
+test('evidence outbox upgrades a legacy single-item record without dropping its saved files', async () => {
+  const { factory, records } = memoryIndexedDB();
+  const replay = new File(['legacy replay'], 'battle.wowsreplay');
+  const submissionId = 'synthetic-legacy-outbox-0001';
+  records.set('EVENT_1', { eventCode: 'EVENT_1', savedAt: 1000, replay, log: null, logSourcePath: 'profile/python.log', submissionId, gameId: null, queued: true });
+  const queue = await loadPendingEvidenceQueue('EVENT_1', { indexedDBImpl: factory, now: () => 2000 });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].submissionId, submissionId);
+  assert.equal(await queue[0].replay.text(), 'legacy replay');
+  assert.deepEqual(records.get('EVENT_1').queue.map((item) => item.submissionId), [submissionId]);
+});
+
+test('reopening evidence storage restores the files and send intent from the initial write', async () => {
+  const { factory } = memoryIndexedDB();
+  const replay = new File(['replay bytes'], 'battle.wowsreplay');
+  const log = new File(['log bytes'], 'python.log');
+  const submissionId = 'synthetic-restart-request-0001';
+  const options = { indexedDBImpl: factory, now: () => 1000 };
+  assert.equal(await savePendingEvidence('EVENT_1', {
+    replay, log, submissionId, gameId: 'game_1', queued: true,
+  }, options), true);
+  const restored = await loadPendingEvidence('EVENT_1', options);
+  assert.equal(restored.queued, true);
+  assert.equal(restored.submissionId, submissionId);
+  assert.equal(restored.gameId, 'game_1');
+  assert.equal(await restored.replay.text(), 'replay bytes');
+  assert.equal(await restored.log.text(), 'log bytes');
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, retryNotBefore: 76_000 }), true);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, retryNotBefore: 30_000 }), true);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, log, submissionId, gameId: 'game_1', queued: true }, options), true);
+  assert.equal((await loadPendingEvidence('EVENT_1', options)).retryNotBefore, 76_000);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, queued: false, hold: true }), true);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, options), false);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, log, submissionId, queued: true }, options), false);
+  assert.equal((await loadPendingEvidence('EVENT_1', options)).held, true);
+});
+
+test('selected evidence is not reported saved when its IndexedDB transaction aborts', async () => {
+  const { factory, records } = memoryIndexedDB({ abortTransactions: true });
+  const replay = new File([new Uint8Array(5)], 'battle.wowsreplay');
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId: 'synthetic-idempotency-0002' }, { indexedDBImpl: factory }), false);
+  assert.equal(records.has('EVENT_1'), false);
+});
+
+test('blocked IndexedDB opens time out and close a connection that opens later', async () => {
+  const { factory, records, stats } = memoryIndexedDB({ blockedOpenDelayMs: 25 });
+  const replay = new File([new Uint8Array(5)], 'battle.wowsreplay');
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId: 'synthetic-idempotency-0003' },
+    { indexedDBImpl: factory, openTimeoutMs: 5 }), false);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(records.has('EVENT_1'), false);
+  assert.equal(stats.closedConnections, 1);
 });

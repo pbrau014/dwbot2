@@ -20,12 +20,21 @@ export async function mountPilotSetup(options) {
     document.body.dataset.tournament='choose';
     const heading=document.createElement('h1');
     heading.textContent='One-night or four-night tournament?';
+    const usageNote=document.createElement('section');
+    usageNote.className='notice';
+    usageNote.setAttribute('role','note');
+    const usageHeading=document.createElement('strong');
+    usageHeading.textContent='Keep DWBOT running for live participant features';
+    const usageCopy=document.createElement('p');
+    usageCopy.textContent='Live participant features, including Discord commands and submissions, are available only while DWBOT is running on this PC. The installer does not enable AutoStart, so open DWBOT from the Start menu or Desktop after you sign in. To uninstall it later, use Windows Settings > Apps > Installed apps.';
+    usageNote.append(usageHeading,usageCopy);
     root.replaceChildren(heading);
     const form=document.createElement('form');
     const choices=document.createElement('fieldset');
     heading.id='format-question';
     choices.setAttribute('aria-labelledby',heading.id);
     form.append(choices);
+    root.append(usageNote);
     root.append(form);
     for(const [format,label] of [[SINGLE_NIGHT_PILOT_FORMAT,'One night'],[FOUR_NIGHT_BETA_FORMAT,'Four nights']]) {
       const row=document.createElement('label');

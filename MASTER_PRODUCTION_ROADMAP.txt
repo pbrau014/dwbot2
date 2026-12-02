@@ -62,3 +62,64 @@ Phase 6: Live Cleanup, Git Commit & Final Signed Release Build
 
 • Clean up all test events, messages, and temporary test artifacts from the live Discord test environment and local test folders.
 • Commit all finalized changes cleanly to Git, run scripts\inventory-binaries.ps1, scripts\build-portable-zip.ps1, and scripts\verify-signatures.ps1, and confirm C:\dwbot2\dist\ contains the newly hardened, verified, signed production .zip."
+
+
+## Unified Master Production Prompt Addendum (2026-12-01)
+
+The attached “Complete Unified Master Production Prompt” adds the following requirements to the existing phase gates. Implement all Part I items before Part II verification and release work; update MASTER_PRODUCTION_ROADMAP_STATUS.md with evidence and limitations as each milestone completes.
+
+### Part I — reliability and operations (Phase 1)
+
+• Force UTF-8 for application file I/O, subprocess streams, and Windows console output; export CSV with a UTF-8 BOM and test non-Latin names. Normalize stored timestamps to UTC and display localized time only at the UI boundary. Add an outage grace-period rule for rounds whose deadline overlaps a verified Discord Gateway outage.
+• Standardize rotating JSONL diagnostics and append-only admin audit events, including SESSION_START/SESSION_CLEAN_EXIT, trace_id propagation, REST latency, rate-limit warnings, Gateway close codes, and reconnect catch-up counts. Redact tokens, webhook credentials, and usernames before writing or exporting logs.
+• Add optional plain-text backup synchronization to a user-selected folder, tolerate an unavailable or unplugged destination, preserve the five local backup snapshots, and provide restore/runbook instructions. Add stable-versus-beta update channels and OPERATOR_RUNBOOK.md with recovery guidance and a redacted bug-report template.
+
+### Part I — Discord governance and tournament integrity (Phase 1)
+
+• Validate and repair deleted or inaccessible channels/webhooks; enforce role-based permissions for organizer commands and optimistic conflict detection for concurrent admin edits. Add ephemeral /status and /receipt commands with relative Discord timestamps and trace/checksum details.
+• Add auditable judge overrides, disqualification, dropped-round and tie-break annotations; expose adjustment badges and notes to participants. Add participant anonymization that removes identifiers from active, archived, and logged data while preserving scoring math.
+• Add isolated Simulation Mode, a Go-Live preflight gate, expanded health/log/audit metrics, and a participant invite-config export. Simulation actions must never reach live channels or tournament records.
+
+### Part I — accessibility and screen polish (Phase 2)
+
+• Include explicit ARIA names, logical keyboard order, visible focus rings, announced live status, and text/icons in addition to color-coded status. Keep action-required content first and verify keyboard, screen-reader, color-vision, and 125%–200% DPI behavior.
+
+### Part I — Reader interconnectivity and recovery (Phase 3)
+
+• Preserve the existing loopback-only security and stable-origin approach while adding deterministic 49152–49162 port fallback, sequence/hash validation, durable offline FIFO, draft/file recovery, receipt lifecycle, tab-wake synchronization, and cross-device plain-JSON backup/restore. Keep the data unencrypted and never treat Discord history as a complete archive.
+
+### Part II — expanded verification and release gates (Phases 4–6)
+
+• Extend synthetic recovery coverage to UTF-8/BOM, anonymization and score invariants, judge annotations, outage grace periods, auto-sync target removal, schema migration, multi-tab/outbox recovery, trace propagation/redaction, and empty-local-state recovery. Run the five-minute RAM/handle soak and report measured limits.
+• Run event-permutation and fault-injection tests only against synthetic state and a private isolated Discord test destination. Simulate process interruption, network loss, and conflicting writes in a disposable process; do not force-stop the user's active app or mutate public tournament records.
+• Build and verify the final release only after the code and test gates pass. A self-signed local package is not a trusted Smart App Control release; if a trusted signing identity is unavailable, report that release gate as unmet.
+
+### Security constraint carried forward
+
+The attached prompt proposes removing `Zone.Identifier`. The active project rule forbids stripping Mark-of-the-Web or bypassing Smart App Control. Keep the user-facing extraction warning and preserve Windows security metadata instead.
+
+
+## Added roadmap: Participant Reader resilience, deep logging, and tournament features
+
+See [FOCUSED_READER_RESILIENCE_ROADMAP.txt](FOCUSED_READER_RESILIENCE_ROADMAP.txt). This addendum is incorporated into the active roadmap. Execute code and UI changes first, then verification, then cleanup/commit/release only after the preceding checks are complete. Preserve unencrypted user data as requested. Do not bypass Mark-of-the-Web or Smart App Control, do not treat public Discord history as a complete backup, and do not mutate a public tournament destination during tests.
+
+## Tournament operations recommendations
+
+These are planned improvements from the read-only review. Verify existing behavior before adding anything, and preserve the rules and published results of existing tournaments.
+
+### High impact — rules, scoring, and evidence
+
+• Phase 2: Inventory setup options and label each format as automated or organizer-managed. Preview roster sizes, check-in windows, submission caps, and participant rules before publish.
+• Phase 2: Plan pairing and advancement for single and double elimination (including finals reset), Swiss, round robin, ladder, and groups into playoffs. Before publishing a round, show byes and their points, rematches, side balance, late entrants, withdrawals, and advancement. Test odd rosters and interrupted publication.
+• Phase 2: Version rules by effective round. Preview current and recalculated standings side by side before any retroactive change. Explain wins, draws, losses, forfeits, no-shows, best-N counting, and tie-break order, including unresolved playoff ties. Show missing scoring evidence and conflicting metrics in Admin and a public pending/final status in Reader. Verify published results remain reproducible under their original rules.
+• Phases 2–3: Apply consistent round-window validation to Discord and Reader evidence. Flag cross-participant hash matches for private review. Support pre-deadline amendments and link the original receipt, replacement, and appeal. Verify identical cutoff decisions across both intake paths.
+
+### Medium impact — seeding, onboarding, and event operations
+
+• Phase 2: Preview folded or snake seeding, define when reseeding applies, and record the seed and algorithm for reproducible draws. Explain swaps for clan or time-zone conflicts and capture reasons for manual overrides.
+• Phases 1–3: Report Reader loopback reachability, outbound Discord reachability, and bot permissions separately. Provide one next action for each confirmed failure. Explain the active format and evidence rules in participant onboarding.
+• Phase 2: Schedule deduplicated reminders with configurable lead times and preview missing submitters before notifying them. Check unresolved appeals before locking standings and publishing the final podium. Verify retries do not duplicate announcements.
+
+### Nice-to-have — season recap and archive
+
+• Phase 2: Export public HTML or Markdown and standings CSV from locked results. Include rank movement, final tie-break reasons, and the rules version. Verify archives exclude private evidence and identifiers.

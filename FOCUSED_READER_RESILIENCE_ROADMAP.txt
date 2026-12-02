@@ -1,0 +1,49 @@
+
+Focused Combined Prompt: Participant Reader Resilience, Deep Logging & Tournament Features (Copy & Paste Into Codex)
+
+"Act as a Principal Product & Systems Architect with full coding authorization inside C:\dwbot2. Do not use encryption or require manual recovery keys/passwords, and do not print code blocks or secret credentials to the screen—implement all code, logging, and UI changes first, execute all test suites and release builds second, and reply only with a structured summary table of all changes, test pass/fail results, and final build status:
+
+PART I: ALL CODE, LOGGING & TOURNAMENT FEATURE CHANGES (EXECUTE FIRST)
+
+
+Phase 1: Participant Reader Crash-Proof Persistence & Autonomous Interconnectivity (event-profile-store.js, server.js, viewer.js)
+
+Upgrade src/participant-viewer/event-profile-store.js, src/participant-viewer/server.js, src/participant-viewer/viewer.js, and their connection to dwbot and Admin screens:
+• Auto-Persist Verified Live Snapshots With Sequence Versioning: Tag every tournament/event snapshot across dwbot, Admin, and server.js with a monotonic seq_id and SHA-256 content hash so stale/out-of-order updates are rejected and reconnecting clients automatically catch up on missed state deltas. Atomically persist every newer verified live snapshot to %LocalAppData%\dwbot2\ so closing, crashing, or restarting server.js never loses live tournament state.
+• Browser Draft, Pending File, Persistent Offline Outbox & Submission Receipts (viewer.js):
+	• Auto-save all in-progress form entries in localStorage on every input change, store selected replay/log file blobs + metadata in browser IndexedDB immediately upon file selection, and maintain a persistent Offline Outbox Queue (in IndexedDB and mirrored on server.js disk) that drains automatically in FIFO order with exponential backoff upon reconnect—purging drafts/blobs only after confirmed receipt.
+	• Restore unfinished drafts/files automatically on refresh or hard refresh (Ctrl+Shift+R) with a clear recovery banner ('Restored your unsent draft & selected file') and one-click Clear Draft button.
+	• Upon every confirmed submission, display a clean Submission Receipt Card (trace_id, UTC timestamp, file SHA-256 checksum, round ID) with a one-click Copy Receipt button.
+• Predictive Heartbeat, Graceful Degraded Mode & Multi-Tab Sync (viewer.js ↔ server.js ↔ dwbot):
+	• Add a lightweight heartbeat check across viewer.js, server.js, and dwbot displaying a live status pill (Live, Offline Safe Mode — Changes Saved Locally, Reconnected & Synced) that resumes normal operation automatically upon recovery with zero manual reload required.
+	• Use browser BroadcastChannel synchronization across open tabs to prevent duplicate submissions or conflicting writes if the Participant Reader is opened in multiple tabs.
+• Autonomous Multi-Month PC Failure & Replacement Recovery (Zero Encryption / Zero Recovery Keys):
+	• Automatic Zero-Config Discord State Reconstruction: When an Admin or Participant installs the app on a brand-new replacement PC (or clears %LocalAppData%\dwbot2\) and connects to the tournament Discord channel/feed, automatically detect the empty local state and reconstruct the entire multi-month tournament profile, rounds, standings, and submission history in chronological order without passwords, keys, or manual setup.
+	• Plain-Text Portable Backup & One-Click Auto-Import (.dwbot-backup.json): Automatically maintain an unencrypted, human-readable portable backup snapshot on disk (plus one-click 'Save Backup Copy' / 'Load Backup File' buttons in Admin and Participant Reader) for effortless USB/cloud transfer to a replacement PC.
+	• Seamless Device Re-Linking & Long-Horizon Maintenance: Automatically recognize and transition an Admin or Participant onto a replacement PC without invalidating prior months of verified tournament history, and run periodic SQLite WAL checkpointing, VACUUM optimization, and completed-round archival.
+
+Phase 2: Deep Structured JSONL Logging, trace_id & Admin Audit Trail
+
+Upgrade logging across dwbot, Admin screens, and the Participant Reader:
+• Central Structured JSONL Logger With Automatic Secret Redaction: Standardize all desktop, server.js, and viewer.js logs into rotating JSONL files (%LocalAppData%\dwbot2\logs\, max 5 MB / 3 files, plus participant-viewer.log max 2 MB) routed through a mandatory regex redaction filter that masks Discord tokens, webhook URLs, auth headers, and Windows usernames (C:\Users\<REDACTED>\) before writing to disk.
+• End-to-End trace_id Correlation: Generate a unique trace_id on every participant submission, Admin action, and Discord sync event and propagate it across viewer.js → server.js → SQLite/store → dwbot → Discord API calls.
+• Append-Only Admin Audit Trail (admin-audit.jsonl): Record every state-changing Admin action (approvals, rejections, score/round edits, quarantine/undo, manual overrides, and Discord publishes) with UTC timestamp, trace_id, target ID, and before/after values.
+• Discord Telemetry & Crash-Detection Breadcrumbs: Log Discord REST latency (ms), low X-RateLimit-Remaining warnings, exact Gateway disconnect close codes, reconnect catch-up counts, and explicit SESSION_START / SESSION_CLEAN_EXIT markers so startup diagnostics automatically detect power-loss/crash exits.
+• In-App Admin Log Viewer & Support Bundle Integration: Add a clean, filterable 'Recent Logs & Audit Trail' panel in the Admin screen (ERROR/WARN/AUDIT/trace_id) and automatically include all JSONL logs in the one-click redacted Support Bundle exporter.
+
+Phase 3: Creative Tournament & Organizer Enhancements (dwbot & Admin)
+
+• Admin 'Dry-Run / Simulation Mode' Toggle: Add a clear Simulation Mode toggle with a high-visibility banner ('SIMULATION MODE — No Live Discord Posts') routing all Admin/Participant actions to an isolated shadow state and local Discord preview feed so organizers can rehearse full rounds safely before going live.
+• Participant Self-Service Discord Slash Commands (/status & /receipt): Add ephemeral /status (live round info + Discord <t:UNIX:R> dynamic deadline countdown) and /receipt (private confirmation of the user's latest submission trace_id, UTC timestamp, and file SHA-256 hash) commands to dwbot.
+• Automated Admin 'Go-Live' Pre-Flight Check & 'Participant Invite Bundle' Exporter: Add a sub-second pre-flight check modal before starting rounds or publishing standings (verifying Discord permissions, valid config, and clear queues) plus a one-click 'Export Participant Invite Config' button in Admin that generates a zero-setup .json profile participants can load in one click.
+
+PART II: ALL TESTS, CLEANUP & FINAL RELEASE REBUILD (EXECUTE SECOND)
+
+
+Phase 4: Recursive Verification Sweep (Synthetic, Interconnectivity & Live Discord)
+
+• Build and execute automated tests (tests\recent_upgrades_suite.*) verifying browser refresh/hard-refresh draft & IndexedDB file restoration, mid-upload network disconnect + automatic outbox drain, out-of-order seq_id rejection, multi-tab BroadcastChannel deduplication, server.js restart snapshot recovery, plain-JSON backup restore, zero-local-data Discord history reconstruction, trace_id propagation + secret redaction in JSONL logs, Dry-Run Simulation isolation, Submission Receipt generation, and /status + /receipt Discord commands—patching any issues directly in C:\dwbot2 until 100% pass.
+
+Phase 5: Cleanup, Git Commit & Final Signed Release Build
+
+• Clean up all test messages and temporary test artifacts from the live Discord test environment, commit all finalized changes to Git, and re-run scripts\build-portable-zip.ps1 and scripts\verify-signatures.ps1 so C:\dwbot2\dist\ contains the newly updated, verified, signed production .zip."

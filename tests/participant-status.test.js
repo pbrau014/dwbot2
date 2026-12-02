@@ -23,7 +23,8 @@ function request({ participantId = 'p1', submissionId = 'submission_1', requestI
 
 async function withFixture(fn) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-participant-status-'));
-  const opened = openDatabase({ dataDir });
+  // Windows ACL behavior is covered separately by windows-data-permissions.test.js.
+  const opened = openDatabase({ dataDir, secureDataDirectory: () => ({ applied: true }) });
   try {
     const db = opened.db;
     db.prepare("INSERT INTO scoring_rule_sets (rule_set_id, version, source_authority_ref, source_sha256, status) VALUES ('rules', 'v1', 'synthetic', ?, 'active')").run('a'.repeat(64));
@@ -86,7 +87,7 @@ test('participant viewer offers a manual private status lookup and clears its re
   assert.match(script, /sourceReviewAcknowledged: true/);
   assert.match(script, /valueShape === 'pair'/);
   assert.match(script, /total points cannot be exceeded|cannot exceed total points/i);
-  assert.match(script, /private submission result, and saved evidence files were cleared/);
+  assert.match(script, /Signing out clears text drafts and keeps unconfirmed battle files/);
 });
 
 test('participant status includes only a bounded safe projection of allowed python.log candidates', async () => {

@@ -11,6 +11,118 @@ import { startLocalServer } from '../src/runtime/http-server.js';
 
 const activation = await import('../src/runtime/owner-interface-activation.js').catch(() => ({}));
 
+test('owner startup checks SQLite after an interrupted session and records a clean close', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-owner-session-'));
+  const dataDir = path.join(root, 'data');
+  await fs.mkdir(dataDir);
+  const marker = path.join(dataDir, 'owner-session.json');
+  let app;
+  try {
+    await fs.writeFile(marker, JSON.stringify({ event: 'SESSION_START' }));
+    app = await startLocalServer({ dataDir, backupDestinationDirectory: path.join(root, 'backups'), trackSessionLifecycle: true, port: 0 });
+    const started = JSON.parse(await fs.readFile(marker, 'utf8'));
+    assert.equal(started.event, 'SESSION_START');
+    assert.match(started.schemaVersion, /^\d{4}$/);
+    assert.equal(started.osRelease, os.release());
+    await app.close();
+    assert.equal(JSON.parse(await fs.readFile(marker, 'utf8')).event, 'SESSION_CLEAN_EXIT');
+  } finally {
+    await app?.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('owner startup refuses an unhealthy database and preserves the interrupted-session marker', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-owner-corrupt-session-'));
+  const dataDir = path.join(root, 'data');
+  const backupDestinationDirectory = path.join(root, 'backups');
+  const marker = path.join(dataDir, 'owner-session.json');
+  const { openDatabase } = await import('../src/persistence/database.js');
+  await fs.mkdir(dataDir);
+  await fs.writeFile(marker, JSON.stringify({ event: 'SESSION_START' }));
+  const opened = openDatabase({ dataDir });
+  const database = opened.db;
+  let integrityChecks = 0;
+  opened.db = new Proxy(database, {
+    get(target, property) {
+      if (property === 'prepare') return (sql) => {
+        if (sql === 'PRAGMA quick_check(1)') {
+          integrityChecks++;
+          return { get: () => ({ quick_check: 'synthetic corruption' }) };
+        }
+        return target.prepare(sql);
+      };
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  try {
+    await assert.rejects(
+      startLocalServer({ opened, backupDestinationDirectory, trackSessionLifecycle: true, port: 0 }),
+      /database integrity problem after an interrupted session/,
+    );
+    assert.equal(integrityChecks, 1, 'startup must run the integrity gate before opening services');
+    assert.equal(JSON.parse(await fs.readFile(marker, 'utf8')).event, 'SESSION_START', 'failed startup must not record a clean exit');
+    assert.equal(await fs.stat(path.join(dataDir, 'run/dwbot-instance.json')).then(() => true, () => false), false,
+      'failed startup must release the single-instance lock');
+    assert.equal(database.prepare('SELECT 1 AS healthy').get().healthy, 1, 'the synthetic integrity result must not damage the database');
+  } finally {
+    opened.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('an abruptly terminated owner leaves a crash marker and SQLite rolls back its unfinished write', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-forced-exit-'));
+  const dataDir = path.join(root, 'data');
+  const backupDestinationDirectory = path.join(root, 'backups');
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { openDatabase } from './src/persistence/database.js';
+    import { startLocalServer } from './src/runtime/http-server.js';
+    const [dataDir, backupDestinationDirectory] = process.argv.slice(1);
+    const opened = openDatabase({ dataDir });
+    await startLocalServer({ opened, backupDestinationDirectory, trackSessionLifecycle: true });
+    opened.db.exec("CREATE TABLE crash_probe(value TEXT); INSERT INTO crash_probe VALUES ('committed');");
+    opened.db.exec("BEGIN IMMEDIATE; INSERT INTO crash_probe VALUES ('unfinished');");
+    process.send('ready');
+  `, dataDir, backupDestinationDirectory], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)), windowsHide: true,
+    stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+  });
+  const closed = new Promise((resolve) => child.once('close', resolve));
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await closed;
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  const ready = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Isolated owner startup timed out')), 15_000);
+    child.once('message', (message) => { clearTimeout(timer); resolve(message); });
+    child.once('error', (error) => { clearTimeout(timer); reject(error); });
+    void closed.then(() => { clearTimeout(timer); reject(new Error(stderr || 'Isolated owner exited before readiness')); });
+  });
+  assert.equal(ready, 'ready');
+  assert.equal(child.kill('SIGKILL'), true);
+  await closed;
+  const marker = path.join(dataDir, 'owner-session.json');
+  assert.equal(JSON.parse(await fs.readFile(marker, 'utf8')).event, 'SESSION_START');
+  const { openDatabase } = await import('../src/persistence/database.js');
+  const opened = openDatabase({ dataDir });
+  try {
+    const app = await startLocalServer({ opened, backupDestinationDirectory, trackSessionLifecycle: true });
+    try {
+      assert.deepEqual(opened.db.prepare('SELECT value FROM crash_probe').all().map(({ value }) => value), ['committed']);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    opened.close();
+  }
+  assert.equal(JSON.parse(await fs.readFile(marker, 'utf8')).event, 'SESSION_CLEAN_EXIT');
+});
+
 test('a second launch reopens the running owner interface without exposing its launch URL', async () => {
   assert.equal(typeof activation.startOwnerInterfaceActivation, 'function', 'running instance must provide browser reactivation');
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-reactivate-'));

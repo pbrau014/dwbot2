@@ -123,6 +123,7 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
     assert.equal(paths.has('scripts/launch-location.ps1'), true);
     assert.match(launchScript, /Test-DwbotTemporaryLaunchPath/);
     assert.match(launchScript, /ZIP preview/);
+    assert.match(launchScript, /ZIP preview[\s\S]+DWBOT runtime files are missing\. Extract the complete ZIP or reinstall DWBOT/);
     assert.doesNotMatch(launchScript, /Unblock-File|Zone\.Identifier/);
     assert.equal(paths.has('src/runtime/memory-credential-store.js'), false);
     assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/start.js'), 'utf8'), /DWBOT_TEST_MODE|Synthetic test mode/);

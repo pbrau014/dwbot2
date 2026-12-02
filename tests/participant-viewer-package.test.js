@@ -11,7 +11,7 @@ test('event package preconfigures the event code and refuses a different event c
     assert.deepEqual(await config.json(), {
       eventCode: 'PILOT_1', eventPreconfigured: true, signedUpdateAvailable: false,
       hasInitialSnapshot: false, liveGatewayAvailable: true, readOnlyGateway: true,
-      liveFeedAvailable: false, eventLibraryEnabled: true,
+      liveFeedAvailable: false, eventLibraryEnabled: true, viewerSessionActive: false,
     });
     const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
     const wrongEvent = await fetch(viewer.origin + '/api/exchange', { method: 'POST', headers: {

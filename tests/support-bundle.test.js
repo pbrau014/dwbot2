@@ -23,6 +23,7 @@ test('support bundle ZIP contains only bounded, allow-listed diagnostics and red
       persistence: { databaseSizeBytes: 4096, freeBytes: 100000, writeQueue: { pendingOperations: 1, failedOperations: 0 },
         backup: { state: 'scheduled', backupExists: true, retainedBundleCount: 5, lastFailureMessage: 'private path C:\\secret' } },
     } }),
+    getParticipantViewerEvents: async () => [{ timestamp: '2026-12-01T12:34:00.000Z', event: 'page_error', errorName: 'TypeError', message: 'do not include me' }],
   });
   const bundle = await service.create();
   assert.equal(bundle.fileName, 'DWBOT-Support-20261201T123456Z.zip');
@@ -36,9 +37,12 @@ test('support bundle ZIP contains only bounded, allow-listed diagnostics and red
   assert.equal(report.health.schemaVersion, 62);
   assert.equal(report.health.discordGateway.state, 'connected');
   assert.equal(report.health.persistence.backupIssuePresent, true);
+  assert.equal(report.schemaVersion, 2);
   assert.equal(report.includedLogs, false);
-  assert.match(report.privacyNote, /credentials, local paths, and log contents are not included/);
-  for (const secret of ['secret-token', 'Alice Example', 'private.db', 'wss://secret', 'C:\\secret']) assert.equal(entry.content.includes(secret), false);
+  assert.equal(report.includedSanitizedReaderEvents, true);
+  assert.deepEqual(report.participantViewerEvents, [{ timestamp: '2026-12-01T12:34:00.000Z', event: 'page_error', errorName: 'TypeError' }]);
+  assert.match(report.privacyNote, /credentials, local paths, raw log contents, and user supplied content are not included/);
+  for (const secret of ['secret-token', 'Alice Example', 'private.db', 'wss://secret', 'C:\\secret', 'do not include me']) assert.equal(entry.content.includes(secret), false);
 });
 
 test('support diagnostics reject an invalid clock and never copy path-like or unrecognized fields', () => {

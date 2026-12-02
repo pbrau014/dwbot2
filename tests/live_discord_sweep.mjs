@@ -88,8 +88,16 @@ try {
   results.push({ check: 'gateway_identify_ready_close', status: 'PASS' });
   let channel = null;
   if (process.env.DWBOT_DISCORD_TEST_CHANNEL_ID) {
-    const selected = await client.getChannel({ channelId: process.env.DWBOT_DISCORD_TEST_CHANNEL_ID });
-    if (selected.guildId !== guildId || selected.type !== 0) throw new Error('The configured live-test channel is not a text channel in the expected server.');
+    const id = process.env.DWBOT_DISCORD_TEST_CHANNEL_ID;
+    if (!/^\d{17,24}$/.test(id)) throw new Error('The configured test channel ID is invalid.');
+    const selected = await api('GET', `/channels/${id}`, token);
+    const overwrites = selected?.permission_overwrites;
+    const everyone = Array.isArray(overwrites) && overwrites.find((item) => item.type === 0 && item.id === guildId);
+    const deniesView = everyone && /^\d+$/.test(everyone.deny) && (BigInt(everyone.deny) & 1024n) !== 0n;
+    if (selected?.id !== id || selected.guild_id !== guildId || selected.type !== 0 ||
+        !/^dwbot-live-test(?:-|$)/.test(selected.name || '') || !deniesView) {
+      throw new Error('Use a dedicated dwbot-live-test text channel with View Channel denied for @everyone.');
+    }
     testChannelId = selected.id;
     reusedChannel = true;
     results.push({ check: 'configured_test_channel', status: 'PASS' });
@@ -171,4 +179,5 @@ const failed = results.filter((item) => item.status === 'FAIL').length;
 const blocked = results.filter((item) => item.status === 'BLOCKED').length;
 console.log(JSON.stringify({ checks: results, passed: results.filter((item) => item.status === 'PASS').length, failed, blocked }));
 if (failed) process.exitCode = 1;
+else if (blocked) process.exitCode = 2;
 }

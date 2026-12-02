@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { encodeReplaySubmissionPackage } from '../src/domain/replay-submission-package.js';
 import { createJsonSnapshotStore } from '../src/feed/json-snapshot-store.js';
 import { createParticipantOperationRelayStore } from '../src/feed/participant-operation-relay.js';
 import { startPublicFeedServer } from '../src/feed/public-feed-server.js';
@@ -11,6 +13,112 @@ import { publicSnapshotSha256, validatePublicTournamentSnapshot } from '../src/f
 import { createSignedPublicSnapshot, encodeCompactPublicSnapshot, signedSnapshotLimits } from '../src/feed/signed-public-snapshot.js';
 import { startParticipantViewer } from '../src/participant-viewer/server.js';
 import { createParticipantEventProfileStore } from '../src/participant-viewer/event-profile-store.js';
+
+test('Reader forwards opt-in evidence only for the active event and validates the receipt', async (t) => {
+  const log = Buffer.from('synthetic log');
+  const submissionId = 'synthetic-replay-receipt';
+  const cancellationId = 'synthetic-replay-cancelled';
+  const outboxDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-reader-replay-outbox-'));
+  let forwarded = 0;
+  let replayUploadAvailable = true;
+  const viewer = await startParticipantViewer({ gatewayUrl: 'https://feed.example', eventCode: 'PILOT_1', replayOutboxDirectory: outboxDirectory,
+    fetchImpl: async (url, options) => {
+      if (url.endsWith('/viewer-sessions')) return Response.json({ eventCode: 'PILOT_1', token: 'a'.repeat(40),
+        expiresAt: Date.now() + 60_000, replayUploadAvailable: true });
+      if (url.endsWith('/snapshot')) {
+        const snapshot = sampleSnapshot();
+        return Response.json({ eventCode: snapshot.event.eventCode, snapshot, dataAsOf: snapshot.dataAsOf,
+          sha256: publicSnapshotSha256(snapshot), replayUploadAvailable });
+      }
+      assert.ok(url.endsWith('/PILOT_1/replay-submissions'));
+      const requestId = options.headers['x-dwbot-idempotency-key'];
+      assert.ok([submissionId, cancellationId].includes(requestId));
+      forwarded++;
+      if (requestId === cancellationId) throw new TypeError('synthetic connection loss before receipt');
+      if (forwarded === 1) throw new TypeError('synthetic connection loss');
+      if (forwarded === 3) return Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '75' } });
+      return Response.json({ submissionId: forwarded === 2 ? 'unrelated-replay-receipt' : submissionId, status: 'forwarded', sha256: null,
+        battleLogSha256: createHash('sha256').update(log).digest('hex'),
+        receivedAt: '2026-11-08T12:00:00.000Z', discordMessageId: '123456789012345678' }, { status: 202 });
+    },
+  });
+  t.after(async () => { await viewer.close(); await fs.rm(outboxDirectory, { recursive: true, force: true }); });
+  const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
+  const launch = { 'x-dwbot-viewer-launch-token': launchToken };
+  const exchange = await fetch(viewer.origin + '/api/exchange', { method: 'POST',
+    headers: { ...launch, 'content-type': 'application/json' },
+    body: JSON.stringify({ eventCode: 'PILOT_1', code: 'synthetic-viewer-code' }) });
+  assert.equal(exchange.status, 201);
+  const exchanged = await exchange.json();
+  assert.equal(exchanged.replayUploadAvailable, true);
+  assert.equal(exchanged.snapshot.event.eventCode, 'PILOT_1');
+  const upload = (eventCode, requestId = submissionId) => fetch(viewer.origin + '/api/replay-submissions', { method: 'POST',
+    headers: { ...launch, 'content-type': 'application/vnd.dwbot.replay-package',
+      'x-dwbot-event-code': eventCode, 'x-dwbot-idempotency-key': requestId, 'x-dwbot-recovery-consent': 'true' },
+    body: encodeReplaySubmissionPackage({ battleLog: { filename: 'python.log', bytes: log, sourceLastModified: 1 } }),
+  });
+  assert.equal((await upload('OTHER')).status, 409);
+  assert.equal(forwarded, 0);
+  const interrupted = await upload('PILOT_1');
+  assert.equal(interrupted.status, 502);
+  assert.deepEqual(await interrupted.json(), { error: 'replay_upload_failed' });
+  const outboxFilesAfterInterruption = await fs.readdir(outboxDirectory);
+  assert.ok(outboxFilesAfterInterruption.some((name) => name.endsWith('.dwbevid')));
+  assert.ok(outboxFilesAfterInterruption.some((name) => name.endsWith('.json')));
+  const mismatched = await upload('PILOT_1');
+  assert.equal(mismatched.status, 502);
+  assert.deepEqual(await mismatched.json(), { error: 'replay_upload_failed' });
+  const throttled = await upload('PILOT_1');
+  assert.equal(throttled.status, 429);
+  assert.equal(throttled.headers.get('retry-after'), '75');
+  assert.deepEqual(await throttled.json(), { error: 'replay_upload_rate_limited' });
+  const accepted = await upload('PILOT_1');
+  assert.equal(accepted.status, 202);
+  assert.equal((await accepted.json()).submissionId, submissionId);
+  assert.equal(forwarded, 4);
+  assert.equal((await fs.readdir(outboxDirectory)).some((name) => name.endsWith('.dwbevid')), false,
+    'the local payload is removed only after a validated receipt is recorded');
+  const receiptFile = (await fs.readdir(outboxDirectory)).find((name) => name.endsWith('.json'));
+  assert.equal(JSON.parse(await fs.readFile(path.join(outboxDirectory, receiptFile), 'utf8')).state, 'confirmed');
+  const duplicate = await upload('PILOT_1');
+  assert.equal(duplicate.status, 202);
+  assert.equal((await duplicate.json()).duplicate, true);
+  assert.equal(forwarded, 4, 'a locally persisted confirmed receipt must not be forwarded again');
+  const deleteConfirmed = await fetch(viewer.origin + '/api/replay-submissions/' + encodeURIComponent(submissionId), {
+    method: 'DELETE', headers: launch,
+  });
+  assert.equal(deleteConfirmed.status, 409);
+  assert.equal((await deleteConfirmed.json()).error, 'replay_already_confirmed');
+  assert.equal(forwarded, 4);
+  const interruptedSecond = await upload('PILOT_1', cancellationId);
+  assert.equal(interruptedSecond.status, 502);
+  const pendingUrl = viewer.origin + '/api/replay-submissions/pending';
+  const recoveryHeaders = { ...launch, 'x-dwbot-event-code': 'PILOT_1' };
+  assert.equal((await fetch(pendingUrl)).status, 403);
+  assert.equal((await fetch(pendingUrl, { headers: { ...recoveryHeaders, 'x-dwbot-event-code': 'OTHER' } })).status, 409);
+  const listing = await fetch(pendingUrl, { headers: recoveryHeaders });
+  assert.equal(listing.status, 200);
+  assert.deepEqual((await listing.json()).items.map((item) => item.submissionId), [cancellationId]);
+  const recovered = await fetch(viewer.origin + '/api/replay-submissions/' + cancellationId, { headers: recoveryHeaders });
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.headers.get('cache-control'), 'no-store');
+  assert.equal(Buffer.from(await recovered.arrayBuffer()).subarray(0, 8).toString(), 'DWBEVID2');
+  const deletePending = await fetch(viewer.origin + '/api/replay-submissions/' + encodeURIComponent(cancellationId), {
+    method: 'DELETE', headers: launch,
+  });
+  assert.equal(deletePending.status, 200);
+  assert.deepEqual(await deletePending.json(), { state: 'cancelled' });
+  const staleRetry = await upload('PILOT_1', cancellationId);
+  assert.equal(staleRetry.status, 409);
+  assert.deepEqual(await staleRetry.json(), { error: 'replay_submission_cancelled' });
+  assert.equal(forwarded, 5, 'a stale tab cannot resend an upload after its durable cancellation');
+  replayUploadAvailable = false;
+  const refreshed = await fetch(viewer.origin + '/api/snapshot');
+  assert.equal(refreshed.status, 200);
+  assert.equal((await refreshed.json()).replayUploadAvailable, false);
+  assert.equal((await upload('PILOT_1')).status, 409);
+  assert.equal(forwarded, 5);
+});
 
 function sampleSnapshot(overrides = {}) {
   return {
@@ -130,6 +238,110 @@ test('participant live-gateway token and refresh behavior remain event-scoped an
   } finally {
     owner.clear(); await viewer.close();
     try { await feed.close(); } catch {}
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('participant viewer reports the live session consistently across reload, feed outage, and sign-out', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-participant-session-state-'));
+  const token = 'feed-owner-token-'.padEnd(48, 'x');
+  const store = createJsonSnapshotStore({ directory });
+  const feed = await startPublicFeedServer({ store, ownerPublisherToken: token });
+  const owner = createPublicFeedClient({ baseUrl: feed.baseUrl, ownerPublisherToken: token, allowInsecureLocalhost: true });
+  const viewer = await startParticipantViewer({ gatewayUrl: feed.baseUrl, allowInsecureLocalhost: true });
+  try {
+    await owner.publishSnapshot({ snapshot: sampleSnapshot(), expiresAt: Date.now() + 3600000 });
+    const invite = await owner.createViewerCode({ eventCode: 'PILOT_1', participantId: 'participant_1' });
+    const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
+    const config = () => fetch(viewer.origin + '/api/config').then((response) => response.json());
+    assert.equal((await config()).viewerSessionActive, false);
+
+    const exchange = await fetch(viewer.origin + '/api/exchange', { method: 'POST', headers: {
+      origin: viewer.origin, 'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken,
+    }, body: JSON.stringify({ eventCode: 'PILOT_1', code: invite.code }) });
+    assert.equal(exchange.status, 201);
+    assert.equal((await exchange.json()).viewerSessionActive, true);
+
+    // These are the same local requests the Reader repeats when the browser reloads.
+    assert.equal((await config()).viewerSessionActive, true);
+    const restored = await fetch(viewer.origin + '/api/snapshot').then((response) => response.json());
+    assert.equal(restored.viewerSessionActive, true);
+    assert.equal(restored.stale, false);
+
+    await feed.close();
+    const offline = await fetch(viewer.origin + '/api/snapshot').then((response) => response.json());
+    assert.equal(offline.viewerSessionActive, true);
+    assert.equal(offline.stale, true);
+
+    const signedOut = await fetch(viewer.origin + '/api/logout', { method: 'POST', headers: {
+      origin: viewer.origin, 'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken,
+    }, body: '{}' });
+    assert.equal(signedOut.status, 200);
+    assert.equal((await config()).viewerSessionActive, false);
+    const cached = await fetch(viewer.origin + '/api/snapshot').then((response) => response.json());
+    assert.equal(cached.viewerSessionActive, false);
+    assert.equal(cached.stale, true);
+    assert.equal(cached.staleReason, 'viewer_not_connected');
+  } finally {
+    owner.clear(); await viewer.close();
+    try { await feed.close(); } catch {}
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('participant viewer keeps the last verified snapshot visible after the one-use session expires', async () => {
+  const sessionExpiresAt = Date.now() + 1000;
+  const snapshot = sampleSnapshot();
+  const viewer = await startParticipantViewer({ gatewayUrl: 'https://feed.example', eventCode: 'PILOT_1', fetchImpl: async (url, options = {}) => {
+    if (url.endsWith('/v1/viewer-sessions') && options.method === 'POST') {
+      return Response.json({ eventCode: 'PILOT_1', token: 'synthetic-session-token-0123456789', expiresAt: sessionExpiresAt }, { status: 201 });
+    }
+    if (url.endsWith('/v1/events/PILOT_1/snapshot')) {
+      return Response.json({ snapshot, sha256: publicSnapshotSha256(snapshot), expiresAt: Date.now() + 3600000, sessionExpiresAt }, { status: 200 });
+    }
+    throw new Error('unexpected synthetic feed request');
+  } });
+  try {
+    const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
+    const exchange = await fetch(viewer.origin + '/api/exchange', { method: 'POST', headers: {
+      'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken,
+    }, body: JSON.stringify({ eventCode: 'PILOT_1', code: 'synthetic-viewer-code-000001' }) });
+    assert.equal(exchange.status, 201);
+    assert.equal((await exchange.json()).viewerSessionActive, true);
+
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    assert.equal((await fetch(viewer.origin + '/api/config').then((response) => response.json())).viewerSessionActive, false);
+    const cached = await fetch(viewer.origin + '/api/snapshot').then((response) => response.json());
+    assert.equal(cached.viewerSessionActive, false);
+    assert.equal(cached.stale, true);
+    assert.equal(cached.staleReason, 'viewer_not_connected');
+    assert.equal(cached.snapshot.standings[0].displayName, 'Synthetic Captain');
+  } finally { await viewer.close(); }
+});
+
+test('read-only participant sessions reject replay uploads without forwarding user file bytes', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-viewer-read-only-upload-'));
+  const feedToken = 'feed-owner-token-'.padEnd(48, 'x');
+  const store = createJsonSnapshotStore({ directory });
+  const feed = await startPublicFeedServer({ store, ownerPublisherToken: feedToken, allowInsecureLocalhost: true });
+  const owner = createPublicFeedClient({ baseUrl: feed.baseUrl, ownerPublisherToken: feedToken, allowInsecureLocalhost: true });
+  const viewer = await startParticipantViewer({ gatewayUrl: feed.baseUrl, allowInsecureLocalhost: true });
+  try {
+    await owner.publishSnapshot({ snapshot: sampleSnapshot(), expiresAt: Date.now() + 60_000 });
+    const issued = await owner.createViewerCode({ eventCode: 'PILOT_1', participantId: 'participant_1' });
+    const launchToken = new URLSearchParams(new URL(viewer.launchUrl).hash.slice(1)).get('launch');
+    const exchange = await fetch(viewer.origin + '/api/exchange', { method: 'POST', headers: {
+      'content-type': 'application/json', 'x-dwbot-viewer-launch-token': launchToken,
+    }, body: JSON.stringify({ eventCode: 'PILOT_1', code: issued.code }) });
+    assert.equal(exchange.status, 201);
+    const response = await fetch(viewer.origin + '/api/replay-submissions', { method: 'POST', headers: {
+      'content-type': 'application/vnd.dwbot.replay-package', 'x-dwbot-viewer-launch-token': launchToken,
+      'x-dwbot-idempotency-key': 'synthetic-read-only-upload-0001',
+    }, body: Buffer.from('synthetic file bytes that must not be forwarded') });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: 'participant_write_operations_use_discord' });
+  } finally {
+    owner.clear(); await viewer.close(); await feed.close();
     await fs.rm(directory, { recursive: true, force: true });
   }
 });

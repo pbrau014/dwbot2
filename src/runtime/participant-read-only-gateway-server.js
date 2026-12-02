@@ -30,18 +30,26 @@ function send(response, status, body, extraHeaders = {}) {
   response.end(bytes);
 }
 
-async function readJson(request) {
-  if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
-    throw Object.assign(new Error('Unsupported content type.'), { status: 415, code: 'unsupported_content_type' });
+async function readBody(request, maxBytes) {
+  if (Number(request.headers['content-length']) > maxBytes) {
+    throw Object.assign(new Error('Request body is too large.'), { status: 413, code: 'request_too_large' });
   }
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw Object.assign(new Error('Request body is too large.'), { status: 413, code: 'request_too_large' });
+    if (size > maxBytes) throw Object.assign(new Error('Request body is too large.'), { status: 413, code: 'request_too_large' });
     chunks.push(chunk);
   }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  return Buffer.concat(chunks, size);
+}
+
+async function readJson(request) {
+  if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+    throw Object.assign(new Error('Unsupported content type.'), { status: 415, code: 'unsupported_content_type' });
+  }
+  const bytes = await readBody(request, MAX_BODY_BYTES);
+  try { return JSON.parse(bytes.toString('utf8')); }
   catch { throw Object.assign(new Error('Invalid JSON.'), { status: 400, code: 'invalid_json' }); }
 }
 
@@ -58,14 +66,29 @@ export async function startParticipantReadOnlyGatewayServer({ gateway, host = '1
     if (requestHost !== localHostHeader && !allowed.has(requestHost)) { send(response, 421, { error: 'unexpected_host' }); return; }
     const origin = request.headers.origin;
     if (origin) { send(response, 403, { error: 'browser_origin_not_allowed' }); return; }
-    const url = new URL(request.url || '/', 'http://127.0.0.1');
+    let url;
+    try { url = new URL(request.url || '/', 'http://127.0.0.1'); }
+    catch { send(response, 400, { error: 'invalid_request' }); return; }
     let body = null;
-    if (request.method === 'POST') {
+    const replayUpload = request.method === 'POST' && /^\/v1\/events\/[A-Z0-9][A-Z0-9_-]{0,39}\/replay-submissions$/.test(url.pathname);
+    if (request.method === 'POST' && !replayUpload) {
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.code || 'invalid_request' }); return; }
     }
-    const outcome = await gateway.dispatch({ method: request.method, pathname: url.pathname, headers: request.headers, body,
-      clientKey: request.socket.remoteAddress || 'unknown' });
+    let outcome;
+    try {
+      outcome = await gateway.dispatch({ method: request.method, pathname: url.pathname, headers: request.headers, body,
+        readReplayPackage: replayUpload ? (maxBytes) => {
+          if (request.headers['content-type'] !== 'application/vnd.dwbot.replay-package') {
+            throw Object.assign(new Error('Unsupported content type.'), { status: 415 });
+          }
+          return readBody(request, maxBytes);
+        } : undefined,
+        clientKey: request.socket.remoteAddress || 'unknown' });
+    } catch {
+      send(response, 500, { error: 'gateway_unavailable' });
+      return;
+    }
     send(response, outcome.status, outcome.body, outcome.allow ? { allow: outcome.allow } : {});
   });
   server.maxHeadersCount = 32;

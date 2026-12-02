@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,9 +10,16 @@ const STORE_SCHEMA_VERSION = 1;
 const MAX_STORE_BYTES = 8 * 1024 * 1024;
 
 export function resolveParticipantEventProfileDataDirectory({ env = process.env, homeDirectory = os.homedir() } = {}) {
-  if (typeof env.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) return path.join(env.LOCALAPPDATA, 'DWBOT', 'ParticipantViewer');
-  if (typeof env.XDG_DATA_HOME === 'string' && env.XDG_DATA_HOME.trim()) return path.join(env.XDG_DATA_HOME, 'dwbot', 'participant-viewer');
+  if (typeof env.LOCALAPPDATA === 'string' && path.isAbsolute(env.LOCALAPPDATA)) return path.join(env.LOCALAPPDATA, 'dwbot2', 'ParticipantViewer');
+  if (typeof env.XDG_DATA_HOME === 'string' && path.isAbsolute(env.XDG_DATA_HOME)) return path.join(env.XDG_DATA_HOME, 'dwbot2', 'participant-viewer');
   if (typeof homeDirectory !== 'string' || !homeDirectory.trim()) throw new Error('Participant event profile data directory is unavailable.');
+  return path.join(homeDirectory, '.dwbot2', 'participant-viewer');
+}
+
+export function resolveLegacyParticipantEventProfileDataDirectory({ env = process.env, homeDirectory = os.homedir() } = {}) {
+  if (typeof env.LOCALAPPDATA === 'string' && path.isAbsolute(env.LOCALAPPDATA)) return path.join(env.LOCALAPPDATA, 'DWBOT', 'ParticipantViewer');
+  if (typeof env.XDG_DATA_HOME === 'string' && path.isAbsolute(env.XDG_DATA_HOME)) return path.join(env.XDG_DATA_HOME, 'dwbot', 'participant-viewer');
+  if (typeof homeDirectory !== 'string' || !homeDirectory.trim()) throw new Error('Legacy participant event profile data directory is unavailable.');
   return path.join(homeDirectory, '.dwbot', 'participant-viewer');
 }
 
@@ -95,6 +102,18 @@ export function createParticipantEventProfileStore({ dataDirectory } = {}) {
         const current = profiles.find(profile => profile.eventCode === eventCode);
         if (!current || !current.snapshotPublicKeyPem) throw new Error('A trusted participant event profile is required to save a signed update.');
         const updated = normalizeParticipantEventProfile({ ...current, initialSnapshot: envelope });
+        const previous = current.initialSnapshot;
+        if (previous) {
+          const oldSequence = Number.isSafeInteger(previous.updateSequence) ? previous.updateSequence : null;
+          const newSequence = Number.isSafeInteger(updated.initialSnapshot.updateSequence) ? updated.initialSnapshot.updateSequence : null;
+          const oldDigest = createHash('sha256').update(JSON.stringify(previous)).digest('hex');
+          const newDigest = createHash('sha256').update(JSON.stringify(updated.initialSnapshot)).digest('hex');
+          if (oldSequence !== null && (newSequence === null || newSequence < oldSequence)) throw new Error('A saved signed tournament update cannot move backward.');
+          if (oldSequence !== null && newSequence === oldSequence && newDigest !== oldDigest) throw new Error('A signed update sequence cannot be reused for different tournament data.');
+          if (oldSequence === null && newSequence === null && newDigest !== oldDigest) throw new Error('A saved signed tournament update cannot be replaced without a newer sequence.');
+          if (updated.initialSnapshot.snapshot.sourceVersion < previous.snapshot.sourceVersion) throw new Error('A saved tournament snapshot cannot move backward.');
+          if (newSequence === oldSequence && newDigest === oldDigest) return current;
+        }
         await saveProfiles([...profiles.filter(profile => profile.eventCode !== eventCode), updated]);
         return updated;
       });

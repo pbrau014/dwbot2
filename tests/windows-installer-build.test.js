@@ -194,3 +194,12 @@ test('installer bootstrapper displays the latest setup failure details and durab
   assert.match(builder, /If the questionnaire is not visible,[\s\S]*?Start menu or double-click the Desktop shortcut/);
   assert.match(builder, /Program files: " \+ installRoot \+ "\\nEvent data: " \+ dataRoot/);
 });
+
+test('installer completion explains live availability, AutoStart and uninstall', async () => {
+  const builder = await fs.readFile(script, 'utf8');
+  const completion = builder.split(/\r?\n/).find((line) => line.includes('MessageBox.Show("DWBOT installation completed.'));
+  assert.ok(completion);
+  assert.match(completion, /Keep DWBOT running on this PC/);
+  assert.match(completion, /Setup does not enable AutoStart/);
+  assert.match(completion, /Windows Settings > Apps > Installed apps/);
+});

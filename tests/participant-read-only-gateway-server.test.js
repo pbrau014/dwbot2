@@ -17,3 +17,30 @@ test('participant gateway accepts only explicit exact hosts for a proxied route'
   await assert.rejects(startParticipantReadOnlyGatewayServer({ gateway, allowedHosts: ['*'] }), /allowed host is invalid/);
   await assert.rejects(startParticipantReadOnlyGatewayServer({ gateway, allowedHosts: ['good.example', 'good.example'] }), /must be unique/);
 });
+
+test('gateway streams bounded binary replay bodies to the authenticated dispatch handler', async (t) => {
+  let received = null;
+  const uploadGateway = {
+    getStatus: () => ({ state: 'ready' }),
+    async dispatch(request) {
+      try {
+        received = await request.readReplayPackage(10);
+        return { status: 202, body: { bytes: received.length } };
+      } catch (error) {
+        return { status: error.status, body: { error: error.code } };
+      }
+    },
+  };
+  const server = await startParticipantReadOnlyGatewayServer({ gateway: uploadGateway });
+  t.after(() => server.close());
+  const headers = { 'content-type': 'application/vnd.dwbot.replay-package', 'x-dwbot-idempotency-key': 'synthetic-replay-1234' };
+  const accepted = await fetch(server.baseUrl + '/v1/events/SYN/replay-submissions', {
+    method: 'POST', headers, body: Buffer.from([1, 2, 3, 4]),
+  });
+  assert.equal(accepted.status, 202);
+  assert.deepEqual([...received], [1, 2, 3, 4]);
+  const oversized = await fetch(server.baseUrl + '/v1/events/SYN/replay-submissions', {
+    method: 'POST', headers, body: Buffer.alloc(11),
+  });
+  assert.equal(oversized.status, 413);
+});

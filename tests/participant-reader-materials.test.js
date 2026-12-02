@@ -28,7 +28,7 @@ test('participant reader presents compact slideshow and the downloadable YOLO No
   assert.match(js, /rules-slideshow-frame--expanded/);
 });
 
-test('participant reader defaults to the signed-update route and hides held feed and write controls', async () => {
+test('participant reader defaults to a read-only view with session-aware gateway controls and hidden write controls', async () => {
   const html = await readFile(new URL('../src/participant-viewer/viewer.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../src/participant-viewer/viewer.js', import.meta.url), 'utf8');
   assert.match(html, /id="connect-feed"[^>]*hidden/);
@@ -38,8 +38,27 @@ test('participant reader defaults to the signed-update route and hides held feed
     assert.match(html, new RegExp(`class="[^"]*\\b${selector}\\b[^"]*"[^>]*hidden`));
   }
   assert.match(js, /setReadOnlyGatewayMode\(true\)/);
-  assert.match(js, /if \(connectFeedButton\) connectFeedButton\.hidden = true/);
+  const readOnlySelectors = js.match(/for \(const selector of \[([\s\S]*?)\]\) \{/);
+  assert.ok(readOnlySelectors, 'read-only mode should have an explicit control list');
+  assert.doesNotMatch(readOnlySelectors[1], /\.replay-upload-card/);
+  assert.match(js, /replayUploadCard\.hidden = !replayUploadAvailable/);
+  assert.match(js, /const canConnect = liveGatewayAvailable && Boolean\(eventProfileSelect\?\.value\) && !sessionActive/);
+  assert.match(js, /if \(connectFeedButton\) connectFeedButton\.hidden = !canConnect/);
+  assert.match(js, /if \(signoutButton\) signoutButton\.hidden = !sessionActive/);
   assert.match(html, /id="signed-update-import"/);
+});
+
+test('participant reader copy distinguishes read-only results from enabled private submissions', async () => {
+  const html = await readFile(new URL('../src/participant-viewer/viewer.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../src/participant-viewer/viewer.js', import.meta.url), 'utf8');
+  assert.match(html, /Tournament results are read-only\./);
+  assert.match(html, /submit checklist-approved evidence through this viewer’s private intake/);
+  assert.doesNotMatch(html, /This viewer does not upload files/);
+  assert.match(html, /can submit evidence or send private participant messages only when those options are enabled/);
+  assert.match(html, /Connect to the tournament to see whether evidence submission is available/);
+  assert.match(js, /Choose the game installation folder to find and send checklist-approved files/);
+  assert.match(js, /File or folder selection was cancelled/);
+  assert.doesNotMatch(html, /This viewer cannot run commands or send messages for you/);
 });
 
 test('participant reader prepares only fixed slideshow and material downloads with safe headers', async () => {

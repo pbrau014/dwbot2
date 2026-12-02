@@ -8,6 +8,7 @@ import { resolveBackupDestinationDirectory } from './backup-destination.js';
 
 const BACKUP_NAME = /^DWBOT-Backup-\d{8}T\d{6}Z(?:-\d{3})?$/;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const BACKUP_FAILURE_RETRY_MS = 5 * 60 * 1000;
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function isWithin(candidate, root) {
@@ -157,7 +158,7 @@ export function createBackupScheduler({
   let backupAgeMs = null;
   let latestBackupName = null;
   let invalidManagedCount = 0;
-  const snapshot = () => Object.freeze({ state, intervalHours: 6, keepMostRecent: 5, lastAttemptAt, lastSuccessAt, lastFailureAt,
+  const snapshot = () => Object.freeze({ state, intervalHours: intervalMs / (60 * 60 * 1000), keepMostRecent, lastAttemptAt, lastSuccessAt, lastFailureAt,
     lastFailureMessage, nextRunAt, retainedBundleCount, backupExists, backupAgeMs, latestBackupName, invalidManagedCount,
     protection: process.platform === 'win32' ? 'current-windows-account-only' : 'not-applied-not-windows' });
   async function inventoryAndPrune() {
@@ -211,7 +212,7 @@ export function createBackupScheduler({
       lastFailureAt = iso(now());
       lastFailureMessage = safeError(error);
       try { await inventoryAndPrune(); } catch {}
-      schedule(intervalMs);
+      schedule(Math.min(intervalMs, BACKUP_FAILURE_RETRY_MS));
       state = 'error';
     }
     return snapshot();
@@ -253,10 +254,9 @@ export function createBackupScheduler({
       if (dueAt <= now().getTime()) await runNow();
       else schedule(dueAt - now().getTime());
     } catch (error) {
-      state = 'error';
       lastFailureAt = iso(now());
       lastFailureMessage = safeError(error);
-      schedule(intervalMs);
+      schedule(Math.min(intervalMs, BACKUP_FAILURE_RETRY_MS));
       state = 'error';
     }
     return snapshot();

@@ -16,8 +16,9 @@ test('owner interface presents the signed-reader route and conditionally reveals
   assert.match(html, /id="participant-gateway-route-controls"[^>]*hidden/,
     'live gateway controls remain hidden until the organizer selects that route');
   assert.match(app, /participant-gateway-route-controls'\)\.hidden = !liveViewerSelected/);
-  assert.match(viewer, /connectFeedButton\.hidden = !liveGatewayAvailable \|\| !eventProfileSelect\.value/,
-    'a configured live gateway must expose its connect action after the profile loads');
+  assert.match(viewer, /const canConnect = liveGatewayAvailable && Boolean\(eventProfileSelect\?\.value\) && !sessionActive/,
+    'a configured live gateway must expose its connect action only for a selected profile without an active session');
+  assert.match(viewer, /connectFeedButton\.hidden = !canConnect/);
   assert.doesNotMatch(viewerCss, /#(?:access-form|connect-feed|signout|read-only-gateway-notice)(?!\[hidden\])[^{}]*\{[^}]*display\s*:\s*none\s*!important/i,
     'the live connection, one-use-code form, sign-out button, and read-only notice must remain revealable');
   assert.match(viewerCss, /#access-form\[hidden\][^{]*\{display:none!important\}/,

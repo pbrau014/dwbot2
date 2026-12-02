@@ -1808,6 +1808,7 @@ async function loadSavedDiscordWorkspace() {
       if (!byId(id).value || id === 'discord-workspace-category') byId(id).value = value || '';
     }
     statusText('discord-workspace-state', 'Saved workspace loaded · live access not checked');
+    byId('discord-workspace-replay-relay').checked = workspace.replayRelayEnabled === true;
     statusText('discord-workspace-status', `Saved ${Object.keys(workspace.channels || {}).length} channels. Check existing workspace access before continuing. DWBOT reuses matching resources. Token verification, server permissions, runtime connection, and participant command delivery are separate checks.`);
     updateDiscordWorkspaceButtonState();
   } catch (error) { statusText('discord-workspace-status', userFacingError(error.message), 'error'); }
@@ -1953,7 +1954,7 @@ async function createDiscordWorkspace() {
   try {
     const result = await requestJson('/api/setup/discord-workspace', { method: 'POST', body: JSON.stringify({
       guildId, guildName, existingChannelId, ownerUserId, categoryName, administratorRoleIds, participantRoleIds,
-      includeReplayIntake, enableReplayRelay: false, enableParticipantCommands, confirmCreate: true,
+      includeReplayIntake, enableReplayRelay: byId('discord-workspace-replay-relay').checked, enableParticipantCommands, confirmCreate: true,
     }) });
     const createdChannels = Object.entries(result.workspace.channels).map(([purpose, item]) => `#${item.name} (${purpose}): ${item.channelId}`).join(' · ');
     statusText('discord-workspace-state', 'Created');

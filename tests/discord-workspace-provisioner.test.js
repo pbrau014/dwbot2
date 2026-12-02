@@ -93,20 +93,29 @@ test('Discord setup refuses a known channel that belongs to a different selected
   assert.equal(discord.channels.length, 1, 'no category or channel is created for a mismatched reference');
 });
 
-test('Discord workspace setup fails closed when the held participant replay relay is requested', async () => {
+test('Discord workspace setup fails closed when the replay relay has no credential store', async () => {
   const discord = fakeDiscord();
   const service = createDiscordWorkspaceProvisioner({ discordClient: discord });
-  await assert.rejects(service.provision({ ...input, enableReplayRelay: true, confirmCreate: true }), /held/i);
+  await assert.rejects(service.provision({ ...input, enableReplayRelay: true, confirmCreate: true }), /protected credential storage/i);
   assert.equal(discord.channels.length, 0);
   assert.equal(discord.webhooks.length, 0);
 });
 
-test('held participant replay relay does not read or require protected webhook credentials', async () => {
+test('the default workspace setup does not create an intake webhook', async () => {
   const discord = fakeDiscord();
   const service = createDiscordWorkspaceProvisioner({ discordClient: discord });
-  await assert.rejects(service.provision({ ...input, enableReplayRelay: true, confirmCreate: true }), /held/i);
-  assert.equal(discord.channels.length, 0);
+  await service.provision({ ...input, confirmCreate: true });
   assert.equal(discord.webhooks.length, 0);
+});
+
+test('explicit opt-in saves a webhook for the verified private replay intake', async () => {
+  const discord = fakeDiscord();
+  const saved = [];
+  const service = createDiscordWorkspaceProvisioner({ discordClient: discord, storeReplayWebhookUrl: async (url) => { saved.push(url); } });
+  const result = await service.provision({ ...input, enableReplayRelay: true, confirmCreate: true });
+  assert.equal(result.relayCredentialStored, true);
+  assert.equal(discord.webhooks[0].channelId, result.channels['replay-intake'].channelId);
+  assert.equal(saved.length, 1);
 });
 
 test('repeating Discord workspace setup reuses DWBOT-marked resources and does not duplicate channels or webhooks', async () => {

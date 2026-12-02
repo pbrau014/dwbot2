@@ -9,6 +9,8 @@ const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
 const PARTICIPANT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,100}$/;
 const MAX_RESPONSE_BYTES = 32 * 1024;
+const DISCORD_EPOCH_MS = 1420070400000;
+const MAX_RECONCILIATION_PAGES = 10;
 
 function parseWebhookUrl(value) {
   let url;
@@ -21,17 +23,42 @@ function parseWebhookUrl(value) {
 }
 
 async function readBoundedJson(response) {
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > MAX_RESPONSE_BYTES) throw new Error('Discord webhook response exceeded its size limit.');
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_RESPONSE_BYTES) throw new Error('Discord webhook response exceeded its size limit.');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks, size).toString('utf8')); }
   catch { throw new Error('Discord webhook returned an invalid response.'); }
 }
 
-export function createDiscordReplayRelay({ webhookUrl, fetchImpl = globalThis.fetch, clock = () => Date.now(), maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES } = {}) {
+export function createDiscordReplayRelay({ webhookUrl, expectedChannelId = null, fetchImpl = globalThis.fetch, listChannelMessages = null, clock = () => Date.now(), maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES } = {}) {
   const webhook = parseWebhookUrl(webhookUrl);
-  if (typeof fetchImpl !== 'function' || !Number.isSafeInteger(maxReplayBytes) || maxReplayBytes < 5) throw new Error('Replay relay configuration is invalid.');
+  if (typeof fetchImpl !== 'function' || (listChannelMessages !== null && typeof listChannelMessages !== 'function') || !Number.isSafeInteger(maxReplayBytes) || maxReplayBytes < 5) throw new Error('Replay relay configuration is invalid.');
   const receipts = new Map();
   const screenshotReceipts = new Map();
+
+  function evidenceMarker({ eventCode, participantId, submissionId, replayHash, battleLogHash, battleLog, gameId }) {
+    return `DWBOT_EVIDENCE_V5|${eventCode}|${participantId}|${submissionId}|${replayHash || '-'}|${battleLogHash || '-'}|${battleLog ? (battleLog.sourcePath ?? 'profile/python.log') : '-'}|${battleLog ? battleLog.sourceLastModified : 0}|${gameId || '-'}`;
+  }
+
+  function timestampSnowflake(value) {
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return null;
+    const relative = Math.max(0, Math.floor(timestamp) - DISCORD_EPOCH_MS);
+    return (BigInt(relative) << 22n).toString();
+  }
+
+  async function verifyDestination() {
+    if (expectedChannelId === null) return;
+    const response = await fetchImpl(webhook.url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(5_000) });
+    const body = await readBoundedJson(response);
+    if (!response.ok || body.id !== webhook.webhookId || body.channel_id !== expectedChannelId) {
+      throw new Error('The replay webhook does not match the configured intake channel.');
+    }
+  }
 
   async function forwardReplay({ eventCode, participantId, submissionId, replay, battleLog, gameId = null } = {}) {
     if (!EVENT_CODE.test(eventCode || '') || !PARTICIPANT_ID.test(participantId || '') || !SUBMISSION_ID.test(submissionId || '')) throw new Error('Replay relay identity is invalid.');
@@ -50,7 +77,7 @@ export function createDiscordReplayRelay({ webhookUrl, fetchImpl = globalThis.fe
     }
 
     const payload = {
-      content: `DWBOT_EVIDENCE_V5|${eventCode}|${participantId}|${submissionId}|${actualHash || '-'}|${logHash || '-'}|${battleLog ? (battleLog.sourcePath ?? 'profile/python.log') : '-'}|${battleLog ? battleLog.sourceLastModified : 0}|${gameId || '-'}`,
+      content: evidenceMarker({ eventCode, participantId, submissionId, replayHash: actualHash, battleLogHash: logHash, battleLog, gameId }),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
     };
     const form = new FormData();
@@ -59,12 +86,14 @@ export function createDiscordReplayRelay({ webhookUrl, fetchImpl = globalThis.fe
     if (validReplay) form.set(`files[${attachmentIndex++}]`, new Blob([validReplay.bytes], { type: 'application/x-world-of-warships-replay' }), validReplay.filename);
     if (battleLog) form.set(`files[${attachmentIndex++}]`, new Blob([battleLog.bytes], { type: 'text/plain' }), 'python.log');
     const separator = webhook.url.includes('?') ? '&' : '?';
+    await verifyDestination();
     const response = await fetchImpl(webhook.url + separator + 'wait=true', {
       method: 'POST', body: form, redirect: 'error', signal: AbortSignal.timeout(120_000),
     });
     const body = await readBoundedJson(response);
     if (!response.ok || typeof body.id !== 'string' || !/^\d{17,24}$/.test(body.id) ||
         typeof body.channel_id !== 'string' || !/^\d{17,24}$/.test(body.channel_id) ||
+        (expectedChannelId !== null && body.channel_id !== expectedChannelId) ||
         body.webhook_id !== webhook.webhookId || !Array.isArray(body.attachments) || body.attachments.length !== (Number(Boolean(validReplay)) + Number(Boolean(battleLog))) ||
         (validReplay && !body.attachments.some((item) => item.filename === validReplay.filename)) ||
         (battleLog && !body.attachments.some((item) => item.filename.toLowerCase() === 'python.log'))) {
@@ -77,6 +106,47 @@ export function createDiscordReplayRelay({ webhookUrl, fetchImpl = globalThis.fe
     for (const [key, value] of receipts) if (value.expiresAt <= clock()) receipts.delete(key);
     while (receipts.size > 10000) receipts.delete(receipts.keys().next().value);
     return receipt;
+  }
+
+  async function reconcileReplay({ eventCode, participantId, submissionId, gameId = null, createdAt, replay = null, battleLog = null } = {}) {
+    if (!listChannelMessages || !expectedChannelId) return null;
+    const after = timestampSnowflake(createdAt);
+    if (!after || !EVENT_CODE.test(eventCode || '') || !PARTICIPANT_ID.test(participantId || '') || !SUBMISSION_ID.test(submissionId || '')) return null;
+    const validReplay = replay ? validateReplayUpload({ bytes: replay.bytes, filename: replay.filename, maxBytes: maxReplayBytes }) : null;
+    if (battleLog && (battleLog.filename?.toLowerCase() !== 'python.log' || !Buffer.isBuffer(battleLog.bytes) || battleLog.bytes.length < 1 || battleLog.bytes.length > maxBattleLogBytes || !['python.log', 'profile/python.log'].includes(battleLog.sourcePath ?? 'profile/python.log') || !Number.isSafeInteger(battleLog.sourceLastModified) || battleLog.sourceLastModified < 0)) throw new Error('Participant battle log is invalid.');
+    if (!validReplay && !battleLog) return null;
+    if (gameId !== null && (typeof gameId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(gameId))) return null;
+    const replayHash = validReplay ? createHash('sha256').update(validReplay.bytes).digest('hex') : null;
+    const battleLogHash = battleLog ? createHash('sha256').update(battleLog.bytes).digest('hex') : null;
+    const content = evidenceMarker({ eventCode, participantId, submissionId, replayHash, battleLogHash, battleLog, gameId });
+    const expectedFiles = [ ...(validReplay ? [validReplay.filename] : []), ...(battleLog ? ['python.log'] : []) ];
+    const matches = [];
+    const afterId = BigInt(after);
+    let before = null;
+    let historyComplete = false;
+    for (let pageIndex = 0; pageIndex < MAX_RECONCILIATION_PAGES; pageIndex++) {
+      const messages = await listChannelMessages({ channelId: expectedChannelId, ...(before ? { before } : { after }), limit: 100 });
+      if (!Array.isArray(messages)) throw new Error('Discord message history is unavailable for replay reconciliation.');
+      const messageIds = messages.map((message) => message?.id);
+      if (messageIds.some((id) => !/^\d{17,24}$/.test(id || ''))) break;
+      for (const message of messages) {
+        if (BigInt(message.id) <= afterId || message.channel_id !== expectedChannelId ||
+            message.webhook_id !== webhook.webhookId || message.content !== content || !Array.isArray(message.attachments) ||
+            message.attachments.length !== expectedFiles.length) continue;
+        if (expectedFiles.every((name) => message.attachments.some((attachment) => attachment.filename === name && Number.isSafeInteger(attachment.size) &&
+          attachment.size === (name === 'python.log' ? battleLog.bytes.length : validReplay.bytes.length)))) matches.push(message);
+      }
+      if (matches.length > 1) break;
+      if (messages.length === 0 || messages.length < 100) { historyComplete = true; break; }
+      const oldestId = messageIds.reduce((oldest, id) => BigInt(id) < BigInt(oldest) ? id : oldest, messageIds[0]);
+      if (BigInt(oldestId) <= afterId) { historyComplete = true; break; }
+      before = oldestId;
+    }
+    if (!historyComplete || matches.length !== 1) return null;
+    const message = matches[0];
+    const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp)) ? message.timestamp : new Date(clock()).toISOString();
+    return Object.freeze({ submissionId, sha256: replayHash, battleLogSha256: battleLogHash, discordMessageId: message.id,
+      status: 'forwarded', receivedAt: timestamp, duplicate: false });
   }
 
   async function forwardScreenshot({ eventCode, participantId, uploadId, screenshotKind, filename, bytes, declaredMediaType, privacyAcknowledged, gameId = null, relatedSubmissionId } = {}) {
@@ -114,5 +184,5 @@ export function createDiscordReplayRelay({ webhookUrl, fetchImpl = globalThis.fe
     return receipt;
   }
 
-  return Object.freeze({ forwardReplay, forwardScreenshot, webhookId: webhook.webhookId });
+  return Object.freeze({ forwardReplay, reconcileReplay, forwardScreenshot, webhookId: webhook.webhookId });
 }

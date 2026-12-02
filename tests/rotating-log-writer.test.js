@@ -28,8 +28,40 @@ test('startup logs roll at the configured size and retain only the configured fi
   });
 });
 
+test('single-file logs replace old data on rotation', async () => {
+  await withDirectory(async (directory) => {
+    const logger = await createRotatingLogWriter({ directory, fileName: 'startup.log', maxBytes: 1024, fileCount: 1 });
+    const newest = Buffer.alloc(700, 0x62);
+    try {
+      await write(logger.stream, Buffer.alloc(700, 0x61));
+      await write(logger.stream, newest);
+    } finally {
+      await logger.close();
+    }
+    assert.deepEqual(await fs.readdir(directory), ['startup.log']);
+    assert.deepEqual(await fs.readFile(path.join(directory, 'startup.log')), newest);
+  });
+});
+
 test('rolling logs reject unsafe filenames, directories, and size limits', async () => {
   await assert.rejects(createRotatingLogWriter({ directory: os.tmpdir(), fileName: '..\\outside.log' }), /configuration is invalid/);
   await assert.rejects(createRotatingLogWriter({ directory: 'relative', fileName: 'startup.log' }), /configuration is invalid/);
   await assert.rejects(createRotatingLogWriter({ directory: os.tmpdir(), fileName: 'startup.log', maxBytes: 1 }), /configuration is invalid/);
+});
+
+test('rotation blocked by the filesystem reports the write failure and closes the stream', async () => {
+  await withDirectory(async (directory) => {
+    const logger = await createRotatingLogWriter({ directory, fileName: 'startup.log', maxBytes: 1024, fileCount: 2 });
+    try {
+      const first = Buffer.alloc(700, 0x61);
+      await write(logger.stream, first);
+      await fs.mkdir(path.join(directory, 'startup.log.1'));
+      const closed = new Promise((resolve) => logger.stream.once('close', resolve));
+      await assert.rejects(write(logger.stream, Buffer.alloc(700, 0x62)));
+      await closed;
+      assert.deepEqual(await fs.readFile(path.join(directory, 'startup.log')), first);
+    } finally {
+      await logger.close();
+    }
+  });
 });
