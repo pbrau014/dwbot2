@@ -22,10 +22,6 @@ The application provides separate workflows for administrators and participants.
 
 This README introduces the application's intended user-facing functionality and provides an overview of the two primary user roles.
 
-## Permanent development hold — OCR and game replay parsing
-
-Effective December 2, 2026, further development of OCR (including screenshot recognition and OCR-provider integration) and World of Warships replay parsing is permanently on hold. Do not schedule feature expansion, parser/schema or catalog compatibility work for replay extraction, OCR accuracy improvements, or feature-specific qualification as active development tasks. These capabilities are not requirements for advancing unrelated release work and must not be advertised as production-qualified. Preserve existing implementations, evidence, and historical test results; existing regression tests may remain in the general test suite. The hold does not apply to ordinary screenshot/evidence submission, manual result entry and verification, or Discord Gateway recovery of missed messages. This is a development/documentation decision, not a runtime disablement. Only an explicit project-owner decision may supersede it.
-
 ## Application Features
 
 DWBOT's described functionality is organized into two primary areas:
