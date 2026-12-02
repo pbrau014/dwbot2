@@ -56,3 +56,15 @@ test('oversized or corrupt profiles fail closed and an explicit last-good restor
     assert.equal((await store.list())[0].initialSnapshot.updateSequence, 2);
   });
 });
+
+test('a private signing key disguised as the profile public key is rejected before persistence', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-profile-secret-'));
+  try {
+    const pair = generateKeyPairSync('ed25519');
+    const snapshotKeyId = createHash('sha256').update(pair.publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24);
+    const snapshotPublicKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const store = createParticipantEventProfileStore({ dataDirectory: root });
+    assert.throws(() => store.add({ schemaVersion: 1, eventCode: 'EVENT_A', displayName: 'Synthetic event', snapshotPublicKeyPem, snapshotKeyId, manifestVersion: 1 }), /public key/i);
+    assert.deepEqual(await store.list(), []);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

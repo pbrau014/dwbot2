@@ -39,6 +39,10 @@ export function normalizeParticipantEventProfile(input) {
     snapshotPublicKeyPem = input.snapshotPublicKeyPem;
     snapshotKeyId = input.snapshotKeyId;
     if (snapshotPublicKeyPem.length > 4096 || !KEY_ID.test(snapshotKeyId)) throw new Error('Participant event profile signing-key settings are invalid.');
+    // createPublicKey also accepts private PEM input; never persist that material in a reader profile.
+    if (!/^-----BEGIN PUBLIC KEY-----\r?\n(?:[A-Za-z0-9+/=]+\r?\n)+-----END PUBLIC KEY-----$/.test(snapshotPublicKeyPem.trim())) {
+      throw new Error('Participant event profile public key is invalid.');
+    }
     try { publicKey = createPublicKey(snapshotPublicKeyPem); } catch { throw new Error('Participant event profile public key is invalid.'); }
     if (publicKey.asymmetricKeyType !== 'ed25519' || createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24) !== snapshotKeyId) {
       throw new Error('Participant event profile key ID does not match its Ed25519 public key.');
