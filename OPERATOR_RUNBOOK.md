@@ -70,6 +70,8 @@ Use the organizer support bundle for sanitized diagnostics; the current bundle e
 
 ## 7. Release and verification
 
+The update checker defaults to stable releases. To opt into beta and release-candidate notifications, set the environment variable `DWBOT_RELEASE_CHANNEL=beta` before launching the organizer. Unset it to return to stable notifications. This changes notifications only; updates are not installed automatically. The beta channel considers up to 100 recent releases and ignores drafts.
+
 Run the project test suite with the pinned runtime, then the authorized synthetic and live test workflows in an isolated test environment. Follow SIGNPATH_SETUP.md, SMART_APP_CONTROL_TEST.md, VIRTUALBOX_TEST.md and CODE_SIGNING_POLICY.md. A trusted signature, clean antivirus result and successful extraction each cover different checks; none alone proves production readiness. Never publish a development-signed package as a trusted production release.
 
 Record the exact commit, test results, package SHA-256 and any unverified Windows or live-service acceptance gates. Do not include private keys, credentials, local databases, evidence or test artifacts in a release.

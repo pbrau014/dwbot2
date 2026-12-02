@@ -159,7 +159,7 @@ async function maybeCheckForUpdates() {
   updateCheckStarted = true;
   try {
     const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000 });
-    if (result.state === 'update_available' && /^\d+\.\d+\.\d+$/.test(result.latestVersion || '')) {
+    if (result.state === 'update_available' && /^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?$/.test(result.latestVersion || '')) {
       byId('update-banner-message').textContent = `DWBOT ${result.latestVersion} is available (you have ${result.currentVersion}).`;
       byId('update-banner').hidden = false;
     }

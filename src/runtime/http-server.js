@@ -787,7 +787,7 @@ export async function startLocalServer(options = {}) {
         },
       }),
     });
-    apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, fetchImpl: options.updateFetchImpl || globalThis.fetch });
+    apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, releaseChannel: (options.env || process.env).DWBOT_RELEASE_CHANNEL === 'beta' ? 'beta' : 'stable', fetchImpl: options.updateFetchImpl || globalThis.fetch });
     if (options.publicationCredentialStore) {
       publicationRuntime = await createPublicationCredentialRuntime({
         store: options.publicationCredentialStore, env: options.env || process.env, opened,

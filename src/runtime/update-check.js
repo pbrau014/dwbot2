@@ -3,26 +3,45 @@ const RELEASES_PAGE = 'https://github.com/pbrau014/dwbot2/releases';
 const CACHE_MS = 6 * 60 * 60 * 1000;
 const TIMEOUT_MS = 3000;
 
+const BETA_RELEASES_ENDPOINT = 'https://api.github.com/repos/pbrau014/dwbot2/releases?per_page=100';
+
 function parseVersion(value) {
   if (typeof value !== 'string') return null;
-  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value.trim());
-  return match ? match.slice(1).map(Number) : null;
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(beta|rc)\.(0|[1-9]\d*))?$/.exec(value.trim());
+  if (!match) return null;
+  const parts = [...match.slice(1, 4).map(Number), match[4] === 'beta' ? 0 : match[4] === 'rc' ? 1 : 2, Number(match[5] || 0)];
+  return parts.every(Number.isSafeInteger) ? { version: value.trim().replace(/^v/, ''), parts } : null;
 }
 
-function isNewer(latest, current) {
-  const left = parseVersion(latest);
-  const right = parseVersion(current);
-  if (!left || !right) return false;
-  for (let index = 0; index < 3; index += 1) {
-    if (left[index] !== right[index]) return left[index] > right[index];
+function compareVersions(left, right) {
+  for (let index = 0; index < left.parts.length; index += 1) {
+    if (left.parts[index] !== right.parts[index]) return left.parts[index] > right.parts[index] ? 1 : -1;
   }
-  return false;
+  return 0;
 }
 
-export function createUpdateCheckService({ currentVersion, fetchImpl = globalThis.fetch, clock = () => Date.now(), cacheMs = CACHE_MS } = {}) {
-  if (!parseVersion(currentVersion) || typeof fetchImpl !== 'function' || typeof clock !== 'function' ||
+function selectRelease(payload, releaseChannel) {
+  const candidates = releaseChannel === 'beta' ? payload : [payload];
+  if (!Array.isArray(candidates) || candidates.length > 100) return null;
+  let selected = null;
+  for (const release of candidates) {
+    if (!release || release.draft === true) continue;
+    const parsed = parseVersion(release.tag_name);
+    if (!parsed) continue;
+    const prerelease = parsed.parts[3] !== 2;
+    if (releaseChannel === 'stable' && (prerelease || release.prerelease === true)) continue;
+    if (releaseChannel === 'beta' && prerelease !== (release.prerelease === true)) continue;
+    if (!selected || compareVersions(parsed, selected) > 0) selected = parsed;
+  }
+  return selected;
+}
+
+export function createUpdateCheckService({ currentVersion, releaseChannel = 'stable', fetchImpl = globalThis.fetch, clock = () => Date.now(), cacheMs = CACHE_MS } = {}) {
+  if (!['stable', 'beta'].includes(releaseChannel)) throw new TypeError('Invalid release channel.');
+  const current = parseVersion(currentVersion);
+  if (!current || typeof fetchImpl !== 'function' || typeof clock !== 'function' ||
       !Number.isSafeInteger(cacheMs) || cacheMs < 0 || cacheMs > 24 * 60 * 60 * 1000) {
-    throw new TypeError('A stable application version, fetch implementation, and bounded update cache are required.');
+    throw new TypeError('A valid application version, fetch implementation, and bounded update cache are required.');
   }
   let cached = null;
   let cachedAt = 0;
@@ -44,7 +63,7 @@ export function createUpdateCheckService({ currentVersion, fetchImpl = globalThi
       });
       try {
         const request = (async () => {
-          const response = await fetchImpl(RELEASES_ENDPOINT, {
+          const response = await fetchImpl(releaseChannel === 'beta' ? BETA_RELEASES_ENDPOINT : RELEASES_ENDPOINT, {
             method: 'GET', redirect: 'error', signal: controller.signal,
             headers: { accept: 'application/vnd.github+json', 'user-agent': 'DWBOT-update-check' },
           });
@@ -52,12 +71,12 @@ export function createUpdateCheckService({ currentVersion, fetchImpl = globalThi
           return response.json();
         })();
         const release = await Promise.race([deadline, request]);
-        const version = typeof release?.tag_name === 'string' && parseVersion(release.tag_name) ? release.tag_name.replace(/^v/, '') : null;
-        if (!version) throw new Error('release_version_invalid');
+        const selected = selectRelease(release, releaseChannel);
+        if (!selected) throw new Error('release_version_invalid');
         const result = Object.freeze({
-          state: isNewer(version, currentVersion) ? 'update_available' : 'current',
+          state: compareVersions(selected, current) > 0 ? 'update_available' : 'current',
           currentVersion,
-          latestVersion: version,
+          latestVersion: selected.version,
           releasesUrl: RELEASES_PAGE,
           checkedAt: new Date(now).toISOString(),
         });
