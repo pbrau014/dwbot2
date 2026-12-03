@@ -53,12 +53,16 @@ export function acquireInstanceLock(dataDir) {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const fd = fs.openSync(lockPath, 'wx', 0o600);
+      const temporary = path.join(runDirectory, '.' + instanceId + '.tmp');
+      const fd = fs.openSync(temporary, 'wx', 0o600);
       try {
-        fs.writeFileSync(fd, record, 'utf8');
-        fs.fsyncSync(fd);
+        try {
+          fs.writeFileSync(fd, record, 'utf8');
+          fs.fsyncSync(fd);
+        } finally { fs.closeSync(fd); }
+        fs.linkSync(temporary, lockPath);
       } finally {
-        fs.closeSync(fd);
+        fs.unlinkSync(temporary);
       }
       return {
         instanceId,

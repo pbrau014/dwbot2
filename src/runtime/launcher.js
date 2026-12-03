@@ -1,8 +1,36 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const BROWSER_STARTUP_CONFIRMATION_MS = 500;
+
+function showExtractionPrompt() {
+  const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const dialog = spawn(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+    "(New-Object -ComObject WScript.Shell).Popup('Extract the entire DWBOT archive to a permanent folder, then launch the extracted application.', 60, 'Extract DWBOT before starting', 48) | Out-Null"],
+    { windowsHide: true, detached: true, stdio: 'ignore' });
+  dialog.on('error', () => {});
+  dialog.unref();
+}
+
+export function checkWindowsLaunchLocation(moduleUrl, notify = showExtractionPrompt) {
+  if (process.platform !== 'win32') return;
+  const entry = fileURLToPath(moduleUrl);
+  if (/(?:^|[\\/])[^\\/]+\.zip[\\/]|[\\/]Temp[\\/](?:Temp\d+_|7z[OEF]\w+|Rar\$[^\\/]+)/i.test(entry)) {
+    notify();
+    throw new Error('Extract the entire DWBOT archive to a permanent folder, then launch the extracted application.');
+  }
+  try {
+    if (/^ZoneId=[34]\s*$/im.test(readFileSync(entry + ':Zone.Identifier', 'utf8'))) {
+      console.warn('Windows marked this download as coming from the Internet. If Windows blocks a component, verify its publisher and source before using Properties > Unblock on the original archive and extracting it again.');
+    }
+  } catch (error) {
+    if (!['ENOENT', 'ENOTDIR', 'EINVAL', 'ENOTSUP'].includes(error.code)) {
+      console.warn('DWBOT could not inspect the Windows download marker. Check file Properties if Windows blocks startup.');
+    }
+  }
+}
 
 function hasDefaultHttpHandler() {
   return Boolean(readRegistryValue(

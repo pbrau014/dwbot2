@@ -1,5 +1,6 @@
 import { createParticipantViewerCodeService } from '../application/participant-viewer-code-service.js';
 import { createReplayIntakeCatchup } from './replay-intake-catchup.js';
+import { tournamentDate } from '../context/tournament-clock.js';
 import { createHash } from 'node:crypto';
 import { createTraceId, getCurrentTraceId, runWithTraceId } from '../context/trace-context.js';
 
@@ -201,7 +202,7 @@ function participantScheduleReply(result) {
 
 export function createParticipantViewerGateway({ botToken, applicationId, guildId, opened, feedClient, restClient, participantStatusService = null, replayIntakeHandler = null,
   participantOperationsService = null, participantReaderUpdateService = null, scoreCollectionHandler = null, screenshotEvidenceHandler = null,
-  WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {}, clock = () => new Date() } = {}) {
+  WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, registerCommand = false, logger = () => {}, clock = tournamentDate } = {}) {
   if (typeof botToken !== 'string' || botToken.length < 40) throw new Error('A protected Discord bot token is required.');
   if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
   if (!opened?.repositories?.events || !restClient) throw new Error('Local event identity and Discord adapters are required.');

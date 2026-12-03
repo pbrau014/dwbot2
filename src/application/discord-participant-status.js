@@ -1,4 +1,5 @@
 import { getParticipantScoringSummary } from './participant-scoring-summary.js';
+import { tournamentTimeMs } from '../context/tournament-clock.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from '../discord/participant-view-limits.js';
 
 const EVENT_CODE = /^[A-Z0-9_-]{1,40}$/;
@@ -25,7 +26,7 @@ function validOptionalUtc(value) {
     !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value);
 }
 
-export function createDiscordParticipantStatusService({ eventsRepository, submissionsRepository, eventGamesRepository = null, projectionService, participantAppealCasesRepository = null, clock = () => Date.now() } = {}) {
+export function createDiscordParticipantStatusService({ eventsRepository, submissionsRepository, eventGamesRepository = null, projectionService, participantAppealCasesRepository = null, clock = tournamentTimeMs } = {}) {
   if (!eventsRepository || typeof eventsRepository.findActiveEventByCode !== 'function' ||
       typeof eventsRepository.findActiveEventParticipant !== 'function' ||
       typeof submissionsRepository?.getParticipantStatus !== 'function') {

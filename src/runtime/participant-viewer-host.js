@@ -13,5 +13,5 @@ export async function startParticipantViewerWithReplay({ preferredPort, config, 
 
   const replayOutboxDirectory = path.join(path.resolve(dataDirectory), 'replay-outbox');
   return bindWithFallback(preferredPort, (port) => startViewer({ ...config, initialSignedUpdateEnvelope,
-    eventProfileStore, port, diagnosticsLogWriter, replayOutboxDirectory }));
+    eventProfileStore, port, diagnosticsLogWriter, includeTraceDiagnostics: true, replayOutboxDirectory }));
 }

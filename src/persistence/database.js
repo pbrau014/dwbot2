@@ -5,6 +5,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { assertLocalDataPath } from './local-data-path.js';
+import { getCurrentTraceId } from '../context/trace-context.js';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createWriteQueue } from './write-queue.js';
@@ -48,27 +50,6 @@ const SQLITE_WAL_AUTOCHECKPOINT_PAGES = 1000;
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDirectory = path.join(moduleDirectory, 'migrations');
 
-function isPathWithin(candidate, root) {
-  const relative = path.relative(root, candidate);
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
-}
-
-function assertLocalDataPath(dataDir, env = process.env) {
-  const resolved = path.resolve(dataDir);
-  const synchronizedRoots = ['OneDrive', 'OneDriveCommercial', 'OneDriveConsumer']
-    .map((key) => env[key])
-    .filter(Boolean)
-    .map((root) => path.resolve(root));
-  const hasOneDriveSegment = resolved.split(/[\\/]+/).some((segment) => /^OneDrive(?:Commercial|Consumer)?$/i.test(segment));
-  if (hasOneDriveSegment || synchronizedRoots.some((root) => isPathWithin(resolved, root))) {
-    throw new Error('DWBOT_DATA_DIR must be on local persistent storage outside OneDrive or other synchronized folders.');
-  }
-  const sourceRoot = path.resolve(moduleDirectory, '..', '..');
-  if (isPathWithin(resolved, sourceRoot)) {
-    throw new Error('DWBOT_DATA_DIR must be separate from the DWBOT source checkout.');
-  }
-  return resolved;
-}
 
 export function resolveDataDirectory(options = {}) {
   const env = options.env ?? process.env;
@@ -139,27 +120,27 @@ function applyMigrations(db, dataDir) {
   if (migrations.length === 0) throw new Error('No DWBOT migrations are available.');
   let initializedFreshDatabase = false;
   if (!tableExists(db, 'schema_migrations')) {
-    const existingTables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
-    if (existingTables.length > 0) throw new Error('Database has application tables but no migration ledger; refusing implicit adoption.');
     const first = migrations[0];
     if (first.id !== '0001') throw new Error('The first DWBOT migration must be 0001_schema_migrations.sql.');
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.exec(first.sql);
-      db.prepare('INSERT INTO schema_migrations (migration_id, checksum, applied_at, migration_tool_version) VALUES (?, ?, ?, ?)')
-        .run(first.id, first.checksum, new Date().toISOString(), MIGRATION_TOOL_VERSION);
+      if (!tableExists(db, 'schema_migrations')) {
+        const existing = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1").get();
+        if (existing) throw new Error('Database has application tables but no migration ledger; refusing implicit adoption.');
+        db.exec(first.sql);
+        db.prepare('INSERT INTO schema_migrations (migration_id, checksum, applied_at, migration_tool_version) VALUES (?, ?, ?, ?)')
+          .run(first.id, first.checksum, new Date().toISOString(), MIGRATION_TOOL_VERSION);
+        initializedFreshDatabase = true;
+      }
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
-    initializedFreshDatabase = true;
-    migrations.shift();
   }
 
   const applied = db.prepare('SELECT migration_id, checksum FROM schema_migrations ORDER BY migration_id').all();
-  const available = new Map(migrations.map((migration) => [migration.id, migration]));
-  const allMigrations = readMigrations();
+  const allMigrations = migrations;
   const allAvailable = new Map(allMigrations.map((migration) => [migration.id, migration]));
   for (const row of applied) {
     const migration = allAvailable.get(row.migration_id);
@@ -176,6 +157,12 @@ function applyMigrations(db, dataDir) {
     if (laterApplied) throw new Error(`Migration ${migration.id} is missing before applied migration ${laterApplied.migration_id}.`);
     db.exec('BEGIN IMMEDIATE');
     try {
+      const concurrent = db.prepare('SELECT checksum FROM schema_migrations WHERE migration_id = ?').get(migration.id);
+      if (concurrent) {
+        if (concurrent.checksum !== migration.checksum) throw new Error(`Applied migration ${migration.id} has changed; add a forward migration instead.`);
+        db.exec('COMMIT');
+        continue;
+      }
       db.exec(migration.sql);
       db.prepare('INSERT INTO schema_migrations (migration_id, checksum, applied_at, migration_tool_version) VALUES (?, ?, ?, ?)')
         .run(migration.id, migration.checksum, new Date().toISOString(), MIGRATION_TOOL_VERSION);
@@ -211,6 +198,11 @@ export function openDatabase(options = {}) {
     db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
     db.exec(`PRAGMA wal_autocheckpoint = ${SQLITE_WAL_AUTOCHECKPOINT_PAGES}`);
     const { migrationBackupPath, migrationBackupPruneWarning } = applyMigrations(db, dataDir);
+    db.function('dwbot_trace_id', () => getCurrentTraceId() || randomUUID());
+    db.exec(`CREATE TEMP TRIGGER trace_discord_job AFTER INSERT ON main.discord_publication_outbox BEGIN
+      INSERT INTO publication_traces VALUES ('discord', NEW.outbox_id, dwbot_trace_id()); END;
+      CREATE TEMP TRIGGER trace_feed_job AFTER INSERT ON main.participant_feed_outbox BEGIN
+      INSERT INTO publication_traces VALUES ('feed', NEW.feed_job_id, dwbot_trace_id()); END;`);
     const schemaVersion = db.prepare('SELECT MAX(migration_id) AS version FROM schema_migrations').get().version;
     const adminAudit = createAdminAuditRepository({ db });
     const eventGames = createEventGamesRepository({ db, adminAudit });
@@ -260,7 +252,8 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       busyTimeoutMs: db.prepare('PRAGMA busy_timeout').get().timeout,
       dataDirectoryPermissions: permissionResult?.applied === true ? 'restricted-to-current-windows-account' : 'not-applied-not-windows',
     };
-    return { db, databasePath, artifactsPath, dataDir, schemaVersion, migrationBackupPath, migrationBackupPruneWarning, repositories, connection, writeQueue, close: () => db.close() };
+    return { db, databasePath, artifactsPath, dataDir, schemaVersion, migrationBackupPath, migrationBackupPruneWarning, repositories, connection, writeQueue,
+      close() { if (db.isOpen) db.close(); } };
   } catch (error) {
     db.close();
     throw error;

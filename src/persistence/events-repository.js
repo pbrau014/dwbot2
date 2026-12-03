@@ -1,3 +1,5 @@
+import { tournamentDate } from '../context/tournament-clock.js';
+
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const EVENT_ROLE = new Set(['participant', 'captain', 'referee', 'administrator']);
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
@@ -293,7 +295,7 @@ export function createEventsRepository({ db, adminAudit } = {}) {
     return Object.freeze({ event: mapEvent(event), participants: Object.freeze(participants) });
   }
 
-  function transitionStatus({ eventId, nextStatus, actor, reason, occurredAt = new Date().toISOString() } = {}) {
+  function transitionStatus({ eventId, nextStatus, actor, reason, occurredAt = tournamentDate().toISOString() } = {}) {
     const id=identifier(eventId,'event ID');
     if(actor?.role!=='administrator'||!['scheduled','active','paused','closed','archived'].includes(nextStatus)||typeof reason!=='string'||!reason.trim()||reason.length>500||
        typeof occurredAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(occurredAt)||Number.isNaN(Date.parse(occurredAt))||new Date(occurredAt).toISOString()!==occurredAt) throw new Error('Invalid administrator event status transition.');

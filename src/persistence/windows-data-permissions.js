@@ -59,7 +59,7 @@ function verifyDataDirectoryRestricted(dataDir, sid, systemRoot, run) {
 function verifyDataFilesRestricted(filePaths, sid, systemRoot, run) {
   const powershellPath = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
-  const roots = filePaths.map((filePath) => quote(filePath)).join(', ');
+  const roots = filePaths.map((filePath) => quote(filePath.length >= 248 ? path.win32.toNamespacedPath(filePath) : filePath)).join(', ');
   const script = [
     `$expectedSid = ${quote(sid)}`,
     `$paths = @(${roots})`,
@@ -135,9 +135,10 @@ export function secureWindowsDataDirectory(dataDir, options = {}) {
 
     for (const item of items) {
       const grant = item.isDirectory ? `*${sid}:(OI)(CI)F` : `*${sid}:F`;
-      run(icaclsPath, [item.path, '/reset', '/Q', '/L'], commandOptions);
-      run(icaclsPath, [item.path, '/inheritance:r', '/Q', '/L'], commandOptions);
-      run(icaclsPath, [item.path, '/grant:r', grant, '/Q', '/L'], commandOptions);
+      const target = item.path.length >= 248 ? path.win32.toNamespacedPath(item.path) : item.path;
+      run(icaclsPath, [target, '/reset', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [target, '/inheritance:r', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [target, '/grant:r', grant, '/Q', '/L'], commandOptions);
     }
     const isRestrictedAfter = options.isDataDirectoryRestrictedImpl
       ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
@@ -204,9 +205,10 @@ export function secureWindowsDataFiles(filePaths, options = {}) {
     if (isRestricted) return { applied: true, protectedFileCount: normalizedPaths.length };
 
     for (const filePath of normalizedPaths) {
-      run(icaclsPath, [filePath, '/reset', '/Q', '/L'], commandOptions);
-      run(icaclsPath, [filePath, '/inheritance:r', '/Q', '/L'], commandOptions);
-      run(icaclsPath, [filePath, '/grant:r', '*' + sid + ':F', '/Q', '/L'], commandOptions);
+      const target = filePath.length >= 248 ? path.win32.toNamespacedPath(filePath) : filePath;
+      run(icaclsPath, [target, '/reset', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [target, '/inheritance:r', '/Q', '/L'], commandOptions);
+      run(icaclsPath, [target, '/grant:r', '*' + sid + ':F', '/Q', '/L'], commandOptions);
     }
     const isRestrictedAfter = options.isDataFilesRestrictedImpl
       ? options.isDataFilesRestrictedImpl(normalizedPaths, sid, normalizedSystemRoot, run)

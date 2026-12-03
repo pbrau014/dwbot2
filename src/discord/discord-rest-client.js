@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createTraceId, getCurrentTraceId } from '../context/trace-context.js';
+import { observeDiscordTime } from '../context/tournament-clock.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
@@ -63,6 +64,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
         throw error;
       }
       let result = null;
+      observeDiscordTime(response, attemptStartedAt);
       let parseError = null;
       try { result = await responseJson(response, maximumResponseBytes); }
       catch (error) { parseError = error; }

@@ -49,6 +49,7 @@
           <div class="action-row setup-actions">
             <button type="button" id="setup-back" class="button secondary" disabled>Back</button>
             <button type="button" id="refresh-setup-status" class="button secondary">Reload saved setup and status</button>
+          <button type="button" id="setup-reset" class="button secondary" disabled>Reset saved questionnaire…</button>
           <button type="button" id="setup-save" class="button secondary" aria-keyshortcuts="Control+S" title="Save for later (Ctrl+S)" disabled>Save for later</button>
             <button type="button" id="setup-next" class="button primary" disabled>Continue</button>
             <button type="button" id="setup-retry" class="button secondary" hidden disabled>Try again</button>
@@ -256,6 +257,8 @@
         <details class="admin-health-details">
           <summary>View storage, connection, and backup details</summary>
           <dl id="admin-persistence-health" class="metadata"></dl>
+          <label for="release-channel">Release notifications</label>
+          <select id="release-channel" disabled><option value="stable">Stable releases</option><option value="beta">Stable and Beta releases</option></select>
           <p class="help">Local activity counters reset when DWBOT restarts. The persistence status panel shows the last successful backup and last restore record. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
         </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
@@ -480,7 +483,7 @@
             <p id="admin-reader-input-preview-status" class="help" role="status" aria-live="polite">No submission selected.</p>
             <div id="admin-reader-input-previews" class="reader-previews"></div>
           </div>
-          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours and keeps up to five verified managed copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
+          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours. The default retention is five verified copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
             <div class="form-stack">
               <label for="backup-copy-directory">Copy to folder (optional)</label><input id="backup-copy-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Leave blank for a local manual-backups folder" aria-describedby="backup-copy-help">
               <p id="backup-copy-help" class="help">Choose an existing folder outside DWBOT's own data folder, such as a removable drive. DWBOT creates a new verified backup folder inside it and never overwrites an existing copy.</p>
@@ -490,7 +493,7 @@
               <button type="button" id="restore-backup-copy" class="button secondary" disabled>Restore to separate profile</button><p id="backup-restore-status" class="help" role="status" aria-live="polite">No backup has been restored in this session.</p>
               <label class="setup-checkbox"><input id="backup-secondary-enabled" type="checkbox"><span>Also copy each scheduled backup to a second folder</span></label>
               <label for="backup-secondary-directory">Second folder</label><input id="backup-secondary-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Existing folder on a separate drive" aria-describedby="backup-secondary-help">
-              <p id="backup-secondary-help" class="help">Off by default. Choose an existing folder outside DWBOT's data folder, ideally on a separate drive. DWBOT keeps up to five copies there. If the drive is disconnected, local backups continue and this panel shows a warning.</p>
+              <p id="backup-secondary-help" class="help">Choose an existing folder outside DWBOT's data folder. The secondary folder uses the same retention count as local scheduled backups. If the folder is unavailable, local backups continue.</p>
               <button type="button" id="save-backup-secondary" class="button secondary" disabled>Save copy setting</button><p id="backup-secondary-status" class="help" role="status" aria-live="polite">Automatic second-folder copying is off.</p>
             </div>
           </div>

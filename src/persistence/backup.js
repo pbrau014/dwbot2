@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync, backup as sqliteBackup } from 'node:sqlite';
 import { openDatabase } from './database.js';
@@ -78,7 +77,7 @@ async function readRegularFile(filePath, maxBytes = 1024 * 1024 * 1024) {
   return fs.readFile(filePath);
 }
 
-async function validateDestination(opened, destinationPath) {
+async function validateDestination(opened, destinationPath, secondary) {
   if (!opened?.db || typeof opened.databasePath !== 'string' || typeof opened.dataDir !== 'string' || typeof opened.artifactsPath !== 'string') {
     throw new Error('An open DWBOT persistence context is required.');
   }
@@ -90,7 +89,7 @@ async function validateDestination(opened, destinationPath) {
   const finalPath = path.join(parent, path.basename(requestedPath));
   const dataRoot = await fs.realpath(opened.dataDir);
   const sourceRoot = await fs.realpath(repositoryRoot);
-  if (hasSyncPathSegment(finalPath) || process.env.OneDrive && isWithin(finalPath, path.resolve(process.env.OneDrive))) {
+  if (!secondary && (hasSyncPathSegment(finalPath) || process.env.OneDrive && isWithin(finalPath, path.resolve(process.env.OneDrive)))) {
     throw new Error('Backup destination must be outside synchronized folders.');
   }
   if (isWithin(finalPath, dataRoot) || isWithin(finalPath, sourceRoot)) {
@@ -123,18 +122,18 @@ function validateManifest(input) {
 }
 
 /** Write a readable, hash-checked local backup. Windows ACLs restrict the bundle to the current account. */
-export async function createDataBackupBundle({ opened, destinationPath, applicationVersion, retentionPolicy = { kind: 'count', keepMostRecent: 5 }, now = () => new Date() } = {}) {
+export async function createDataBackupBundle({ opened, destinationPath, applicationVersion, secondary = false, retentionPolicy = { kind: 'count', keepMostRecent: 5 }, now = () => new Date() } = {}) {
   if (typeof applicationVersion !== 'string' || !applicationVersion.trim() || retentionPolicy?.kind !== 'count' ||
       !Number.isSafeInteger(retentionPolicy.keepMostRecent) || retentionPolicy.keepMostRecent < 1 || retentionPolicy.keepMostRecent > 100) {
     throw new Error('Backup version or retention policy is invalid.');
   }
-  const { finalPath, parent } = await validateDestination(opened, destinationPath);
+  const { finalPath, parent } = await validateDestination(opened, destinationPath, secondary === true);
   try { await fs.lstat(finalPath); throw new Error('Backup output already exists; refusing to overwrite it.'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const createdAt = now();
   if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) throw new Error('Backup creation time is invalid.');
   const stagingPath = path.join(parent, '.dwbot-backup-' + randomUUID() + '.tmp');
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-sqlite-snapshot-'));
+  const tempRoot = await fs.mkdtemp(path.join(opened.dataDir, '.sqlite-snapshot-'));
   const temporaryDatabase = path.join(tempRoot, 'dwbot.sqlite3');
   let snapshotDb;
   try {
@@ -167,6 +166,7 @@ export async function createDataBackupBundle({ opened, destinationPath, applicat
       createdAt: createdAt.toISOString(),
       applicationVersion,
       schemaVersion,
+      eventIds: snapshotDb.prepare('SELECT event_id FROM events ORDER BY event_id').all().map(row => row.event_id),
       destinationPath: finalPath,
       retentionPolicy: Object.freeze({ ...retentionPolicy }),
       retentionExpiresAt: null,
@@ -216,7 +216,7 @@ export async function restoreDataBackupBundle({ bundlePath, targetDataDir } = {}
   try { await fs.lstat(finalTarget); throw new Error('Restore destination already exists; refusing to overwrite it.'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const manifest = await readDataBackupManifest(bundleRoot);
-  const stagingPath = path.join(parent, '.' + path.basename(finalTarget) + '.restore-' + randomUUID());
+  const stagingPath = path.join(parent, '.dwbot-restore-' + randomUUID());
   let databaseOpened;
   try {
     await fs.mkdir(path.join(stagingPath, 'db'), { recursive: true });

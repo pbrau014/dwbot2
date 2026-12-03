@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,6 +8,7 @@ import { resolveBackupDestinationDirectory } from './backup-destination.js';
 const BACKUP_NAME = /^DWBOT-Backup-\d{8}T\d{6}Z(?:-\d{3})?$/;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const BACKUP_FAILURE_RETRY_MS = 5 * 60 * 1000;
+const validRetention = count => Number.isSafeInteger(count) && count >= 1 && count <= 100;
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function isWithin(candidate, root) {
@@ -25,7 +25,7 @@ async function readOwnedBundle(directory, name, { verifyFiles = false } = {}) {
   let manifest;
   try { manifest = await readDataBackupManifest(bundlePath, { verifyFiles }); } catch { return null; }
   if (path.resolve(manifest.destinationPath) !== path.resolve(bundlePath) ||
-      manifest.retentionPolicy?.kind !== 'count' || manifest.retentionPolicy.keepMostRecent !== 5) return null;
+      manifest.retentionPolicy?.kind !== 'count' || !validRetention(manifest.retentionPolicy.keepMostRecent)) return null;
   const stamp = name.slice('DWBOT-Backup-'.length);
   const filenameDate = new Date(stamp.slice(0, 4) + '-' + stamp.slice(4, 6) + '-' + stamp.slice(6, 8) +
     'T' + stamp.slice(9, 11) + ':' + stamp.slice(11, 13) + ':' + stamp.slice(13, 15) + 'Z');
@@ -60,7 +60,7 @@ async function inventoryBundles(directory) {
 }
 
 export async function pruneManagedBackupBundles({ destinationDirectory, keepMostRecent = 5 } = {}) {
-  if (typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || keepMostRecent !== 5) throw new Error('A valid local backup folder and retention count are required.');
+  if (typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || !validRetention(keepMostRecent)) throw new Error('A valid local backup folder and retention count are required.');
   const { bundles } = await inventoryBundles(destinationDirectory);
   const removed = [];
   for (const item of bundles.slice(keepMostRecent)) {
@@ -73,7 +73,7 @@ export async function pruneManagedBackupBundles({ destinationDirectory, keepMost
   return Object.freeze({ retainedBundleCount: Math.min(bundles.length, keepMostRecent), removed: Object.freeze(removed) });
 }
 
-async function expireBackupBundlesContainingEvidence({ destinationDirectory, evidenceId, storageKey, sha256, deletionCommittedAt, replacementBundlePath }) {
+async function expireBackupBundlesContainingEvidence({ dataDir, destinationDirectory, evidenceId, storageKey, sha256, deletionCommittedAt, replacementBundlePath }) {
   const timestamp = typeof deletionCommittedAt === 'string' ? Date.parse(deletionCommittedAt) : NaN;
   if (typeof evidenceId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(evidenceId) ||
       typeof storageKey !== 'string' || !/^[a-z0-9/_-]+[.][a-z0-9_-]+$/i.test(storageKey) ||
@@ -90,7 +90,7 @@ async function expireBackupBundlesContainingEvidence({ destinationDirectory, evi
   if (!replacement || Date.parse(replacement.createdAt) < timestamp || replacement.manifest.artifacts.some((item) => item.storageKey === storageKey)) {
     throw new Error('A newer replacement backup without the expired evidence is required.');
   }
-  const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-evidence-retention-'));
+  const temporaryRoot = await fs.mkdtemp(path.join(dataDir, '.evidence-retention-'));
   let restoredDb;
   try {
     const restored = await restoreDataBackupBundle({ bundlePath: replacement.path, targetDataDir: path.join(temporaryRoot, 'restore') });
@@ -138,10 +138,11 @@ export function createBackupScheduler({
   now = () => new Date(),
   createBundle = createDataBackupBundle,
   syncSecondary = null,
+  prepareArchive = null,
 } = {}) {
   if (!opened?.dataDir || !opened?.artifactsPath || !opened?.databasePath || !opened?.db) throw new Error('An open DWBOT database is required for backups.');
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 1000 || intervalMs > 31 * 24 * 60 * 60 * 1000) throw new Error('Backup interval is invalid.');
-  if (keepMostRecent !== 5 || typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || hasSyncPathSegment(destinationDirectory)) throw new Error('Backup destination or retention setting is invalid.');
+  if (!validRetention(keepMostRecent) || typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || hasSyncPathSegment(destinationDirectory)) throw new Error('Backup destination or retention setting is invalid.');
   if (typeof applicationVersion !== 'string' || !applicationVersion.trim()) throw new Error('A source application version is required.');
   if (syncSecondary !== null && typeof syncSecondary !== 'function') throw new Error('Secondary backup synchronization must be a function.');
   let timer = null;
@@ -206,8 +207,15 @@ export function createBackupScheduler({
         if (collision > 999) throw new Error('Could not reserve a unique timestamped backup folder.');
         name = baseName + '-' + String(collision).padStart(3, '0');
       }
+      if (prepareArchive) await prepareArchive(attemptAt.toISOString(), keepMostRecent);
       await createBundle({ opened, destinationPath: path.join(realDestination, name), applicationVersion, retentionPolicy: Object.freeze({ kind: 'count', keepMostRecent }), now: () => attemptAt });
       await inventoryAndPrune();
+      if (typeof opened.db.prepare === 'function') {
+        opened.db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();
+        const free = opened.db.prepare('PRAGMA freelist_count').get().freelist_count;
+        const pages = opened.db.prepare('PRAGMA page_count').get().page_count;
+        if (free >= 4096 && free * 3 >= pages) opened.db.exec('VACUUM');
+      }
       if (syncSecondary) {
         try {
           const status = await syncSecondary();
@@ -234,6 +242,9 @@ export function createBackupScheduler({
   }
   function runNow() {
     if (maintenance) return maintenance.then(() => snapshot());
+    return startBackup();
+  }
+  function startBackup() {
     if (stopped) return Promise.resolve(snapshot());
     if (running) return running;
     running = performBackup().finally(() => { running = null; });
@@ -244,12 +255,12 @@ export function createBackupScheduler({
     if (maintenance) throw new Error('Another backup maintenance operation is already running.');
     const operation = (async () => {
       if (running) await running;
-      const backupResult = await runNow();
+      const backupResult = await startBackup();
       if (backupResult.state === 'error') throw new Error('A verified replacement backup could not be created.');
       const inventory = await inventoryBundles(destinationDirectory);
       const replacement = inventory.bundles[0];
       if (!replacement) throw new Error('A verified replacement backup could not be found.');
-      return expireBackupBundlesContainingEvidence({ destinationDirectory, evidenceId, storageKey, sha256, deletionCommittedAt, replacementBundlePath: replacement.path });
+      return expireBackupBundlesContainingEvidence({ dataDir: opened.dataDir, destinationDirectory, evidenceId, storageKey, sha256, deletionCommittedAt, replacementBundlePath: replacement.path });
     })();
     maintenance = operation;
     try { return await operation; }

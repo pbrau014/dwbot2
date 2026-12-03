@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { startLocalServer } from './http-server.js';
-import { openDefaultBrowser, startDWBOTWithBrowser } from './launcher.js';
+import { checkWindowsLaunchLocation, openDefaultBrowser, startDWBOTWithBrowser } from './launcher.js';
 import { createRuntimeCredentialStore } from './runtime-credential-store.js';
 import { resolveDataDirectory } from '../persistence/database.js';
 import { requestOwnerInterfaceActivation } from './owner-interface-activation.js';
 import { setupRotatingConsoleLogs } from './console-log-setup.js';
 import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
+import { superviseOwner } from './owner-watchdog.js';
 
 const originalStdoutWrite = process.stdout.write.bind(process.stdout);
 const originalStderrWrite = process.stderr.write.bind(process.stderr);
@@ -13,7 +14,8 @@ let runtimeConsoleLogs = null;
 
 async function enableRotatingConsoleLogs() {
   runtimeConsoleLogs = await setupRotatingConsoleLogs({
-    directory: process.env.DWBOT_LOG_DIRECTORY || path.join(resolveDataDirectory(), 'logs'),
+    structured: true,
+    directory: resolveDataDirectory({ dataDir: process.env.DWBOT_LOG_DIRECTORY || path.join(resolveDataDirectory(), 'logs') }),
     reportFallback: (message) => originalStderrWrite(message),
   });
 }
@@ -30,10 +32,22 @@ async function startNewOwnerInstance() {
   const credentialStore = simulationMode ? null : createRuntimeCredentialStore({ env: process.env });
   let app;
   let stopping = false;
+  let heartbeat;
+  let shutdownRequested = false;
+  const requestStop = () => {
+    shutdownRequested = true;
+    if (app) void stop();
+  };
+  if (process.connected) {
+    process.on('message', message => { if (message === 'shutdown') requestStop(); });
+    process.once('disconnect', requestStop);
+  }
 
   async function stop() {
     if (stopping) return;
     stopping = true;
+    clearInterval(heartbeat);
+    if (process.connected) process.send('stopping', () => {});
     try {
       await app?.close();
     } catch (error) {
@@ -41,12 +55,14 @@ async function startNewOwnerInstance() {
       process.exitCode = 1;
     } finally {
       await closeRotatingConsoleLogs();
+      if (process.connected) process.disconnect();
     }
   }
 
   app = await startDWBOTWithBrowser({
     startServer: () => startLocalServer({
       trackSessionLifecycle: true,
+      onPublicationStall: () => { if (process.connected) process.send('worker-stalled', () => {}); },
       publicationCredentialStore: credentialStore,
       credentialStore,
       openOwnerInterface: (url) => openDefaultBrowser(url),
@@ -56,29 +72,41 @@ async function startNewOwnerInstance() {
   });
 
   console.log('Image recognition and all OCR readers/providers remain on indefinite hold. OCR provider credentials are not queried, configured, or called. Screenshots are supporting evidence only.');
-  console.log('Local data backups are written every six hours; DWBOT checks their presence and age, and retains up to five verified bundles.');
+  console.log('Local data backups are written every six hours. DWBOT checks their presence and age and applies the configured retention count.');
   if (syntheticMode) console.log('Synthetic test mode: Windows Credential Manager is not read.');
   if (simulationMode) console.log('Simulation mode: live Discord integrations and external update checks are disabled; data is temporary.');
   console.log('Use the installed Stop DWBOT shortcut to close the local service safely, or press Ctrl+C in this window.');
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  if (shutdownRequested) { await stop(); return; }
+  if (process.connected) {
+    process.send('ready', () => {});
+    heartbeat = setInterval(() => { if (process.connected) process.send('heartbeat', () => {}); }, 5000);
+    heartbeat.unref();
+  }
 }
 
-assertSyntheticTestDataDirectory({ env: process.env });
-await enableRotatingConsoleLogs();
-const activation = await requestOwnerInterfaceActivation({ dataDir: resolveDataDirectory() });
-if (activation.state === 'not_running') {
-  await startNewOwnerInstance();
-} else if (activation.state === 'requested') {
-  const message = 'DWBOT is already running. Requested that it reopen the owner interface in your default browser.';
-  console.log(message);
-  if (runtimeConsoleLogs?.enabled) originalStdoutWrite(message + '\n');
-} else {
-  console.error(activation.state === 'legacy_running'
-    ? 'An older DWBOT process is already running and cannot reopen its browser automatically. Stop that copy before updating or restarting DWBOT.'
-    : activation.state === 'browser_unavailable'
-      ? 'DWBOT is running, but Windows could not open its browser. Check your default browser and try the DWBOT shortcut again.'
-      : 'DWBOT is already starting or its local launcher is unavailable. Wait a moment and try the shortcut again. The existing process was left running.');
-  process.exitCode = 1;
+async function launchOwner() {
+  await enableRotatingConsoleLogs();
+  const activation = await requestOwnerInterfaceActivation({ dataDir: resolveDataDirectory() });
+  if (activation.state === 'not_running') {
+    await startNewOwnerInstance();
+  } else if (activation.state === 'requested') {
+    const message = 'DWBOT is already running. Requested that it reopen the owner interface in your default browser.';
+    console.log(message);
+    if (runtimeConsoleLogs?.enabled) originalStdoutWrite(message + '\n');
+  } else {
+    console.error(activation.state === 'legacy_running'
+      ? 'An older DWBOT process is already running and cannot reopen its browser automatically. Stop that copy before updating or restarting DWBOT.'
+      : activation.state === 'browser_unavailable'
+        ? 'DWBOT is running, but Windows could not open its browser. Check your default browser and try the DWBOT shortcut again.'
+        : 'DWBOT is already starting or its local launcher is unavailable. Wait a moment and try the shortcut again. The existing process was left running.');
+    process.exitCode = 1;
+  }
+  if (activation.state !== 'not_running') await closeRotatingConsoleLogs();
 }
-if (activation.state !== 'not_running') await closeRotatingConsoleLogs();
+
+checkWindowsLaunchLocation(import.meta.url);
+assertSyntheticTestDataDirectory({ env: process.env });
+if (process.argv[2] === '--supervised-owner' && process.send) await launchOwner();
+else process.exitCode = await superviseOwner(new URL(import.meta.url));

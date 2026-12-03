@@ -81,7 +81,7 @@ async function readBody(request, maxBytes = 4096) {
   if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') throw Object.assign(new Error(), { statusCode: 415 });
   const chunks = []; let size = 0;
   for await (const chunk of request) { size += chunk.length; if (size > maxBytes) throw Object.assign(new Error(), { statusCode: 413 }); chunks.push(chunk); }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(new Error(), { statusCode: 400 }); }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); } catch { throw Object.assign(new Error(), { statusCode: 400 }); }
 }
 async function readReplayBody(request, maxBytes) {
   if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/vnd.dwbot.replay-package') throw Object.assign(new Error(), { statusCode: 415 });
@@ -110,7 +110,7 @@ function feedRoot(value, allowInsecureLocalhost) {
 }
 
 export async function startParticipantViewer({ gatewayUrl = null, eventCode = null, snapshotPublicKeyPem = null, snapshotKeyId = null, initialSignedUpdateEnvelope = null, eventProfileStore = null, port = 0, allowInsecureLocalhost = false, fetchImpl = globalThis.fetch,
-  maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES, maxScreenshotBytes = MAX_SCREENSHOT_EVIDENCE_BYTES, diagnosticsLogWriter = null,
+  maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES, maxScreenshotBytes = MAX_SCREENSHOT_EVIDENCE_BYTES, diagnosticsLogWriter = null, includeTraceDiagnostics = false,
   replayOutboxDirectory = null, replayOutbox = null } = {}) {
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new Error('Participant Viewer port is invalid.');
   if (typeof fetchImpl !== 'function') throw new Error('Fetch is unavailable for the participant viewer.');
@@ -319,7 +319,8 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         !/^\d{17,24}$/.test(result.discordMessageId || '')) throw new Error('screenshot_upload_receipt_invalid');
     return result;
   }
-  server = http.createServer(async (request, response) => {
+  server = http.createServer({ headersTimeout: 15000, requestTimeout: 120000 }, async (request, response) => {
+    response.setHeader('X-DWBOT-Trace-ID', randomUUID());
     const address = server.address(); const expectedHost = '127.0.0.1:' + address.port;
     const origin = 'http://' + expectedHost;
     const requestOrigin = request.headers.origin;
@@ -354,6 +355,10 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         if (!diagnosticsLogWriter) { send(response, 503, { error: 'diagnostics_unavailable' }); return; }
         try {
           for (const record of records) {
+            if (includeTraceDiagnostics) {
+              record.trace_id = response.getHeader('X-DWBOT-Trace-ID');
+              record.severity = /error|rejection|failed/.test(record.event) ? 'error' : record.event === 'offline' ? 'warn' : 'info';
+            }
             await new Promise((resolve, reject) => diagnosticsLogWriter.stream.write(JSON.stringify(record) + '\n', (error) => error ? reject(error) : resolve()));
           }
         } catch {

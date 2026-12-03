@@ -1,6 +1,7 @@
-import { openDefaultBrowser } from './launcher.js';
+import { checkWindowsLaunchLocation, openDefaultBrowser } from './launcher.js';
 import { startParticipantViewerWithReplay } from './participant-viewer-host.js';
 import path from 'node:path';
+import { assertLocalDataPath } from '../persistence/local-data-path.js';
 import { fileURLToPath } from 'node:url';
 import { loadParticipantViewerPackageConfig, resolveParticipantViewerConfigPath } from '../participant-viewer/package-config.js';
 import { createParticipantEventProfileStore, resolveLegacyParticipantEventProfileDataDirectory, resolveParticipantEventProfileDataDirectory } from '../participant-viewer/event-profile-store.js';
@@ -9,11 +10,12 @@ import { loadOrCreateParticipantViewerPort } from '../participant-viewer/stable-
 import { createRotatingLogWriter } from './rotating-log-writer.js';
 import { PARTICIPANT_DIAGNOSTICS_FILE_COUNT, PARTICIPANT_DIAGNOSTICS_LOG_NAME, PARTICIPANT_DIAGNOSTICS_MAX_BYTES, resolveParticipantDiagnosticsLogDirectory } from '../participant-viewer/diagnostics-log.js';
 
+checkWindowsLaunchLocation(import.meta.url);
 const runtimeDirectory = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(runtimeDirectory, '../..');
 const configPath = resolveParticipantViewerConfigPath({ runtimeDirectory, override: process.env.DWBOT_PARTICIPANT_CONFIG_PATH || null });
 const config = await loadParticipantViewerPackageConfig({ configPath });
-const dataDirectory = resolveParticipantEventProfileDataDirectory();
+const dataDirectory = assertLocalDataPath(resolveParticipantEventProfileDataDirectory());
 await migrateParticipantViewerDataDirectory({ sourceDirectory: resolveLegacyParticipantEventProfileDataDirectory(), targetDirectory: dataDirectory });
 const eventProfileStore = createParticipantEventProfileStore({ dataDirectory });
 const port = await loadOrCreateParticipantViewerPort({ dataDirectory });
@@ -23,7 +25,7 @@ catch (error) { if (error?.code !== 'ENOENT') throw new Error('The participant p
 let app;
 let diagnosticsLogWriter;
 try {
-  diagnosticsLogWriter = await createRotatingLogWriter({ directory: resolveParticipantDiagnosticsLogDirectory(), fileName: PARTICIPANT_DIAGNOSTICS_LOG_NAME, maxBytes: PARTICIPANT_DIAGNOSTICS_MAX_BYTES, fileCount: PARTICIPANT_DIAGNOSTICS_FILE_COUNT });
+  diagnosticsLogWriter = await createRotatingLogWriter({ directory: assertLocalDataPath(resolveParticipantDiagnosticsLogDirectory()), fileName: PARTICIPANT_DIAGNOSTICS_LOG_NAME, maxBytes: PARTICIPANT_DIAGNOSTICS_MAX_BYTES, fileCount: PARTICIPANT_DIAGNOSTICS_FILE_COUNT });
   app = await startParticipantViewerWithReplay({ preferredPort: port, config, initialSignedUpdateEnvelope,
     eventProfileStore, diagnosticsLogWriter, dataDirectory });
   if (Number(new URL(app.origin).port) !== port) {

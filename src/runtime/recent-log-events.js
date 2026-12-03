@@ -58,7 +58,7 @@ function ownerEvent(line, now) {
   const level = ERROR_EVENTS.has(value.event) || value.event === 'discord_rest_response' && value.status >= 500 ? 'error' :
     /failed|closed|rate_limit_low/.test(value.event) || value.event === 'discord_rest_response' && value.status >= 400 ? 'warn' : 'info';
   return { timestamp: new Date(timestamp).toISOString(), level, event: value.event,
-    traceId: TRACE_ID.test(value.traceId || '') ? value.traceId : null };
+    traceId: TRACE_ID.test(value.trace_id ?? value.traceId ?? '') ? (value.trace_id ?? value.traceId) : null };
 }
 
 /** Return only fixed event names and derived severity, never raw diagnostic text. */

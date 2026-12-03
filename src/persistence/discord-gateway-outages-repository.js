@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { tournamentDate } from '../context/tournament-clock.js';
 
 const DISCORD_ID = /^[0-9]{17,24}$/;
 const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -16,7 +17,7 @@ function map(row) {
   return row ? Object.freeze({ outageId: row.outage_id, guildId: row.guild_id, startedAt: row.started_at, endedAt: row.ended_at || null }) : null;
 }
 
-export function createDiscordGatewayOutagesRepository({ db, now = () => new Date() } = {}) {
+export function createDiscordGatewayOutagesRepository({ db, now = tournamentDate } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.exec !== 'function' || typeof now !== 'function') {
     throw new Error('A DWBOT database and clock are required for Discord Gateway outages.');
   }

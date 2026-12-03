@@ -26,7 +26,7 @@ function backupName(time) {
 }
 
 /** Manual copies and optional secondary copies never overwrite the live profile. */
-export function createBackupControls({ opened, applicationVersion, now = () => new Date() } = {}) {
+export function createBackupControls({ opened, applicationVersion, keepMostRecent = 5, now = () => new Date() } = {}) {
   if (!opened?.dataDir || !opened?.db || typeof applicationVersion !== 'string') throw new Error('Backup controls require an open DWBOT profile.');
   const profileParent = path.dirname(opened.dataDir);
   const settingsPath = path.join(opened.dataDir, 'backup-sync.json');
@@ -48,7 +48,7 @@ export function createBackupControls({ opened, applicationVersion, now = () => n
       throw new Error('Secondary backup settings are invalid.');
     }
     if (!value.enabled) return { enabled: false, destinationDirectory: null };
-    const destinationDirectory = await fs.realpath(absoluteFolder(value.destinationDirectory));
+    const destinationDirectory = absoluteFolder(value.destinationDirectory);
     if (within(destinationDirectory, await fs.realpath(profileParent))) throw new Error('Secondary backup settings must use a folder outside the active DWBOT profile.');
     return { enabled: true, destinationDirectory };
   }
@@ -68,7 +68,7 @@ export function createBackupControls({ opened, applicationVersion, now = () => n
     return { enabled, destinationDirectory: directory };
   }
 
-  async function createCopy(directory) {
+  async function createCopy(directory, secondary = false) {
     const target = absoluteFolder(directory);
     const time = now();
     if (!(time instanceof Date) || !Number.isFinite(time.getTime())) throw new Error('Backup clock is invalid.');
@@ -77,7 +77,8 @@ export function createBackupControls({ opened, applicationVersion, now = () => n
       const destinationPath = path.join(target, name + (suffix ? '-' + String(suffix).padStart(3, '0') : ''));
       try { await fs.lstat(destinationPath); continue; }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
-      const manifest = await createDataBackupBundle({ opened, destinationPath, applicationVersion, now: () => time });
+      const manifest = await createDataBackupBundle({ opened, destinationPath, applicationVersion, secondary,
+        retentionPolicy: { kind: 'count', keepMostRecent }, now: () => time });
       await readDataBackupManifest(destinationPath);
       return { folderPath: destinationPath, createdAt: manifest.createdAt, artifactCount: manifest.artifactCount, databaseSha256: manifest.database.sha256 };
     }
@@ -116,14 +117,17 @@ export function createBackupControls({ opened, applicationVersion, now = () => n
         secondaryStatus = { state: 'disabled', lastAttemptAt: attemptedAt, lastSuccessAt: secondaryStatus.lastSuccessAt };
         return secondaryStatus;
       }
-      const directory = path.join(settings.destinationDirectory, SECONDARY_FOLDER);
-      await fs.mkdir(directory, { recursive: true });
+      const root = await fs.realpath(settings.destinationDirectory);
+      if (path.relative(root, settings.destinationDirectory) !== '') throw new Error('The secondary backup folder has been redirected.');
+      const directory = path.join(root, SECONDARY_FOLDER);
+      try { await fs.mkdir(directory); }
+      catch (error) { if (error.code !== 'EEXIST') throw error; }
       const resolvedDirectory = await fs.realpath(directory);
-      if (within(resolvedDirectory, await fs.realpath(profileParent))) {
+      if (!within(resolvedDirectory, settings.destinationDirectory) || within(resolvedDirectory, await fs.realpath(profileParent))) {
         throw new Error('The second-folder copy must stay outside the active DWBOT profile.');
       }
-      const copy = await createCopy(resolvedDirectory);
-      await pruneManagedBackupBundles({ destinationDirectory: resolvedDirectory, keepMostRecent: 5 });
+      const copy = await createCopy(resolvedDirectory, true);
+      await pruneManagedBackupBundles({ destinationDirectory: resolvedDirectory, keepMostRecent });
       secondaryStatus = { state: 'synced', lastAttemptAt: attemptedAt, lastSuccessAt: new Date().toISOString(), folderPath: copy.folderPath };
     } catch {
       secondaryStatus = { state: 'warning', lastAttemptAt: attemptedAt, lastSuccessAt: secondaryStatus.lastSuccessAt,

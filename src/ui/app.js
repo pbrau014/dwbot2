@@ -143,15 +143,37 @@ const setupCredentialVerifications = new Map();
 const adminScreenshotPreviewUrls = new Set();
 const uploadController = createSubmissionUploadController();
 
+const pendingAdminRequests = new Map();
 async function requestJson(url, options = {}) {
   const defaultTimeoutMs = ['/api/health', '/api/session', '/api/session/resume'].includes(url) ? 10000 : url === '/api/setup/questionnaire' ? 20000 : 0;
   const { timeoutMs = defaultTimeoutMs, ...requestOptions } = options;
   const headers = new Headers(options.headers || {});
   if (sessionToken) headers.set('x-dwbot-session-token', sessionToken);
   if (requestOptions.body && !(requestOptions.body instanceof FormData)) headers.set('content-type', 'application/json');
-  const response = await fetchWithTimeout(fetch, url, { ...requestOptions, headers, cache: 'no-store' }, timeoutMs);
+  let fingerprint;
+  if (sessionToken && requestOptions.method === 'POST' && typeof requestOptions.body === 'string' && !url.startsWith('/api/session')) {
+    const bytes = new TextEncoder().encode(url + '\n' + requestOptions.body);
+    fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n => n.toString(16).padStart(2, '0')).join('');
+    if (!pendingAdminRequests.has(fingerprint)) {
+      let id;
+      try { id = sessionStorage.getItem('dwbot-pending-' + fingerprint); } catch {}
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id || '')) id = crypto.randomUUID();
+      pendingAdminRequests.set(fingerprint, id);
+      try { sessionStorage.setItem('dwbot-pending-' + fingerprint, id); } catch {}
+    }
+    headers.set('idempotency-key', pendingAdminRequests.get(fingerprint));
+  }
+  const response = await fetchWithTimeout(fetch, url, { ...requestOptions, headers, cache: 'no-store' }, timeoutMs || 120000);
   let body = {};
-  try { body = await response.json(); } catch { body = {}; }
+  if (response.status !== 204) {
+    try { body = await response.json(); } catch { throw new Error('response_unreadable'); }
+  }
+  const uncertain = body?.error === 'operation_interrupted';
+  if (fingerprint && body?.error !== 'operation_pending' && (!uncertain ||
+      window.confirm('The previous request was interrupted and may already have taken effect. Have you checked the saved state and authorized a new attempt on your next submission?'))) {
+    pendingAdminRequests.delete(fingerprint);
+    try { sessionStorage.removeItem('dwbot-pending-' + fingerprint); } catch {}
+  }
   if (!response.ok) {
     const error = new Error(body.error || 'request_failed');
     error.status = response.status;
@@ -160,19 +182,27 @@ async function requestJson(url, options = {}) {
   return body;
 }
 
-async function maybeCheckForUpdates() {
-  if (!sessionToken || health?.simulationMode || updateCheckStarted) return;
+async function maybeCheckForUpdates(channel) {
+  if (!sessionToken || health?.simulationMode || (!channel && updateCheckStarted)) return;
   updateCheckStarted = true;
   try {
-    const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000 });
-    if (result.state === 'update_available' && /^\d+\.\d+\.\d+$/.test(result.latestVersion || '')) {
+    const selector = byId('release-channel');
+    selector.disabled = true;
+    const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000,
+      ...(channel ? { method: 'POST', body: JSON.stringify({ channel }) } : {}) });
+    selector.value = result.channel;
+    selector.disabled = false;
+    byId('update-banner').hidden = true;
+    if (result.state === 'update_available' && /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(result.latestVersion || '')) {
       byId('update-banner-message').textContent = `DWBOT ${result.latestVersion} is available (you have ${result.currentVersion}).`;
       byId('update-banner').hidden = false;
     }
   } catch {
+    updateCheckStarted = false;
     // Update discovery is optional and must never interrupt the organizer flow.
   }
 }
+byId('release-channel').addEventListener('change', (event) => { void maybeCheckForUpdates(event.target.value); });
 
 async function downloadSupportBundle() {
   const button = byId('download-support-bundle');
@@ -1153,6 +1183,7 @@ function paintQuestionnaire() {
   statusText('setup-progress-label', `Setup step ${questionnaireScreenIndex + 1} of ${questionnaireBundles.length} · ${bundle.title}`);
   byId('setup-back').disabled = questionnaireScreenIndex === 0;
   byId('setup-save').disabled = !sessionToken || bundle.type === 'intro' || routeMigrationRequired;
+  byId('setup-reset').disabled = !sessionToken || !questionnaireDraftId;
   byId('setup-next').disabled = !sessionToken || routeMigrationRequired;
   byId('setup-next').textContent = bundle.type === 'intro'
     ? `Continue to ${bundle.title}`
@@ -2277,6 +2308,21 @@ byId('setup-back').addEventListener('click', () => {
   if (questionnaireScreenIndex > 0) { questionnaireScreenIndex -= 1; paintQuestionnaire(); }
 });
 byId('setup-save').addEventListener('click', () => { void saveQuestionnaire({ advance: false }); });
+byId('setup-reset').addEventListener('click', async (event) => {
+  if (!questionnaireDraftId || !window.confirm('Create a recovery backup and clear all answers in this saved questionnaire? Unsaved edits will also be lost.')) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await requestJson('/api/setup/questionnaire/reset', { method: 'POST', timeoutMs: 120000,
+      body: JSON.stringify({ draftId: questionnaireDraftId, expectedRevision: questionnaireRevision,
+        registryVersion: questionnaireCatalog.registryVersion, answers: {} }) });
+    questionnaireScreenIndex = 0;
+    await loadOrganizerSetup();
+    statusText('setup-status', 'Questionnaire reset. Recovery backup: ' + result.recoveryCopy.folderPath, 'success');
+  } catch {
+    statusText('setup-status', 'Check the saved questionnaire and backup status before retrying the reset.', 'error');
+  } finally { button.disabled = !sessionToken || !questionnaireDraftId; }
+});
 byId('setup-next').addEventListener('click', () => { void saveQuestionnaire({ advance: true }); });
 byId('setup-retry').addEventListener('click', async () => {
   const button = byId('setup-retry');

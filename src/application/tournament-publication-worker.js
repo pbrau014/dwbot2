@@ -1,5 +1,6 @@
 import { publicSnapshotSha256 } from '../feed/public-feed-contract.js';
 import { formatPublicTournamentMessage } from '../discord/public-tournament-message.js';
+import { createTraceId, runWithTraceId } from '../context/trace-context.js';
 
 function utc(value) { return new Date(value).toISOString(); }
 export function createTournamentPublicationWorker({ opened, projectionService, feedClient, feedClientFactory, discordClient, clock = () => new Date(), snapshotTtlMs = 24 * 60 * 60 * 1000 } = {}) {
@@ -13,7 +14,7 @@ export function createTournamentPublicationWorker({ opened, projectionService, f
     try {
       if (typeof feedClientFactory === 'function') selectedFeedClient = await feedClientFactory(job.endpoint);
       const snapshot = projectionService.buildSnapshot({ eventCode: opened.db.prepare('SELECT event_code FROM events WHERE event_id=?').get(job.eventId)?.event_code, sourceVersion: job.sourceVersion, publishedAt: job.createdAt });
-      await selectedFeedClient.publishSnapshot({ snapshot, expiresAt: Date.parse(utc(clock())) + snapshotTtlMs });
+      await runWithTraceId(job.traceId || createTraceId(), () => selectedFeedClient.publishSnapshot({ snapshot, expiresAt: Date.parse(utc(clock())) + snapshotTtlMs }));
       repository.finishFeedJob({ jobId: job.jobId, status: 'sent', sha256: publicSnapshotSha256(snapshot), now: utc(clock()) });
     } catch (error) {
       repository.finishFeedJob({ jobId: job.jobId, status: error.status === 409 || error.code === 'stale_projection_version' ? 'stale' : 'retry', errorCode: error.code || 'feed_unavailable', now: utc(clock()) });
@@ -28,7 +29,8 @@ export function createTournamentPublicationWorker({ opened, projectionService, f
       const eventCode = opened.db.prepare('SELECT event_code FROM events WHERE event_id=?').get(job.eventId)?.event_code;
       const snapshot = projectionService.buildSnapshot({ eventCode, sourceVersion: job.sourceVersion, publishedAt: job.createdAt });
       const formatted = formatPublicTournamentMessage(snapshot);
-      const result = await discordClient.publishMessage({ channelId: job.channelId, messageId: job.messageId, content: formatted.content, idempotencyKey: job.publicationId + ':' + job.sourceVersion });
+      const result = await runWithTraceId(job.traceId || createTraceId(), () => discordClient.publishMessage({
+        channelId: job.channelId, messageId: job.messageId, content: formatted.content, idempotencyKey: job.publicationId + ':' + job.sourceVersion }));
       repository.finishDiscordPublication({ outboxId: job.outboxId, status: 'sent', messageId: result.messageId, sha256: formatted.contentSha256, now: utc(clock()) });
     } catch (error) {
       const status = error.retryable === false ? 'failed' : error.status === 409 || error.code === 'stale_projection_version' ? 'stale' : 'retry';

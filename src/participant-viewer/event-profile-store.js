@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mergeParticipantEventProfiles, normalizeParticipantEventProfile, participantEventProfileLimits } from './event-profile.js';
@@ -53,7 +53,9 @@ export function createParticipantEventProfileStore({ dataDirectory } = {}) {
     await mkdir(directory, { recursive: true });
     const temporaryPath = path.join(directory, '.event-profiles-' + randomUUID() + '.tmp');
     try {
-      await writeFile(temporaryPath, bytes, { flag: 'wx', mode: 0o600 });
+      const handle = await open(temporaryPath, 'wx', 0o600);
+      try { await handle.writeFile(bytes); await handle.sync(); }
+      finally { await handle.close(); }
       await rename(temporaryPath, targetPath);
     } catch (error) {
       await rm(temporaryPath, { force: true }).catch(() => {});

@@ -15,7 +15,7 @@ export async function recordRestoreActivity(dataDirectory, restoredAt) {
   await fs.mkdir(operationsDirectory, { recursive: true, mode: 0o700 });
   secureWindowsDataDirectory(operationsDirectory);
   const statusPath = path.join(operationsDirectory, STATUS_FILE);
-  const temporaryPath = statusPath + '.tmp-' + randomUUID();
+  const temporaryPath = path.join(operationsDirectory, randomUUID() + '.tmp');
   const handle = await fs.open(temporaryPath, 'wx', 0o600);
   try {
     await handle.writeFile(JSON.stringify({ format: 'DWBOT restore activity v1', lastRestoreAt: new Date(restoredAt).toISOString() }) + '\n', 'utf8');

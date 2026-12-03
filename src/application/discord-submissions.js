@@ -4,11 +4,12 @@ import { createReplaySubmissionService } from './replay-submissions.js';
 import { createWriteQueue } from '../persistence/write-queue.js';
 import { IMAGE_PROCESSING_HOLD, assertImageProcessingAvailable } from '../config/runtime-feature-state.js';
 import { discordSnowflakeTimestamp } from '../discord/snowflake-time.js';
+import { tournamentDate } from '../context/tournament-clock.js';
 
 const DISCORD_ATTACHMENT_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
 
 function interactionReceivedAt(interactionId) {
-  return discordSnowflakeTimestamp(interactionId) || new Date().toISOString();
+  return discordSnowflakeTimestamp(interactionId) || tournamentDate().toISOString();
 }
 
 function requiredText(value, label, maximumLength = 200) {

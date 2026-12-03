@@ -63,6 +63,8 @@ import { createLocalNetworkPreflight } from './local-network-preflight.js';
 import { buildDirectPortForwardGuidance } from '../application/direct-port-forward-guidance.js';
 import { createParticipantViewerUpdateExportService } from '../application/participant-viewer-update-export.js';
 import { createOrganizerSetupDraftService } from '../application/organizer-setup-drafts.js';
+import { archiveCompletedRounds } from '../persistence/round-archives.js';
+import { createAdministrativeOperations } from '../persistence/administrative-operations.js';
 import { createPilotStarterPreparation } from '../application/pilot-starter-preparation.js';
 import { createOrganizerSetupReadinessService } from '../application/organizer-setup-readiness.js';
 import { createOrganizerSetupPrerequisitesProvider } from '../application/organizer-setup-prerequisites.js';
@@ -217,6 +219,7 @@ function sendStatic(response, content, contentType, method) {
 }
 
 function sendJson(response, status, value, extraHeaders = {}) {
+  response.finishAdministrativeOperation?.(status);
   response.writeHead(status, {
     ...securityHeaders(),
     'content-type': 'application/json; charset=utf-8',
@@ -258,7 +261,7 @@ async function readBody(request, maximumBytes) {
 async function readJsonBody(request, maximumBytes) {
   const bytes = await readBody(request, maximumBytes);
   try {
-    return JSON.parse(bytes.toString('utf8'));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 });
   }
@@ -300,6 +303,10 @@ async function resolveApiActor({ options, request, expectedOrigin, sessionEstabl
   if (actor.authorizationScope !== undefined &&
       (actor.authorizationScope !== 'first_run_organizer_setup' || !setupOperations.has(operation) || actor.role !== 'administrator')) {
     return { status: 403, error: 'local_actor_not_authorized' };
+  }
+  if (!safeRead && request.administrativeOperation && actor.role !== 'participant') {
+    const failure = request.administrativeOperation(actor, operation);
+    if (failure) return failure;
   }
   return { actor: Object.freeze({ ...actor }) };
 }
@@ -434,6 +441,7 @@ export async function startLocalServer(options = {}) {
 
   const ownsPersistence = !options.opened;
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
+  const administrativeOperations = createAdministrativeOperations(opened.db);
   let lock;
   let writeSessionMarker;
   let previousSessionExitState = 'unknown';
@@ -825,7 +833,15 @@ export async function startLocalServer(options = {}) {
   }
 
   try {
-    lock = acquireInstanceLock(opened.dataDir);
+    opened.db.exec('BEGIN IMMEDIATE');
+    try {
+      lock = acquireInstanceLock(opened.dataDir);
+      administrativeOperations.recover();
+      opened.db.exec('COMMIT');
+    } catch (error) {
+      opened.db.exec('ROLLBACK');
+      throw error;
+    }
     if (options.trackSessionLifecycle === true) {
       const markerPath = path.join(opened.dataDir, 'owner-session.json');
       let prior;
@@ -840,7 +856,7 @@ export async function startLocalServer(options = {}) {
       writeSessionMarker = async (event) => {
         const entry = {
           event, timestamp: new Date().toISOString(), pid: process.pid, applicationVersion,
-          schemaVersion: opened.schemaVersion, osRelease: os.release(),
+          schemaVersion: opened.schemaVersion, osRelease: os.release(), runtimeVersion: process.version,
         };
         await writeFileAtomically(markerPath, JSON.stringify(entry));
         console.log(JSON.stringify(entry));
@@ -867,7 +883,8 @@ export async function startLocalServer(options = {}) {
     apiServices.participantTunnelControl ||= createParticipantTunnelControl({
       runCommand: options.tailscaleCommandRunner || createTailscaleFunnelCommandRunner(),
     });
-    backupControls = createBackupControls({ opened, applicationVersion });
+    const keepMostRecent = Number(runtimeEnv.DWBOT_BACKUP_RETENTION_COUNT ?? 5);
+    backupControls = createBackupControls({ opened, applicationVersion, keepMostRecent });
     backupScheduler = createBackupScheduler({
       opened,
       destinationDirectory: resolveBackupDestinationDirectory({
@@ -876,8 +893,9 @@ export async function startLocalServer(options = {}) {
       }),
       applicationVersion,
       intervalMs: 6 * 60 * 60 * 1000,
-      keepMostRecent: 5,
+      keepMostRecent,
       syncSecondary: () => backupControls.syncSecondary(),
+      prepareArchive: (timestamp, keep) => opened.writeQueue.run(() => archiveCompletedRounds(opened.db, timestamp, keep)),
     });
     await backupScheduler.start();
     apiServices.supportBundle ||= createSupportBundleService({
@@ -907,6 +925,7 @@ export async function startLocalServer(options = {}) {
       },
     });
     apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, fetchImpl: options.updateFetchImpl || globalThis.fetch });
+    apiServices.betaUpdateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, channel: 'beta', fetchImpl: options.updateFetchImpl || globalThis.fetch });
     if (options.publicationCredentialStore) {
       publicationRuntime = await createPublicationCredentialRuntime({
         store: options.publicationCredentialStore, env: options.env || process.env, opened,
@@ -916,10 +935,12 @@ export async function startLocalServer(options = {}) {
       opened.repositories.publicationOutbox.recoverInterrupted();
       const pump = () => {
         if (!publicationRuntime?.worker || publicationPumpPromise) return publicationPumpPromise;
+        const stallTimer = options.onPublicationStall ? setTimeout(options.onPublicationStall, 15 * 60 * 1000) : null;
+        stallTimer?.unref();
         publicationPumpPromise = publicationRuntime.worker.publishPending({ limit: 10 }).catch((error) => {
           console.error('Background publication failed unexpectedly.', error?.code || 'publication_worker_error');
         })
-          .finally(() => { publicationPumpPromise = null; });
+          .finally(() => { clearTimeout(stallTimer); publicationPumpPromise = null; });
         return publicationPumpPromise;
       };
       await pump();
@@ -946,9 +967,14 @@ export async function startLocalServer(options = {}) {
       await pilotStarter.prepare({ actor });
       await pilotStarter.complete({ actor });
     }
-    server = http.createServer((request, response) => {
+    server = http.createServer({ headersTimeout: 15000, requestTimeout: 120000 }, (request, response) => {
       const traceId = createTraceId();
       response.setHeader('X-DWBOT-Trace-ID', traceId);
+      request.administrativeOperation = (actor, operation) => {
+        if (response.finishAdministrativeOperation) return null;
+        try { return administrativeOperations.begin(request, response, actor, operation); }
+        catch { return { status: 503, error: 'operation_journal_unavailable' }; }
+      };
       return runWithTraceId(traceId, async () => {
       // Preserve the address captured at listen time: during graceful shutdown
       // server.address() becomes null while already accepted requests may finish.
@@ -992,13 +1018,32 @@ export async function startLocalServer(options = {}) {
         return;
       }
 
-      if (url.pathname === '/api/admin/update-check' && request.method === 'GET') {
+      if (url.pathname === '/api/admin/update-check' && ['GET', 'POST'].includes(request.method)) {
         if (simulationMode) { sendJson(response, 409, { error: 'disabled_in_simulation' }); return; }
         const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
           operation: 'check-for-updates', details: {} });
         if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
         try {
-          sendJson(response, 200, await apiServices.updateCheck.check(), { 'cache-control': 'no-store' });
+          if (request.method === 'POST') {
+            const body = await readJsonBody(request, 256);
+            if (!['stable','beta'].includes(body?.channel)) { sendJson(response, 400, { error: 'invalid_release_channel' }); return; }
+            await opened.writeQueue.run(() => {
+              opened.db.exec('BEGIN IMMEDIATE');
+              try {
+                const before = opened.db.prepare('SELECT channel FROM release_preferences WHERE singleton=1').get();
+                if (before.channel !== body.channel) {
+                  opened.db.prepare('UPDATE release_preferences SET channel=? WHERE singleton=1').run(body.channel);
+                  opened.repositories.adminAudit.insertInTransaction({ actor: access.actor, action: 'updates.channel.change',
+                    targetType: 'release_preferences', targetId: 'owner', occurredAt: new Date().toISOString(),
+                    before: { channel: before.channel }, after: { channel: body.channel } });
+                }
+                opened.db.exec('COMMIT');
+              } catch (error) { opened.db.exec('ROLLBACK'); throw error; }
+            });
+          }
+          const { channel } = opened.db.prepare('SELECT channel FROM release_preferences WHERE singleton=1').get();
+          const service = channel === 'beta' ? apiServices.betaUpdateCheck : apiServices.updateCheck;
+          sendJson(response, 200, { ...await service.check(), channel }, { 'cache-control': 'no-store' });
         } catch { sendJson(response, 503, { error: 'update_check_unavailable' }, { 'cache-control': 'no-store' }); }
         return;
       }
@@ -1452,7 +1497,7 @@ export async function startLocalServer(options = {}) {
         return;
       }
 
-      if (url.pathname === '/api/setup/questionnaire' && request.method === 'POST') {
+      if (['/api/setup/questionnaire', '/api/setup/questionnaire/reset'].includes(url.pathname) && request.method === 'POST') {
         const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
           operation: 'manage-organizer-setup', details: {} });
         if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
@@ -1468,7 +1513,19 @@ export async function startLocalServer(options = {}) {
               (body.expectedRevision !== undefined && !Number.isSafeInteger(body.expectedRevision))) {
             sendJson(response, 400, { error: 'invalid_questionnaire_request' }); return;
           }
+          let recoveryCopy;
+          if (url.pathname.endsWith('/reset')) {
+            if (access.actor.role !== 'administrator') { sendJson(response, 403, { error: 'not_authorized' }); return; }
+            if (!body.draftId || !body.expectedRevision || Object.keys(body.answers).length) {
+              sendJson(response, 400, { error: 'invalid_workspace_reset' }); return;
+            }
+            const current = await apiServices.organizerSetup.getDraft({ draftId: body.draftId, actor: access.actor });
+            if (current.draft.revision !== body.expectedRevision) { sendJson(response, 409, { error: 'questionnaire_conflict' }); return; }
+            try { recoveryCopy = await backupControls.saveCopy(); }
+            catch { sendJson(response, 503, { error: 'workspace_backup_failed' }); return; }
+          }
           const saved = await apiServices.organizerSetup.saveDraft({ ...body, actor: access.actor });
+          if (recoveryCopy) { sendJson(response, 200, { ...saved, recoveryCopy }); return; }
           sendJson(response, saved.created ? 201 : 200, saved);
         } catch (error) {
           if (error.code === 'invalid_questionnaire_answers') {
