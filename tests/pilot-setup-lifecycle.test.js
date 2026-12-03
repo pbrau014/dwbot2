@@ -82,7 +82,7 @@ async function scoreAndDeliver({opened,eventId,game,actor,now,projection,publish
   } finally {await viewer.close();}
 }
 
-for (const edited of [false,true]) test('single-page Pilot reaches archive with '+(edited?'edited':'default')+' settings', async () => {
+for (const edited of [false,true]) test('single-page Pilot reaches archive with '+(edited?'edited':'default')+' settings', { skip: edited ? false : 'Uses participant raw-log parsing, which is on hold; score-only intake is tested separately.' }, async () => {
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'synthetic-single-page-'));
   const opened=openDatabase({dataDir:dir});
   const actor={identity:'synthetic-admin',role:'administrator'};
@@ -149,7 +149,7 @@ for (const edited of [false,true]) test('single-page Pilot reaches archive with 
   } finally { opened.close(); await fs.rm(dir,{recursive:true,force:true}); }
 });
 
-test('four-night Pilot intakes and reviews each night logs before scoring and delivering signed standings', async () => {
+test('four-night Pilot intakes and reviews each night logs before scoring and delivering signed standings', { skip: 'Uses participant raw-log parsing, which is on hold; score-only intake is tested separately.' }, async () => {
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'synthetic-four-night-'));
   const opened=openDatabase({dataDir:dir});
   const actor={identity:'synthetic-four-night-admin',role:'administrator'};

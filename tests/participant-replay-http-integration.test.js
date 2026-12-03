@@ -17,7 +17,7 @@ test('Reader replay upload reaches durable delivery through the live HTTP gatewa
   const forwarded = [];
   const acceptReplaySubmission = createParticipantReplayDelivery({
     repository: createParticipantReplayDeliveryRepository(database),
-    authorizeEvidence: ({ eventId, eventCode, hasBattleLog }) => eventId === 'event-1' && eventCode === 'SYN-1' && hasBattleLog,
+    authorizeEvidence: ({ eventId, eventCode, hasReplay, hasBattleLog }) => eventId === 'event-1' && eventCode === 'SYN-1' && hasReplay && !hasBattleLog,
     replayRelay: { async forwardReplay(request) {
       forwarded.push(request);
       return { submissionId: request.submissionId, status: 'forwarded', receiptId: 'synthetic-receipt-1' };
@@ -58,7 +58,7 @@ test('Reader replay upload reaches durable delivery through the live HTTP gatewa
     body: bytes,
   });
   const packageBytes = (text) => encodeReplaySubmissionPackage({
-    battleLog: { filename: 'python.log', bytes: Buffer.from(text), sourceLastModified: 1 },
+    replay: { filename: 'battle.wowsreplay', bytes: Buffer.concat([Buffer.from([0x12, 0x32, 0x34, 0x11]), Buffer.from(text)]) },
   });
 
   const first = await upload(packageBytes('synthetic participant replay data'));

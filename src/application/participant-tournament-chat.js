@@ -308,15 +308,9 @@ export function createParticipantDiscordOperationsService({ opened, discordClien
         if (error?.code === 'workspace_unavailable') return Object.freeze({ status: 'declined', result: Object.freeze({ reasonCode: 'workspace_unavailable' }) });
         throw error;
       }
-      const candidateMetric = Object.freeze({ credits: 'credits', ship_xp: 'ship_xp', freeXp: 'freeXp' });
-      const pythonLogCandidates = (opened.repositories.pythonLogCandidates?.listForSubmission({ submissionId: request.payload.submissionId }) || [])
-        .filter((candidate) => Object.hasOwn(candidateMetric, candidate.fieldCode) && manualRequirements.allowed.includes(candidateMetric[candidate.fieldCode]))
-        .map((candidate) => Object.freeze({ fieldCode: candidate.fieldCode, status: candidate.status,
-          value: candidate.status === 'mapped' ? candidate.normalizedValue : null, unit: candidate.unit,
-          parserVersion: candidate.parserVersion, mappingVersion: candidate.mappingVersion }));
       return Object.freeze({ status: 'completed', result: Object.freeze({ ...result, requiredManualMetrics: manualRequirements.required,
         allowedManualMetrics: manualRequirements.allowed, manualMetricDefinitions: manualMetricDefinitionsFor(manualRequirements.allowed),
-        pythonLogCandidates: Object.freeze(pythonLogCandidates), activeScoring }) });
+        pythonLogCandidates: Object.freeze([]), activeScoring }) });
     }
     const byAction = participantActionReceipts.findByActionId({ actionId: request.requestId });
     if (byAction) {

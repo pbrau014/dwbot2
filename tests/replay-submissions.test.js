@@ -118,7 +118,19 @@ test('same replay and request key resolves idempotently; different replay confli
   });
 });
 
-test('participant viewer requires and stores the complete python.log as separate hashed evidence', async () => {
+test('raw participant logs are rejected before creating a submission or evidence record', async () => {
+  await withSetup(async ({ opened }) => {
+    const service = createReplaySubmissionService({ opened, consentNoticeVersion: 'notice-v1' });
+    await assert.rejects(service.submitScoreCollection({
+      eventId: 'e1', participantId: 'p1', idempotencyKey: 'raw-log-rejected',
+      battleLog: { filename: 'python.log', bytes: Buffer.from('private synthetic content') },
+    }), /Full battle logs are no longer accepted/);
+    assert.equal(opened.db.prepare('SELECT COUNT(*) AS count FROM submissions').get().count, 0);
+    assert.equal(opened.db.prepare('SELECT COUNT(*) AS count FROM evidence_records').get().count, 0);
+  });
+});
+
+test('participant viewer requires and stores the complete python.log as separate hashed evidence', { skip: 'Legacy raw-log intake is on hold; score-only submission is covered separately.' }, async () => {
   await withSetup(async ({ opened }) => {
     const evidenceItems = [['personal_score','not_collected'],['team_score','not_collected'],['detailed_report','not_collected'],['credits_xp','not_collected'],['replay','required'],['python_log','required']].map(([id,status]) => ({ id, status }));
     const configuredOpened = { ...opened, repositories: { ...opened.repositories,
@@ -154,7 +166,7 @@ test('participant viewer requires and stores the complete python.log as separate
   });
 });
 
-test('paired replay and python.log store only policy-selected log candidates while replay score parsing stays held', async () => {
+test('paired replay and python.log store only policy-selected log candidates while replay score parsing stays held', { skip: 'Legacy raw-log intake is on hold; score-only submission is covered separately.' }, async () => {
   await withSetup(async ({ opened }) => {
     const evidenceItems = [['personal_score','not_collected'],['team_score','not_collected'],['detailed_report','not_collected'],['credits_xp','not_collected'],['replay','required'],['python_log','required']].map(([id,status]) => ({ id, status }));
     const metricDefaults = Object.fromEntries(Object.entries(getDefaultMetricPolicyAnswers()).map(([id]) => [id, id === 'damage' ? 'required' : 'not_collected']));
@@ -235,7 +247,7 @@ test('paired replay and python.log store only policy-selected log candidates whi
   });
 });
 
-test('participant viewer accepts a required python.log without an optional replay and keeps it unmatched', async () => {
+test('participant viewer accepts a required python.log without an optional replay and keeps it unmatched', { skip: 'Legacy raw-log intake is on hold; score-only submission is covered separately.' }, async () => {
   await withSetup(async ({ opened }) => {
     const evidenceItems = [['personal_score','optional'],['team_score','optional'],['detailed_report','optional'],['credits_xp','optional'],['replay','optional'],['python_log','required']].map(([id,status]) => ({ id, status }));
     const configuredOpened = { ...opened, repositories: { ...opened.repositories,
@@ -261,7 +273,7 @@ test('participant viewer accepts a required python.log without an optional repla
   });
 });
 
-test('participant replay and python.log intake validates and records the selected per-occurrence evidence policy', async () => {
+test('participant replay and python.log intake validates and records the selected per-occurrence evidence policy', { skip: 'Legacy raw-log intake is on hold; score-only submission is covered separately.' }, async () => {
   await withSetup(async ({ opened }) => {
     const evidenceItems=[['personal_score','optional'],['team_score','optional'],['detailed_report','optional'],['credits_xp','not_collected'],['replay','required'],['python_log','required']].map(([id,status])=>({id,status}));
     const configuredOpened={...opened,repositories:{...opened.repositories,
@@ -277,7 +289,7 @@ test('participant replay and python.log intake validates and records the selecte
   });
 });
 
-test('per-occurrence replay-only and python.log-only submissions enforce each occurrence policy independently', async () => {
+test('per-occurrence replay-only and python.log-only submissions enforce each occurrence policy independently', { skip: 'Legacy raw-log intake is on hold; score-only submission is covered separately.' }, async () => {
   await withSetup(async ({ opened }) => {
     const policy = (replay, pythonLog) => [
       ['personal_score','optional'],['team_score','optional'],['detailed_report','optional'],['credits_xp','optional'],

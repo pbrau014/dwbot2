@@ -4,7 +4,7 @@ const LABELS = Object.freeze({
   detailed_report: 'Detailed Report screenshot',
   credits_xp: 'Credits and XP screenshot (Credits, Ship XP, Free XP)',
   replay: '.wowsreplay file',
-  python_log: 'python.log',
+  python_log: 'Score value from battle log',
 });
 const STATUS_LABELS = Object.freeze({ required: 'Required', optional: 'Optional', not_collected: 'Not collected' });
 const SCREENSHOT_IDS = new Set(['personal_score', 'team_score', 'detailed_report', 'credits_xp']);
@@ -20,7 +20,7 @@ export function evidenceItemsForOccurrence(policy, occurrenceId = '') {
 }
 
 export function allowsBattleEvidenceUpload(items) {
-  return Array.isArray(items) && ['replay', 'python_log'].some((id) => ['required', 'optional'].includes(items.find((item) => item?.id === id)?.status));
+  return Array.isArray(items) && ['required', 'optional'].includes(items.find((item) => item?.id === 'replay')?.status);
 }
 
 export const allowsPairedReplayUpload = allowsBattleEvidenceUpload;
@@ -42,13 +42,7 @@ export function buildEvidencePolicyInstructions(policy, occurrenceId = '') {
   if (!items) return 'Select the scheduled game occurrence to see its Required, Optional, and Not collected evidence choices. Do not submit files for an occurrence until its checklist is selected.';
   const title = policy.scope === 'tournament_wide' ? 'Tournament-wide evidence checklist' : 'Evidence checklist for the selected game';
   const entries = evidenceChecklistEntries(items).map((item) => `- ${item.label}: ${item.status}`);
-  const replayAllowed = ['required', 'optional'].includes(items.find((item) => item?.id === 'replay')?.status);
-  const logAllowed = ['required', 'optional'].includes(items.find((item) => item?.id === 'python_log')?.status);
-  const replayRequired = items.find((item) => item?.id === 'replay')?.status === 'required';
-  const logRequired = items.find((item) => item?.id === 'python_log')?.status === 'required';
-  const evidenceNote = allowsBattleEvidenceUpload(items)
-    ? `Submit each allowed item independently. ${replayAllowed ? `Replay: ${replayRequired ? 'required' : 'optional'}. ` : 'Replay is not collected. '}${logAllowed ? `python.log: ${logRequired ? 'required' : 'optional'}.` : 'python.log is not collected.'} A log without a replay is retained as evidence; DWBOT cannot automatically match its entries to a battle without a verified replay anchor, so enter required values manually.`
-    : 'Neither replay nor python.log is collected for this selection.';
+  const evidenceNote = 'Send an allowed replay separately. Use the private score form for required values. Full battle logs are not accepted.';
   return `${title}\n${entries.length ? entries.join('\n') : '- No evidence choices were published.'}\n\n${evidenceNote}\nScreenshots, when collected, are sent separately to the private intake and are not processed by OCR.`;
 }
 

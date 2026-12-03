@@ -101,6 +101,9 @@ export function createDiscordReplayIntakeHandler({ opened, scoreCollectionServic
     if (message.guild_id !== expectedGuildId || message.channel_id !== expectedChannelId || message.webhook_id !== expectedWebhookId) return Object.freeze({ ignored: true });
     const envelope = replayEnvelope(message.content);
     if (!envelope) return Object.freeze({ ignored: true });
+    if (envelope.battleLogSha256) {
+      throw new Error('Full battle logs are no longer accepted. Submit the score values required for your round.');
+    }
     if (envelope.type === 'screenshot') {
       if (!Array.isArray(message.attachments) || message.attachments.length !== 1) throw new Error('Screenshot evidence message must contain exactly one image.');
       const attachment = message.attachments[0];
@@ -131,9 +134,6 @@ export function createDiscordReplayIntakeHandler({ opened, scoreCollectionServic
         !Number.isSafeInteger(attachment.size) || attachment.size < 5 || attachment.size > maxReplayBytes)) || (!envelope.sha256 && attachment)) {
       throw new Error('Replay attachment metadata is invalid.');
     }
-    const logAttachment = envelope.version === 5 ? (envelope.battleLogSha256 ? message.attachments.find((item) => typeof item.filename === 'string' && item.filename.toLowerCase() === 'python.log') : null) : envelope.version >= 2 ? message.attachments.find((item) => typeof item.filename === 'string' && item.filename.toLowerCase() === 'python.log') : null;
-    if (envelope.version === 2 && (!logAttachment || !Number.isSafeInteger(logAttachment.size) || logAttachment.size < 1 || logAttachment.size > maxBattleLogBytes)) throw new Error('Battle log attachment metadata is invalid.');
-    if (envelope.version === 5 && ((envelope.battleLogSha256 && (!logAttachment || !Number.isSafeInteger(logAttachment.size) || logAttachment.size < 1 || logAttachment.size > maxBattleLogBytes)) || (!envelope.battleLogSha256 && logAttachment))) throw new Error('Battle log attachment metadata is invalid.');
     const event = opened.repositories.events.findActiveEventByCode({ eventCode: envelope.eventCode });
     if (!event) throw new Error('Replay event is not active.');
     if(envelope.gameId){const occurrence=opened.repositories.eventGames?.getOccurrenceEvidencePolicy({gameId:envelope.gameId});
@@ -145,29 +145,19 @@ export function createDiscordReplayIntakeHandler({ opened, scoreCollectionServic
       bytes = await readBounded(response, maxReplayBytes);
       if (bytes.length !== attachment.size || createHash('sha256').update(bytes).digest('hex') !== envelope.sha256) throw new Error('Replay attachment integrity check failed.');
     }
-    let battleLog = null;
-    if (logAttachment) {
-      const logUrl = safeAttachmentUrl(logAttachment.url);
-      const logResponse = await fetchImpl(logUrl, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30_000) });
-      const logBytes = await readBounded(logResponse, maxBattleLogBytes);
-      if (logBytes.length !== logAttachment.size || createHash('sha256').update(logBytes).digest('hex') !== envelope.battleLogSha256) throw new Error('Battle log attachment integrity check failed.');
-      battleLog = { filename: 'python.log', bytes: logBytes,
-        sourcePath: envelope.version >= 5 || envelope.version >= 3 ? envelope.battleLogSourcePath : 'profile/python.log',
-        sourceLastModified: envelope.battleLogLastModified };
-    }
     const result = await scoreCollectionService.submitScoreCollection({
       eventId: event.eventId,
       participantId: envelope.participantId,
       idempotencyKey: 'participant-viewer:' + envelope.submissionId,
       replay: attachment ? { filename: attachment.filename, bytes } : null,
-      battleLog,
+      battleLog: null,
       image: null,
       intakeSource: 'participant_viewer',
       gameId: envelope.gameId || null,
     });
     if(envelope.gameId)await opened.writeQueue.run(()=>opened.repositories.eventGames.associateEvidenceSubmission({submissionId:result.submissionId,gameId:envelope.gameId,
       evidenceKind:'replay_python_log',evidenceCategory:'replay_python_log',actorIdentity:envelope.participantId,
-      associationMethod:'participant_selected',reason:'Participant uploaded the allowed replay and/or python.log evidence for the selected event occurrence.'}));
+      associationMethod:'participant_selected',reason:'Participant uploaded the allowed replay evidence for the selected event occurrence.'}));
     const receipt = Object.freeze({
       eventCode: event.eventCode,
       submissionId: result.submissionId,

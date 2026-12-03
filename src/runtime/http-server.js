@@ -22,6 +22,7 @@ import { openDatabase, verifyDatabaseIntegrity } from '../persistence/database.j
 import { writeFileAtomically } from '../persistence/atomic-file.js';
 import { getPersistenceHealthSnapshot } from '../persistence/health.js';
 import { createBackupScheduler } from './backup-scheduler.js';
+import { createBackupControls } from './backup-controls.js';
 import { resolveBackupDestinationDirectory } from './backup-destination.js';
 import { createSubmissionService } from '../application/submissions.js';
 import { createSubmissionSearchService } from '../application/submission-search.js';
@@ -45,6 +46,7 @@ import { publicSnapshotSha256 } from '../feed/public-feed-contract.js';
 import { createPublicTournamentProjectionService } from '../application/public-tournament-projection.js';
 import { createParticipantReadOnlyGateway } from '../application/participant-read-only-gateway.js';
 import { createParticipantReplayDelivery, createReplayEvidenceAuthorizer } from '../application/participant-replay-delivery.js';
+import { createParticipantLogScoreIntake } from '../application/participant-log-score-intake.js';
 import { startParticipantReadOnlyGatewayServer } from './participant-read-only-gateway-server.js';
 import { createDiscordRestClient } from '../discord/discord-rest-client.js';
 import { loadOrCreateParticipantGatewayPort } from './participant-gateway-port.js';
@@ -77,6 +79,7 @@ import { createLocalMapModeVerifier } from '../ocr/map-mode-verifier.js';
 import { createLocalMapModeCorroborationService } from '../application/local-map-mode-corroboration.js';
 import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
 import { createSupportBundleService } from './support-bundle.js';
+import { readRecentLogEvents } from './recent-log-events.js';
 import { sanitizeParticipantDiagnosticEvents, resolveParticipantDiagnosticsLogDirectory, PARTICIPANT_DIAGNOSTICS_MAX_BYTES,
   PARTICIPANT_DIAGNOSTICS_LOG_FILES } from '../participant-viewer/diagnostics-log.js';
 import { createUpdateCheckService } from './update-check.js';
@@ -437,6 +440,7 @@ export async function startLocalServer(options = {}) {
   let server;
   let boundAddress;
   let backupScheduler;
+  let backupControls;
   let publicationRuntime;
   let participantGateway;
   let participantGatewayServer;
@@ -691,10 +695,12 @@ export async function startLocalServer(options = {}) {
     projection: apiServices.publicTournamentProjection,
     eventGames: opened.repositories.eventGames,
   });
-  const acceptReplaySubmission = participantReplayRelay
+  const scoreRelay = options.participantScoreRelay ?? (PARTICIPANT_LIVE_GATEWAY_ENABLED ? createParticipantLogScoreIntake(opened) : null);
+  const acceptReplaySubmission = participantReplayRelay || typeof scoreRelay?.forwardScore === 'function'
     ? createParticipantReplayDelivery({
       repository: opened.repositories.participantReplayDelivery,
       replayRelay: participantReplayRelay,
+      scoreRelay,
       authorizeEvidence: (request) => replayWorkspaceStillEnabled() && authorizeReplayEvidence(request),
       clock: options.participantGatewayClock || Date.now,
     })
@@ -861,6 +867,7 @@ export async function startLocalServer(options = {}) {
     apiServices.participantTunnelControl ||= createParticipantTunnelControl({
       runCommand: options.tailscaleCommandRunner || createTailscaleFunnelCommandRunner(),
     });
+    backupControls = createBackupControls({ opened, applicationVersion });
     backupScheduler = createBackupScheduler({
       opened,
       destinationDirectory: resolveBackupDestinationDirectory({
@@ -870,6 +877,7 @@ export async function startLocalServer(options = {}) {
       applicationVersion,
       intervalMs: 6 * 60 * 60 * 1000,
       keepMostRecent: 5,
+      syncSecondary: () => backupControls.syncSecondary(),
     });
     await backupScheduler.start();
     apiServices.supportBundle ||= createSupportBundleService({
@@ -1011,6 +1019,33 @@ export async function startLocalServer(options = {}) {
           });
           response.end(bundle.bytes);
         } catch { sendJson(response, 503, { error: 'support_bundle_unavailable' }, { 'cache-control': 'no-store' }); }
+        return;
+      }
+
+      if (url.pathname === '/api/admin/backups' && request.method === 'GET' ||
+          ['/api/admin/backups/save-copy', '/api/admin/backups/restore-copy', '/api/admin/backups/secondary'].includes(url.pathname) && request.method === 'POST') {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-backups', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        if (simulationMode && request.method === 'POST') { sendJson(response, 409, { error: 'disabled_in_simulation' }); return; }
+        try {
+          if (request.method === 'GET') {
+            sendJson(response, 200, { primary: backupScheduler.getStatus(),
+              secondary: backupControls.getSecondaryStatus(), settings: await backupControls.readSecondarySettings() });
+          } else {
+            const body = await readJsonBody(request, 2048);
+            if (url.pathname === '/api/admin/backups/save-copy' && hasOnlyKeys(body, ['destinationDirectory'])) {
+              sendJson(response, 201, await backupControls.saveCopy({ destinationDirectory: body.destinationDirectory ?? null }));
+            } else if (url.pathname === '/api/admin/backups/restore-copy' && hasOnlyKeys(body, ['bundlePath'])) {
+              sendJson(response, 201, await backupControls.restoreCopy({ bundlePath: body.bundlePath }));
+            } else if (url.pathname === '/api/admin/backups/secondary' && hasOnlyKeys(body, ['enabled', 'destinationDirectory'])) {
+              sendJson(response, 200, await backupControls.configureSecondary(body));
+            } else sendJson(response, 400, { error: 'invalid_backup_request' });
+          }
+        } catch (error) {
+          const unavailable = ['EACCES', 'EPERM', 'ENOSPC', 'ENOENT', 'EBUSY'].includes(error?.code);
+          sendJson(response, unavailable ? 503 : 400, { error: unavailable ? 'backup_folder_unavailable' : 'backup_operation_rejected' });
+        }
         return;
       }
 
@@ -2349,6 +2384,30 @@ if (publicationTargetMatch && request.method === 'GET') {
           const result = routeError(error);
           sendJson(response, result.status, { error: result.error });
         }
+        return;
+      }
+
+      if (url.pathname === '/api/admin/recent-logs' && request.method === 'GET') {
+        const parameters = [...url.searchParams];
+        const rawLimit = url.searchParams.get('limit') ?? '50';
+        if (parameters.length > 1 || parameters.some(([key]) => key !== 'limit') ||
+            !/^(?:[1-9]|[1-4][0-9]|50)$/.test(rawLimit)) {
+          sendJson(response, 400, { error: 'invalid_recent_logs_request' });
+          return;
+        }
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'read-recent-logs', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        try {
+          const configuredLogDirectory = options.env?.DWBOT_LOG_DIRECTORY ?? process.env.DWBOT_LOG_DIRECTORY;
+          const result = await readRecentLogEvents({
+            ownerDirectory: typeof configuredLogDirectory === 'string' && path.isAbsolute(configuredLogDirectory)
+              ? configuredLogDirectory : path.join(opened.dataDir, 'logs'),
+            readerDirectory: resolveParticipantDiagnosticsLogDirectory({ env: options.env || process.env }),
+            limit: Number(rawLimit),
+          });
+          sendJson(response, 200, result, { 'cache-control': 'no-store' });
+        } catch { sendJson(response, 503, { error: 'recent_logs_unavailable' }, { 'cache-control': 'no-store' }); }
         return;
       }
 

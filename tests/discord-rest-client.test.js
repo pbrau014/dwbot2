@@ -178,7 +178,6 @@ for (const [commandName, methodName] of [
       assert.deepEqual(body.options.map(({ name, type, required }) => ({ name, type, required })), [
         { name: 'event_code', type: 3, required: true },
         { name: 'game_id', type: 3, required: false },
-        { name: 'python_log', type: 11, required: false },
         { name: 'replay', type: 11, required: false },
       ]);
     }

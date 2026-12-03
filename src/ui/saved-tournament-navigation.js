@@ -1,4 +1,14 @@
 /** Load and validate a saved tournament before changing the active Admin view. */
+export async function includeSelectedSavedTournament(events, eventId, loadEvent) {
+  if (!Array.isArray(events) || typeof eventId !== 'string' || !eventId.trim() || typeof loadEvent !== 'function') {
+    throw new TypeError('A saved tournament, event list, and event loader are required.');
+  }
+  if (events.some((event) => event?.eventId === eventId)) return events;
+  const event = await loadEvent(eventId);
+  if (event?.eventId !== eventId) throw new Error('saved_tournament_unavailable');
+  return [...events, event];
+}
+
 export async function openSavedTournament({ eventId, loadEvents, commit } = {}) {
   if (typeof eventId !== 'string' || !eventId.trim() || typeof loadEvents !== 'function' || typeof commit !== 'function') {
     throw new TypeError('A saved tournament, event loader, and navigation callback are required.');

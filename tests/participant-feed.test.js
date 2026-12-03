@@ -15,7 +15,7 @@ import { startParticipantViewer } from '../src/participant-viewer/server.js';
 import { createParticipantEventProfileStore } from '../src/participant-viewer/event-profile-store.js';
 
 test('Reader forwards opt-in evidence only for the active event and validates the receipt', async (t) => {
-  const log = Buffer.from('synthetic log');
+  const replay = Buffer.from([0x12, 0x32, 0x34, 0x11, 1, 2, 3]);
   const submissionId = 'synthetic-replay-receipt';
   const cancellationId = 'synthetic-replay-cancelled';
   const outboxDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-reader-replay-outbox-'));
@@ -37,8 +37,8 @@ test('Reader forwards opt-in evidence only for the active event and validates th
       if (requestId === cancellationId) throw new TypeError('synthetic connection loss before receipt');
       if (forwarded === 1) throw new TypeError('synthetic connection loss');
       if (forwarded === 3) return Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '75' } });
-      return Response.json({ submissionId: forwarded === 2 ? 'unrelated-replay-receipt' : submissionId, status: 'forwarded', sha256: null,
-        battleLogSha256: createHash('sha256').update(log).digest('hex'),
+      return Response.json({ submissionId: forwarded === 2 ? 'unrelated-replay-receipt' : submissionId, status: 'forwarded',
+        sha256: createHash('sha256').update(replay).digest('hex'), battleLogSha256: null,
         receivedAt: '2026-11-08T12:00:00.000Z', discordMessageId: '123456789012345678' }, { status: 202 });
     },
   });
@@ -55,7 +55,7 @@ test('Reader forwards opt-in evidence only for the active event and validates th
   const upload = (eventCode, requestId = submissionId) => fetch(viewer.origin + '/api/replay-submissions', { method: 'POST',
     headers: { ...launch, 'content-type': 'application/vnd.dwbot.replay-package',
       'x-dwbot-event-code': eventCode, 'x-dwbot-idempotency-key': requestId, 'x-dwbot-recovery-consent': 'true' },
-    body: encodeReplaySubmissionPackage({ battleLog: { filename: 'python.log', bytes: log, sourceLastModified: 1 } }),
+    body: encodeReplaySubmissionPackage({ replay: { filename: 'battle.wowsreplay', bytes: replay } }),
   });
   assert.equal((await upload('OTHER')).status, 409);
   assert.equal(forwarded, 0);

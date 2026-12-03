@@ -44,7 +44,7 @@ param(
   $installText=[regex]::Replace($installText,'(?ms)^param\(\r?\n.*?^\)\r?\n',$installParamReplacement)
   $installText=[regex]::Replace($installText,'(?ms)^\$registrySoftwareRoot=''HKCU:\\Software''\r?\nif\(\$TestRegistrySoftwareRoot\)\{.*?^\$desktopPath=if\(\$TestDesktopPath\).*?\r?\n',"`$registrySoftwareRoot='HKCU:\Software'`r`n`$desktopPath=[Environment]::GetFolderPath('Desktop')`r`n")
   $installText=$installText.Replace('if(-not $SkipFirstLaunch){','if($true){')
-  if($installText -match 'TestRegistrySoftwareRoot|TestDesktopPath|SkipFirstLaunch'){ throw 'Production installer transformation left a test-only parameter in the install script.' }
+  if($installText -match 'TestRegistrySoftwareRoot|TestDesktopPath|TestAutoStartChoice|SkipFirstLaunch'){ throw 'Production installer transformation left a test-only parameter in the install script.' }
 
   $uninstallText=Get-Content -LiteralPath $UninstallSource -Raw
   $uninstallText=[regex]::Replace($uninstallText,'(?ms)^param\(\r?\n.*?^\)\r?\n',"param()`r`n")
@@ -255,6 +255,7 @@ internal static class DWBOTBootstrapper {
         string testDesktop = Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_DESKTOP_PATH");
         if (!String.IsNullOrWhiteSpace(testDesktop)) info.Arguments += " -TestDesktopPath " + Quote(testDesktop);
         if (String.Equals(Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_SKIP_FIRST_LAUNCH"), "1", StringComparison.Ordinal)) info.Arguments += " -SkipFirstLaunch";
+        if (String.Equals(Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_AUTOSTART"), "1", StringComparison.Ordinal)) info.Arguments += " -TestAutoStartChoice On";
       }
       info.UseShellExecute = false;
       info.CreateNoWindow = true;
@@ -284,7 +285,7 @@ internal static class DWBOTBootstrapper {
           else if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=START_FAILED")) firstLaunch = "DWBOT was installed, but its first-launch process could not be started. Open it from the Start menu or Desktop shortcut; review the setup log if that also fails.";
           else if (setupDetails.Contains("DWBOT_FIRST_LAUNCH=PROCESS_RUNNING")) firstLaunch = "DWBOT's application process remained active during the startup check. The browser should open the organizer questionnaire; if it is not visible, use the Desktop or Start menu shortcut and consult the startup logs.";
         } catch { }
-        MessageBox.Show("DWBOT installation completed.\n\n" + firstLaunch + "\n\nKeep DWBOT running on this PC while participants use live Discord commands or submit evidence. Setup does not enable AutoStart. After signing in to Windows, open DWBOT manually. If the questionnaire is not visible, open DWBOT from the Start menu or double-click the Desktop shortcut.\n\nTo uninstall, open Windows Settings > Apps > Installed apps and select DWBOT. You can choose whether to keep local tournament data.\n\nProgram files: " + installRoot + "\nEvent data: " + dataRoot + "\nApplication startup logs: " + Path.Combine(dataRoot, "logs") + "\nSetup log: " + logPath, "DWBOT Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("DWBOT installation completed.\n\n" + firstLaunch + "\n\nKeep DWBOT running on this PC while participants use live Discord commands or submit evidence. AutoStart is optional and off by default. If you chose No during setup, open DWBOT after signing in to Windows. If the questionnaire is not visible, open DWBOT from the Start menu or double-click the Desktop shortcut. Any customized Windows sign-in entry was preserved.\n\nTo uninstall, open Windows Settings > Apps > Installed apps and select DWBOT. You can choose whether to keep local tournament data.\n\nProgram files: " + installRoot + "\nEvent data: " + dataRoot + "\nApplication startup logs: " + Path.Combine(dataRoot, "logs") + "\nSetup log: " + logPath, "DWBOT Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
       }
       return exitCode;
     } catch (Exception error) {

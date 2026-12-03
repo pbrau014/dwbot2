@@ -21,6 +21,7 @@ const ASSETS = new Map([
   ['/evidence-policy.js', ['evidence-policy.js', 'text/javascript; charset=utf-8']],
   ['/session-recovery.js', ['session-recovery.js', 'text/javascript; charset=utf-8']],
   ['/evidence-recovery.js', ['evidence-recovery.js', 'text/javascript; charset=utf-8']],
+  ['/log-score-extract.js', ['log-score-extract.js', 'text/javascript; charset=utf-8']],
   ['/evidence-tab-sync.js', ['evidence-tab-sync.js', 'text/javascript; charset=utf-8']],
   ['/browser-diagnostics.js', ['browser-diagnostics.js', 'text/javascript; charset=utf-8']],
   ['/public-standings.js', ['public-standings.js', 'text/javascript; charset=utf-8']],
@@ -116,6 +117,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
   if (replayOutbox !== null && (typeof replayOutbox.enqueue !== 'function' || typeof replayOutbox.saveReceipt !== 'function' ||
       typeof replayOutbox.listPending !== 'function' || typeof replayOutbox.readPackage !== 'function' || typeof replayOutbox.lookup !== 'function' || typeof replayOutbox.clearPending !== 'function')) throw new Error('Participant replay outbox is invalid.');
   if (replayOutboxDirectory !== null) replayOutbox ||= createParticipantReplayDiskOutbox({ directory: replayOutboxDirectory });
+  if (typeof replayOutbox?.purgeLegacyRawLogs === 'function') await replayOutbox.purgeLegacyRawLogs();
   if (!Number.isSafeInteger(maxReplayBytes) || maxReplayBytes < 5 || maxReplayBytes > 64 * 1024 * 1024) throw new Error('Participant replay upload limit is invalid.');
   if (!Number.isSafeInteger(maxScreenshotBytes) || maxScreenshotBytes < 1024 || maxScreenshotBytes > MAX_SCREENSHOT_EVIDENCE_BYTES) throw new Error('Participant screenshot upload limit is invalid.');
   const hasSignedUpdateTrust = typeof snapshotPublicKeyPem === 'string' && typeof snapshotKeyId === 'string';
@@ -274,9 +276,9 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       throw error;
     }
   }
-  async function forwardReplay({ replay, battleLog, submissionId, gameId = null }) {
+  async function forwardReplay({ replay, battleLog, submissionId, gameId = null, scoreMetrics }) {
     if (!session || session.expiresAt <= Date.now()) { session = null; throw new Error('viewer_session_expired'); }
-    const packageBytes = encodeReplaySubmissionPackage({ replay, battleLog, gameId });
+    const packageBytes = encodeReplaySubmissionPackage({ replay, battleLog, gameId, scoreMetrics });
     const activeRoot = getRoot(session.eventCode); if (!activeRoot) throw new Error('event_feed_unavailable');
     const response = await fetchImpl(activeRoot + '/v1/events/' + encodeURIComponent(session.eventCode) + '/replay-submissions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(135_000),
@@ -290,11 +292,15 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     });
     const expectedReplayHash = replay ? createHash('sha256').update(replay.bytes).digest('hex') : null;
     const expectedLogHash = battleLog ? createHash('sha256').update(battleLog.bytes).digest('hex') : null;
+    const scoreMatches = scoreMetrics && result.gameId === gameId &&
+      JSON.stringify(result.scoreMetrics) === JSON.stringify(scoreMetrics);
     const receivedAt = typeof result.receivedAt === 'string' ? Date.parse(result.receivedAt) : NaN;
-    if (result.submissionId !== submissionId || result.status !== 'forwarded' || result.sha256 !== expectedReplayHash || result.battleLogSha256 !== expectedLogHash ||
-        (!expectedReplayHash && !expectedLogHash) ||
-        !Number.isFinite(receivedAt) || new Date(receivedAt).toISOString() !== result.receivedAt ||
-        !/^\d{17,24}$/.test(result.discordMessageId || '')) throw new Error('replay_upload_receipt_invalid');
+    const validDestination = scoreMetrics
+      ? result.status === 'score_received'
+      : result.status === 'forwarded' && /^\d{17,24}$/.test(result.discordMessageId || '');
+    if (result.submissionId !== submissionId || !validDestination || result.sha256 !== expectedReplayHash || result.battleLogSha256 !== expectedLogHash ||
+        (scoreMetrics ? !scoreMatches : !expectedReplayHash && !expectedLogHash) ||
+        !Number.isFinite(receivedAt) || new Date(receivedAt).toISOString() !== result.receivedAt) throw new Error('replay_upload_receipt_invalid');
     return result;
   }
   async function forwardScreenshot({ bytes, filename, declaredMediaType, screenshotKind, privacyAcknowledged, uploadId, gameId = null, relatedSubmissionId }) {
@@ -631,7 +637,10 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         if (session !== recoverySession || recoverySession.expiresAt <= Date.now()) { send(response, 401, { error: 'viewer_session_expired' }); return; }
         if (!result) send(response, 404, { error: 'replay_outbox_item_not_found' });
         else send(response, 200, result, pendingReplayList ? undefined : 'application/vnd.dwbot.replay-package');
-      } catch { send(response, 503, { error: 'replay_outbox_unavailable' }); }
+      } catch (error) {
+        send(response, error?.statusCode === 409 ? 409 : 503,
+          { error: error?.statusCode === 409 ? 'raw_battle_log_disallowed' : 'replay_outbox_unavailable' });
+      }
       return;
     }
     if (replayCancellationMatch && request.method === 'DELETE') {
@@ -656,7 +665,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       let forwarding = false;
       try {
         const bytes = await readReplayBody(request, maxReplayBytes);
-        const { replay, battleLog, gameId } = decodeReplaySubmissionPackage({ bytes, maxReplayBytes, maxBattleLogBytes });
+        const { replay, battleLog, gameId, scoreMetrics } = decodeReplaySubmissionPackage({ bytes, maxReplayBytes, maxBattleLogBytes, rejectRawLog: true, allowScoreMetrics: true });
         const requestedGameId=String(request.headers['x-dwbot-occurrence-id']||'')||null;
         if(gameId!==requestedGameId)throw Object.assign(new Error('occurrence_mismatch'),{statusCode:400});
         if (session !== uploadSession) { send(response, 401, { error: 'viewer_session_expired' }); return; }
@@ -675,12 +684,13 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         }
         if (diskOutbox && !pendingQueue.length) throw Object.assign(new Error('replay_outbox_claim_missing'), { statusCode: 503 });
         forwarding = true;
-        const receipt = await forwardReplay({ replay, battleLog, submissionId, gameId });
+        const receipt = await forwardReplay({ replay, battleLog, submissionId, gameId, scoreMetrics });
         if (diskOutbox) await diskOutbox.saveReceipt({ eventCode: uploadSession.eventCode, submissionId, sha256: queued.sha256, receipt });
         send(response, 202, receipt);
       } catch (error) {
         const status = error.status || error.statusCode || (error.message === 'viewer_session_expired' ? 401 : forwarding ? 502 : 400);
-        const code = status === 413 ? 'request_too_large' : status === 415 ? 'unsupported_media_type' :
+        const code = status === 400 && error.code === 'raw_battle_log_disallowed' ? error.code :
+          status === 413 ? 'request_too_large' : status === 415 ? 'unsupported_media_type' :
           status === 429 && error.message === 'replay_outbox_full' ? 'replay_outbox_full' :
           status === 429 ? 'replay_upload_rate_limited' : status === 503 ? 'replay_upload_unavailable' :
             status === 401 ? 'viewer_session_expired' :

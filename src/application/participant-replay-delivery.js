@@ -1,34 +1,54 @@
 import { createHash } from 'node:crypto';
-import { decodeReplaySubmissionPackage, DEFAULT_MAX_BATTLE_LOG_BYTES } from '../domain/replay-submission-package.js';
+import { decodeReplaySubmissionPackage } from '../domain/replay-submission-package.js';
+import { validateLogScoreMetrics } from '../scoring/metric-catalog.js';
 
 const MAX_REPLAY_BYTES = 64 * 1024 * 1024;
-const MAX_PACKAGE_BYTES = MAX_REPLAY_BYTES + DEFAULT_MAX_BATTLE_LOG_BYTES + 8192;
+const MAX_PACKAGE_BYTES = MAX_REPLAY_BYTES + 8192;
 
 export function createReplayEvidenceAuthorizer({ projection, eventGames }) {
-  return function authorizeEvidence({ eventId, eventCode, gameId, hasReplay, hasBattleLog }) {
+  return function authorizeEvidence({ eventId, eventCode, gameId, hasReplay, hasBattleLog, scoreMetrics }) {
     const snapshot = projection.buildPreview({ eventId });
     if (snapshot.event?.eventCode !== eventCode) return false;
     const policy = snapshot.view?.evidenceRequirements;
-    if (!policy || (!hasReplay && !hasBattleLog)) return false;
+    if (!policy || hasBattleLog || (!hasReplay && !scoreMetrics)) return false;
     let items;
+    let configuredMetric;
     if (policy.scope === 'per_occurrence_override' && typeof gameId === 'string') {
       const occurrence = eventGames.getOccurrenceEvidencePolicy({ gameId });
       if (occurrence?.eventId !== eventId || !['open', 'closed'].includes(occurrence.gameStatus)) return false;
       items = occurrence.items;
-    } else if (policy.scope === 'tournament_wide' && gameId === null) {
+      configuredMetric = occurrence.logScoreMetric;
+    } else if (policy.scope === 'tournament_wide' && (gameId === null || scoreMetrics)) {
       items = policy.items;
+      if (scoreMetrics) {
+        if (typeof gameId !== 'string') return false;
+        const game = eventGames.getOccurrenceEvidencePolicy({ gameId });
+        if (game?.eventId !== eventId || !['open', 'closed'].includes(game.gameStatus)) return false;
+        configuredMetric = game.logScoreMetric;
+      }
     }
     if (!Array.isArray(items)) return false;
-    return [['replay', hasReplay], ['python_log', hasBattleLog]].every(([id, present]) => {
+    if (scoreMetrics) {
+      try {
+        validateLogScoreMetrics(scoreMetrics, configuredMetric);
+      } catch {
+        return false;
+      }
+    }
+    return [['replay', hasReplay], ['python_log', Boolean(scoreMetrics)]].every(([id, present]) => {
       const status = items.find((item) => item.id === id)?.status;
+      if (id === 'replay' && scoreMetrics && !present) return true; // Replay evidence is submitted separately.
+      if (id === 'python_log' && !present) return true; // Score claims can arrive separately from replay evidence.
       return present ? status === 'required' || status === 'optional' : status !== 'required';
     });
   };
 }
 
-export function createParticipantReplayDelivery({ repository, replayRelay, authorizeEvidence, clock = Date.now }) {
-  if (!repository?.claim || !repository?.saveReceipt || !replayRelay?.forwardReplay || typeof authorizeEvidence !== 'function') {
-    throw new TypeError('Replay delivery needs receipt storage, a private relay, and an evidence policy.');
+export function createParticipantReplayDelivery({ repository, replayRelay, authorizeEvidence, scoreRelay, clock = Date.now }) {
+  const supportsScores = typeof scoreRelay?.forwardScore === 'function';
+  const supportsReplays = typeof replayRelay?.forwardReplay === 'function';
+  if (!repository?.claim || !repository?.saveReceipt || (!supportsReplays && !supportsScores) || typeof authorizeEvidence !== 'function') {
+    throw new TypeError('Evidence delivery needs receipt storage, a delivery handler, and an evidence policy.');
   }
 
   const activeUploads = new Set();
@@ -37,7 +57,7 @@ export function createParticipantReplayDelivery({ repository, replayRelay, autho
     let evidence;
     try {
       bytes = await readReplayPackage(MAX_PACKAGE_BYTES);
-      evidence = decodeReplaySubmissionPackage({ bytes });
+      evidence = decodeReplaySubmissionPackage({ bytes, rejectRawLog: true, allowScoreMetrics: supportsScores });
     } catch (error) {
       if (error?.status === 401) return { status: 401, body: { error: 'viewer_session_required' } };
       if (error?.status === 403) return { status: 403, body: { error: 'replay_submission_not_authorized' } };
@@ -46,8 +66,10 @@ export function createParticipantReplayDelivery({ repository, replayRelay, autho
       return { status: 400, body: { error: 'invalid_replay_package' } };
     }
     if (evidence.gameId !== gameId) return { status: 400, body: { error: 'occurrence_mismatch' } };
+    if (evidence.scoreMetrics && evidence.replay) return { status: 400, body: { error: 'submit_replay_separately' } };
+    if (!evidence.scoreMetrics && !supportsReplays) return { status: 503, body: { error: 'replay_upload_unavailable' } };
     const key = { eventId, participantId, submissionId, requestSha256: createHash('sha256').update(bytes).digest('hex') };
-    if (!await authorizeEvidence({ eventId, eventCode, participantId, gameId, hasReplay: Boolean(evidence.replay), hasBattleLog: Boolean(evidence.battleLog) })) {
+    if (!await authorizeEvidence({ eventId, eventCode, participantId, gameId, hasReplay: Boolean(evidence.replay), hasBattleLog: Boolean(evidence.battleLog), ...(evidence.scoreMetrics ? { scoreMetrics: evidence.scoreMetrics } : {}) })) {
       return { status: 403, body: { error: 'replay_submission_not_authorized' } };
     }
     const claim = repository.claim({ ...key, createdAt: new Date(clock()).toISOString() });
@@ -55,7 +77,10 @@ export function createParticipantReplayDelivery({ repository, replayRelay, autho
     if (claim.state === 'conflict') return { status: 409, body: { error: 'submission_id_conflict' } };
     if (claim.state === 'pending') {
       try {
-        const receipt = await replayRelay.reconcileReplay?.({ eventCode, participantId, submissionId, gameId, createdAt: claim.createdAt, ...evidence });
+        const request = { eventCode, participantId, submissionId, gameId, createdAt: claim.createdAt, ...evidence };
+        const receipt = evidence.scoreMetrics
+          ? await scoreRelay.reconcileScore?.({ ...request, eventId })
+          : await replayRelay.reconcileReplay?.(request);
         if (receipt) {
           repository.saveReceipt({ ...key, receipt });
           return { status: 202, body: { ...receipt, duplicate: true } };
@@ -64,7 +89,10 @@ export function createParticipantReplayDelivery({ repository, replayRelay, autho
       return { status: 409, body: { error: 'replay_delivery_unconfirmed' } };
     }
     try {
-      const receipt = await replayRelay.forwardReplay({ eventCode, participantId, submissionId, ...evidence });
+      const request = { eventCode, participantId, submissionId, ...evidence };
+      const receipt = evidence.scoreMetrics
+        ? await scoreRelay.forwardScore({ ...request, eventId })
+        : await replayRelay.forwardReplay(request);
       repository.saveReceipt({ ...key, receipt });
       return { status: 202, body: receipt };
     } catch {

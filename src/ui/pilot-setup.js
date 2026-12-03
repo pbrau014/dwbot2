@@ -5,15 +5,15 @@ export function createPilotRuntimeNotice() {
   usageNote.className='notice';
   usageNote.setAttribute('role','note');
   const usageHeading=document.createElement('strong');
-  usageHeading.textContent='Keep DWBOT running for live participant features';
+  usageHeading.textContent='Keep DWBOT running throughout the event';
   const usageCopy=document.createElement('p');
-  usageCopy.textContent='Keep DWBOT open throughout the event so participants can use all live features. AutoStart is off; open DWBOT after signing in. Uninstall from Settings > Apps > Installed apps and choose whether to keep tournament data.';
+  usageCopy.textContent='Keep DWBOT running throughout the event so participants can use all live features. AutoStart is off by default; enable it during setup if you want it to launch automatically. If AutoStart stays off, open DWBOT after signing in. Uninstall through Settings > Apps > Installed apps; choose whether to keep tournament data.';
   usageNote.append(usageHeading,usageCopy);
   return usageNote;
 }
 
 export async function mountPilotSetup(options) {
-  const {root,request}=options;
+  const {root,request,initialState}=options;
   async function open(state,format) {
     const path=format===FOUR_NIGHT_BETA_FORMAT?'four-night':'one-night';
     history.replaceState(null,'','/organizer/'+path);
@@ -67,8 +67,8 @@ export async function mountPilotSetup(options) {
       }
     };
   }
-  const state=await request('/api/setup/pilot');
+  const state=initialState ?? await request('/api/setup/pilot');
   if(state.event || state.accepted || state.draft?.format)
     await open(state,state.draft?.format || SINGLE_NIGHT_PILOT_FORMAT);
-  else await choose();
+  else await choose(state);
 }

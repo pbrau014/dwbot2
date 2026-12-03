@@ -1,28 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clearAllParticipantDrafts, clearParticipantDraft, loadParticipantDraft, saveParticipantDraft } from '../src/participant-viewer/session-recovery.js';
-import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence, loadPendingEvidenceQueue, markPendingEvidenceQueued, savePendingEvidence } from '../src/participant-viewer/evidence-recovery.js';
+import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence, loadPendingEvidenceQueue, markPendingEvidenceQueued, purgeLegacyPendingLogs, savePendingEvidence } from '../src/participant-viewer/evidence-recovery.js';
 import { decodeReplaySubmissionPackage } from '../src/domain/replay-submission-package.js';
 import { startParticipantViewer } from '../src/participant-viewer/server.js';
 
-test('Reader Blob upload preserves both files and the game assignment in the server wire format', async () => {
+test('Reader Blob upload preserves replay, score value, and game assignment without a raw log', async () => {
   const replayBytes = Buffer.from([0x12, 0x32, 0x34, 0x11, 0x01]);
   const replay = new File([replayBytes], 'battle.wowsreplay');
-  const log = new File(['synthetic log'], 'python.log', { lastModified: 1000 });
-  const body = buildReplayUpload(replay, log, 'profile/python.log', 'game_1');
-  const parsed = decodeReplaySubmissionPackage({ bytes: Buffer.from(await body.arrayBuffer()) });
+  const body = buildReplayUpload(replay, null, null, 'game_1', { damage: 123 });
+  const parsed = decodeReplaySubmissionPackage({ bytes: Buffer.from(await body.arrayBuffer()), rejectRawLog: true, allowScoreMetrics: true });
   assert.deepEqual(parsed.replay.bytes, replayBytes);
-  assert.equal(parsed.battleLog.bytes.toString(), 'synthetic log');
+  assert.equal(parsed.battleLog, null);
+  assert.deepEqual(parsed.scoreMetrics, { damage: 123 });
   assert.equal(parsed.gameId, 'game_1');
 });
 
 test('recovered replay packages reproduce the original upload bytes and reject truncation', async () => {
   const replay = new File(['replay bytes'], '戦闘.wowsreplay');
-  const log = new File(['synthetic log'], 'python.log', { lastModified: 1000 });
-  for (const [replayFile, logFile] of [[replay, log], [replay, null], [null, log]]) {
-    const original = Buffer.from(await buildReplayUpload(replayFile, logFile, 'python.log', 'game_1').arrayBuffer());
-    const restored = decodeReplayUploadPackage(original);
-    const rebuilt = buildReplayUpload(restored.replay, restored.log, restored.logSourcePath, restored.gameId);
+  for (const [replayFile, scoreMetrics] of [[replay, { damage: 123 }], [replay, undefined], [null, { damage: 123 }]]) {
+    const original = Buffer.from(await buildReplayUpload(replayFile, null, null, 'game_1', scoreMetrics).arrayBuffer());
+    const restored = decodeReplayUploadPackage(original, { allowScoreMetrics: true });
+    const rebuilt = buildReplayUpload(restored.replay, restored.log, restored.logSourcePath, restored.gameId, restored.scoreMetrics);
     assert.deepEqual(Buffer.from(await rebuilt.arrayBuffer()), original);
     assert.throws(() => decodeReplayUploadPackage(original.subarray(0, -1)), /invalid_replay_package/);
   }
@@ -45,6 +44,34 @@ function memoryIndexedDB({ abortTransactions = false, blockedOpenDelayMs = null 
           put(value) { return requestResult(value, transaction, () => records.set(value.eventCode, value)); },
           get(key) { return requestResult(records.get(key), transaction); },
           delete(key) { return requestResult(undefined, transaction, () => records.delete(key)); },
+          openCursor() {
+            const keys = [...records.keys()];
+            let index = 0;
+            const request = {};
+            const advance = () => queueMicrotask(() => {
+              if (index >= keys.length) {
+                request.result = null;
+                request.onsuccess?.();
+                queueMicrotask(() => {
+                  if (abortTransactions) {
+                    transaction.error = new Error('synthetic_transaction_aborted');
+                    transaction.onabort?.();
+                  } else transaction.oncomplete?.();
+                });
+                return;
+              }
+              const key = keys[index];
+              request.result = {
+                value: records.get(key),
+                update(value) { records.set(key, value); },
+                delete() { records.delete(key); },
+                continue() { index += 1; advance(); },
+              };
+              request.onsuccess?.();
+            });
+            advance();
+            return request;
+          },
         }; } };
         return transaction;
       },
@@ -165,10 +192,12 @@ test('selected evidence is opt-in, event-scoped, size-validated, and retained un
   const replay = new File([new Uint8Array(5)], 'battle.wowsreplay');
   const log = new File(['synthetic log'], 'python.log');
   const submissionId = 'synthetic-idempotency-0001';
-  assert.equal(await savePendingEvidence('EVENT_1', { replay, log, submissionId, gameId: 'game_1' }, { indexedDBImpl: factory, now: () => 1000 }), true);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, log, submissionId, gameId: 'game_1' }, { indexedDBImpl: factory, now: () => 1000 }), false);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId, gameId: 'game_1' }, { indexedDBImpl: factory, now: () => 1000 }), true);
   assert.equal(records.has('EVENT_1'), true);
   const restored = await loadPendingEvidence('EVENT_1', { indexedDBImpl: factory, now: () => 2000 });
   assert.equal(restored.replay.name, 'battle.wowsreplay');
+  assert.equal(restored.log, null);
   assert.equal(restored.submissionId, submissionId);
   assert.equal(restored.gameId, 'game_1');
   assert.equal(restored.queued, false);
@@ -211,6 +240,18 @@ test('evidence outbox upgrades a legacy single-item record without dropping its 
   assert.deepEqual(records.get('EVENT_1').queue.map((item) => item.submissionId), [submissionId]);
 });
 
+test('loading an older saved full-log upload removes it instead of holding or retrying it', async () => {
+  const { factory, records } = memoryIndexedDB();
+  const log = new File(['old private log'], 'python.log');
+  const submissionId = 'synthetic-legacy-log-0001';
+  records.set('EVENT_1', { eventCode: 'EVENT_1', savedAt: 1000, replay: null, log,
+    logSourcePath: 'profile/python.log', submissionId, gameId: null, queued: true });
+  assert.equal(await loadPendingEvidence('EVENT_1', { indexedDBImpl: factory, now: () => 2000 }), null);
+  assert.equal(records.has('EVENT_1'), false);
+  assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { indexedDBImpl: factory }), false);
+  assert.equal(log.size, 15);
+});
+
 test('reopening evidence storage restores the files and send intent from the initial write', async () => {
   const { factory } = memoryIndexedDB();
   const replay = new File(['replay bytes'], 'battle.wowsreplay');
@@ -218,17 +259,17 @@ test('reopening evidence storage restores the files and send intent from the ini
   const submissionId = 'synthetic-restart-request-0001';
   const options = { indexedDBImpl: factory, now: () => 1000 };
   assert.equal(await savePendingEvidence('EVENT_1', {
-    replay, log, submissionId, gameId: 'game_1', queued: true,
+    replay, submissionId, gameId: 'game_1', queued: true,
   }, options), true);
   const restored = await loadPendingEvidence('EVENT_1', options);
   assert.equal(restored.queued, true);
   assert.equal(restored.submissionId, submissionId);
   assert.equal(restored.gameId, 'game_1');
   assert.equal(await restored.replay.text(), 'replay bytes');
-  assert.equal(await restored.log.text(), 'log bytes');
+  assert.equal(restored.log, null);
   assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, retryNotBefore: 76_000 }), true);
   assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, retryNotBefore: 30_000 }), true);
-  assert.equal(await savePendingEvidence('EVENT_1', { replay, log, submissionId, gameId: 'game_1', queued: true }, options), true);
+  assert.equal(await savePendingEvidence('EVENT_1', { replay, submissionId, gameId: 'game_1', queued: true }, options), true);
   assert.equal((await loadPendingEvidence('EVENT_1', options)).retryNotBefore, 76_000);
   assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, { ...options, queued: false, hold: true }), true);
   assert.equal(await markPendingEvidenceQueued('EVENT_1', submissionId, options), false);
@@ -251,6 +292,23 @@ test('blocked IndexedDB opens time out and close a connection that opens later',
   await new Promise((resolve) => setTimeout(resolve, 40));
   assert.equal(records.has('EVENT_1'), false);
   assert.equal(stats.closedConnections, 1);
+});
+
+test('legacy full-log queue entries are removed while separate replay-only uploads survive', async () => {
+  const { factory, records } = memoryIndexedDB();
+  const savedAt = 1000;
+  const replayEntry = { savedAt, submissionId: 'synthetic-log-purge-replay-0001', replay: new File(['replay'], 'battle.wowsreplay'), gameId: 'game', queued: true };
+  const mixedEntry = { ...replayEntry, submissionId: 'synthetic-log-purge-mixed-0002', log: new File(['secret full log'], 'python.log'), logSourcePath: 'profile/python.log' };
+  const logOnlyEntry = { savedAt, submissionId: 'synthetic-log-purge-logonly-0003', log: new File(['secret full log'], 'python.log') };
+  records.set('EVENT_1', { eventCode: 'EVENT_1', queue: [mixedEntry, replayEntry] });
+  records.set('EVENT_2', { eventCode: 'EVENT_2', queue: [logOnlyEntry] });
+  assert.equal(await purgeLegacyPendingLogs({ indexedDBImpl: factory, now: () => 2000 }), 2);
+  assert.deepEqual(records.get('EVENT_1').queue.map((entry) => entry.submissionId), [replayEntry.submissionId]);
+  assert.equal(records.get('EVENT_1').queue.some((entry) => entry.log), false);
+  assert.equal(records.has('EVENT_2'), false);
+  assert.equal(await mixedEntry.log.text(), 'secret full log'); // Removing the saved record does not mutate the File object.
+  assert.deepEqual((await loadPendingEvidenceQueue('EVENT_1', { indexedDBImpl: factory, now: () => 2000 }))
+    .map((entry) => entry.submissionId), [replayEntry.submissionId]);
 });
 
 test('IndexedDB evidence capacity is five FIFO submissions independently for each event', async () => {

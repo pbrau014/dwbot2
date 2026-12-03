@@ -506,7 +506,7 @@ test('Windows uninstaller supports disposable test registry and desktop roots wi
   assert.match(uninstall, /DWBOT-Install-Test-/);
 });
 
-test('Windows uninstaller preserves or deletes only the isolated test data and registrations as selected', { skip: process.platform !== 'win32' }, async (t) => {
+test('Windows uninstaller preserves customized AutoStart entries and deletes only selected isolated data', { skip: process.platform !== 'win32' }, async (t) => {
   const base = await mkdtemp(path.join(os.tmpdir(), 'dwbot-uninstall-isolated-'));
   const localAppData = path.join(base, 'local-app-data');
   const appData = path.join(base, 'app-data');
@@ -604,7 +604,7 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   assert.equal((await readFile(path.join(menu, 'organizer-notes.txt'), 'utf8')), 'keep organizer notes');
   assert.equal((await readFile(path.join(desktop, 'participant-shortcut.lnk'), 'utf8')), 'keep unrelated desktop item');
   assert.equal((await stat(menu)).isDirectory(), true);
-  assert.deepEqual(await readTestRegistry(), { dwbot: null, preserve: 'unrelated', uninstall: false });
+  assert.deepEqual(await readTestRegistry(), { dwbot: 'synthetic command', preserve: 'unrelated', uninstall: false });
 
   await prepareProfile();
   const remove = run('RemoveData');
@@ -613,7 +613,7 @@ test('Windows uninstaller preserves or deletes only the isolated test data and r
   await assert.rejects(stat(dataRoot), { code: 'ENOENT' });
   await assert.rejects(stat(backupBundle), { code: 'ENOENT' });
   assert.equal((await readFile(path.join(backupsRoot, 'organizer-notes.txt'), 'utf8')), 'keep user-added backup folder content');
-  assert.deepEqual(await readTestRegistry(), { dwbot: null, preserve: 'unrelated', uninstall: false });
+  assert.deepEqual(await readTestRegistry(), { dwbot: 'synthetic command', preserve: 'unrelated', uninstall: false });
 });
 
 test('Windows uninstaller refuses to alter program, user data, or shortcuts while the packaged owner runtime is active', { skip: process.platform !== 'win32' }, async (t) => {

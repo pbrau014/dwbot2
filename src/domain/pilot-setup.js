@@ -5,7 +5,7 @@ import { isPublicViewSelectionSupported } from './public-view-capabilities.js';
 import { getQuestionnaireScreens, evaluateQuestionnaireAnswers } from './tournament-questionnaire-evaluator.js';
 
 const choice = (choiceId, detail) => detail ? { choiceId, detail } : { choiceId };
-export const EVIDENCE = [['python_log','Battle log'], ['personal_score','Personal Score'], ['team_score','Team Score'],
+export const EVIDENCE = [['python_log','Score from local log'], ['personal_score','Personal Score'], ['team_score','Team Score'],
   ['detailed_report','Detailed Report'], ['credits_xp','Credits and XP']];
 export const EXTRA_QUESTIONS = {
   'teams': ['registration_method'],

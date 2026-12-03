@@ -84,12 +84,18 @@ export function createPublicTournamentProjectionService({ repository, clock = ()
     const overview = pages.has('event_overview');
     const occurrenceScoped = view.evidenceRequirements?.scope === 'per_occurrence_override';
     const evidenceRequirements = view.evidenceRequirements
-      ? Object.freeze({ ...view.evidenceRequirements, ...(occurrenceScoped ? { occurrences: Object.freeze((rows.occurrences || []).map(item=>Object.freeze({gameId:item.gameId,roundNumber:item.roundNumber,gameNumber:item.gameNumber,items:item.items?Object.freeze(item.items.map(entry=>Object.freeze({id:entry.id,status:entry.status}))):null}))) } : {}) })
+      ? Object.freeze({ ...view.evidenceRequirements, ...(occurrenceScoped ? { occurrences: Object.freeze((rows.occurrences || []).map(item=>Object.freeze({gameId:item.gameId,roundNumber:item.roundNumber,gameNumber:item.gameNumber,...(item.logScoreMetric?{logScoreMetric:item.logScoreMetric}:{}),items:item.items?Object.freeze(item.items.map(entry=>Object.freeze({id:entry.id,status:entry.status}))):null}))) } : {}) })
       : null;
+    const scoreGames = !occurrenceScoped && evidenceRequirements?.items.some((item) =>
+      item.id === 'python_log' && ['required', 'optional'].includes(item.status))
+      ? (rows.occurrences || []).filter((item) => item.logScoreMetric).map(({ gameId, roundNumber, gameNumber, logScoreMetric }) =>
+        Object.freeze({ gameId, roundNumber, gameNumber, logScoreMetric }))
+      : [];
     const snapshot = Object.freeze({
       schemaVersion: pages.has('awards') && has('public_award_details') ? 6 : view.evidenceRequirements ? (occurrenceScoped ? 5 : 4) : 3,
       view: view.evidenceRequirements
-        ? Object.freeze({ pageIds: view.pageIds, publicFieldIds: view.publicFieldIds, evidenceRequirements })
+        ? Object.freeze({ pageIds: view.pageIds, publicFieldIds: view.publicFieldIds, evidenceRequirements: scoreGames.length
+          ? Object.freeze({ ...evidenceRequirements, scoreGames: Object.freeze(scoreGames) }) : evidenceRequirements })
         : pages.has('awards') && has('public_award_details')
           ? Object.freeze({ pageIds: view.pageIds, publicFieldIds: view.publicFieldIds, evidenceRequirements: null })
           : Object.freeze({ pageIds: view.pageIds, publicFieldIds: view.publicFieldIds }),

@@ -77,12 +77,12 @@ test('participant viewer offers a manual private status lookup and clears its re
   assert.match(html, /Check status/);
   assert.match(html, /does not continuously poll your private submission/);
   assert.match(html, /participant-manual-metric-fields/);
-  assert.match(html, /participant-log-candidates/);
+  assert.doesNotMatch(html, /participant-log-candidates/);
   assert.match(html, /participant-active-scoring/);
   assert.match(html, /participant-reward-acknowledge/);
   assert.match(script, /get-my-submission-status/);
   assert.match(script, /manualMetricDefinitions/);
-  assert.match(script, /pythonLogCandidates/);
+  assert.doesNotMatch(script, /pythonLogCandidates/);
   assert.match(script, /activeScoring/);
   assert.match(script, /sourceReviewAcknowledged: true/);
   assert.match(script, /valueShape === 'pair'/);
@@ -90,7 +90,7 @@ test('participant viewer offers a manual private status lookup and clears its re
   assert.match(script, /Signing out clears text drafts and keeps unconfirmed battle files/);
 });
 
-test('participant status includes only a bounded safe projection of allowed python.log candidates', async () => {
+test('participant status omits unverified python.log candidates and exposes only saved score state', async () => {
   await withFixture(async ({ opened }) => {
     const candidates = [
       { fieldCode: 'credits', status: 'mapped', normalizedValue: 99809, unit: 'credits', parserVersion: 'python-log-v1', mappingVersion: 'crosswalk-v1' },
@@ -109,15 +109,7 @@ test('participant status includes only a bounded safe projection of allowed pyth
       discordClient: { async publishMessage() { return { messageId: '22345678901234570' }; } },
     });
     const result = await service.dispatch(request());
-    assert.deepEqual(result.result.pythonLogCandidates, [
-      { fieldCode: 'credits', status: 'mapped', value: 99809, unit: 'credits', parserVersion: 'python-log-v1', mappingVersion: 'crosswalk-v1' },
-      { fieldCode: 'freeXp', status: 'missing', value: null, unit: 'free_xp', parserVersion: 'python-log-v1', mappingVersion: 'crosswalk-v1' },
-      { fieldCode: 'ship_xp', status: 'mapped', value: 9016, unit: 'ship_xp', parserVersion: 'python-log-v1', mappingVersion: 'crosswalk-v1' },
-    ]);
-    const serialized = JSON.stringify(result.result.pythonLogCandidates);
-    for (const forbidden of ['arenaUniqueId', 'evidenceId', 'sourcePath', 'sourceLineNumber', 'evidenceSha256', 'rawValue']) {
-      assert.equal(serialized.includes(forbidden), false);
-    }
+    assert.deepEqual(result.result.pythonLogCandidates, []);
   });
 });
 

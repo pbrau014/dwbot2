@@ -96,7 +96,7 @@ test('general questionnaire defaults to signed updates and keeps live route deta
     'the organizer must select and approve an available tunnel provider');
 });
 
-test('host must choose appeal, replay-retention, and complete python.log retention policies without defaults', () => {
+test('host must choose appeal, replay, and score-value retention policies without defaults', () => {
   const screen = QUESTIONNAIRE_CATALOG.screens.find((item) => item.id === 'evidence-incidents');
   for (const id of ['evidence_appeal_window', 'replay_retention_period', 'participant_python_log_retention']) {
     const question = screen.questions.find((item) => item.id === id);
@@ -106,6 +106,11 @@ test('host must choose appeal, replay-retention, and complete python.log retenti
     assert.ok(question.options.some((option) => option.id === 'custom' && option.requiresDetail));
     assert.equal(question.options.some((option) => Object.hasOwn(option, 'default') || Object.hasOwn(option, 'selectedByDefault')), false);
   }
+  const scoreEvidence = QUESTIONNAIRE_CATALOG.screens.find((item) => item.id === 'evidence-requirements-files')
+    .questions.find((item) => item.id === 'evidence_requirement_python_log');
+  assert.match(scoreEvidence.prompt, /require only the configured score value/i);
+  assert.match(scoreEvidence.prompt, /full file .* never uploaded or retained/i);
+  assert.doesNotMatch(screen.questions.find((item) => item.id === 'participant_python_log_retention').prompt, /complete participant python\.log/i);
   const result = evaluateQuestionnaireAnswers(discoveryAnswers());
   for (const id of ['evidence_appeal_window', 'replay_retention_period', 'participant_python_log_retention']) {
     assert.ok(result.missingQuestionIds.includes(id));

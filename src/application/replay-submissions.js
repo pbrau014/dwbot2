@@ -178,6 +178,9 @@ export function createReplaySubmissionService({
   }
 
   async function submitScoreCollection(input = {}) {
+    if (input.battleLog != null) {
+      throw new Error('Full battle logs are no longer accepted from participants. Submit the score values required for your game.');
+    }
     const hasImage = input.image !== null && input.image !== undefined;
     const hasReplay = input.replay !== null && input.replay !== undefined;
     // Screenshots in this service are stored as evidence only; no image reader is invoked.
@@ -228,7 +231,7 @@ export function createReplaySubmissionService({
       const provided = { replay: Boolean(replay), python_log: Boolean(battleLog) };
       for (const id of ['replay', 'python_log']) {
         const status = statuses.get(id);
-        if (status === 'required' && !provided[id]) throw new Error(`The selected event checklist requires ${id === 'replay' ? 'a replay' : 'python.log'}.`);
+        if (id === 'replay' && status === 'required' && !provided[id]) throw new Error('The selected event checklist requires a replay.');
         if (status === 'not_collected' && provided[id]) throw new Error(`The selected event checklist does not collect ${id === 'replay' ? 'replay files' : 'python.log'}.`);
       }
       if (!replay && !battleLog) throw new Error('Choose at least one allowed evidence file.');
@@ -276,7 +279,7 @@ export function createReplaySubmissionService({
         }
         const supplied = { replay: Boolean(replay), python_log: Boolean(battleLog) };
         for (const id of ['replay', 'python_log']) {
-          if (statuses.get(id) === 'required' && !supplied[id]) throw new Error(`The selected event checklist requires ${id === 'replay' ? 'a replay' : 'python.log'}.`);
+          if (id === 'replay' && statuses.get(id) === 'required' && !supplied[id]) throw new Error('The selected event checklist requires a replay.');
           if (statuses.get(id) === 'not_collected' && supplied[id]) throw new Error(`The selected event checklist does not collect ${id === 'replay' ? 'replay files' : 'python.log'}.`);
         }
         if (!replay && !battleLog) throw new Error('Choose at least one allowed evidence file.');

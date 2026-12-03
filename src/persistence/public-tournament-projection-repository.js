@@ -154,7 +154,7 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
         dataAsOf: freshness.data_as_of || null,
         fourNight,
         participantViewManifest: configuration.participantViewManifest || null,
-        occurrences: Object.freeze(db.prepare('SELECT g.game_id,g.round_number,g.game_number,p.statuses_json FROM event_games g LEFT JOIN event_game_evidence_policies p ON p.game_id=g.game_id WHERE g.event_id=? AND g.status IN (\'open\',\'closed\') ORDER BY g.round_number,g.game_number').all(id).map(row=>Object.freeze({gameId:row.game_id,roundNumber:row.round_number,gameNumber:row.game_number,items:row.statuses_json?JSON.parse(row.statuses_json):null}))),
+        occurrences: Object.freeze(db.prepare('SELECT g.game_id,g.round_number,g.game_number,g.primary_metric,g.score_kind,p.statuses_json FROM event_games g LEFT JOIN event_game_evidence_policies p ON p.game_id=g.game_id WHERE g.event_id=? AND g.status IN (\'open\',\'closed\') ORDER BY g.round_number,g.game_number').all(id).map(row=>Object.freeze({gameId:row.game_id,roundNumber:row.round_number,gameNumber:row.game_number,logScoreMetric:['damage','kills'].includes(row.primary_metric||row.score_kind)?(row.primary_metric||row.score_kind):null,items:row.statuses_json?JSON.parse(row.statuses_json):null}))),
         standings: Object.freeze(mergedStandings.map((row) => Object.freeze({
           registrationTime: registrations?.get(row.participant_id)?.joined_at, registrationSequence: registrations?.get(row.participant_id)?.sequence, participantKey: row.participant_id, displayName: row.display_name, team: row.team_assignment,
           scoreTotalMicrounits: Number(row.score_total_microunits), battleCount: Number(row.battle_count),

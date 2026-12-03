@@ -31,7 +31,7 @@ test('keeps setup errors visible without making an unhandled second request', as
     const form = root.children.find((node) => node.tagName === 'form');
     assert.equal(typeof form.onsubmit, 'function');
     await form.onsubmit({ preventDefault() {} });
-    assert.equal(calls.length, 3, JSON.stringify(calls));
+    assert.equal(calls.length, 2, JSON.stringify(calls));
     assert.deepEqual(calls.at(-1), ['/api/setup/pilot', 'POST']);
     const status = root.children.at(-1);
     assert.equal(status.attributes.get('role'), 'alert');
@@ -41,6 +41,21 @@ test('keeps setup errors visible without making an unhandled second request', as
     if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
     if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;
     globalThis.FormData = previous.FormData;
+  }
+});
+
+test('mounts from the shared saved setup state without requesting it again', async () => {
+  const previous = { document: globalThis.document, history: globalThis.history };
+  globalThis.document = { body: { dataset: {} }, createElement: (tag) => new Element(tag), createTextNode: (text) => ({ textContent: String(text) }) };
+  globalThis.history = { replaceState() {} };
+  try {
+    const root = new Element('main');
+    const state = { revision: 4, draft: {}, savedEvents: [{ eventId: 'saved-event' }] };
+    await mountPilotSetup({ root, initialState: state, request: async () => { throw new Error('unexpected duplicate request'); } });
+    assert.equal(root.children.some((node) => node.tagName === 'form'), true);
+  } finally {
+    if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
+    if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;
   }
 });
 
@@ -54,7 +69,7 @@ test('shows first-run guidance about live availability, AutoStart, and uninstall
     const note = root.children.find((node) => node.tagName === 'section');
     assert.equal(note.attributes.get('role'), 'note');
     const text = note.children.map((node) => node.textContent || node.children?.map((child) => child.textContent).join(' ') || '').join(' ');
-    assert.match(text, /Keep DWBOT open throughout the event/i);
+    assert.match(text, /Keep DWBOT running throughout the event/i);
     assert.match(text, /participants can use all live features/i);
     assert.match(text, /AutoStart is off/i);
     assert.match(text, /open DWBOT after signing in/i);

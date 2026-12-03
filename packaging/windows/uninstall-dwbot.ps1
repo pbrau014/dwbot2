@@ -78,7 +78,13 @@ Remove-OwnedShortcut (Join-Path $desktopDirectory 'Stop DWBOT.lnk') $stopCommand
 if((Test-Path -LiteralPath $menu -PathType Container) -and -not (Get-ChildItem -LiteralPath $menu -Force)){ Remove-Item -LiteralPath $menu -Force }
 $runKey=Join-Path $registrySoftwareRoot 'Microsoft\Windows\CurrentVersion\Run'
 $uninstallKey=Join-Path $registrySoftwareRoot 'Microsoft\Windows\CurrentVersion\Uninstall\DWBOT'
-Remove-ItemProperty -Path $runKey -Name DWBOT -ErrorAction SilentlyContinue
+if(Test-Path -LiteralPath $runKey){
+  $legacyAutoStart=(Get-ItemProperty -LiteralPath $runKey -ErrorAction Stop).DWBOT
+  $ownedAutoStart='cmd.exe /c "'+$runCommand+'"'
+  if($legacyAutoStart -is [string] -and $legacyAutoStart -ceq $ownedAutoStart){
+    Remove-ItemProperty -LiteralPath $runKey -Name DWBOT -ErrorAction Stop
+  }
+}
 Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue
 if(Test-Path -LiteralPath $programRoot){ Remove-Item -LiteralPath $programRoot -Recurse -Force }
 if($removeData){

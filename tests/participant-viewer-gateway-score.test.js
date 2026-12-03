@@ -905,7 +905,7 @@ test('Discord /correct-result binds correction identity to Discord metadata and 
   assert.match(replies[0].content, /correction was recorded/i);
 });
 
-test('Discord /submit-result forwards only the selected resolved python.log and replay attachments', async () => {
+test('Discord /submit-result forwards only the selected replay and declines an old log option', async () => {
   const replies = []; const submissions = [];
   const gateway = createParticipantViewerGateway({
     botToken: 'synthetic-discord-token-that-is-long-enough-for-local-tests', applicationId: '12345678901234567', guildId: '22345678901234567',
@@ -914,7 +914,7 @@ test('Discord /submit-result forwards only the selected resolved python.log and 
       editViewerInteractionReply: async (input) => replies.push(['reply', input]) },
     scoreCollectionHandler: { handleScoreCollection: async (input) => {
       submissions.push(input);
-      return { status: 'queued', submissionId: 'synthetic-submit-1', battleLogStored: true, replayArtifactId: 'replay-1',
+      return { status: 'queued', submissionId: 'synthetic-submit-1', battleLogStored: false, replayArtifactId: 'replay-1',
         logCorrelationStatus: 'replay_arena_id_unavailable' };
     } },
     WebSocketImpl: class FakeWebSocket {}, fetchImpl: async () => { throw new Error('not expected'); },
@@ -923,7 +923,7 @@ test('Discord /submit-result forwards only the selected resolved python.log and 
     application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
     data: { name: 'submit-result', options: [
       { name: 'event_code', value: 'YOLO' }, { name: 'game_id', value: 'game-7' },
-      { name: 'python_log', type: 11, value: 'attachment-log' }, { name: 'replay', type: 11, value: 'attachment-replay' },
+      { name: 'replay', type: 11, value: 'attachment-replay' },
     ], resolved: { attachments: {
       'attachment-log': { id: 'attachment-log', url: 'https://cdn.discordapp.com/attachments/log', filename: 'python.log', content_type: 'text/plain', size: 300 },
       'attachment-replay': { id: 'attachment-replay', url: 'https://cdn.discordapp.com/attachments/replay', filename: 'battle.wowsreplay', content_type: 'application/octet-stream', size: 400 },
@@ -933,13 +933,20 @@ test('Discord /submit-result forwards only the selected resolved python.log and 
   assert.equal(submissions.length, 1);
   assert.deepEqual(submissions[0], {
     id: '32345678901234567', userId: '42345678901234567', eventCode: 'YOLO', gameId: 'game-7',
-    battleLogAttachment: { id: 'attachment-log', url: 'https://cdn.discordapp.com/attachments/log', filename: 'python.log', contentType: 'text/plain', size: 300 },
     replayAttachment: { id: 'attachment-replay', url: 'https://cdn.discordapp.com/attachments/replay', filename: 'battle.wowsreplay', contentType: 'application/octet-stream', size: 400 },
   });
   assert.equal(replies[0][0], 'defer');
   assert.equal(replies[1][0], 'reply');
   assert.match(replies[1][1].content, /received/i);
   assert.doesNotMatch(replies[1][1].content, /cdn\.discordapp|private\.txt|attachment-log/);
+  await gateway.handleInteractionForDevelopment({ id: '32345678901234568', token: 'synthetic-interaction-token-long-enough', type: 2,
+    application_id: '12345678901234567', guild_id: '22345678901234567', member: { user: { id: '42345678901234567' } },
+    data: { name: 'submit-result', options: [{ name: 'event_code', value: 'YOLO' }, { name: 'python_log', type: 11, value: 'attachment-log' }],
+      resolved: { attachments: { 'attachment-log': { id: 'attachment-log', url: 'https://cdn.discordapp.com/attachments/log', filename: 'python.log', size: 300 } } } },
+  });
+  assert.equal(submissions.length, 1);
+  assert.match(replies[3][1].content, /Full battle logs are no longer accepted/);
+  assert.doesNotMatch(replies[3][1].content, /cdn\.discordapp|attachment-log/);
 });
 
 test('Discord /submit-screenshot privately routes only the chosen screenshot evidence category', async () => {

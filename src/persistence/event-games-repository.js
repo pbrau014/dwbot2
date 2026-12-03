@@ -1,7 +1,7 @@
 import { fourNightScoringRosterPredicate } from './scoring-roster.js';
 import { randomUUID } from 'node:crypto';
 import { validateScoringGovernance } from '../scoring/governance.js';
-import { resolveMetricCollectionPolicyForNight, scoringFormulaKindForMetric } from '../scoring/metric-catalog.js';
+import { logScoreSourcePath, resolveMetricCollectionPolicyForNight, scoringFormulaKindForMetric } from '../scoring/metric-catalog.js';
 const ID=/^[A-Za-z0-9_-]{1,80}$/;
 function utc(value){return typeof value==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString()===value;}
 function localNightKey(value,timeZone){
@@ -41,9 +41,10 @@ export function createEventGamesRepository({db,adminAudit}) {
  }
  function getOccurrenceEvidencePolicy({gameId}) {
   if(!ID.test(gameId||'')) throw new Error('Invalid game identity.');
-  const row=db.prepare('SELECT g.game_id,g.event_id,g.status,g.scoring_night_key,p.statuses_json,p.policy_version FROM event_games g LEFT JOIN event_game_evidence_policies p ON p.game_id=g.game_id WHERE g.game_id=?').get(gameId);
+  const row=db.prepare('SELECT g.game_id,g.event_id,g.status,g.scoring_night_key,g.primary_metric,g.score_kind,p.statuses_json,p.policy_version FROM event_games g LEFT JOIN event_game_evidence_policies p ON p.game_id=g.game_id WHERE g.game_id=?').get(gameId);
   if(!row)return null;
-  return Object.freeze({gameId:row.game_id,eventId:row.event_id,gameStatus:row.status,scoringNightKey:row.scoring_night_key||null,policyVersion:row.policy_version||null,items:row.statuses_json?JSON.parse(row.statuses_json):null});
+  const primaryMetric = row.primary_metric || row.score_kind;
+  return Object.freeze({gameId:row.game_id,eventId:row.event_id,gameStatus:row.status,scoringNightKey:row.scoring_night_key||null,policyVersion:row.policy_version||null,items:row.statuses_json?JSON.parse(row.statuses_json):null,logScoreMetric:logScoreSourcePath(primaryMetric)?primaryMetric:null});
  }
  function getEvidenceOccurrenceLink({submissionId}) {
   if(!ID.test(submissionId||''))throw new Error('Invalid evidence submission identity.');
@@ -90,7 +91,6 @@ export function createEventGamesRepository({db,adminAudit}) {
    const hasLog=typeof metadata.battle_log_sha256==='string'&&/^[a-f0-9]{64}$/.test(metadata.battle_log_sha256);
    if(!hasReplay&&!hasLog)throw new Error('The evidence submission contains no replay or python.log.');
    if(statuses.get('replay')==='required'&&!hasReplay)throw new Error('A replay is required for this occurrence.');
-   if(statuses.get('python_log')==='required'&&!hasLog)throw new Error('python.log is required for this occurrence.');
    if(hasReplay&&!['required','optional'].includes(statuses.get('replay')))throw new Error('Replay is not collected for this occurrence.');
    if(hasLog&&!['required','optional'].includes(statuses.get('python_log')))throw new Error('python.log is not collected for this occurrence.');
   }

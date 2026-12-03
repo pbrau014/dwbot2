@@ -43,8 +43,11 @@ export function validatePublicTournamentSnapshot(snapshot, { expectedEventCode }
   if (snapshot.schemaVersion >= 4 && hasEvidenceRequirements && snapshot.view.evidenceRequirements !== null) {
     const evidence = snapshot.view.evidenceRequirements;
     const allowedEvidence = new Set(['personal_score', 'team_score', 'detailed_report', 'credits_xp', 'replay', 'python_log']);
+    const occurrenceScoped = evidence?.scope === 'per_occurrence_override';
+    const policyKeys = ['items', 'scope', ...(occurrenceScoped && snapshot.schemaVersion >= 5 ? ['occurrences'] : []),
+      ...(Object.hasOwn(evidence || {}, 'scoreGames') ? ['scoreGames'] : [])].sort().join(',');
     if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence) ||
-        Object.keys(evidence).sort().join(',') !== (snapshot.schemaVersion >= 5 ? 'items,occurrences,scope' : 'items,scope') || !['tournament_wide', 'per_occurrence_override'].includes(evidence.scope) ||
+        Object.keys(evidence).sort().join(',') !== policyKeys || !['tournament_wide', 'per_occurrence_override'].includes(evidence.scope) ||
         !Array.isArray(evidence.items) || evidence.items.length !== 6) throw new Error('Snapshot evidence requirements are invalid.');
     const seenEvidence = new Set();
     for (const item of evidence.items) {
@@ -55,13 +58,25 @@ export function validatePublicTournamentSnapshot(snapshot, { expectedEventCode }
       seenEvidence.add(item.id);
     }
     if (seenEvidence.size !== allowedEvidence.size) throw new Error('Snapshot evidence requirements are incomplete.');
-    if (snapshot.schemaVersion >= 5) {
-      if (evidence.scope !== 'per_occurrence_override' || !Array.isArray(evidence.occurrences) || evidence.occurrences.length > 1000) throw new Error('Occurrence evidence checklist is invalid.');
+    if (Object.hasOwn(evidence, 'scoreGames')) {
+      if (evidence.scope !== 'tournament_wide' || !Array.isArray(evidence.scoreGames) || evidence.scoreGames.length > 1000) throw new Error('Score game list is invalid.');
+      const ids = new Set();
+      for (const game of evidence.scoreGames) {
+        exactObject(game, ['gameId', 'roundNumber', 'gameNumber', 'logScoreMetric'], 'Score game');
+        text(game.gameId, 'Score game ID', 80);
+        if (ids.has(game.gameId) || !['damage', 'kills'].includes(game.logScoreMetric) ||
+            !Number.isSafeInteger(game.roundNumber) || game.roundNumber < 1 ||
+            !Number.isSafeInteger(game.gameNumber) || game.gameNumber < 1) throw new Error('Score game is invalid.');
+        ids.add(game.gameId);
+      }
+    }
+    if (snapshot.schemaVersion === 5 || (snapshot.schemaVersion >= 6 && occurrenceScoped)) {
+      if (!occurrenceScoped || !Array.isArray(evidence.occurrences) || evidence.occurrences.length > 1000) throw new Error('Occurrence evidence checklist is invalid.');
       const seenGames = new Set();
       for (const occurrence of evidence.occurrences) {
-        exactObject(occurrence, ['gameId','roundNumber','gameNumber','items'], 'Occurrence evidence item');
+        exactObject(occurrence, ['gameId','roundNumber','gameNumber','items', ...(Object.hasOwn(occurrence || {}, 'logScoreMetric') ? ['logScoreMetric'] : [])], 'Occurrence evidence item');
         text(occurrence.gameId,'Occurrence game ID',80);
-        if (!Number.isSafeInteger(occurrence.roundNumber)||occurrence.roundNumber<1||!Number.isSafeInteger(occurrence.gameNumber)||occurrence.gameNumber<1||seenGames.has(occurrence.gameId)||!Array.isArray(occurrence.items)||occurrence.items.length!==6) throw new Error('Occurrence evidence item is invalid.');
+        if ((Object.hasOwn(occurrence, 'logScoreMetric') && !['damage', 'kills'].includes(occurrence.logScoreMetric)) || !Number.isSafeInteger(occurrence.roundNumber)||occurrence.roundNumber<1||!Number.isSafeInteger(occurrence.gameNumber)||occurrence.gameNumber<1||seenGames.has(occurrence.gameId)||!Array.isArray(occurrence.items)||occurrence.items.length!==6) throw new Error('Occurrence evidence item is invalid.');
         seenGames.add(occurrence.gameId);const seenItems=new Set();
         for(const item of occurrence.items){exactObject(item,['id','status'],'Occurrence policy');if(!allowedEvidence.has(item.id)||!['required','optional','not_collected'].includes(item.status)||seenItems.has(item.id))throw new Error('Occurrence evidence policy is invalid.');seenItems.add(item.id);}
         if(seenItems.size!==allowedEvidence.size)throw new Error('Occurrence evidence policy is incomplete.');

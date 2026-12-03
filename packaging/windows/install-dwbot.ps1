@@ -4,6 +4,7 @@ param(
   [Parameter(Mandatory=$true)][string]$LogPath,
   [string]$TestRegistrySoftwareRoot = '',
   [string]$TestDesktopPath = '',
+  [ValidateSet('On','Off')][string]$TestAutoStartChoice = 'Off',
   [switch]$SkipFirstLaunch
 )
 $ErrorActionPreference='Stop'
@@ -22,10 +23,16 @@ $localBase=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs'))
 $InstallRoot=[IO.Path]::GetFullPath($InstallRoot)
 $dataRoot=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\data'))
 $uninstallerSource=Join-Path $PSScriptRoot 'uninstall-dwbot.ps1'
+$enableAutoStart=$false
+$promptAutoStart=$true
 $registrySoftwareRoot='HKCU:\Software'
 if($TestRegistrySoftwareRoot){
   if(-not $TestRegistrySoftwareRoot.StartsWith('HKCU:\Software\DWBOT-Install-Test-',[StringComparison]::OrdinalIgnoreCase)){ Fail 'The test registry root must be a dedicated HKCU DWBOT test key.' }
   $registrySoftwareRoot=$TestRegistrySoftwareRoot
+  $promptAutoStart=$false
+  $enableAutoStart=($TestAutoStartChoice -eq 'On')
+} elseif($TestAutoStartChoice -eq 'On'){
+  Fail 'The AutoStart test choice requires a dedicated DWBOT test registry root.'
 }
 $desktopPath=if($TestDesktopPath){ [IO.Path]::GetFullPath($TestDesktopPath) }else{ [Environment]::GetFolderPath('Desktop') }
 $temp=Join-Path $env:TEMP ('DWBOT-setup-'+[guid]::NewGuid().ToString('N'))
@@ -132,6 +139,11 @@ try {
   }
   Copy-Item -LiteralPath $uninstallerSource -Destination (Join-Path $staged 'uninstall-dwbot.ps1') -Force
   [IO.File]::WriteAllText((Join-Path $staged '.dwbot-install-payload.sha256'),$payloadSha256+"`r`n",[Text.Encoding]::ASCII)
+  if($promptAutoStart){
+    Add-Type -AssemblyName System.Windows.Forms
+    $autoStartChoice=[Windows.Forms.MessageBox]::Show('Start DWBOT automatically when you sign in to Windows? Choose Yes to keep live participant features available after sign-in. Choose No to open DWBOT yourself; No is the default.','DWBOT AutoStart',[Windows.Forms.MessageBoxButtons]::YesNo,[Windows.Forms.MessageBoxIcon]::Question,[Windows.Forms.MessageBoxDefaultButton]::Button2)
+    $enableAutoStart=($autoStartChoice -eq [Windows.Forms.DialogResult]::Yes)
+  }
   Set-SetupPhase 'prepare-runtime-data-and-safe-update'
   New-Item -ItemType Directory -Path $dataRoot,(Join-Path $dataRoot 'sqlite'),(Join-Path $dataRoot 'originals'),(Join-Path $dataRoot 'derivatives'),(Join-Path $dataRoot 'provider-artifacts'),(Join-Path $dataRoot 'exports'),(Join-Path $dataRoot 'logs'),(Join-Path $dataRoot 'backups') -Force | Out-Null
   New-Item -ItemType Directory -Path $parent -Force | Out-Null
@@ -236,8 +248,25 @@ try {
   New-ItemProperty -Path $uninstallKey -Name InstallLocation -Value $InstallRoot -PropertyType String -Force | Out-Null
   New-ItemProperty -Path $uninstallKey -Name UninstallString -Value ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "'+$uninstaller+'"') -PropertyType String -Force | Out-Null
   $runKey=Join-Path $registrySoftwareRoot 'Microsoft\Windows\CurrentVersion\Run'
-  New-Item -Path $runKey -Force | Out-Null
-  New-ItemProperty -Path $runKey -Name DWBOT -Value ('cmd.exe /c "'+(Join-Path $InstallRoot 'run-dwbot.cmd')+'"') -PropertyType String -Force | Out-Null
+  $ownedAutoStart='cmd.exe /c "'+(Join-Path $InstallRoot 'run-dwbot.cmd')+'"'
+  $existingAutoStart=$null
+  $hasAutoStart=$false
+  if(Test-Path -LiteralPath $runKey){
+    $runValues=Get-ItemProperty -LiteralPath $runKey -ErrorAction Stop
+    $hasAutoStart=($null -ne $runValues.PSObject.Properties['DWBOT'])
+    if($hasAutoStart){ $existingAutoStart=$runValues.DWBOT }
+  }
+  $isOwnedAutoStart=$hasAutoStart -and ($existingAutoStart -is [string]) -and ($existingAutoStart -ceq $ownedAutoStart)
+  if($hasAutoStart -and -not $isOwnedAutoStart){
+    Write-Warning 'An existing customized DWBOT Windows sign-in entry was preserved. Review it separately if you want to change AutoStart.'
+  } elseif($enableAutoStart){
+    if(-not $hasAutoStart){
+      New-Item -Path $runKey -Force | Out-Null
+      New-ItemProperty -Path $runKey -Name DWBOT -Value $ownedAutoStart -PropertyType String -Force | Out-Null
+    }
+  } elseif($isOwnedAutoStart){
+    Remove-ItemProperty -LiteralPath $runKey -Name DWBOT -ErrorAction Stop
+  }
   if(-not $SkipFirstLaunch){
     try {
       $launcher=Join-Path $InstallRoot 'run-dwbot.cmd'

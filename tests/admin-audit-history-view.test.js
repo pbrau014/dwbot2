@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { renderAdminAuditHistory } from '../src/ui/admin-audit-history-view.js';
+import { renderAdminAuditHistory, renderAdminRecentLogs } from '../src/ui/admin-audit-history-view.js';
 
 function createElement(tagName) {
   return {
@@ -68,4 +68,27 @@ test('owner control page exposes only explicit refresh and paging controls for a
   assert.match(app, /admin-audit-history-load-older'\)\.addEventListener\('click'/);
   assert.match(app, /requestJson\('\/api\/admin\/audit-history\?/);
   assert.doesNotMatch(app, /setInterval\([^\n]*loadAdminAuditHistory/);
+});
+
+test('recent diagnostics show warning severity and only structured, bounded fields', () => {
+  const target = createElement('ul');
+  const items = Array.from({ length: 55 }, (_, index) => ({
+    timestamp: '2026-11-09T12:00:00.000Z', level: index ? 'info' : 'warn',
+    event: index ? 'SESSION_START' : 'BACKUP_COPY_FAILED', traceId: 'trace-1',
+    summary: 'secret token and private path must never be shown',
+  }));
+  const result = renderAdminRecentLogs(target, { items }, createElement);
+  assert.deepEqual(result, { displayedCount: 50, truncated: true });
+  assert.equal(target.children.length, 50);
+  assert.match(allText(target.children[0]), /warning · BACKUP COPY FAILED · Trace trace-1/);
+  assert.doesNotMatch(allText(target), /secret token|private path/);
+  assert.equal(target.children[0].innerHTML, undefined);
+});
+
+test('recent diagnostics clear to an empty state and reject malformed responses', () => {
+  const target = createElement('ul');
+  target.append(createElement('li'));
+  assert.deepEqual(renderAdminRecentLogs(target, { items: [] }, createElement), { displayedCount: 0, truncated: false });
+  assert.equal(target.children.length, 0);
+  assert.throws(() => renderAdminRecentLogs(target, { items: null }, createElement), /diagnostics response/);
 });

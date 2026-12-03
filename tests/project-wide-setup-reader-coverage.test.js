@@ -196,7 +196,7 @@ test('participant reader selectors, labels, buttons, and local resource links re
   assert.match(js, /import-signed-update-file/);
   assert.match(js, /import-signed-update-text/);
   assert.match(html, /id="replay-file"/);
-  assert.match(html, /id="python-log-file"/);
+  assert.match(html, /id="first-log-score-file"/);
   assert.match(html, /id="participant-reward-form"/);
   assert.match(html, /id="participant-support-form"/);
   assert.match(html, /id="participant-chat-form"/);

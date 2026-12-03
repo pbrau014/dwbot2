@@ -21,6 +21,40 @@ function validManifest(value, eventCode, submissionId) {
     (value.state !== 'confirmed' || (value.receipt && typeof value.receipt === 'object' && !Array.isArray(value.receipt))));
 }
 
+async function packageHasLegacyRawLog(filename, byteLength) {
+  const info = await fs.lstat(filename).catch((error) => {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!info) return null;
+  if (!info.isFile() || info.isSymbolicLink() || info.size !== byteLength) throw outboxError('replay_outbox_corrupt', 503);
+  const handle = await fs.open(filename, 'r');
+  try {
+    const readBytes = async (length, position) => {
+      const result = Buffer.alloc(length);
+      for (let offset = 0; offset < length;) {
+        const { bytesRead } = await handle.read(result, offset, length - offset, position + offset);
+        if (!bytesRead) throw outboxError('replay_outbox_corrupt', 503);
+        offset += bytesRead;
+      }
+      return result;
+    };
+    const prefix = await readBytes(12, 0);
+    if (!['DWBEVID2', 'DWBPAIR1'].includes(prefix.toString('ascii', 0, 8))) throw outboxError('replay_outbox_corrupt', 503);
+    const headerLength = prefix.readUInt32BE(8);
+    if (headerLength < 2 || headerLength > 4096 || 12 + headerLength > byteLength) throw outboxError('replay_outbox_corrupt', 503);
+    let header;
+    try { header = JSON.parse((await readBytes(headerLength, 12)).toString('utf8')); }
+    catch { throw outboxError('replay_outbox_corrupt', 503); }
+    if (!Number.isSafeInteger(header?.replayLength) || header.replayLength < 0 ||
+        !Number.isSafeInteger(header?.battleLogLength) || header.battleLogLength < 0 ||
+        12 + headerLength + header.replayLength + header.battleLogLength !== byteLength) {
+      throw outboxError('replay_outbox_corrupt', 503);
+    }
+    return header.battleLogLength > 0;
+  } finally { await handle.close(); }
+}
+
 export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFAULT_MAX_ENTRIES, maxBytes = DEFAULT_MAX_BYTES, now = Date.now } = {}) {
   if (typeof directory !== 'string' || !path.isAbsolute(directory) || !Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > 50 ||
       !Number.isSafeInteger(maxBytes) || maxBytes < MAX_PACKAGE_BYTES || maxBytes > 1024 * 1024 * 1024 || typeof now !== 'function') {
@@ -82,6 +116,23 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
       if (!EVENT_CODE.test(eventCode || '') || !SUBMISSION_ID.test(submissionId || '') || !(Buffer.isBuffer(bytes) || bytes instanceof Uint8Array) ||
           bytes.byteLength < 1 || bytes.byteLength > MAX_PACKAGE_BYTES) throw outboxError('invalid_replay_package', 400);
       const payload = Buffer.from(bytes);
+      if (payload.length < 14 || !['DWBEVID2', 'DWBPAIR1'].includes(payload.toString('ascii', 0, 8))) {
+        throw outboxError('invalid_replay_package', 400);
+      }
+      const headerLength = payload.readUInt32BE(8);
+      if (headerLength < 2 || headerLength > 4096 || 12 + headerLength > payload.length) throw outboxError('invalid_replay_package', 400);
+      let header;
+      try { header = JSON.parse(payload.subarray(12, 12 + headerLength).toString('utf8')); }
+      catch { throw outboxError('invalid_replay_package', 400); }
+      if (!Number.isSafeInteger(header?.replayLength) || header.replayLength < 0 ||
+          !Number.isSafeInteger(header?.battleLogLength) || header.battleLogLength < 0 ||
+          12 + headerLength + header.replayLength + header.battleLogLength !== payload.length) {
+        throw outboxError('invalid_replay_package', 400);
+      }
+      if (header.battleLogLength > 0 || header.battleLogFilename !== null ||
+          header.battleLogSourcePath !== null || header.battleLogLastModified !== null) {
+        throw outboxError('raw_battle_log_disallowed', 400);
+      }
       const sha256 = createHash('sha256').update(payload).digest('hex');
       const key = stem(eventCode, submissionId);
       const existing = await readManifest(eventCode, submissionId);
@@ -137,11 +188,56 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
       if (!EVENT_CODE.test(eventCode || '') || !SUBMISSION_ID.test(submissionId || '')) return null;
       const manifest = await readManifest(eventCode, submissionId);
       if (!manifest || manifest.state !== 'pending') return null;
+      if (await packageHasLegacyRawLog(packagePath(stem(eventCode, submissionId)), manifest.byteLength)) {
+        await discardLegacyPackage(manifest);
+        throw outboxError('raw_battle_log_disallowed', 409);
+      }
       const bytes = await fs.readFile(packagePath(stem(eventCode, submissionId)));
       if (bytes.byteLength !== manifest.byteLength || createHash('sha256').update(bytes).digest('hex') !== manifest.sha256) {
         throw outboxError('replay_outbox_corrupt', 503);
       }
       return bytes;
+    });
+  }
+
+  async function discardLegacyPackage(manifest) {
+    const key = stem(manifest.eventCode, manifest.submissionId);
+    await writeFileAtomically(manifestPath(key), JSON.stringify({ ...manifest, state: 'cancelled' }));
+    await fs.rm(packagePath(key), { force: true });
+  }
+
+  async function purgeLegacyRawLogs() {
+    return exclusive(async () => {
+      let names;
+      try { names = await fs.readdir(directory); }
+      catch (error) { if (error?.code === 'ENOENT') return 0; throw outboxError('replay_outbox_unavailable', 503); }
+      let removed = 0;
+      for (const name of names) {
+        if (!name.endsWith('.json')) continue;
+        let manifest;
+        try { manifest = JSON.parse(await fs.readFile(path.join(directory, name), 'utf8')); }
+        catch { throw outboxError('replay_outbox_corrupt', 503); }
+        if (!validManifest(manifest, manifest?.eventCode, manifest?.submissionId) || name !== `${stem(manifest.eventCode, manifest.submissionId)}.json`) {
+          throw outboxError('replay_outbox_corrupt', 503);
+        }
+        if (manifest.state !== 'pending') {
+          await fs.rm(packagePath(stem(manifest.eventCode, manifest.submissionId)), { force: true });
+          continue;
+        }
+        let containsLog;
+        try { containsLog = await packageHasLegacyRawLog(packagePath(stem(manifest.eventCode, manifest.submissionId)), manifest.byteLength); }
+        catch (error) {
+          if (error?.message !== 'replay_outbox_corrupt') throw error;
+          await discardLegacyPackage(manifest);
+          removed += 1;
+          continue;
+        }
+        if (containsLog !== false) {
+          await discardLegacyPackage(manifest);
+          removed += 1;
+        }
+      }
+      return removed;
     });
   }
 
@@ -160,7 +256,22 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
         if (!validManifest(manifest, manifest?.eventCode, manifest?.submissionId) || name !== `${stem(manifest.eventCode, manifest.submissionId)}.json`) {
           throw outboxError('replay_outbox_corrupt', 503);
         }
-        if (manifest.eventCode === eventCode && manifest.state === 'pending') {
+        if (manifest.state !== 'pending') {
+          await fs.rm(packagePath(stem(manifest.eventCode, manifest.submissionId)), { force: true });
+          continue;
+        }
+        let containsLog;
+        try { containsLog = await packageHasLegacyRawLog(packagePath(stem(manifest.eventCode, manifest.submissionId)), manifest.byteLength); }
+        catch (error) {
+          if (error?.message !== 'replay_outbox_corrupt') throw error;
+          await discardLegacyPackage(manifest);
+          continue;
+        }
+        if (containsLog !== false) {
+          await discardLegacyPackage(manifest);
+          continue;
+        }
+        if (manifest.eventCode === eventCode) {
           pending.push({ eventCode, submissionId: manifest.submissionId, sha256: manifest.sha256, byteLength: manifest.byteLength, createdAt: manifest.createdAt });
         }
       }
@@ -190,5 +301,5 @@ export function createParticipantReplayDiskOutbox({ directory, maxEntries = DEFA
     });
   }
 
-  return Object.freeze({ enqueue, saveReceipt, readPackage, listPending, lookup, clearPending });
+  return Object.freeze({ enqueue, saveReceipt, readPackage, listPending, lookup, clearPending, purgeLegacyRawLogs });
 }

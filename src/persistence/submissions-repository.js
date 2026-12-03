@@ -76,7 +76,7 @@ export function createSubmissionsRepository(opened) {
     'WHERE s.idempotency_key = ?',
   );
   const collectionIdempotencyStatement = db.prepare(
-    "SELECT s.submission_id, s.status, s.event_metadata_json, (SELECT a.sha256 FROM image_artifacts a WHERE a.submission_id = s.submission_id AND a.artifact_kind = 'original_image' LIMIT 1) AS image_sha256, (SELECT r.sha256 FROM replay_artifacts r WHERE r.submission_id = s.submission_id LIMIT 1) AS replay_sha256 FROM submissions s WHERE s.idempotency_key = ?",
+    "SELECT s.submission_id, s.status, s.received_at, s.event_metadata_json, (SELECT a.sha256 FROM image_artifacts a WHERE a.submission_id = s.submission_id AND a.artifact_kind = 'original_image' LIMIT 1) AS image_sha256, (SELECT r.sha256 FROM replay_artifacts r WHERE r.submission_id = s.submission_id LIMIT 1) AS replay_sha256 FROM submissions s WHERE s.idempotency_key = ?",
   );
   const insertStatement = db.prepare(
     'INSERT INTO submissions (submission_id, event_id, participant_id, idempotency_key, status, received_at, event_metadata_json) ' +
@@ -159,12 +159,13 @@ export function createSubmissionsRepository(opened) {
     return row ? Object.freeze({
       submissionId: row.submission_id, status: row.status,
       imageSha256: row.image_sha256 ?? null, replaySha256: row.replay_sha256 ?? null,
+      receivedAt: row.received_at,
       eventMetadata: JSON.parse(row.event_metadata_json),
     }) : null;
   }
 
   /** @param {NewSubmission} input @returns {{ submissionId: string, status: 'received' }} */
-  function createReceived({ submissionId, eventId, participantId, idempotencyKey, receivedAt, eventMetadata } = {}) {
+  function createReceived({ submissionId, eventId, participantId, idempotencyKey, receivedAt, eventMetadata, insideTransaction = false } = {}) {
     const validSubmissionId = requiredIdentifier(submissionId, 'submission ID');
     const validEventId = requiredIdentifier(eventId, 'event ID');
     const validParticipantId = requiredIdentifier(participantId, 'participant ID');
@@ -172,13 +173,14 @@ export function createSubmissionsRepository(opened) {
     const validTimestamp = requiredUtcTimestamp(receivedAt);
     const metadataJson = jsonObject(eventMetadata, 'Event metadata');
 
-    db.exec('BEGIN IMMEDIATE');
+    if (insideTransaction && !db.isTransaction) throw new Error('An active transaction is required.');
+    if (!insideTransaction) db.exec('BEGIN IMMEDIATE');
     try {
       insertStatement.run(validSubmissionId, validEventId, validParticipantId, validKey, validTimestamp, metadataJson);
       insertTraceStatement.run(validSubmissionId, getCurrentTraceId() || createTraceId(), validTimestamp);
-      db.exec('COMMIT');
+      if (!insideTransaction) db.exec('COMMIT');
     } catch (error) {
-      db.exec('ROLLBACK');
+      if (!insideTransaction) db.exec('ROLLBACK');
       throw error;
     }
     return Object.freeze({ submissionId: validSubmissionId, status: 'received' });

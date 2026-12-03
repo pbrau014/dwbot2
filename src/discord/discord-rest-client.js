@@ -103,15 +103,39 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       return result;
     }
   }
-  async function interactionRequest(method, pathname, body) {
-    const response = await fetchImpl(API_ROOT + pathname, {
-      method, redirect: 'error', signal: AbortSignal.timeout(15000),
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-    });
-    if (response.status === 204) return null;
-    const result = await responseJson(response);
-    if (!response.ok) throw Object.assign(new Error('Discord interaction response was rejected.'), { code: `discord_http_${response.status}`, status: response.status, retryable: response.status >= 500 || response.status === 429 });
-    return result;
+  async function interactionRequest(method, pathname, body, { acknowledgeDeadline = null } = {}) {
+    let rateLimitRetries = 0;
+    let transientRetries = 0;
+    while (true) {
+      const remaining = acknowledgeDeadline === null ? 15_000 : Math.min(15_000, Math.floor(acknowledgeDeadline - performance.now()));
+      if (remaining < 1) throw Object.assign(new Error('Discord interaction acknowledgement timed out.'), { code: 'discord_interaction_ack_timeout' });
+      const response = await fetchImpl(API_ROOT + pathname, {
+        method, redirect: 'error', signal: AbortSignal.timeout(remaining),
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      if (response.status === 204) return null;
+      let result = null;
+      try { result = await responseJson(response); }
+      catch (error) { if (response.ok) throw error; }
+      const retryAfterMs = retryAfterMilliseconds(response, result);
+      const rateLimitWaitMs = retryAfterMs > 0 ? retryAfterMs : 1_000;
+      if (response.status === 429 && rateLimitRetries < maxRateLimitRetries &&
+          (acknowledgeDeadline === null || rateLimitWaitMs + 250 < acknowledgeDeadline - performance.now())) {
+        rateLimitRetries += 1;
+        await sleepImpl(rateLimitWaitMs);
+        continue;
+      }
+      if (response.status >= 500 && method === 'PATCH' && transientRetries < maxTransientRetries) {
+        await sleepImpl(Math.max(Math.min(5000, 250 * (2 ** transientRetries)), retryAfterMs));
+        transientRetries += 1;
+        continue;
+      }
+      if (!response.ok) throw Object.assign(new Error('Discord interaction response was rejected.'), {
+        code: `discord_http_${response.status}`, status: response.status,
+        retryable: response.status >= 500 || response.status === 429, retryAfterMs,
+      });
+      return result;
+    }
   }
   async function publishMessage({ channelId, messageId = null, content, idempotencyKey } = {}) {
     if (!/^\d{17,24}$/.test(channelId || '') || (messageId !== null && !/^\d{17,24}$/.test(messageId))) throw new Error('Discord channel or message ID is invalid.');
@@ -351,11 +375,10 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
   async function registerParticipantResultCommand({ applicationId, guildId } = {}) {
     if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
     const collection = `/applications/${applicationId}/guilds/${guildId}/commands`;
-    const command = { name: 'submit-result', description: 'Privately submit your battle log and optional replay evidence.', type: 1,
+    const command = { name: 'submit-result', description: 'Privately submit allowed replay evidence.', type: 1,
       options: [
         { name: 'event_code', description: 'Your tournament event code.', type: 3, required: true, min_length: 1, max_length: 40 },
         { name: 'game_id', description: 'Scheduled game ID when this event uses per-game evidence rules.', type: 3, required: false, min_length: 1, max_length: 80 },
-        { name: 'python_log', description: 'Attach the game python.log file when required or allowed.', type: 11, required: false },
         { name: 'replay', description: 'Attach the matching .wowsreplay file when required or allowed.', type: 11, required: false },
       ] };
     const existing = await request('GET', collection);
@@ -412,7 +435,8 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
   }
   async function deferViewerInteraction({ interactionId, interactionToken } = {}) {
     if (!/^\d{17,24}$/.test(interactionId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048) throw new Error('Discord interaction credentials are invalid.');
-    return interactionRequest('POST', `/interactions/${encodeURIComponent(interactionId)}/${encodeURIComponent(interactionToken)}/callback`, { type: 5, data: { flags: 64 } });
+    return interactionRequest('POST', `/interactions/${encodeURIComponent(interactionId)}/${encodeURIComponent(interactionToken)}/callback`,
+      { type: 5, data: { flags: 64 } }, { acknowledgeDeadline: performance.now() + 2_500 });
   }
   async function editViewerInteractionReply({ applicationId, interactionToken, content } = {}) {
     if (!/^\d{17,24}$/.test(applicationId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048 || typeof content !== 'string' || content.length > 2000) throw new Error('Discord interaction reply is invalid.');

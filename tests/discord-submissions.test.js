@@ -246,7 +246,7 @@ test('Discord replay attachment stays local, uses private status, and remains id
   });
 });
 
-test('native Discord score collection accepts python.log and passes it to local scoring evidence service', async () => {
+test('native Discord score collection rejects python.log before download or persistence', async () => {
   await withDataDir(async (opened) => {
     const eventService = createEventService({ opened, authorizeAdmin: () => true,
       authorizeDiscordIdentity: (actor, expected) => actor?.type === 'discord' && actor.identity === expected.discordUserId,
@@ -271,24 +271,14 @@ test('native Discord score collection accepts python.log and passes it to local 
     });
     const attachment = { url: 'https://cdn.discordapp.com/attachments/fixture/python.log?token=opaque',
       filename: 'python.log', contentType: 'text/plain', size: logBytes.length };
-    const result = await handler.handleScoreCollection({ id: 'discord-log-upload-1', userId: 'discord-p1', eventCode: 'SYN1',
-      battleLogAttachment: attachment });
-    assert.equal(result.status, 'queued');
-    assert.equal(result.battleLogStored, true);
-    assert.equal(calls.downloaded.length, 1);
-    assert.deepEqual(calls.submitted[0].battleLog, {
-      filename: 'python.log', bytes: logBytes, sourcePath: 'python.log', sourceLastModified: 0,
-    });
-    assert.equal(calls.submitted[0].intakeSource, 'discord');
-    assert.equal(calls.submitted[0].image, null);
-    assert.equal(calls.submitted[0].replay, null);
-    assert.deepEqual(calls.deferred, ['discord-log-upload-1']);
-    assert.equal(calls.edited.length, 1);
-    assert.equal(opened.db.prepare('SELECT COUNT(*) AS count FROM discord_interactions').get().count, 1);
+    await assert.rejects(handler.handleScoreCollection({ id: 'discord-log-upload-1', userId: 'discord-p1', eventCode: 'SYN1',
+      battleLogAttachment: attachment }), /Full battle logs are no longer accepted/);
+    assert.deepEqual(calls, { downloaded: [], submitted: [], deferred: [], edited: [] });
+    assert.equal(opened.db.prepare('SELECT COUNT(*) AS count FROM discord_interactions').get().count, 0);
   });
 });
 
-test('Discord python.log submission persists the participant-selected scheduled game association', async () => {
+test('Discord replay submission persists the participant-selected scheduled game association', async () => {
   await withDataDir(async (opened) => {
     const associationCalls = [];
     const openedWithAssociationSpy = { ...opened, repositories: { ...opened.repositories,
@@ -297,20 +287,20 @@ test('Discord python.log submission persists the participant-selected scheduled 
     const eventService = createEventService({ opened: openedWithAssociationSpy, authorizeAdmin: () => true,
       authorizeDiscordIdentity: (actor, expected) => actor?.type === 'discord' && actor.identity === expected.discordUserId,
       authorizeRead: () => true });
-    const logBytes = Buffer.from('synthetic game-associated python.log');
+    const replayBytes = Buffer.from([0x12, 0x32, 0x34, 0x11, 0x01]);
     const handler = createDiscordScoreCollectionHandler({
       opened: openedWithAssociationSpy, eventService,
       scoreCollectionService: { async submitScoreCollection(input) {
         assert.equal(input.gameId, 'game-1');
         return { submissionId: 'synthetic-associated-submission', status: 'review_required', duplicate: false,
-          replayArtifactId: null, imageArtifactId: null, replayParsed: false, battleLogStored: true };
+          replayArtifactId: 'replay-1', imageArtifactId: null, replayParsed: false, battleLogStored: false };
       } },
       authorizeInteraction: async () => true,
-      fetchAttachment: async () => ({ bytes: logBytes, declaredMediaType: 'text/plain' }),
+      fetchAttachment: async () => ({ bytes: replayBytes, declaredMediaType: 'application/octet-stream' }),
       deferEphemeral: async () => {}, editEphemeral: async () => {},
     });
-    const result = await handler.handleScoreCollection({ id: 'discord-game-log-upload', userId: 'discord-p1', eventCode: 'SYN1', gameId: 'game-1',
-      battleLogAttachment: { url: 'https://cdn.discordapp.com/attachments/fixture/python.log', filename: 'python.log', contentType: 'text/plain', size: logBytes.length } });
+    const result = await handler.handleScoreCollection({ id: 'discord-game-replay-upload', userId: 'discord-p1', eventCode: 'SYN1', gameId: 'game-1',
+      replayAttachment: { url: 'https://cdn.discordapp.com/attachments/fixture/battle.wowsreplay', filename: 'battle.wowsreplay', contentType: 'application/octet-stream', size: replayBytes.length } });
     assert.equal(result.submissionId, 'synthetic-associated-submission');
     assert.deepEqual(associationCalls, [{
       submissionId: 'synthetic-associated-submission', gameId: 'game-1', evidenceKind: 'replay_python_log',

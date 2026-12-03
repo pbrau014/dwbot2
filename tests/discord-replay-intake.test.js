@@ -7,7 +7,7 @@ const replayBytes = Buffer.from([0x12, 0x32, 0x34, 0x11, 1, 2, 3]);
 const logBytes = Buffer.from('synthetic python.log evidence\n');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-test('Discord replay intake preserves the V3 python.log source location and passes both verified files to local submission', async () => {
+test('Discord rejects raw logs before download (V3 paired upload)', async () => {
   const submitted = [];
   let receipt;
   const opened = { repositories: { events: { findActiveEventByCode: ({ eventCode }) => eventCode === 'SYN1' ? { eventId: 'event_1', eventCode } : null } } };
@@ -29,17 +29,7 @@ test('Discord replay intake preserves the V3 python.log source location and pass
       { filename: 'python.log', size: logBytes.length, url: 'https://cdn.discordapp.com/attachments/synthetic/log' },
     ],
   };
-  const result = await handler.handleMessageCreate(message);
-  assert.equal(submitted.length, 1);
-  assert.equal(submitted[0].eventId, 'event_1');
-  assert.equal(submitted[0].participantId, 'participant_1');
-  assert.equal(submitted[0].intakeSource, 'participant_viewer');
-  assert.deepEqual(submitted[0].replay.bytes, replayBytes);
-  assert.deepEqual(submitted[0].battleLog.bytes, logBytes);
-  assert.equal(submitted[0].battleLog.sourcePath, 'python.log');
-  assert.equal(submitted[0].battleLog.sourceLastModified, 1794200000000);
-  assert.equal(receipt.battleLogStored, true);
-  assert.equal(result.submissionId, 'submission_1');
+  await assert.rejects(handler.handleMessageCreate(message), /Full battle logs are no longer accepted/);
 });
 
 test('Discord replay intake resolves screenshot persistence only for screenshot messages', async () => {
@@ -59,7 +49,7 @@ test('Discord replay intake resolves screenshot persistence only for screenshot 
   await assert.rejects(handler.handleMessageCreate(message), /Local screenshot evidence persistence is unavailable/);
 });
 
-test('Discord replay intake accepts python.log alone and does not invent a replay anchor', async () => {
+test('Discord rejects raw logs before download (V5 log only)', async () => {
   let submission;
   const opened = { repositories: { events: { findActiveEventByCode: ({ eventCode }) => eventCode === 'SYN1' ? { eventId: 'event_1', eventCode } : null } } };
   const handler = createDiscordReplayIntakeHandler({
@@ -73,10 +63,5 @@ test('Discord replay intake accepts python.log alone and does not invent a repla
     content: `DWBOT_EVIDENCE_V5|SYN1|participant_1|upload-id-1234567890|-|${sha256(logBytes)}|profile/python.log|1794200000000|-`,
     attachments: [{ filename: 'python.log', size: logBytes.length, url: 'https://cdn.discordapp.com/attachments/synthetic/log' }],
   };
-  const result = await handler.handleMessageCreate(message);
-  assert.equal(submission.replay, null);
-  assert.deepEqual(submission.battleLog.bytes, logBytes);
-  assert.equal(result.status, 'queued');
-  assert.equal(result.parseStatus, null);
-  assert.equal('logCorrelationStatus' in result, false);
+  await assert.rejects(handler.handleMessageCreate(message), /Full battle logs are no longer accepted/);
 });

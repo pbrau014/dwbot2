@@ -55,31 +55,9 @@ export async function storeReplayArtifact({ opened, submissionId, replay } = {})
   }
 }
 
-export async function storeParticipantBattleLogArtifact({ opened, submissionId, battleLog } = {}) {
-  const repository = opened?.repositories?.imageArtifacts;
-  if (!repository || typeof repository.insertParticipantBattleLogEvidence !== 'function' || typeof opened?.artifactsPath !== 'string' ||
-      !battleLog || !Buffer.isBuffer(battleLog.bytes) || battleLog.filename !== 'python.log' || battleLog.byteLength !== battleLog.bytes.length) {
-    throw new Error('A validated participant battle log and DWBOT evidence store are required.');
-  }
-  const sha256 = createHash('sha256').update(battleLog.bytes).digest('hex');
-  if (sha256 !== battleLog.sha256) throw new Error('Participant battle log bytes do not match their recorded hash.');
-  const evidenceId = randomUUID();
-  const storageKey = `participant-logs/${evidenceId.slice(0, 2)}/${evidenceId}.log`;
-  const filePath = await writeLocalArtifact(opened.artifactsPath, storageKey, battleLog.bytes);
-  try {
-    const sourcePath = battleLog.sourcePath ?? 'profile/python.log';
-    const sourceRevision = `participant-python-log-v1|${sourcePath}|${battleLog.sourceLastModified}`;
-    const record = repository.insertParticipantBattleLogEvidence({ evidence: {
-      evidenceId, submissionId, providerRequestId: null, evidenceType: 'participant_python_log', storageKey,
-      contentSha256: sha256, sourceRevision, byteLength: battleLog.byteLength,
-      retentionClass: 'participant_battle_log', retentionExpiresAt: battleLog.retentionExpiresAt ?? null,
-      sourceMetadata: { sourcePath, sourceLastModified: battleLog.sourceLastModified }, createdAt: new Date().toISOString(),
-    } });
-    return Object.freeze({ ...record, filename: 'python.log', sourcePath, sourceLastModified: battleLog.sourceLastModified, byteLength: battleLog.byteLength, filePath });
-  } catch (error) {
-    await fs.rm(filePath, { force: true }).catch(() => {});
-    throw error;
-  }
+export async function storeParticipantBattleLogArtifact() {
+  throw Object.assign(new Error('Full battle logs are no longer stored. Submit only the score value required for this game.'),
+    { code: 'raw_battle_log_disallowed', statusCode: 400 });
 }
 
 export async function storeReplayResultOutput({ opened, rawResultBytes } = {}) {

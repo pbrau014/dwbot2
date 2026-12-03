@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSavedTournament, savedTournamentOpenMessage } from '../src/ui/saved-tournament-navigation.js';
+import { includeSelectedSavedTournament, openSavedTournament, savedTournamentOpenMessage } from '../src/ui/saved-tournament-navigation.js';
 
 const eventId = 'synthetic-event-older';
 
@@ -37,4 +37,27 @@ test('switches the Admin view only after the selected saved tournament is confir
     commit: () => { order.push('committed'); },
   });
   assert.deepEqual(order, [`loaded:${eventId}`, 'committed']);
+});
+
+test('an older saved tournament outside the newest 100 can be verified and opened', async () => {
+  const newest = Array.from({ length: 100 }, (_, index) => ({ eventId: `newer-${index}` }));
+  const older = { eventId, eventCode: 'OLDER', name: 'Older tournament' };
+  const loaded = [];
+  const events = await includeSelectedSavedTournament(newest, eventId, async (requestedId) => {
+    loaded.push(requestedId);
+    return older;
+  });
+  assert.deepEqual(loaded, [eventId]);
+  assert.equal(events.length, 101);
+  assert.equal(events[100], older);
+  let committed = false;
+  await openSavedTournament({ eventId, loadEvents: async () => events, commit: () => { committed = true; } });
+  assert.equal(committed, true);
+});
+
+test('older saved tournament fallback rejects a mismatched event and preserves the prior list', async () => {
+  const newest = Array.from({ length: 100 }, (_, index) => ({ eventId: `newer-${index}` }));
+  await assert.rejects(includeSelectedSavedTournament(newest, eventId, async () => ({ eventId: 'another-event' })),
+    /saved_tournament_unavailable/);
+  assert.equal(newest.length, 100);
 });

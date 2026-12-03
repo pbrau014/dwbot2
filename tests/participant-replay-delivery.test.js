@@ -50,7 +50,7 @@ test('replay delivery restores confirmed receipts and preserves uncertain claims
   });
   let accept = initialize();
   const payload = (body) => encodeReplaySubmissionPackage({
-    battleLog: { filename: 'python.log', bytes: Buffer.from(body), sourceLastModified: 1 },
+    replay: { filename: 'battle.wowsreplay', bytes: Buffer.concat([Buffer.from([0x12, 0x32, 0x34, 0x11]), Buffer.from(body)]) },
   });
   const request = {
     eventId: 'event-1', eventCode: 'SYN', participantId: 'participant-1',
@@ -103,7 +103,7 @@ test('an uncertain delivery reconciles its exact Discord receipt after restart w
   const accept = initialize();
   const request = {
     eventId: 'event-1', eventCode: 'SYN', participantId: 'participant-1', submissionId: 'reconcile-submission-1', gameId: null,
-    readReplayPackage: () => encodeReplaySubmissionPackage({ battleLog: { filename: 'python.log', bytes: Buffer.from('synthetic evidence'), sourceLastModified: 1 } }),
+    readReplayPackage: () => encodeReplaySubmissionPackage({ replay: { filename: 'battle.wowsreplay', bytes: Buffer.from([0x12, 0x32, 0x34, 0x11, 0x99]) } }),
   };
   return (async () => {
     assert.equal((await accept(request)).body.error, 'replay_delivery_unconfirmed');

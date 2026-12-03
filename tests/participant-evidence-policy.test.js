@@ -17,14 +17,14 @@ const items = (replay, log, screenshot = 'not_collected') => [
   { id: 'team_score', status: screenshot },
 ];
 
-test('tournament-wide evidence policy supplies one checklist and enables independently allowed battle files', () => {
+test('tournament-wide evidence policy separates replay evidence from score values', () => {
   const policy = { scope: 'tournament_wide', items: items('required', 'optional', 'required') };
   assert.deepEqual(evidenceItemsForOccurrence(policy, 'tournament_wide'), policy.items);
   assert.equal(allowsPairedReplayUpload(policy.items), true);
   assert.deepEqual(evidenceChecklistEntries(policy.items).map((item) => [item.label, item.status]), [
-    ['.wowsreplay file', 'Required'], ['python.log', 'Optional'], ['Team Score screenshot (includes Base XP)', 'Required'],
+    ['.wowsreplay file', 'Required'], ['Score value from battle log', 'Optional'], ['Team Score screenshot (includes Base XP)', 'Required'],
   ]);
-  assert.match(buildEvidencePolicyInstructions(policy, 'tournament_wide'), /Submit each allowed item independently/);
+  assert.match(buildEvidencePolicyInstructions(policy, 'tournament_wide'), /Full battle logs are not accepted/);
 });
 
 test('per-occurrence policy never inherits another occurrence checklist or replay permission', () => {
@@ -37,18 +37,18 @@ test('per-occurrence policy never inherits another occurrence checklist or repla
   assert.equal(allowsPairedReplayUpload(evidenceItemsForOccurrence(policy, 'game-b')), true);
   assert.equal(allowsPairedReplayUpload(evidenceItemsForOccurrence(policy, 'missing-game')), false);
   assert.match(buildEvidencePolicyInstructions(policy, ''), /Select the scheduled game occurrence/);
-  assert.match(buildEvidencePolicyInstructions(policy, 'game-b'), /python.log is not collected/);
+  assert.match(buildEvidencePolicyInstructions(policy, 'game-b'), /Score value from battle log: Not collected/);
   assert.equal(hasScreenshotEvidenceChoice(evidenceItemsForOccurrence(policy, 'game-a')), true);
   assert.equal(hasScreenshotEvidenceChoice(evidenceItemsForOccurrence(policy, 'game-b')), false);
 });
 
-test('a single allowed replay or python.log is enough to enable the battle evidence control', () => {
+test('only an allowed replay enables the battle evidence control', () => {
   assert.equal(allowsPairedReplayUpload(items('optional', 'not_collected')), true);
-  assert.equal(allowsPairedReplayUpload(items('not_collected', 'required')), true);
+  assert.equal(allowsPairedReplayUpload(items('not_collected', 'required')), false);
   assert.equal(allowsPairedReplayUpload(items('not_collected', 'not_collected')), false);
   const instructions = buildEvidencePolicyInstructions({ scope: 'tournament_wide', items: items('not_collected', 'required') }, 'tournament_wide');
-  assert.match(instructions, /without a verified replay anchor/);
-  assert.match(instructions, /enter required values manually/);
+  assert.match(instructions, /Score value from battle log: Required/);
+  assert.match(instructions, /Use the private score form/);
 });
 
 test('unknown evidence identifiers are omitted from the safe participant checklist', () => {

@@ -182,7 +182,7 @@ export async function startPublicFeedServer({ store, ownerPublisherToken, ownerO
         const recent = (participantUploadTimes.get(access.participantId) || []).filter((time) => time > clock() - 60 * 60 * 1000);
         if (recent.length >= 10) { participantUploadTimes.set(access.participantId, recent); reply(response, 429, { error: 'replay_upload_rate_limited' }); return; }
         const bytes = await readRaw(request, maxReplayBytes + maxBattleLogBytes + 8192);
-        const { replay, battleLog, gameId:packageGameId } = decodeReplaySubmissionPackage({ bytes, maxReplayBytes, maxBattleLogBytes });
+        const { replay, battleLog, gameId:packageGameId } = decodeReplaySubmissionPackage({ bytes, maxReplayBytes, maxBattleLogBytes, rejectRawLog: true });
         if(packageGameId!==gameId){reply(response,400,{error:'occurrence_mismatch'});return;}
         recent.push(clock()); participantUploadTimes.set(access.participantId, recent);
         const receipt = await replayRelay.forwardReplay({

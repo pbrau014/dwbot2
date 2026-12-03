@@ -4,9 +4,7 @@ import { createHash } from 'node:crypto';
 import { createDiscordReplayRelay } from '../src/feed/discord-replay-relay.js';
 
 const replayBytes = Buffer.from([0x12, 0x32, 0x34, 0x11, 0x99, 0x01]);
-const battleLogBytes = Buffer.from('synthetic python.log');
 const sha256 = createHash('sha256').update(replayBytes).digest('hex');
-const battleLogSha256 = createHash('sha256').update(battleLogBytes).digest('hex');
 const webhookUrl = 'https://discord.com/api/webhooks/12345678901234567/secret-token-value-that-is-long-enough';
 
 test('the relay sends no attachment when the webhook belongs to a different intake channel', async () => {
@@ -41,7 +39,7 @@ test('the relay cancels an oversized webhook response before buffering it all', 
   assert.equal(cancelled, true);
 });
 
-test('replay relay forwards replay and python.log together to private Discord intake and deduplicates matching retries', async () => {
+test('replay relay forwards a replay to private Discord intake and deduplicates matching retries', async () => {
   const requests = [];
   const relay = createDiscordReplayRelay({
     webhookUrl,
@@ -50,53 +48,46 @@ test('replay relay forwards replay and python.log together to private Discord in
       requests.push({ url, options });
       const body = JSON.parse(options.body.get('payload_json'));
       assert.equal(body.allowed_mentions.parse.length, 0);
-      assert.equal(body.content, `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|${sha256}|${battleLogSha256}|python.log|1794200000000|-`);
+      assert.equal(body.content, `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|${sha256}|-|-|0|-`);
       const replayFile = options.body.get('files[0]');
-      const logFile = options.body.get('files[1]');
       assert.equal(replayFile.name, 'battle.wowsreplay');
       assert.deepEqual(Buffer.from(await replayFile.arrayBuffer()), replayBytes);
-      assert.equal(logFile.name, 'python.log');
-      assert.deepEqual(Buffer.from(await logFile.arrayBuffer()), battleLogBytes);
-      return Response.json({ id: '22345678901234567', channel_id: '32345678901234567', webhook_id: '12345678901234567', attachments: [{ filename: 'battle.wowsreplay' }, { filename: 'python.log' }] });
+      assert.equal(options.body.get('files[1]'), null);
+      return Response.json({ id: '22345678901234567', channel_id: '32345678901234567', webhook_id: '12345678901234567', attachments: [{ filename: 'battle.wowsreplay' }] });
     },
   });
   const input = { eventCode: 'PILOT_1', participantId: 'participant_1', submissionId: 'upload-id-1234567890',
-    replay: { filename: 'battle.wowsreplay', bytes: replayBytes }, battleLog: { filename: 'python.log', bytes: battleLogBytes, sourcePath: 'python.log', sourceLastModified: 1794200000000 } };
+    replay: { filename: 'battle.wowsreplay', bytes: replayBytes } };
   const first = await relay.forwardReplay(input);
   const duplicate = await relay.forwardReplay(input);
   assert.equal(first.status, 'forwarded');
   assert.equal(first.discordMessageId, '22345678901234567');
   assert.equal(first.sha256, sha256);
-  assert.equal(first.battleLogSha256, battleLogSha256);
+  assert.equal(first.battleLogSha256, null);
   assert.equal(first.duplicate, false);
   assert.equal(duplicate.duplicate, true);
-  await assert.rejects(relay.forwardReplay({ ...input, battleLog: { ...input.battleLog, sourcePath: 'profile/python.log' } }), /different data/);
+  await assert.rejects(relay.forwardReplay({ ...input, replay: { ...input.replay, bytes: Buffer.from([0x12, 0x32, 0x34, 0x11, 0x99, 0x02]) } }), /different data/);
   assert.equal(requests.length, 1);
   assert.match(requests[0].url, /wait=true/);
 });
 
-test('replay relay rejects malformed webhook addresses, unsafe files, and invalid battle logs', async () => {
+test('replay relay rejects malformed webhook addresses, unsafe files, and raw logs', async () => {
   assert.throws(() => createDiscordReplayRelay({ webhookUrl: 'https://example.com/api/webhooks/1/token' }), /webhook URL is invalid/i);
   const relay = createDiscordReplayRelay({ webhookUrl, fetchImpl: async () => Response.json({ id: '22345678901234567', channel_id: '32345678901234567', webhook_id: '12345678901234567', attachments: [{ filename: 'battle.wowsreplay' }] }) });
-  await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'p1', submissionId: 'upload-id-1234567890', replay: { filename: 'bad.txt', bytes: replayBytes }, battleLog: { filename: 'python.log', bytes: battleLogBytes, sourceLastModified: 1 } }), /filename|extension/i);
+  await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'p1', submissionId: 'upload-id-1234567890', replay: { filename: 'bad.txt', bytes: replayBytes } }), /filename|extension/i);
   await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'p1', submissionId: 'upload-id-1234567890', replay: null, battleLog: null }), /at least one/i);
-  await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'p1', submissionId: 'upload-id-1234567890', replay: { filename: 'battle.wowsreplay', bytes: replayBytes }, battleLog: { filename: 'python.log', bytes: battleLogBytes, sourceLastModified: -1 } }), /battle log/i);
+  await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'p1', submissionId: 'upload-id-1234567890', replay: { filename: 'battle.wowsreplay', bytes: replayBytes }, battleLog: { filename: 'python.log', bytes: Buffer.from('private log') } }), /full battle logs/i);
 });
 
-test('replay relay sends a python.log-only envelope and one private attachment', async () => {
+test('replay relay refuses a python.log-only envelope without contacting Discord', async () => {
   let sent;
   const relay = createDiscordReplayRelay({ webhookUrl, fetchImpl: async (_url, options) => {
     sent = options.body;
     return Response.json({ id: '22345678901234567', channel_id: '32345678901234567', webhook_id: '12345678901234567', attachments: [{ filename: 'python.log' }] });
   } });
-  const result = await relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'participant_1', submissionId: 'upload-id-1234567890',
-    replay: null, battleLog: { filename: 'python.log', bytes: battleLogBytes, sourcePath: 'profile/python.log', sourceLastModified: 9 } });
-  const payload = JSON.parse(sent.get('payload_json'));
-  assert.equal(payload.content, `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|-|${battleLogSha256}|profile/python.log|9|-`);
-  assert.equal(sent.get('files[0]').name, 'python.log');
-  assert.equal(sent.get('files[1]'), null);
-  assert.equal(result.sha256, null);
-  assert.equal(result.battleLogSha256, battleLogSha256);
+  await assert.rejects(relay.forwardReplay({ eventCode: 'PILOT_1', participantId: 'participant_1', submissionId: 'upload-id-1234567890',
+    replay: null, battleLog: { filename: 'python.log', bytes: Buffer.from('private log') } }), /full battle logs/i);
+  assert.equal(sent, undefined);
 });
 
 test('replay reconciliation accepts only one exact message from the configured webhook after the pending claim time', async () => {
@@ -108,26 +99,26 @@ test('replay reconciliation accepts only one exact message from the configured w
     id: messageId,
     channel_id: channelId,
     webhook_id: '12345678901234567',
-    content: `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|-|${battleLogSha256}|python.log|1794200000000|-`,
-    attachments: [{ filename: 'python.log', size: battleLogBytes.length }],
+    content: `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|${sha256}|-|-|0|-`,
+    attachments: [{ filename: 'battle.wowsreplay', size: replayBytes.length }],
     timestamp: '2026-11-08T12:00:01.000Z',
   }];
   let query;
   const relay = createDiscordReplayRelay({ webhookUrl, expectedChannelId: channelId,
     listChannelMessages: async (value) => { query = value; return history; } });
   const input = { eventCode: 'PILOT_1', participantId: 'participant_1', submissionId: 'upload-id-1234567890',
-    createdAt, replay: null, battleLog: { filename: 'python.log', bytes: battleLogBytes, sourcePath: 'python.log', sourceLastModified: 1794200000000 } };
+    createdAt, replay: { filename: 'battle.wowsreplay', bytes: replayBytes } };
   const receipt = await relay.reconcileReplay(input);
   assert.equal(query.channelId, channelId);
   assert.equal(query.after, afterId.toString());
   assert.equal(query.limit, 100);
-  assert.deepEqual(receipt, { submissionId: input.submissionId, sha256: null, battleLogSha256, discordMessageId: messageId,
+  assert.deepEqual(receipt, { submissionId: input.submissionId, sha256, battleLogSha256: null, discordMessageId: messageId,
     status: 'forwarded', receivedAt: '2026-11-08T12:00:01.000Z', duplicate: false });
   history = [{ ...history[0], webhook_id: '52345678901234567' }];
   assert.equal(await relay.reconcileReplay(input), null);
   history = [history[0], { ...history[0], id: (afterId + 501n).toString() }];
   assert.equal(await relay.reconcileReplay(input), null);
-  history = [{ ...history[0], attachments: [{ filename: 'python.log', size: 1 }] }];
+  history = [{ ...history[0], attachments: [{ filename: 'battle.wowsreplay', size: 1 }] }];
   assert.equal(await relay.reconcileReplay(input), null);
 });
 
@@ -135,17 +126,17 @@ test('replay reconciliation paginates older history and refuses to claim absence
   const createdAt = '2026-11-08T12:00:00.000Z';
   const channelId = '32345678901234567';
   const afterId = BigInt(Date.parse(createdAt) - 1420070400000) << 22n;
-  const marker = `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|-|${battleLogSha256}|python.log|1794200000000|-`;
+  const marker = `DWBOT_EVIDENCE_V5|PILOT_1|participant_1|upload-id-1234567890|${sha256}|-|-|0|-`;
   const queryLog = [];
   const matching = { id: (afterId + 1500n).toString(), channel_id: channelId, webhook_id: '12345678901234567', content: marker,
-    attachments: [{ filename: 'python.log', size: battleLogBytes.length }], timestamp: '2026-11-08T12:00:01.000Z' };
+    attachments: [{ filename: 'battle.wowsreplay', size: replayBytes.length }], timestamp: '2026-11-08T12:00:01.000Z' };
   const relay = createDiscordReplayRelay({ webhookUrl, expectedChannelId: channelId, listChannelMessages: async (query) => {
     queryLog.push(query);
     if (queryLog.length === 1) return Array.from({ length: 100 }, (_, index) => ({ id: (afterId + 2000n - BigInt(index)).toString(), channel_id: channelId }));
     return [matching];
   } });
   const input = { eventCode: 'PILOT_1', participantId: 'participant_1', submissionId: 'upload-id-1234567890', createdAt,
-    battleLog: { filename: 'python.log', bytes: battleLogBytes, sourcePath: 'python.log', sourceLastModified: 1794200000000 } };
+    replay: { filename: 'battle.wowsreplay', bytes: replayBytes } };
   assert.equal((await relay.reconcileReplay(input)).discordMessageId, matching.id);
   assert.equal(queryLog.length, 2);
   assert.equal(queryLog[0].after, afterId.toString());

@@ -220,13 +220,18 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
   function safeInteractionError(error) {
     return {
       errorType: ['Error', 'TypeError', 'RangeError', 'SyntaxError'].includes(error?.name) ? error.name : 'Error',
-      errorCode: typeof error?.code === 'string' && /^discord_http_[0-9]{3}$/.test(error.code) ? error.code : 'unclassified',
+      errorCode: error?.code === 50013 || error?.code === '50013' ? 'discord_missing_permissions' :
+        typeof error?.code === 'string' && /^discord_http_[0-9]{3}$/.test(error.code) ? error.code : 'unclassified',
     };
   }
   async function replyAfterCommandFailure(interaction, command, error, content) {
     logGatewayEvent('participant_command_failed', { command, stage: 'handler', ...safeInteractionError(error) });
+    const permissionDenied = error?.status === 403 || error?.code === 'discord_http_403' || error?.code === 50013 || error?.code === '50013';
     try {
-      await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
+      await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+        content: permissionDenied
+          ? 'DWBOT does not have permission to complete this request in this Discord server or channel. Ask a server administrator to check the bot’s channel permissions, then try again.'
+          : content });
     } catch (replyError) {
       logGatewayEvent('participant_command_fallback_reply_failed', { command, ...safeInteractionError(replyError) });
     }
@@ -318,8 +323,8 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
   function scoreCollectionReply(result) {
     if (result?.duplicate) return 'DWBOT already received this result submission. Check /my-score or /my-submissions for its current status.';
     if (['queued', 'review_required', 'received', 'processing'].includes(result?.status)) {
-      const evidence = [result.battleLogStored ? 'python.log' : null, result.replayArtifactId ? 'replay evidence' : null].filter(Boolean).join(' and ');
-      return `DWBOT received ${evidence || 'your selected files'} privately. Replay files are retained as evidence only; they do not supply score values. Log candidates still require the configured review and reconciliation steps. Check /my-score or /my-submissions for status.`;
+      const evidence = result.replayArtifactId ? 'your replay evidence' : 'your permitted evidence';
+      return `DWBOT received ${evidence} privately. Submit the configured score value separately in the Participant Reader; it will be reviewed before scoring. Check /my-score or /my-submissions for status.`;
     }
     return 'DWBOT could not accept this result under the current event rules. Check the event evidence instructions or contact the tournament administrator privately.';
   }
@@ -470,9 +475,13 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         const options = interaction.data?.options || [];
         const option = (name) => options.find((item) => item?.name === name)?.value;
         const userId = interaction.member?.user?.id || interaction.user?.id;
-        const battleLogAttachment = selectedAttachment(interaction, 'python_log');
+        if (options.some((item) => item?.name === 'python_log')) {
+          await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
+            content: 'Full battle logs are no longer accepted. Use the Participant Reader private score form to send the configured value.' });
+          return;
+        }
         const replayAttachment = selectedAttachment(interaction, 'replay');
-        if (battleLogAttachment === undefined || replayAttachment === undefined) {
+        if (replayAttachment === undefined) {
           await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
             content: 'Discord did not provide the selected attachment details. Please run /submit-result again and choose the files from the attachment picker.' });
           return;
@@ -484,7 +493,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         }
         const result = await scoreCollectionHandler.handleScoreCollection({
           id: interaction.id, userId, eventCode: option('event_code'), gameId: option('game_id') || null,
-          ...(battleLogAttachment ? { battleLogAttachment } : {}), ...(replayAttachment ? { replayAttachment } : {}),
+          ...(replayAttachment ? { replayAttachment } : {}),
         });
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content: scoreCollectionReply(result) });
       } catch (error) {

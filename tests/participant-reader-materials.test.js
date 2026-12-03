@@ -57,8 +57,12 @@ test('participant reader copy distinguishes read-only results from enabled priva
   assert.doesNotMatch(html, /This viewer does not upload files/);
   assert.match(html, /can submit evidence or send private participant messages only when those options are enabled/);
   assert.match(html, /Connect to the tournament to see whether evidence submission is available/);
-  assert.match(js, /Choose the game installation folder to find and send checklist-approved files/);
+  assert.match(js, /Choose the game installation folder to find and send an allowed replay/);
   assert.match(js, /File or folder selection was cancelled/);
+  assert.match(html, /The full log stays on this computer; only the configured Damage or Kills value is sent to DWBOT for review/);
+  assert.match(html, /id="first-log-score-file"/);
+  assert.doesNotMatch(html, /id="python-log-file"|id="battle-log-source-path"|newest available <code>python\.log<\/code>/);
+  assert.doesNotMatch(js, /Allowed replay and python\.log files may be sent separately or together/);
   assert.doesNotMatch(html, /This viewer cannot run commands or send messages for you/);
 });
 

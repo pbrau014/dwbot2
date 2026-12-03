@@ -22,6 +22,8 @@ For Artifact Signing, replace the thumbprint arguments with both `-ArtifactSigni
 
 The installed uninstaller is `uninstall-dwbot.ps1` embedded in the setup package and copied into the installed program folder; no separate uninstaller PE is generated. The release builder signs that script before embedding it. There is no automatic-updater implementation in this project; do not publish or configure an updater feed until a signed updater design, authenticated metadata, rollback behavior, and implementation exist. Updates use a manually distributed signed full installer for now.
 
+Setup asks whether to start DWBOT automatically after Windows sign-in; **No** is the default. During an upgrade, choosing No removes the legacy sign-in entry only if its command exactly matches the installer-owned DWBOT command. Choosing Yes adds that entry when none exists. Customized sign-in entries are preserved in either case, and the uninstaller applies the same ownership check.
+
 Run `SMART_APP_CONTROL_TEST.md` on a clean Windows 11 VM with Smart App Control set to **On (Enforcement)**. Authenticode signing alone does not guarantee Smart App Control acceptance or suppress SmartScreen reputation warnings.
 
 ### 2026-11-30 — audited source refresh, r105

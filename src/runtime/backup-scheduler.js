@@ -137,11 +137,13 @@ export function createBackupScheduler({
   keepMostRecent = 5,
   now = () => new Date(),
   createBundle = createDataBackupBundle,
+  syncSecondary = null,
 } = {}) {
   if (!opened?.dataDir || !opened?.artifactsPath || !opened?.databasePath || !opened?.db) throw new Error('An open DWBOT database is required for backups.');
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 1000 || intervalMs > 31 * 24 * 60 * 60 * 1000) throw new Error('Backup interval is invalid.');
   if (keepMostRecent !== 5 || typeof destinationDirectory !== 'string' || !path.isAbsolute(destinationDirectory) || hasSyncPathSegment(destinationDirectory)) throw new Error('Backup destination or retention setting is invalid.');
   if (typeof applicationVersion !== 'string' || !applicationVersion.trim()) throw new Error('A source application version is required.');
+  if (syncSecondary !== null && typeof syncSecondary !== 'function') throw new Error('Secondary backup synchronization must be a function.');
   let timer = null;
   let running = null;
   let maintenance = null;
@@ -158,8 +160,9 @@ export function createBackupScheduler({
   let backupAgeMs = null;
   let latestBackupName = null;
   let invalidManagedCount = 0;
+  let secondarySyncWarning = null;
   const snapshot = () => Object.freeze({ state, intervalHours: intervalMs / (60 * 60 * 1000), keepMostRecent, lastAttemptAt, lastSuccessAt, lastFailureAt,
-    lastFailureMessage, nextRunAt, retainedBundleCount, backupExists, backupAgeMs, latestBackupName, invalidManagedCount,
+    lastFailureMessage, nextRunAt, retainedBundleCount, backupExists, backupAgeMs, latestBackupName, invalidManagedCount, secondarySyncWarning,
     protection: process.platform === 'win32' ? 'current-windows-account-only' : 'not-applied-not-windows' });
   async function inventoryAndPrune() {
     const result = await inventoryBundles(destinationDirectory);
@@ -205,6 +208,14 @@ export function createBackupScheduler({
       }
       await createBundle({ opened, destinationPath: path.join(realDestination, name), applicationVersion, retentionPolicy: Object.freeze({ kind: 'count', keepMostRecent }), now: () => attemptAt });
       await inventoryAndPrune();
+      if (syncSecondary) {
+        try {
+          const status = await syncSecondary();
+          secondarySyncWarning = status?.state === 'warning' ? status.message : null;
+        } catch {
+          secondarySyncWarning = 'The secondary backup copy failed. Local backups continue.';
+        }
+      }
       nextRunAt = iso(new Date(now().getTime() + intervalMs));
       state = 'scheduled';
       schedule(intervalMs);

@@ -60,7 +60,9 @@ export function createDiscordReplayRelay({ webhookUrl, expectedChannelId = null,
     }
   }
 
-  async function forwardReplay({ eventCode, participantId, submissionId, replay, battleLog, gameId = null } = {}) {
+  async function forwardReplay({ eventCode, participantId, submissionId, replay, battleLog, gameId = null, scoreMetrics } = {}) {
+    if (battleLog != null) throw new Error('Full battle logs are no longer accepted by the replay relay.');
+    if (scoreMetrics !== undefined) throw new Error('This relay does not support score-only submissions.');
     if (!EVENT_CODE.test(eventCode || '') || !PARTICIPANT_ID.test(participantId || '') || !SUBMISSION_ID.test(submissionId || '')) throw new Error('Replay relay identity is invalid.');
     if (!replay && !battleLog) throw new Error('At least one allowed evidence file is required.');
     const validReplay = replay ? validateReplayUpload({ bytes: replay.bytes, filename: replay.filename, maxBytes: maxReplayBytes }) : null;
@@ -109,6 +111,7 @@ export function createDiscordReplayRelay({ webhookUrl, expectedChannelId = null,
   }
 
   async function reconcileReplay({ eventCode, participantId, submissionId, gameId = null, createdAt, replay = null, battleLog = null } = {}) {
+    if (battleLog != null) throw new Error('Full battle logs are no longer accepted by the replay relay.');
     if (!listChannelMessages || !expectedChannelId) return null;
     const after = timestampSnowflake(createdAt);
     if (!after || !EVENT_CODE.test(eventCode || '') || !PARTICIPANT_ID.test(participantId || '') || !SUBMISSION_ID.test(submissionId || '')) return null;

@@ -7,7 +7,7 @@ const captions = {schedule:'Schedule and games',teams:'Teams and registration',b
   scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
 const labels = {registration_method:'Registration',ban_categories:'Ship bans',ship_eligibility:'Eligible ships',allowed_mods:'Mod rules',
   lineup_visibility:'Lineup timing',optional_manual_screenshot_metrics:'Manual metrics',required_score_fields:'Additional score fields',
-  evidence_appeal_window:'Appeal deadline',participant_python_log_retention:'Evidence retention',no_show_restart_faults:'Restart instructions',
+  evidence_appeal_window:'Appeal deadline',participant_python_log_retention:'Score evidence retention',no_show_restart_faults:'Restart instructions',
   participant_view_pages:'Participant pages',participant_public_fields:'Public information',signed_update_formats:'Update formats',
   signed_update_publish_location:'Sharing location'};
 const errorCopy = {
@@ -218,7 +218,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const game=root.querySelector('#pilot-game-summary'); if(game)game.textContent=gameSummary();
     const summaryValues={schedule:draft.date+' '+draft.time,teams:'Blue '+draft.teamSize+' · Gold '+draft.teamSize+' · '+draft.roster.filter(p=>p.sample).length+' sample slots',
       battle:draft.training?(draft.room||'Training Room'):'Standard game setup',scoring:(draft.metric==='kills'?'Kills':'Damage')+' · '+draft.pool+' points',
-      evidence:'Battle log '+draft.evidence.python_log, discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
+      evidence:'Score from local log: '+draft.evidence.python_log, discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
     for(const [id,value] of Object.entries(summaryValues)) {
       const s=root.querySelector('[data-section="'+id+'"] > summary');
       if(s)s.textContent=captions[id]+' · '+value;

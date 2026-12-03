@@ -1,6 +1,7 @@
 import { allowsPairedReplayUpload, buildEvidencePolicyInstructions, evidenceChecklistEntries, evidenceItemsForOccurrence, hasScreenshotEvidenceChoice } from './evidence-policy.js';
 import { clearAllParticipantDrafts, loadParticipantDraft, saveParticipantDraft } from './session-recovery.js';
-import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence, loadPendingEvidenceQueue, markPendingEvidenceQueued, savePendingEvidence } from './evidence-recovery.js';
+import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence as loadPendingEvidenceUnchecked, loadPendingEvidenceQueue as loadPendingEvidenceQueueUnchecked, markPendingEvidenceQueued as markPendingEvidenceQueuedUnchecked, purgeLegacyPendingLogs, savePendingEvidence as savePendingEvidenceUnchecked } from './evidence-recovery.js';
+import { extractScoreFromLog } from './log-score-extract.js';
 import { installParticipantBrowserDiagnostics } from './browser-diagnostics.js';
 import { createEvidenceTabSync } from './evidence-tab-sync.js';
 import { publicStandingColumns, visiblePublicStandingFields } from './public-standings.js';
@@ -16,9 +17,7 @@ const connectFeedButton = document.querySelector('#connect-feed');
 const replayRecoveryStatus = document.querySelector('#replay-recovery-status');
 const signoutButton = document.querySelector('#signout');
 const chooseReplayButton = document.querySelector('#choose-replay');
-const battleLogSourcePathSelect = document.querySelector('#battle-log-source-path');
 const replayFileInput = document.querySelector('#replay-file');
-const pythonLogFileInput = document.querySelector('#python-log-file');
 const saveEvidenceForRecovery = document.querySelector('#save-evidence-for-recovery');
 const retrySavedEvidenceButton = document.querySelector('#retry-saved-evidence');
 const clearSavedEvidenceButton = document.querySelector('#clear-saved-evidence');
@@ -63,7 +62,6 @@ const participantRewardForm = document.querySelector('#participant-reward-form')
 const participantRewardSubmission = document.querySelector('#participant-reward-submission');
 const participantRewardCheck = document.querySelector('#participant-reward-check');
 const participantRewardRequirements = document.querySelector('#participant-reward-requirements');
-const participantLogCandidates = document.querySelector('#participant-log-candidates');
 const participantRewardAcknowledge = document.querySelector('#participant-reward-acknowledge');
 const participantManualMetricFields = document.querySelector('#participant-manual-metric-fields');
 const participantRewardInputs = Object.freeze({
@@ -91,6 +89,27 @@ if (launchParameters.get('temporary-address') === '1') {
   document.querySelector('#temporary-address-notice').hidden = false;
 }
 const participantDiagnostics = installParticipantBrowserDiagnostics({ launchToken });
+let legacyLogCleanupSucceeded = false;
+let legacyLogCopiesRemoved = 0;
+try {
+  const removed = await purgeLegacyPendingLogs();
+  legacyLogCleanupSucceeded = true;
+  legacyLogCopiesRemoved = removed;
+  if (removed) {
+    participantDiagnostics.record('legacy_raw_log_copies_removed', { count: removed });
+    if (replayRecoveryStatus) replayRecoveryStatus.textContent = `${removed} older saved upload${removed === 1 ? '' : 's'} containing a full battle log ${removed === 1 ? 'was' : 'were'} removed. Your original game files were not changed.`;
+  }
+} catch {
+  participantDiagnostics.record('legacy_raw_log_cleanup_failed');
+  if (replayRecoveryStatus) replayRecoveryStatus.textContent = 'Saved-upload cleanup could not finish. Upload recovery is paused so an older full log cannot be sent. Refresh this page to try again.';
+}
+async function requireLegacyLogCleanup() {
+  if (!legacyLogCleanupSucceeded) throw new Error('legacy_log_cleanup_required');
+}
+async function loadPendingEvidence(...args) { await requireLegacyLogCleanup(); return loadPendingEvidenceUnchecked(...args); }
+async function loadPendingEvidenceQueue(...args) { await requireLegacyLogCleanup(); return loadPendingEvidenceQueueUnchecked(...args); }
+async function markPendingEvidenceQueued(...args) { await requireLegacyLogCleanup(); return markPendingEvidenceQueuedUnchecked(...args); }
+async function savePendingEvidence(...args) { await requireLegacyLogCleanup(); return savePendingEvidenceUnchecked(...args); }
 const eventCodeInput = document.querySelector('#event-code');
 const evidenceChecklistItems = document.querySelector('#evidence-checklist-items');
 const evidenceChecklistScope = document.querySelector('#evidence-checklist-scope');
@@ -334,6 +353,134 @@ let participantRequiredRewardMetrics = new Set();
 let participantAllowedRewardMetrics = new Set();
 let participantManualMetricDefinitions = [];
 const participantDynamicMetricInputs = new Map();
+let localScoreContext = null;
+const firstScoreForm = document.querySelector('#first-log-score-form');
+const firstScoreGame = document.querySelector('#first-log-score-game');
+const firstScoreSend = document.querySelector('#first-log-score-send');
+const firstScoreStatus = document.querySelector('#first-log-score-status');
+let firstScoreDraft = null;
+let firstScoreBusy = false;
+function localScoreFileError(error, { manualEntry = false } = {}) {
+  const advice = manualEntry ? ' Enter the value from the game result screen instead.' : ' Check the file and battle ID, then try again.';
+  switch (error?.message) {
+    case 'Choose a nonempty python.log file no larger than 16 MiB.':
+      return 'Choose a nonempty file named python.log that is 16 MiB or smaller.';
+    case 'The selected python.log is not valid UTF-8. Choose the original file.':
+      return 'This python.log has invalid text encoding. Choose the original game log.' + advice;
+    case 'The battle log contains an oversized record.':
+      return 'This log contains a record too large to check.' + advice;
+    case 'The battle log contains conflicting scores for this battle.':
+      return 'This log has conflicting scores for that battle ID. Check the ID and the game result.' + advice;
+    default:
+      return 'The selected log could not be checked.' + advice;
+  }
+}
+const clearFirstScoreDraft = () => {
+  firstScoreDraft = null;
+  firstScoreSend.disabled = true;
+  firstScoreStatus.textContent = '';
+};
+firstScoreForm.addEventListener('input', clearFirstScoreDraft);
+const availableScoreGames = () => currentEvidencePolicy?.scoreGames ||
+  currentEvidencePolicy?.occurrences?.filter((game) => game.logScoreMetric && game.items?.some((item) =>
+    item.id === 'python_log' && ['required', 'optional'].includes(item.status))) || [];
+firstScoreForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (firstScoreBusy) return;
+  firstScoreDraft = null;
+  firstScoreSend.disabled = true;
+  const eventCode = currentEvent;
+  const gameId = firstScoreGame.value;
+  const game = availableScoreGames().find((item) => item.gameId === gameId);
+  const metric = game?.logScoreMetric;
+  const file = document.querySelector('#first-log-score-file');
+  const arenaId = document.querySelector('#first-log-score-arena').value.trim();
+  if (!['damage', 'kills'].includes(metric) || !file.files[0]) {
+    firstScoreStatus.textContent = 'Choose a game with damage or kills scoring and select its local log.';
+    return;
+  }
+  firstScoreBusy = true;
+  try {
+    const values = await extractScoreFromLog(file.files[0], metric, arenaId);
+    if (!values || eventCode !== currentEvent || gameId !== firstScoreGame.value) {
+      firstScoreStatus.textContent = 'No score found for the current selection. Check the game and battle ID.';
+      return;
+    }
+    firstScoreDraft = { eventCode, gameId, values, id: crypto.randomUUID() };
+    firstScoreStatus.textContent = `${metric === 'kills' ? 'Kills' : 'Damage'}: ${values[metric]}. Check this value before sending.`;
+    firstScoreSend.disabled = false;
+  } catch (error) {
+    firstScoreStatus.textContent = localScoreFileError(error);
+  } finally {
+    firstScoreBusy = false;
+    file.value = '';
+  }
+});
+firstScoreSend.addEventListener('click', async () => {
+  const draft = firstScoreDraft;
+  if (firstScoreBusy || !draft || draft.eventCode !== currentEvent || draft.gameId !== firstScoreGame.value) return;
+  const currentGame = availableScoreGames().find((item) => item.gameId === draft.gameId);
+  if (!currentGame || !Object.hasOwn(draft.values, currentGame.logScoreMetric)) {
+    clearFirstScoreDraft();
+    firstScoreStatus.textContent = 'The scoring requirement changed. Choose the game and local log again before sending.';
+    return;
+  }
+  firstScoreBusy = true;
+  firstScoreSend.disabled = true;
+  try {
+    const receipt = await api('/api/replay-submissions', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/vnd.dwbot.replay-package',
+        'x-dwbot-event-code': draft.eventCode, 'x-dwbot-occurrence-id': draft.gameId,
+        'x-dwbot-idempotency-key': draft.id,
+      },
+      body: buildReplayUpload(null, null, null, draft.gameId, draft.values),
+    });
+    if (receipt.status !== 'score_received') throw new Error('score_receipt_invalid');
+    firstScoreDraft = null;
+    firstScoreStatus.textContent = `Score received for review. Reference: ${receipt.recordId || receipt.submissionId}`;
+  } catch {
+    firstScoreStatus.textContent = 'Delivery was not confirmed. Use Send reviewed value to retry the same submission.';
+  } finally {
+    firstScoreBusy = false;
+    firstScoreSend.disabled = !firstScoreDraft;
+  }
+});
+document.querySelector('#local-score-extract').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector('#local-score-status');
+  const picker = document.querySelector('#local-score-file');
+  const arenaId = document.querySelector('#local-score-arena').value.trim();
+  const context = localScoreContext;
+  const metric = context?.metric;
+  const input = participantDynamicMetricInputs.get(metric)?.inputs[0];
+  if (!input || context.submissionId !== participantRewardSubmission.value.trim() ||
+      context.eventCode !== currentEvent || !participantRequiredRewardMetrics.has(metric) ||
+      !/^[0-9]{1,40}$/.test(arenaId) || !picker.files[0]) {
+    status.textContent = 'Check your submission, enter its battle ID, and choose a local log.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const values = await extractScoreFromLog(picker.files[0], metric, arenaId);
+    if (context !== localScoreContext || context.eventCode !== currentEvent ||
+        context.submissionId !== participantRewardSubmission.value.trim() || !input.isConnected) {
+      status.textContent = 'The active score form changed. Select the game again.';
+    } else if (values) {
+      input.value = String(values[metric]);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      status.textContent = 'Score filled. Check it against the result before submitting.';
+    } else {
+      status.textContent = 'No matching score was found. Check the battle ID or enter the value manually.';
+    }
+  } catch (error) {
+    status.textContent = localScoreFileError(error, { manualEntry: true });
+  } finally {
+    picker.value = '';
+    button.disabled = false;
+  }
+});
 let participantRewardRequestId = null;
 let participantRewardRetryEnvelope = null;
 let participantStatusEnabled = false;
@@ -535,6 +682,11 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   document.querySelector('#no-public-awards').hidden = awards.length !== 0;
   const evidence = snapshot.view.evidenceRequirements || null;
   currentEvidencePolicy = evidence;
+  const selectedScoreGame = firstScoreGame.value;
+  firstScoreGame.replaceChildren(new Option('Choose a game', ''));
+  for (const game of availableScoreGames()) firstScoreGame.add(new Option(`Round ${game.roundNumber} · Game ${game.gameNumber}`, game.gameId));
+  if (availableScoreGames().some((game) => game.gameId === selectedScoreGame)) firstScoreGame.value = selectedScoreGame;
+  if (firstScoreDraft && (firstScoreDraft.eventCode !== event.eventCode || firstScoreGame.value !== selectedScoreGame)) clearFirstScoreDraft();
   evidenceOccurrence.replaceChildren();
   if (evidence?.scope === 'tournament_wide') evidenceOccurrence.add(new Option('Tournament-wide checklist', 'tournament_wide'));
   else if (evidence?.scope === 'per_occurrence_override') {
@@ -547,7 +699,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   updateGatewaySessionControls(sessionActive);
   copyReplayInstructionsButton.disabled = !evidence;
   if (liveGatewayAvailable) void loadParticipantChatCapabilities();
-  replayInstructions.value = `DWBOT battle evidence submission\nEvent: ${event.eventCode}\n\nNORMAL METHOD\n1. Select “Find allowed battle files and send.” In the folder picker, choose your World of Warships installation folder. The folder location depends on your installation.\n2. The viewer checks the selected event checklist and finds the newest allowed .wowsreplay from replays\\ and/or the newest available python.log from the installation root or profile folder. Required files must be included; Optional files may be skipped; Not collected files are not sent. The viewer does not watch folders or retain the selected computer path.\n3. Either allowed file can be sent on its own, or both can be sent together. A python.log without a replay is retained privately but cannot be matched automatically to a battle; no score values are promoted from that unmatched log.\n4. The secure relay sends selected files to the private Discord intake. Do not post python.log in public tournament chat. You receive a submission reference; check status here or use the private support route in the event rules.\n\nMANUAL VALUES AND SCREENSHOTS\nWhen selected for your event, enter Credits, Ship XP, Free XP, and Base XP separately. These are not interchangeable. The Credits and XP screen shows Credits, Ship XP, and Free XP; Team Score shows Base XP. Provide screenshots when the event checklist requires them. Screenshots are supporting evidence for administrator review.\n\nMODIFIER CALCULATIONS\nIf DWBOT presents a value calculated by removing a modifier from logged components, it must be identified as calculated from available information, not the actual value directly displayed by the game.\n\nWHAT IS SENT\nThe entire selected python.log is sent when allowed and may contain unrelated game-client details. Submit only when comfortable sharing it with tournament administrators. Files are sent to the configured private intake and retained under the event policy.\n\nVIEWER ACCESS\nIf you need a new one-use viewer code, ask the Tournament Administrator or use /dwbot-view in Discord with event_code: ${event.eventCode}. No participant Developer Portal setup or bot token is required.`;
+  replayInstructions.value = `DWBOT battle evidence\nEvent: ${event.eventCode}\n\nSend a replay only when the event allows it. Enter required score values in the private score form when available. DWBOT does not accept full battle logs. Use the separate screenshot section for any screenshots required by your event.`;
   updateEvidencePolicyPresentation();
   if (stale) showConnection('Showing the last verified view · An update may be available');
   else if (sessionActive && source === 'owner_local_gateway') showConnection('Live · Synced with the organizer');
@@ -586,7 +738,7 @@ function updateEvidencePolicyPresentation() {
   const replayAllowed = allowsPairedReplayUpload(items);
   chooseReplayButton.disabled = !replayUploadAvailable || replayUploadInProgress || !replayAllowed;
   if (replayUploadAvailable && replayStatus.textContent === 'Connect to the tournament to see whether evidence submission is available.') {
-    replayStatus.textContent = 'Choose the game installation folder to find and send checklist-approved files.';
+    replayStatus.textContent = 'Choose the game installation folder to find and send an allowed replay.';
   }
   evidenceChecklistLimit.hidden = false;
   if (!replayUploadAvailable) {
@@ -598,8 +750,8 @@ function updateEvidencePolicyPresentation() {
     : !hasOccurrence
       ? 'Select a scheduled game to see its checklist. No evidence can be sent until an occurrence is selected.'
       : replayAllowed
-      ? 'Allowed replay and python.log files may be sent separately or together. Required files must be included; Optional files may be skipped. At least one allowed file is needed for this upload. Screenshots use the separate control.'
-      : 'Neither replay nor python.log is collected for this selection. Use the separate screenshot control if the checklist allows a screenshot.';
+      ? 'An allowed replay can be sent as evidence. Use the private score form for a configured Damage or Kills value; the full log stays on this computer. Screenshots use the separate control.'
+      : 'No replay is collected for this selection. Use the private score form for a configured score value, or the separate screenshot control if the checklist allows one.';
   const instructionBase = replayInstructions.value.split(evidenceInstructionsMarker)[0];
   replayInstructions.value = `${instructionBase}${evidenceInstructionsMarker}${buildEvidencePolicyInstructions(policy, evidenceOccurrence.value)}`;
 }
@@ -840,31 +992,13 @@ function renderParticipantStatus(value) {
     row.append(name, valueNode); participantResultFields.append(row);
   }
 }
-function setManualRewardPolicy(requiredMetrics, allowedMetrics, definitions = [], pythonLogCandidates = []) {
+function setManualRewardPolicy(requiredMetrics, allowedMetrics, definitions = []) {
   participantRequiredRewardMetrics = new Set(requiredMetrics);
   participantAllowedRewardMetrics = new Set(allowedMetrics);
   participantManualMetricDefinitions = Array.isArray(definitions) ? definitions : [];
   participantManualMetricFields.replaceChildren(); participantDynamicMetricInputs.clear();
   const labels = { credits: 'Credits', ship_xp: 'Ship XP', freeXp: 'Free XP', base_xp: 'Base XP' };
   for (const definition of participantManualMetricDefinitions) labels[definition.id] = definition.label;
-  participantLogCandidates.replaceChildren();
-  const logCandidateLabels = { credits: 'Credits', ship_xp: 'Ship XP', freeXp: 'Free XP' };
-  const visibleCandidates = Array.isArray(pythonLogCandidates) ? pythonLogCandidates.filter((candidate) =>
-    logCandidateLabels[candidate?.fieldCode] && participantAllowedRewardMetrics.has(candidate.fieldCode)) : [];
-  if (!visibleCandidates.length) {
-    const empty = document.createElement('li'); empty.textContent = 'No host-allowed Credits, Ship XP, or Free XP candidate is available from python.log. Enter each required value from its stated game screen.';
-    participantLogCandidates.append(empty);
-  }
-  for (const candidate of visibleCandidates) {
-    const row = document.createElement('li');
-    const mapped = candidate.status === 'mapped' && Number.isSafeInteger(candidate.value) && candidate.value >= 0;
-    row.textContent = mapped
-      ? `${logCandidateLabels[candidate.fieldCode]}: ${candidate.value.toLocaleString()} · log candidate; check before use`
-      : `${logCandidateLabels[candidate.fieldCode]}: no usable mapped value (${candidate.status}) · enter manually if required`;
-    participantLogCandidates.append(row);
-    const input = participantRewardInputs[candidate.fieldCode];
-    if (mapped && input && participantAllowedRewardMetrics.has(candidate.fieldCode) && !input.value) input.value = String(candidate.value);
-  }
   participantRewardAcknowledge.checked = false;
   participantRewardAcknowledge.disabled = false;
   for (const [metric, input] of Object.entries(participantRewardInputs)) {
@@ -908,9 +1042,6 @@ participantRewardSubmission.addEventListener('input', () => {
   participantAllowedRewardMetrics = new Set();
   participantManualMetricDefinitions = [];
   participantManualMetricFields.replaceChildren(); participantDynamicMetricInputs.clear();
-  participantLogCandidates.replaceChildren();
-  const pendingCandidates = document.createElement('li'); pendingCandidates.textContent = 'Check your submission to see whether the log contains usable values.';
-  participantLogCandidates.append(pendingCandidates);
   participantRewardAcknowledge.checked = false; participantRewardAcknowledge.disabled = true;
   for (const [metric, input] of Object.entries(participantRewardInputs)) {
     input.required = false; input.disabled = true; input.hidden = true; input.value = '';
@@ -925,6 +1056,8 @@ participantResultSubmission.addEventListener('input', () => {
 });
 participantRewardCheck.addEventListener('click', async () => {
   const submissionId = participantRewardSubmission.value.trim();
+  const eventCode = currentEvent;
+  localScoreContext = null;
   if (!participantStatusEnabled || !/^[A-Za-z0-9_-]{1,80}$/.test(submissionId)) {
     participantRewardStatus.textContent = 'Enter the submission reference from your DWBOT replay receipt.';
     return;
@@ -936,9 +1069,11 @@ participantRewardCheck.addEventListener('click', async () => {
     const receipt = await api('/api/participant-operations', { method: 'POST', body: JSON.stringify(envelope) });
     const completed = await waitForParticipantOperation(receipt.requestId, receipt.expiresAt);
     if (completed.status !== 'completed' || !completed.result) throw new Error('claim_requirements_unavailable');
+    if (eventCode !== currentEvent || submissionId !== participantRewardSubmission.value.trim()) return;
+    localScoreContext = { submissionId, eventCode, metric: completed.result.activeScoring?.metricCode };
     renderActiveScoring(completed.result.activeScoring);
-    setManualRewardPolicy(completed.result.requiredManualMetrics || [], completed.result.allowedManualMetrics || [], completed.result.manualMetricDefinitions || [], completed.result.pythonLogCandidates || []);
-    participantRewardStatus.textContent = 'Host-required entries and available log candidates are loaded. Review the candidates, confirm the form, and enter any required values still missing; submitted values remain unverified claims for administrator review.';
+    setManualRewardPolicy(completed.result.requiredManualMetrics || [], completed.result.allowedManualMetrics || [], completed.result.manualMetricDefinitions || []);
+    participantRewardStatus.textContent = 'The host-required values are ready. Enter the values shown on your game screens, then review the form before sending. An administrator will review your entries.';
   } catch {
     participantActiveScoring.textContent = 'The scoring night could not be confirmed for this submission. Contact the Tournament Administrator.';
     participantRewardRequirements.textContent = 'The current host requirements could not be checked. Contact the Tournament Administrator before submitting values.';
@@ -1166,12 +1301,22 @@ async function copyText(value) {
 }
 copyReplayInstructionsButton.addEventListener('click', async () => {
   const copied = await copyText(replayInstructions.value);
-  replayStatus.textContent = copied ? 'Battle evidence instructions copied. The allowed files are sent with the button above.' : 'Select and copy the instructions shown below.';
+  replayStatus.textContent = copied ? 'Battle evidence instructions copied. An allowed replay is sent with the button above.' : 'Select and copy the instructions shown below.';
 });
 copyReplayReceiptButton.addEventListener('click', async () => {
   if (!lastReplayReceipt) return;
-  const hashes = [lastReplayReceipt.sha256 ? `Replay SHA-256: ${lastReplayReceipt.sha256}` : null,
-    lastReplayReceipt.battleLogSha256 ? `python.log SHA-256: ${lastReplayReceipt.battleLogSha256}` : null].filter(Boolean).join('\n');
+  if (lastReplayReceipt.status === 'score_received') {
+    const scores = Object.entries(lastReplayReceipt.scoreMetrics)
+      .map(([metric, value]) => `${metric === 'kills' ? 'Kills' : 'Damage'}: ${value}`).join('\n');
+    const copied = await copyText([
+      'DWBOT score submission receipt', `Event: ${lastReplayReceipt.eventCode}`,
+      `Game: ${lastReplayReceipt.gameId}`, `Reference: ${lastReplayReceipt.submissionId}`,
+      scores, 'Received for review.',
+    ].join('\n'));
+    replayStatus.textContent = copied ? 'Score receipt copied.' : 'Could not copy the score receipt.';
+    return;
+  }
+  const hashes = lastReplayReceipt.sha256 ? `Replay SHA-256: ${lastReplayReceipt.sha256}` : '';
   const receiptText = `DWBOT replay submission receipt\nEvent: ${currentEvent}\nTrace ID: ${lastReplayReceipt.submissionId}\nStatus: Sent to DWBOT for local processing\nRound: ${lastReplayReceipt.gameId || 'Not linked to a scheduled game'}\nReceived (UTC): ${lastReplayReceipt.receivedAt}\n${hashes}\n\nThe event owner’s DWBOT installation will verify player identity and process the replay. Check the published tournament standings for approved results.`;
   const copied = await copyText(receiptText);
   replayStatus.textContent = copied ? 'Submission receipt copied.' : 'Select and copy the receipt text shown below.';
@@ -1190,33 +1335,23 @@ function chooseOneFile(input) {
 }
 async function selectFilesManually(items) {
   const statuses = battleEvidenceStatuses(items);
-  let replay = null; let log = null;
+  let replay = null;
   if (['required', 'optional'].includes(statuses.replay)) {
     replay = await chooseOneFile(replayFileInput);
     if (!replay && statuses.replay === 'required') throw new Error('required_replay_missing');
   }
-  if (['required', 'optional'].includes(statuses.python_log)) {
-    log = await chooseOneFile(pythonLogFileInput);
-    if (!log && statuses.python_log === 'required') throw new Error('required_python_log_missing');
-  }
-  return { replay, log, logSourcePath: battleLogSourcePathSelect.value };
+  return { replay };
 }
-async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/python.log', retry = null) {
+async function sendReplay(replayFile, retry = null) {
   if (retry && retry.eventCode !== currentEvent) return;
   if (replayUploadInProgress) return;
   const items = activeBattleEvidenceItems();
   const statuses = battleEvidenceStatuses(items);
   if (replayFile && !['required', 'optional'].includes(statuses.replay)) { replayStatus.textContent = 'The selected event checklist does not collect a replay file.'; updateEvidencePolicyPresentation(); return; }
-  if (logFile && !['required', 'optional'].includes(statuses.python_log)) { replayStatus.textContent = 'The selected event checklist does not collect python.log.'; updateEvidencePolicyPresentation(); return; }
   if (!replayFile && statuses.replay === 'required') { replayStatus.textContent = 'The event checklist requires a replay file.'; updateEvidencePolicyPresentation(); return; }
-  if (!logFile && statuses.python_log === 'required') { replayStatus.textContent = 'The event checklist requires python.log.'; updateEvidencePolicyPresentation(); return; }
-  if (!replayFile && !logFile) { replayStatus.textContent = 'Choose at least one allowed file. Required files must be included.'; updateEvidencePolicyPresentation(); return; }
-  if (logFile && !['python.log', 'profile/python.log'].includes(sourcePath)) { replayStatus.textContent = 'Choose the correct python.log location before sending.'; updateEvidencePolicyPresentation(); return; }
+  if (!replayFile) { replayStatus.textContent = 'Choose an allowed replay file before sending.'; updateEvidencePolicyPresentation(); return; }
   if (replayFile && (!replayFile.name.toLowerCase().endsWith('.wowsreplay') || replayFile.size < 5 || replayFile.size > 64 * 1024 * 1024)) {
     replayStatus.textContent = 'Choose a valid .wowsreplay file within the 64 MiB upload limit.'; updateEvidencePolicyPresentation(); return;
-  }
-  if (logFile && (logFile.name.toLowerCase() !== 'python.log' || logFile.size < 1 || logFile.size > 16 * 1024 * 1024)) {
-    replayStatus.textContent = 'Choose the World of Warships profile\\python.log file within the 16 MiB upload limit.'; updateEvidencePolicyPresentation(); return;
   }
   const gameId=currentEvidencePolicy?.scope==='per_occurrence_override'?evidenceOccurrence.value:null;
   if(currentEvidencePolicy?.scope==='per_occurrence_override'&&!gameId){replayStatus.textContent='Choose a scheduled game occurrence first.';updateEvidencePolicyPresentation();return;}
@@ -1266,7 +1401,7 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
   }
   if (keepForRecovery) {
     // The user has requested delivery. Persist that intent with the files before preparing the upload.
-    const stored = await savePendingEvidence(submissionEvent, { replay: replayFile, log: logFile, logSourcePath: sourcePath, submissionId, gameId, queued: true });
+    const stored = await savePendingEvidence(submissionEvent, { replay: replayFile, submissionId, gameId, queued: true });
     if (currentEvent !== submissionEvent) return;
     participantDiagnostics.record(stored ? 'evidence_saved_local' : 'evidence_retry_failed');
     if (!stored) {
@@ -1300,9 +1435,9 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
   if (retrySavedEvidenceButton) retrySavedEvidenceButton.disabled = true;
   if (clearSavedEvidenceButton) clearSavedEvidenceButton.disabled = true;
   chooseReplayButton.disabled = true; copyReplayReceiptButton.hidden = true;
-  replayStatus.textContent = `Sending ${[replayFile?.name, logFile ? 'python.log' : null].filter(Boolean).join(' and ')} to the private DWBOT intake…`;
+  replayStatus.textContent = `Sending ${replayFile.name} to the private DWBOT intake…`;
   try {
-    const packageBytes = buildReplayUpload(replayFile, logFile, sourcePath, gameId);
+    const packageBytes = buildReplayUpload(replayFile, null, null, gameId);
     if (currentEvent !== submissionEvent) return;
     const response = await fetch('/api/replay-submissions', {
       method: 'POST', cache: 'no-store', body: packageBytes, signal: AbortSignal.timeout(155_000),
@@ -1343,20 +1478,20 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
       participantDraftNotice.textContent = '';
     }
     if (!cleared && participantDraftNotice) participantDraftNotice.textContent = 'The upload was accepted, but this browser could not delete its saved copy. Use Delete saved files; another retry uses the same request ID.';
-    lastReplayReceipt = { ...body, eventCode: submissionEvent, gameId, filename: replayFile?.name || 'python.log' };
+    lastReplayReceipt = { ...body, eventCode: submissionEvent, gameId, filename: replayFile.name };
     replayReceiptTrace.textContent = lastReplayReceipt.submissionId;
     replayReceiptTime.dateTime = lastReplayReceipt.receivedAt;
     replayReceiptTime.textContent = lastReplayReceipt.receivedAt;
     replayReceiptRound.textContent = gameId || 'Not linked to a scheduled game';
     replayReceiptHashes.replaceChildren();
-    for (const [label, hash] of [['Replay SHA-256', body.sha256], ['python.log SHA-256', body.battleLogSha256]]) {
+    for (const [label, hash] of [['Replay SHA-256', body.sha256]]) {
       if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) continue;
       const line = document.createElement('span'); line.textContent = `${label}: ${hash}`;
       replayReceiptHashes.append(line, document.createElement('br'));
     }
     replayReceiptCard.hidden = false;
     participantResultSubmission.value = body.submissionId;
-    replayStatus.textContent = `${[replayFile?.name, logFile ? 'python.log' : null].filter(Boolean).join(' and ')} sent to the private intake as separate evidence. A log without a replay cannot be matched automatically; enter required values manually. Follow the checklist for screenshot requirements.`;
+    replayStatus.textContent = 'Replay sent to the private intake. Follow the event checklist for any additional evidence.';
     copyReplayReceiptButton.hidden = false;
     if (cleared && remainingQueue.length) setTimeout(() => { void drainQueuedEvidence(); }, 0);
   } catch (error) {
@@ -1370,7 +1505,9 @@ async function sendReplayAndLog(replayFile, logFile, sourcePath = 'profile/pytho
       if (selectedGameFiles?.submissionId === submissionId) selectedGameFiles.queued = false;
       showSavedEvidenceControls(Boolean(selectedGameFiles), { canRetry: false });
       if (participantDraftNotice && selectedGameFiles) participantDraftNotice.textContent = 'Your saved files are still in this browser profile. You can delete the local copy here.';
-      replayStatus.textContent = filesRejected
+      replayStatus.textContent = error.message === 'raw_battle_log_disallowed'
+        ? 'Full battle logs cannot be sent. Use the private form to send only the score value required for your game.'
+        : filesRejected
         ? 'DWBOT rejected these files. Check the event checklist and file size limits before choosing files again.'
         : error.message === 'replay_delivery_unconfirmed'
         ? 'DWBOT could not confirm delivery. Ask the Tournament Administrator to check this submission before sending it again.'
@@ -1428,7 +1565,7 @@ async function recoverDiskEvidence(eventCode, sessionMatches) {
     }
     if (!sessionMatches()) return;
     const queue = await loadPendingEvidenceQueue(eventCode, { diskOrder: items.map((item) => item.submissionId) });
-    if (sessionMatches() && replayRecoveryStatus) replayRecoveryStatus.textContent = '';
+    if (sessionMatches() && replayRecoveryStatus && !legacyLogCopiesRemoved) replayRecoveryStatus.textContent = '';
     if (sessionMatches() && !selectedGameFiles && queue.length) await restorePendingEvidence(eventCode, queue[0]);
   } catch (error) {
     if (!sessionMatches()) return;
@@ -1454,7 +1591,7 @@ async function restorePendingEvidence(eventCode, saved) {
     }
     return;
   }
-  selectedGameFiles = { eventCode, replay: saved.replay || null, log: saved.log || null, logSourcePath: saved.logSourcePath };
+  selectedGameFiles = { eventCode, replay: saved.replay || null };
   selectedGameFiles.submissionId = saved.submissionId;
   selectedGameFiles.gameId = saved.gameId;
   selectedGameFiles.queued = saved.queued === true;
@@ -1509,7 +1646,7 @@ async function drainQueuedEvidence() {
       const currentHead = (await loadPendingEvidenceQueue(eventCode))[0];
       if (currentEvent !== eventCode || currentHead?.submissionId !== retry.submissionId || selectedGameFiles?.submissionId !== retry.submissionId || replayUploadInProgress) return;
       participantDiagnostics.record('evidence_retry_started');
-      await sendReplayAndLog(retry.replay, retry.log, retry.logSourcePath, retry);
+      await sendReplay(retry.replay, retry);
       if (selectedGameFiles?.submissionId === retry.submissionId && selectedGameFiles.queued) {
         const delayMs = Math.min(60_000, (previous?.delayMs ?? 1_000) * 2);
         const serverRetryAt = evidenceAutoRetryBackoff?.submissionId === retry.submissionId
@@ -1527,7 +1664,7 @@ retrySavedEvidenceButton?.addEventListener('click', () => {
   if (!selectedGameFiles || !currentEvent) return;
   participantDiagnostics.record('evidence_retry_started');
   const retry = selectedGameFiles;
-  void withEvidenceSubmissionLock(currentEvent, () => sendReplayAndLog(retry.replay, retry.log, retry.logSourcePath, retry)).catch(() => {
+  void withEvidenceSubmissionLock(currentEvent, () => sendReplay(retry.replay, retry)).catch(() => {
     replayStatus.textContent = 'The saved submission could not start. Check your connection, then try again.';
   });
 });
@@ -1591,17 +1728,6 @@ async function selectGameFilesFromFolder(items) {
     try { replays = await root.getDirectoryHandle('replays'); }
     catch (error) { if (error.name !== 'NotFoundError') throw error; }
   }
-  const logCandidates = [];
-  if (['required', 'optional'].includes(statuses.python_log)) for (const candidate of [
-    { path: 'python.log', read: () => root.getFileHandle('python.log') },
-    { path: 'profile/python.log', read: async () => (await root.getDirectoryHandle('profile')).getFileHandle('python.log') },
-  ]) {
-    try { logCandidates.push({ path: candidate.path, file: await (await candidate.read()).getFile() }); }
-    catch (error) { if (error.name !== 'NotFoundError') throw error; }
-  }
-  if (!logCandidates.length && statuses.python_log === 'required') throw new Error('python_log_not_found');
-  logCandidates.sort((a, b) => b.file.lastModified - a.file.lastModified || (a.path === b.path ? 0 : a.path === 'python.log' ? -1 : 1));
-  const selectedLog = logCandidates[0] || null;
   let newestReplay = null;
   if (replays) for await (const [name, handle] of replays.entries()) {
     if (handle.kind === 'file' && name.toLowerCase().endsWith('.wowsreplay')) {
@@ -1619,8 +1745,8 @@ async function selectGameFilesFromFolder(items) {
     }
   }
   if (!newestReplay && statuses.replay === 'required') throw new Error('replay_not_found');
-  if (!newestReplay && !selectedLog) throw new Error('no_allowed_battle_file_found');
-  return { replay: newestReplay, log: selectedLog?.file || null, logSourcePath: selectedLog?.path || battleLogSourcePathSelect.value };
+  if (!newestReplay) throw new Error('no_allowed_battle_file_found');
+  return { replay: newestReplay };
 }
 chooseReplayButton.addEventListener('click', async () => {
   const eventCode = currentEvent;
@@ -1636,17 +1762,15 @@ chooseReplayButton.addEventListener('click', async () => {
     if (!selectionStillApplies()) return;
     await withEvidenceSubmissionLock(eventCode, async () => {
       if (!selectionStillApplies()) return;
-      if (selection.log) battleLogSourcePathSelect.value = selection.logSourcePath;
-      await sendReplayAndLog(selection.replay, selection.log, selection.logSourcePath);
+      await sendReplay(selection.replay);
     });
   } catch (error) {
     if (!selectionStillApplies()) return;
     replayStatus.textContent = error.name === 'AbortError' ? 'File or folder selection was cancelled.' :
       error.message === 'replay_not_found' ? 'No .wowsreplay file was found in the selected replays folder.' :
-      error.message === 'python_log_not_found' ? 'No python.log was found in the installation root or profile folder.' :
       error.message === 'required_replay_missing' ? 'The checklist requires a replay, but none was selected.' :
-      error.message === 'required_python_log_missing' ? 'The checklist requires python.log, but none was selected.' :
-      'Could not collect the allowed evidence files. Choose your World of Warships installation folder and try again.';
+      error.message === 'no_allowed_battle_file_found' ? 'No .wowsreplay file was found in the selected replays folder.' :
+      'Could not collect replay evidence. Choose your World of Warships installation folder and try again.';
     updateEvidencePolicyPresentation();
   } finally {
     updateEvidencePolicyPresentation();
@@ -1810,7 +1934,7 @@ function resetParticipantSession() {
   participantRewardEnabled = false; participantRewardSend.disabled = true;
   participantRewardSubmission.value = ''; participantAllowedRewardMetrics = new Set(); participantRequiredRewardMetrics = new Set();
   for (const [metric, input] of Object.entries(participantRewardInputs)) { input.value = ''; input.required = false; input.disabled = true; input.hidden = true; const label = document.querySelector(`label[for="${input.id}"]`); if (label) label.hidden = true; }
-  participantRewardAcknowledge.checked = false; participantRewardAcknowledge.disabled = true; participantLogCandidates.replaceChildren();
+  participantRewardAcknowledge.checked = false; participantRewardAcknowledge.disabled = true;
   participantRewardReason.value = ''; participantRewardCancel.hidden = true; participantRewardCancel.disabled = false;
   participantRewardRequestId = null; participantRewardRetryEnvelope = null;
   participantStatusEnabled = false; participantResultCheck.disabled = true; participantResultSubmission.value = '';

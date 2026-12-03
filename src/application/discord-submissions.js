@@ -3,7 +3,6 @@ import { createSubmissionService } from './submissions.js';
 import { createReplaySubmissionService } from './replay-submissions.js';
 import { createWriteQueue } from '../persistence/write-queue.js';
 import { IMAGE_PROCESSING_HOLD, assertImageProcessingAvailable } from '../config/runtime-feature-state.js';
-import { DEFAULT_MAX_BATTLE_LOG_BYTES } from '../domain/replay-submission-package.js';
 import { discordSnowflakeTimestamp } from '../discord/snowflake-time.js';
 
 const DISCORD_ATTACHMENT_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
@@ -195,7 +194,6 @@ export function createDiscordScoreCollectionHandler({
   editEphemeral,
   maxImageBytes = 1_000_000,
   maxReplayBytes = 64 * 1024 * 1024,
-  maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES,
   imageProcessingHold = IMAGE_PROCESSING_HOLD,
   attachmentTimeoutMs = 30_000,
 } = {}) {
@@ -214,7 +212,6 @@ export function createDiscordScoreCollectionHandler({
   }
   if (!Number.isSafeInteger(maxImageBytes) || maxImageBytes < 1 ||
       !Number.isSafeInteger(maxReplayBytes) || maxReplayBytes < 5 ||
-      !Number.isSafeInteger(maxBattleLogBytes) || maxBattleLogBytes < 1 || maxBattleLogBytes > DEFAULT_MAX_BATTLE_LOG_BYTES ||
       !Number.isSafeInteger(attachmentTimeoutMs) || attachmentTimeoutMs < 100) {
     throw new Error('Discord attachment limits are invalid.');
   }
@@ -223,11 +220,10 @@ export function createDiscordScoreCollectionHandler({
     if (!attachment || typeof attachment !== 'object') throw new Error('A selected attachment is required.');
     const url = validatedAttachmentUrl(attachment.url);
     const filename = requiredText(attachment.filename, kind + ' filename', 240);
-    const limit = kind === 'replay' ? maxReplayBytes : kind === 'python_log' ? maxBattleLogBytes : maxImageBytes;
+    const limit = kind === 'replay' ? maxReplayBytes : maxImageBytes;
     if (kind === 'replay' && !filename.toLowerCase().endsWith('.wowsreplay')) {
       throw new Error('Replay attachment must have a .wowsreplay filename.');
     }
-    if (kind === 'python_log' && filename.toLowerCase() !== 'python.log') throw new Error('Battle log attachment must be named python.log.');
     const declaredType = typeof attachment.contentType === 'string' ? attachment.contentType.toLowerCase().split(';')[0].trim() : '';
     if (kind === 'image' && !['image/png', 'image/jpeg'].includes(declaredType)) {
       throw new Error('Screenshot attachment must be PNG or JPEG.');
@@ -271,8 +267,9 @@ export function createDiscordScoreCollectionHandler({
     const imageAttachment = interaction.imageAttachment || null;
     const replayAttachment = interaction.replayAttachment || null;
     const battleLogAttachment = interaction.battleLogAttachment || null;
+    if (battleLogAttachment) throw new Error('Full battle logs are no longer accepted. Submit the score values required for your game.');
     if (imageAttachment) assertImageProcessingAvailable('Discord screenshot or combined score submission', { held: imageProcessingHold });
-    if (!imageAttachment && !replayAttachment && !battleLogAttachment) throw new Error('Attach a python.log file, replay, screenshot, or an allowed combination.');
+    if (!imageAttachment && !replayAttachment) throw new Error('Attach a replay or screenshot allowed by your event.');
     const actor = Object.freeze({ type: 'discord', identity: discordUserId, interactionId, eventId });
     if (!canAccessOperation({ role: 'participant' }, 'submit-score-collection') || await authorizeInteraction(actor, Object.freeze({ operation: 'submit-score-collection' })) !== true) {
       throw new Error('Discord interaction is not authorized.');
@@ -303,7 +300,6 @@ export function createDiscordScoreCollectionHandler({
       await deferEphemeral(interactionId);
       const replay = replayAttachment ? await download(replayAttachment, 'replay', interactionId) : null;
       const image = imageAttachment ? await download(imageAttachment, 'image', interactionId) : null;
-      const battleLog = battleLogAttachment ? await download(battleLogAttachment, 'python_log', interactionId) : null;
       const result = await resolvedService.submitScoreCollection({
         eventId,
         participantId: participant.participantId,
@@ -312,7 +308,7 @@ export function createDiscordScoreCollectionHandler({
         consentNoticeVersion: image ? consentNoticeVersion : null,
         replay: replay ? { filename: replay.filename, bytes: replay.bytes } : null,
         image: image ? { filename: image.filename, bytes: image.bytes, declaredMediaType: image.declaredMediaType } : null,
-        battleLog: battleLog ? { filename: 'python.log', bytes: battleLog.bytes, sourcePath: 'python.log', sourceLastModified: 0 } : null,
+        battleLog: null,
         intakeSource: 'discord',
       });
       if (interaction.gameId) {

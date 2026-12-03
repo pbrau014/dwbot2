@@ -134,11 +134,6 @@
           <input id="participant-reward-submission" type="text" maxlength="100" autocomplete="off" required>
           <button id="participant-reward-check" class="quiet" type="button" disabled>Check host-required entries</button>
           <p id="participant-reward-requirements" class="hint">Enter a submission reference and check which values this event requires you to report. DWBOT will show only metrics the host has allowed and mark required missing values. Ship XP is supplemental and distinct from Base XP and Free XP.</p>
-          <div class="candidate-review" aria-labelledby="participant-log-candidates-title">
-            <h3 id="participant-log-candidates-title">Values found in python.log</h3>
-            <ul id="participant-log-candidates"><li>Check your submission to see whether the log contains usable values.</li></ul>
-            <p class="hint">These are source-derived candidates, not verified scores. DWBOT may prefill Credits, Ship XP, and Free XP for you to review. Logged Credits may include modifiers; DWBOT does not subtract them by default. Base XP is not supplied by this log mapping and must be entered from the Team Score screen when required. Ship XP, Base XP, and Free XP are different values. A displayed or calculated value is not treated as the game’s original value unless it is explicitly identified as such.</p>
-          </div>
           <div class="reward-value-grid">
             <label for="participant-reward-credits">Credits</label><input id="participant-reward-credits" type="number" min="0" step="1" inputmode="numeric">
             <label for="participant-reward-ship-xp">Ship XP</label><input id="participant-reward-ship-xp" type="number" min="0" step="1" inputmode="numeric">
@@ -146,9 +141,17 @@
             <label for="participant-reward-base-xp">Base XP</label><input id="participant-reward-base-xp" type="number" min="0" step="1" inputmode="numeric">
           </div>
           <div id="participant-manual-metric-fields" class="reward-value-grid" aria-live="polite"></div>
+          <details>
+            <summary>Fill a required score from a local battle log</summary>
+            <p>Check your submission and enter its battle ID. The Reader fills only the score field for that submission. Review the value before sending it.</p>
+            <label>Battle ID <input id="local-score-arena" type="text" inputmode="numeric" maxlength="40"></label>
+            <label>Local battle log <input id="local-score-file" type="file" accept=".log"></label>
+            <button id="local-score-extract" type="button">Fill score value</button>
+            <p id="local-score-status" role="status"></p>
+          </details>
           <label for="participant-reward-reason">How did you confirm these values?</label>
           <textarea id="participant-reward-reason" maxlength="500" rows="2" required placeholder="For example: read from this battle’s Credits and XP and Team Score screens."></textarea>
-          <label class="acknowledgement"><input id="participant-reward-acknowledge" type="checkbox" disabled> I reviewed the python.log values above, checked any prefilled entries against the battle result, and understand that missing required values must be entered manually. These entries remain unverified claims until an administrator reviews them.</label>
+          <label class="acknowledgement"><input id="participant-reward-acknowledge" type="checkbox" disabled> I checked these entries against the game’s result screens. They remain unverified claims until an administrator reviews them.</label>
           <div class="actions"><button id="participant-reward-send" type="submit" disabled>Save entered values</button><button id="participant-reward-cancel" class="quiet" type="button" hidden>Cancel pending request</button></div>
         </form>
         <p id="participant-reward-status" class="status" role="status" aria-live="polite">Sign in to enter values for your submission.</p>
@@ -177,13 +180,13 @@
       </section>
       <section class="card replay-upload-card" hidden aria-labelledby="replay-upload-title">
         <div class="section-heading"><div><p class="eyebrow">YOUR BATTLE RESULT</p><h2 id="replay-upload-title">Send allowed battle evidence</h2></div></div>
-        <p>Select your World of Warships installation folder once for this viewer session. The viewer checks the active evidence checklist and finds the newest allowed <code>.wowsreplay</code>, <code>python.log</code>, or both. It sends only files that are Required or Optional; Required files must be present, and Optional files may be skipped. Use the separate screenshot evidence section for result-screen images.</p>
-        <p class="hint">The complete current <code>python.log</code> is transmitted to the private intake and retained as separate evidence. It may contain other game-client details. Do not submit it in public chat. The current score-entry policy requires participants to enter Credits, Ship XP, Free XP, and Base XP themselves when selected. Replay and screenshot files are supporting evidence; the current log parser is not yet score-ready.</p>
+        <p>Select your World of Warships installation folder to find an allowed replay. Use the separate screenshot section for result screen images.</p>
+        <p class="hint">Full battle logs are not accepted. Use the private score form when available for your event.</p>
         <aside class="score-evidence-warning" role="note" aria-labelledby="score-evidence-warning-title">
           <h3 id="score-evidence-warning-title">Important: enter each reward value separately</h3>
           <p><strong>Credits, Ship XP, Free XP, and Base XP are four different values.</strong> Enter each value yourself when it is requested for this event. Do not copy Ship XP into Base XP or Free XP. The Credits and XP screen shows Credits, Ship XP, and Free XP; the Team Score screen shows Base XP.</p>
-          <p>Provide the matching result-screen screenshot for each required value when the event checklist requests it. The organizer may require or make optional any combination of Personal Score, Team Score, Detailed Report, Credits and XP, replay, and <code>python.log</code>, and may set different requirements for different event nights. Follow the checklist shown for your event.</p>
-          <p><strong>Upload rules:</strong> replay and <code>python.log</code> follow separate Required, Optional, or Not collected choices. A Required file must be included; an Optional file may be skipped; do not send a Not collected file. Either allowed file may be sent alone or both may be sent together. A log without a replay is retained but cannot be automatically matched to a battle, so required score values must be entered manually. Screenshot files use the separate private evidence upload section and are stored for administrator review.</p>
+          <p>Provide the matching result screen screenshot when the event checklist requires one.</p>
+          <p>Send replay or screenshot evidence only when the event checklist allows it. Use the separate private screenshot upload for result screens.</p>
           <p>If DWBOT ever calculates a value by removing a modifier from logged components, it must label that result <strong>calculated from available information—not the actual value directly displayed by the game</strong>. The original logged components remain visible as evidence. Never treat a calculated value as a participant-entered or directly observed value.</p>
         </aside>
         <section class="evidence-checklist" aria-labelledby="evidence-checklist-title">
@@ -192,7 +195,17 @@
           <label for="evidence-occurrence">Scheduled tournament occurrence</label>
           <select id="evidence-occurrence"><option value="">Choose an occurrence</option></select>
           <ul id="evidence-checklist-items"></ul>
-          <p id="evidence-checklist-limit" class="hint">Allowed replay and python.log files may be sent separately or together; Required files must be included. Screenshots use the separate private evidence control.</p>
+          <p id="evidence-checklist-limit" class="hint">Full battle logs are not accepted. Use the separate private controls for score values and screenshots when available.</p>
+          <form id="first-log-score-form">
+            <h3>Send a score</h3>
+            <label>Game <select id="first-log-score-game" required><option value="">Choose a game</option></select></label>
+            <p>The log stays on this computer. Check the extracted value before sending it for review.</p>
+            <label>Battle ID <input id="first-log-score-arena" inputmode="numeric" pattern="[0-9]{1,40}" required></label>
+            <label>Local battle log <input id="first-log-score-file" type="file" accept=".log" required></label>
+            <button type="submit">Find score</button>
+            <button id="first-log-score-send" type="button" disabled>Send reviewed value</button>
+            <p id="first-log-score-status" role="status"></p>
+          </form>
         </section>
       <section id="screenshot-evidence-card" class="card screenshot-evidence-card" aria-labelledby="screenshot-evidence-title" hidden>
         <h2 id="screenshot-evidence-title">Send a result-screen screenshot</h2>
@@ -212,16 +225,13 @@
         <p id="screenshot-evidence-help" class="hint">The receipt confirms delivery to the private Discord intake. An administrator reviews the saved evidence separately. Uploading a screenshot does not by itself enter or verify a score.</p>
       </section>
         <div class="actions replay-actions">
-          <button id="choose-replay" type="button" disabled>Find allowed battle files and send</button>
+          <button id="choose-replay" type="button" disabled>Find allowed replay and send</button>
           <button id="copy-replay-instructions" class="quiet" type="button" disabled>Copy instructions</button>
           <button id="copy-replay-receipt" class="quiet" type="button" hidden>Copy submission receipt</button>
         </div>
         <input id="replay-file" type="file" accept=".wowsreplay,application/x-world-of-warships-replay" hidden aria-label="Choose a World of Warships replay file">
-        <input id="python-log-file" type="file" accept="python.log,.log,text/plain" hidden aria-label="Choose the World of Warships profile python.log file">
-        <label class="hint evidence-recovery-consent"><input id="save-evidence-for-recovery" type="checkbox"> Keep selected battle files unencrypted in this browser and on this PC until the private intake confirms delivery, so an interrupted upload can retry after reconnecting</label>
+        <label class="hint evidence-recovery-consent"><input id="save-evidence-for-recovery" type="checkbox"> Keep selected replay files unencrypted in this browser and on this PC until the private intake confirms delivery, so an interrupted upload can retry after reconnecting</label>
         <div class="actions replay-actions"><button id="retry-saved-evidence" type="button" hidden>Retry saved files</button><button id="clear-saved-evidence" class="quiet" type="button" hidden>Delete saved files</button></div>
-        <label class="hint" for="battle-log-source-path">If you choose python.log manually, select its location:</label>
-        <select id="battle-log-source-path" aria-label="python.log location"><option value="profile/python.log">World of Warships profile folder</option><option value="python.log">World of Warships installation root</option></select>
         <p id="replay-upload-status" class="status" role="status" aria-live="polite">Connect to the tournament to see whether evidence submission is available.</p>
         <p id="replay-recovery-status" class="status" role="status" aria-live="polite"></p>
         <section id="replay-receipt-card" class="result-details replay-receipt-card" aria-labelledby="replay-receipt-title" hidden>
@@ -233,7 +243,7 @@
         </section>
         <section class="next-steps" aria-labelledby="replay-next-steps-title">
           <h3 id="replay-next-steps-title">What to do next</h3>
-          <p>Choose the game installation folder when prompted. The viewer selects the newest replay and/or newest available <code>python.log</code> only when each file is allowed by the selected checklist. Required files must be present; Optional files can be skipped. A log without a replay remains unmatched evidence and does not produce automatic score values. Use the separate screenshot section for each Required or Optional screenshot; it sends the original privately for administrator review. The owner’s DWBOT stores all evidence locally.</p>
+          <p>Choose the game installation folder when prompted. If the checklist allows a replay, the viewer selects the newest <code>.wowsreplay</code> file for evidence; replay score extraction is on hold. To send a score, choose your local <code>python.log</code> in the private score form above, enter the battle ID, and check the extracted value. Your original log stays in the game folder; the Reader removes older saved upload copies and sends only the configured Damage or Kills value for review. Use the separate screenshot section for each Required or Optional screenshot; it sends the original privately for administrator review. The owner’s DWBOT stores submitted evidence locally.</p>
           <label for="replay-instructions">Submission instructions</label>
           <textarea id="replay-instructions" class="copy-text" readonly aria-label="Replay submission instructions to copy"></textarea>
         </section>

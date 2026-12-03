@@ -97,3 +97,27 @@ export function renderAdminAuditHistory(target, payload, createElement = (tag) =
     nextCursor: payload.hasMore === true ? safeCursor(payload.nextCursor) : null,
   });
 }
+
+/** Render only structured, bounded diagnostics; never display raw log lines. */
+export function renderAdminRecentLogs(target, payload, createElement = (tag) => document.createElement(tag)) {
+  if (!target || typeof target.replaceChildren !== 'function' || !Array.isArray(payload?.items) || typeof createElement !== 'function') {
+    throw new Error('A recent diagnostics response is required.');
+  }
+  const items = payload.items.slice(0, 50);
+  const rows = items.map((entry) => {
+    const row = createElement('li');
+    const event = typeof entry?.event === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(entry.event)
+      ? entry.event.replaceAll('_', ' ').replaceAll('.', ' ') : 'Unrecognized event';
+    const rawLevel = String(entry?.level || '').toLowerCase();
+    const level = rawLevel === 'warn' || rawLevel === 'warning' ? 'warning'
+      : ['info', 'error'].includes(rawLevel) ? rawLevel : 'unknown';
+    const time = typeof entry?.timestamp === 'string' && Number.isFinite(Date.parse(entry.timestamp))
+      ? new Date(entry.timestamp).toLocaleString() : 'Time unavailable';
+    const trace = typeof entry?.traceId === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(entry.traceId)
+      ? ` · Trace ${entry.traceId}` : '';
+    row.textContent = `${time} · ${level} · ${event}${trace}`;
+    return row;
+  });
+  target.replaceChildren(...rows);
+  return Object.freeze({ displayedCount: rows.length, truncated: payload.items.length > rows.length });
+}

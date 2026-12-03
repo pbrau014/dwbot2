@@ -230,11 +230,12 @@ export function buildQuestionnaireDerivedArtifacts({
   const evidenceRetentionPolicy = Object.freeze({
     appealWindow: selectedPolicyChoice(catalog, answers, 'evidence_appeal_window'),
     replay: selectedPolicyChoice(catalog, answers, 'replay_retention_period'),
-    participantPythonLog: selectedPolicyChoice(catalog, answers, 'participant_python_log_retention'),
+    participantPythonLog: null,
+    participantLogScoreRetention: selectedPolicyChoice(catalog, answers, 'participant_python_log_retention'),
     status: 'host_selected_draft_policy_not_enforced',
     automaticDeletionEnabled: false,
     enforcementMode: 'administrator_confirmed_after_archival',
-    screenshotRetention: 'same_as_participant_python_log',
+    screenshotRetention: 'same_as_score_evidence',
     deletionHold: 'retain while an appeal, dispute, review, or required scoring operation remains open',
   });
   const evidenceQuestionMap = Object.freeze([

@@ -58,7 +58,16 @@ async function downloadDiscordAttachment({ url, maximumBytes, signal } = {}, fet
 
 export async function createPublicationCredentialRuntime({ store = createWindowsCredentialStore(), env = process.env, opened,
   participantSnapshotSigner = null, publicTournamentProjection = null, fetchImpl = globalThis.fetch,
-  WebSocketImpl = globalThis.WebSocket, logger = (event, details) => console.warn(JSON.stringify({ component: 'discord-participant-gateway', event, ...details })) } = {}) {
+  WebSocketImpl = globalThis.WebSocket, logger = (event, details) => {
+    if (typeof event !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(event)) return;
+    const record = { component: 'discord-participant-gateway', event, timestamp: new Date().toISOString() };
+    if (typeof details?.traceId === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(details.traceId)) record.traceId = details.traceId;
+    for (const key of ['status', 'latencyMs', 'retryCount', 'rateLimitRemaining', 'retryAfterMs', 'closeCode']) {
+      if (Number.isSafeInteger(details?.[key]) && details[key] >= 0 && details[key] <= 300_000) record[key] = details[key];
+    }
+    if (typeof details?.wasClean === 'boolean') record.wasClean = details.wasClean;
+    console.warn(JSON.stringify(record));
+  } } = {}) {
   let discordToken = null;
   try {
     discordToken = await store.get('discord-bot-token');

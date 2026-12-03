@@ -15,7 +15,7 @@ import { renderAdminSubmissionSearch } from './admin-submission-search-view.js';
 import { renderAdminPersistenceHealth } from './admin-health-view.js';
 import { renderAdminParticipantActionHistory } from './admin-participant-action-history-view.js';
 import { renderAdminOperationRelayHealth } from './admin-operation-relay-health-view.js';
-import { renderAdminAuditHistory } from './admin-audit-history-view.js';
+import { renderAdminAuditHistory, renderAdminRecentLogs } from './admin-audit-history-view.js';
 import { renderPublicationRefreshPreview, renderPublicProjectionPreview } from './admin-publication-refresh-view.js';
 import { publicationTargetStatus, renderAdminPublicationTargets } from './admin-publication-targets-view.js';
 import { listReplayFilesFromDirectory, listReplayFilesFromFileList } from './replay-folder-picker.js';
@@ -33,7 +33,7 @@ import { buildSignedUpdateRouteMigration, hasHeldParticipantRouteAnswers } from 
 import { fetchWithTimeout } from './fetch-with-timeout.js';
 import { createLocalProcessHealthMonitor } from './local-process-health-monitor.js';
 import { createDiscordAuthorizationFlowGuard } from './discord-authorization-flow-guard.js';
-import { openSavedTournament, savedTournamentOpenMessage } from './saved-tournament-navigation.js';
+import { includeSelectedSavedTournament, openSavedTournament, savedTournamentOpenMessage } from './saved-tournament-navigation.js';
 const byId = (id) => document.getElementById(id);
 const countLabel = (count, singular, plural = singular + 's') => `${count} ${count === 1 ? singular : plural}`;
 const statusText = (id, message, state = '') => {
@@ -94,6 +94,7 @@ const userFacingError = (code, fallback = 'DWBOT could not complete that action.
   submission_not_authorized: 'This session cannot access that event or participant, or the required image consent is missing. Check the selected event and consent record, then try again.',
   not_authorized: 'Your current DWBOT role cannot perform this action. Sign in with an authorized administrator account.',
   publication_preview_stale: 'Tournament information or publication destinations changed after this preview. Load the preview again and review it before confirming.',
+  publication_preview_unavailable: 'DWBOT could not prepare the current tournament information. Check that the event’s approved public information is configured, then try again.',
   publication_target_conflict: 'That channel and message purpose are already configured. Choose another destination or edit the existing one.',
   invalid_publication_target_update: 'The destination change was not accepted. Check the channel or feed address and the selected destination fields.',
   invalid_request: 'The request could not be accepted. Check the entered values and try again.',
@@ -151,7 +152,11 @@ async function requestJson(url, options = {}) {
   const response = await fetchWithTimeout(fetch, url, { ...requestOptions, headers, cache: 'no-store' }, timeoutMs);
   let body = {};
   try { body = await response.json(); } catch { body = {}; }
-  if (!response.ok) throw new Error(body.error || 'request_failed');
+  if (!response.ok) {
+    const error = new Error(body.error || 'request_failed');
+    error.status = response.status;
+    throw error;
+  }
   return body;
 }
 
@@ -193,6 +198,112 @@ async function downloadSupportBundle() {
   } finally { button.disabled = !sessionToken; }
 }
 
+let backupSettingsDirty = false;
+async function loadBackupControlStatus() {
+  if (!sessionToken) return;
+  if (backupSettingsDirty) {
+    statusText('backup-secondary-status', 'Your second-folder setting has unsaved changes. Save it before reloading backup status.');
+    return;
+  }
+  try {
+    const result = await requestJson('/api/admin/backups', { timeoutMs: 10000 });
+    byId('backup-secondary-enabled').checked = result.settings?.enabled === true;
+    byId('backup-secondary-directory').value = result.settings?.destinationDirectory || '';
+    const secondary = result.secondary || {};
+    statusText('backup-secondary-status', result.settings?.enabled !== true
+      ? 'Automatic second-folder copying is off.'
+      : secondary.state === 'warning'
+        ? 'The second-folder copy needs attention. Local backups continue. Reconnect the drive or choose another folder, then save the setting.'
+        : secondary.state === 'synced'
+          ? 'The latest scheduled backup was copied to the second folder. Up to five verified copies are kept there.'
+          : 'Second-folder copying is enabled. It will run after the next scheduled local backup.',
+    secondary.state === 'warning' ? 'error' : '');
+  } catch (error) {
+    const message = error?.status === 404
+      ? 'This DWBOT screen and local service are out of sync. No backup settings changed. Update or restart DWBOT when safe, then reopen Administration.'
+      : 'Backup settings could not be loaded. No backup settings changed. Check the DWBOT data folder and available disk space, then reopen Administration.';
+    statusText('backup-secondary-status', message, 'error');
+  }
+}
+
+async function saveManualBackupCopy() {
+  const button = byId('save-backup-copy');
+  if (!sessionToken || button.disabled) return;
+  button.disabled = true;
+  statusText('backup-copy-status', 'Creating and verifying a complete backup copy. Keep DWBOT open until this finishes.');
+  try {
+    const directory = byId('backup-copy-directory').value.trim() || null;
+    const result = await requestJson('/api/admin/backups/save-copy', { method: 'POST', body: JSON.stringify({ destinationDirectory: directory }) });
+    statusText('backup-copy-status', `Verified backup saved in ${result.folderPath}. Copy the entire folder, including manifest.json, to another trusted device if needed.`, 'success');
+  } catch (error) {
+    statusText('backup-copy-status', error.message === 'backup_folder_unavailable'
+      ? 'The selected folder is unavailable, read-only, or full. Reconnect the drive or choose another folder and try again.'
+      : 'The backup was not verified. Check the folder path and local storage health, then try again.', 'error');
+  } finally { button.disabled = !sessionToken; }
+}
+
+async function restoreBackupCopy() {
+  const button = byId('restore-backup-copy');
+  const bundlePath = byId('backup-restore-directory').value.trim();
+  if (!sessionToken || button.disabled) return;
+  if (!bundlePath) { statusText('backup-restore-status', 'Enter the full path to a backup folder containing manifest.json.', 'error'); return; }
+  if (!window.confirm('Verify this backup and restore it into a separate profile? Your active tournament will not be replaced or switched.')) return;
+  button.disabled = true;
+  statusText('backup-restore-status', 'Checking the backup and creating a separate restored profile…');
+  try {
+    const result = await requestJson('/api/admin/backups/restore-copy', { method: 'POST', body: JSON.stringify({ bundlePath }) });
+    statusText('backup-restore-status', result.activityRecorded === false
+      ? `The backup was restored to ${result.targetDataDir}, but DWBOT could not record the restore in its activity history. The active tournament was not changed.`
+      : `Verified copy restored to ${result.targetDataDir}. The active tournament was not changed. Review the new profile before switching.`, result.activityRecorded === false ? 'warning' : 'success');
+  } catch (error) {
+    statusText('backup-restore-status', error.message === 'backup_folder_unavailable'
+      ? 'The backup folder is unavailable or cannot be read. Reconnect its drive and try again.'
+      : 'The backup could not be verified or restored. Check that you selected the complete folder and try again.', 'error');
+  } finally { button.disabled = !sessionToken; }
+}
+
+async function saveSecondaryBackupSetting() {
+  const button = byId('save-backup-secondary');
+  if (!sessionToken || button.disabled) return;
+  const enabled = byId('backup-secondary-enabled').checked;
+  const destinationDirectory = enabled ? byId('backup-secondary-directory').value.trim() : null;
+  button.disabled = true;
+  statusText('backup-secondary-status', 'Saving the second-folder copy setting…');
+  try {
+    await requestJson('/api/admin/backups/secondary', { method: 'POST', body: JSON.stringify({ enabled, destinationDirectory }) });
+    backupSettingsDirty = false;
+    statusText('backup-secondary-status', enabled
+      ? 'Second-folder copying is on. The next scheduled local backup will also be copied there.'
+      : 'Second-folder copying is off. Existing copies are left in place.', 'success');
+  } catch (error) {
+    statusText('backup-secondary-status', error.message === 'backup_folder_unavailable'
+      ? 'Connect the second drive and choose an existing folder before enabling copying.'
+      : 'The setting was not saved. Choose an existing separate folder and try again.', 'error');
+  } finally { button.disabled = !sessionToken; }
+}
+
+let adminRecentLogsBusy = false;
+async function loadAdminRecentLogs() {
+  const button = byId('admin-recent-logs-refresh');
+  if (!sessionToken || adminRecentLogsBusy) return;
+  adminRecentLogsBusy = true;
+  button.disabled = true;
+  statusText('admin-recent-logs-status', 'Loading the newest redacted diagnostic events…');
+  try {
+    const result = await requestJson('/api/admin/recent-logs?limit=50', { timeoutMs: 10000 });
+    const rendered = renderAdminRecentLogs(byId('admin-recent-logs-results'), result);
+    statusText('admin-recent-logs-status', rendered.displayedCount
+      ? `Showing ${countLabel(rendered.displayedCount, 'redacted diagnostic event')}. Refresh to check for newer events.${rendered.truncated ? ' Additional entries were not displayed.' : ''}`
+      : 'No diagnostic events are available yet.');
+  } catch {
+    byId('admin-recent-logs-results').replaceChildren();
+    statusText('admin-recent-logs-status', 'Recent diagnostics could not be loaded. Check the local connection and try again.', 'error');
+  } finally {
+    adminRecentLogsBusy = false;
+    button.disabled = !sessionToken;
+  }
+}
+
 bindEventSideAwards({ root: byId('event-list'), requestJson });
 
 function setEnabled(enabled) {
@@ -201,6 +312,7 @@ function setEnabled(enabled) {
   for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
     byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
   }
+  for (const id of ['save-backup-copy', 'restore-backup-copy', 'save-backup-secondary', 'admin-recent-logs-refresh']) byId(id).disabled = !enabled;
   updateLocalMapModeControls();
   byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
   byId('export-participant-roster').disabled = !enabled || !activeRosterLoaded;
@@ -665,9 +777,19 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
   if (!quiet) statusText('events-status', 'Loading events for the local role…');
   const payload = await requestJson('/api/events?limit=100');
-  const nextEventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!eventScope || event.eventId===eventScope);
-  if (requiredEventId && !nextEventRows.some((event) => event.eventId === requiredEventId)) {
-    throw new Error('saved_tournament_unavailable');
+  let nextEventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!eventScope || event.eventId===eventScope);
+  if (requiredEventId && eventScope && eventScope !== requiredEventId) throw new Error('saved_tournament_unavailable');
+  const selectedEventId = requiredEventId || eventScope;
+  if (selectedEventId && !nextEventRows.some((event) => event.eventId === selectedEventId)) {
+    try {
+      nextEventRows = await includeSelectedSavedTournament(nextEventRows, selectedEventId, async (eventId) =>
+        (await requestJson(`/api/events/${encodeURIComponent(eventId)}`, { timeoutMs: 10000 })).event);
+    } catch (error) {
+      if (['resource_not_found', 'not_authorized', 'local_actor_not_authorized'].includes(error?.message)) {
+        throw new Error('saved_tournament_unavailable');
+      }
+      throw error;
+    }
   }
   eventRows = nextEventRows;
   const list = byId('event-list'); list.replaceChildren();
@@ -723,7 +845,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
     const previous = priorSelections.get(id);
     if (previous && [...select.options].some((option) => option.value === previous)) select.value = previous;
   }
-  if (!quiet) statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
+  statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
   byId('event-select').disabled = !sessionToken;
   adminSearchEvent.disabled = !sessionToken || eventRows.length === 0;
   actionHistoryEvent.disabled = !sessionToken || eventRows.length === 0;
@@ -795,12 +917,17 @@ async function issueParticipantViewerInvite(eventId, participantId, button) {
   try {
     const endpoint = '/api/events/' + encodeURIComponent(eventId) + '/participants/' + encodeURIComponent(participantId) + '/viewer-invites';
     const invite = await requestJson(endpoint, { method: 'POST', body: '{}' });
+    panel.dataset.eventCode = invite.eventCode;
     byId('viewer-invite-code').textContent = invite.code;
     statusText('viewer-invite-status', 'Event ' + invite.eventCode + ' · ' + invite.participantName + ' · expires ' + new Date(invite.expiresAt).toLocaleString() + '.');
     statusText('viewer-invite-copy-status', 'This code is shown once in this protected local admin session. Do not paste it into a public channel.');
     panel.hidden = false;
     statusText('admin-roster-status', 'One-use invitation created. Send it privately to the selected participant.', 'success');
   } catch (error) {
+    if (panel.dataset.eventCode && byId('viewer-invite-code').textContent) {
+      panel.hidden = false;
+      statusText('viewer-invite-copy-status', 'The earlier invitation is still shown. Check its participant and expiry before sharing it.');
+    }
     statusText('admin-roster-status', error.message === 'viewer_invite_not_available'
       ? 'This invite requires an active event participant and a verified live-view connection. Check the event and route readiness.'
       : 'A viewer invitation could not be created. Confirm local administrator access and participant route readiness.', 'error');
@@ -897,13 +1024,14 @@ let adminBackgroundRefreshInFlight = false;
 async function refreshAdminBackgroundData() {
   if (!sessionToken || document.hidden || adminBackgroundRefreshInFlight) return;
   const focused = document.activeElement;
-  if (focused instanceof Element && focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]')) return;
+  if (focused instanceof Element && focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) return;
   adminBackgroundRefreshInFlight = true;
   try {
     await refreshStatus();
     await loadEvents({ quiet: true });
   } catch {
-    // The last rendered admin data remains available and is retried on the next poll.
+    // Preserve the last rendered rows, but tell the organizer that they may be stale.
+    statusText('events-status', 'The tournament list could not be refreshed. The last loaded list is still shown. Check the local connection and try again.', 'error');
   } finally { adminBackgroundRefreshInFlight = false; }
 }
 setInterval(() => { void refreshAdminBackgroundData(); }, 30_000);
@@ -2001,8 +2129,9 @@ async function loadPilotSetupPage() {
       throw error;
     });
   };
-  await mountPilotSetup({ root: setup, request: requestJson, openAdministration });
-  const { savedEvents = [] } = await requestJson('/api/setup/pilot');
+  const setupState = await requestJson('/api/setup/pilot');
+  await mountPilotSetup({ root: setup, request: requestJson, openAdministration, initialState: setupState });
+  const { savedEvents = [] } = setupState;
   if (!savedEvents.length) return;
   const label = document.createElement('label');
   label.textContent = 'Resume a saved tournament ';
@@ -2199,12 +2328,14 @@ byId('discord-workspace-existing-channel').addEventListener('input', resetDiscor
 
 for (const tab of document.querySelectorAll('[data-view]')) {
   tab.addEventListener('click', () => {
+    document.body.dataset.activeView = tab.dataset.view;
     for (const candidate of document.querySelectorAll('[data-view]')) {
       const active = candidate === tab;
       candidate.classList.toggle('is-active', active);
       candidate.setAttribute('aria-pressed', String(active));
     }
     for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== tab.dataset.view;
+    if (tab.dataset.view === 'administrator-view') void loadBackupControlStatus();
   });
 }
 byId('image-file').addEventListener('change', (event) => setImage(event.target.files?.[0]));
@@ -2242,7 +2373,7 @@ byId('event-select').addEventListener('change', async () => {
 byId('participant-select').addEventListener('change', updateSubmitState);
 byId('refresh-events').addEventListener('click', async () => {
   try { await loadEvents(); }
-  catch (error) { statusText('events-status', userFacingError(error.message)); }
+  catch (error) { statusText('events-status', userFacingError(error.message), 'error'); }
 });
 byId('admin-submission-search').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2299,7 +2430,10 @@ byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
   try{
     const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/status`,{method:'POST',body:JSON.stringify({nextStatus,reason})});
     statusText('admin-event-closeout-status-message',`${result.event.eventCode} is now ${result.event.status}. ${result.event.appealDeadlineAt?`Appeals remain open until ${result.event.appealDeadlineAt}.`:''}`,'success');
-    byId('admin-event-closeout-reason').value='';await loadEvents();await loadAdminAppealCases();
+    byId('admin-event-closeout-reason').value='';
+    try { await loadEvents(); }
+    catch { statusText('admin-event-closeout-status-message', `${result.event.eventCode} is now ${result.event.status}, but the tournament list did not refresh. Refresh the list before making another change.`, 'warning'); }
+    await loadAdminAppealCases();
   }catch(error){
     const code=error?.message;
     statusText('admin-event-closeout-status-message',code==='appeal_window_open'?'The configured appeal window has not expired yet.':code==='unresolved_appeals'?'Resolve all open formal appeal cases before archiving.':code==='participant_hub_not_current'?'Publish the current public tournament-information message before changing the event to closed or archived.':code==='event_schedule_not_ready'?'Scheduling requires a current approved rules review, event start and end times, and at least one planned game that fits the event window.':code==='games_not_closed'?'Close or void each scheduled game and record its actual end before closing the event.':code==='event_status_transition_rejected'?'The current event status does not allow that transition.':'Event status was not changed. Check current game, publication, and appeal readiness.','error');
@@ -2384,7 +2518,11 @@ byId('admin-roster-link-form').addEventListener('submit', async (event) => {
 });
 byId('copy-viewer-invite').addEventListener('click', async () => {
   const code = byId('viewer-invite-code').textContent;
-  const eventCode = byId('viewer-invite-status').textContent.split(' · ')[0].replace(/^Event /, '');
+  const eventCode = byId('viewer-invite-result').dataset.eventCode;
+  if (!code || !eventCode) {
+    statusText('viewer-invite-copy-status', 'Create a new one-use invitation before copying it.', 'error');
+    return;
+  }
   const message = ['DWBOT participant viewer access', 'Event code: ' + eventCode, 'One-use code: ' + code,
     '', 'Open the DWBOT Participant Viewer and enter the event code and one-use code. This code expires in ten minutes and works once. Keep it private. No Discord Developer Portal setup or bot token is needed.'].join('\n');
   try { await navigator.clipboard.writeText(message); statusText('viewer-invite-copy-status', 'Private invitation copied. Send it to the selected participant by private Discord message.'); }
@@ -2719,7 +2857,7 @@ async function uploadSelectedImage() {
       currentEvidenceSubmissionId = evidence.submission.submissionId;
       byId('copy-evidence').disabled = false;
       byId('download-evidence').disabled = false;
-      statusText('submission-evidence-status', `Authorized source-linked evidence loaded (${rows} entries). Any python.log values shown are provisional evidence candidates only; they do not change replay fields or scores. Image/OCR intake is on long-term hold.`);
+      statusText('submission-evidence-status', `Authorized source-linked evidence loaded (${rows} entries). Historical log-derived values are provisional; they do not change scores without review. New score claims use only the configured value. Image/OCR intake is on hold.`);
       const originalArtifact = Array.isArray(evidence.artifacts) ? evidence.artifacts.find((artifact) => artifact.kind === 'original_image') : null;
       if (originalArtifact) {
         try { await loadSavedOriginalImage(originalArtifact.artifactId); }
@@ -3134,6 +3272,15 @@ byId('preserve-evidence-form').addEventListener('submit',async event=>{
 });
 
 byId('download-support-bundle').addEventListener('click', () => { void downloadSupportBundle(); });
+byId('save-backup-copy').addEventListener('click', () => { void saveManualBackupCopy(); });
+byId('restore-backup-copy').addEventListener('click', () => { void restoreBackupCopy(); });
+byId('save-backup-secondary').addEventListener('click', () => { void saveSecondaryBackupSetting(); });
+byId('admin-recent-logs-refresh').addEventListener('click', () => { void loadAdminRecentLogs(); });
+byId('backup-secondary-enabled').addEventListener('change', () => { backupSettingsDirty = true; });
+byId('backup-secondary-directory').addEventListener('input', () => { backupSettingsDirty = true; });
+window.addEventListener('beforeunload', (event) => {
+  if (backupSettingsDirty) { event.preventDefault(); event.returnValue = ''; }
+});
 
 document.addEventListener('keydown', (event) => {
   const target = event.target;
@@ -3176,8 +3323,9 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (!event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 's') {
-    const save = document.querySelector('#pilot-save-all') || document.querySelector('#setup-save');
-    if (save && !save.disabled && save.getClientRects().length) {
+    const save = ['pilot-save-all', 'setup-save'].map(byId)
+      .find((button) => button && !button.disabled && button.getClientRects().length);
+    if (save) {
       event.preventDefault();
       save.click();
     }

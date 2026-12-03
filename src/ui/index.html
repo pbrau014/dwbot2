@@ -74,8 +74,9 @@
           </section>
           <div class="notice setup-readiness"><strong id="setup-readiness-title">Event setup is not ready</strong><p id="setup-readiness-detail">Completing this questionnaire only prepares host-review drafts. Credential collection, source-conflict decisions, final rules approval, service validation, and event activation remain separate required setup stages.</p></div>
           <section id="setup-final-readiness" class="setup-final-readiness status-box" aria-labelledby="setup-final-readiness-title">
-            <h3 id="setup-final-readiness-title">Final setup requirements</h3>
+            <h3 id="setup-final-readiness-title">Host setup preflight</h3>
             <p id="setup-final-readiness-status" role="status" aria-live="polite">Checking this installation’s required setup steps…</p>
+            <p class="help">This checks the saved host setup before Administration opens. Event activation, Discord delivery, public publication, and participant connection tests remain separate steps.</p>
             <details class="setup-readiness-details">
               <summary>View detailed readiness checklist</summary>
               <ul id="setup-readiness-checks" class="setup-readiness-checks" aria-live="polite"></ul>
@@ -152,7 +153,7 @@
         </div>
         <p id="discord-authorization-status" class="result-message" role="status" aria-live="polite">After approving the link in Discord, return here and check the bot’s permissions before creating the channel set.</p>
       </div>
-        <label class="setup-checkbox"><input id="discord-workspace-replay-relay" type="checkbox"><span>Let participants upload replay and log files from the Reader to the private replay intake channel. This requires one saved Discord workspace and the bot’s Manage Webhooks permission. Restart DWBOT after setup.</span></label>
+        <label class="setup-checkbox"><input id="discord-workspace-replay-relay" type="checkbox" disabled><span>Replay forwarding is on hold. The private replay intake channel is reserved, and full python.log files are never uploaded for scoring.</span></label>
         <label class="setup-checkbox"><input id="discord-workspace-confirm" type="checkbox"><span>I reviewed the channel list and authorize DWBOT to create the selected resources and register participant commands in this server.</span></label>
         <div class="action-row"><button type="button" id="create-discord-workspace" class="button primary" disabled>Create Discord participant hub</button></div>
         <p id="discord-workspace-status" class="result-message" role="status" aria-live="polite">Complete the event-discovery questionnaire first. Discord resources and commands are configured only after this confirmation.</p>
@@ -169,7 +170,7 @@
       <div class="section-heading"><div><p class="eyebrow">Participant workflow</p><h2 id="participant-title">Collect battle results</h2></div><span id="intake-state" class="state-pill">Checking setup</span></div>
       <div class="notice" id="privacy-notice">
         <strong>Local battle evidence and score claims</strong>
-        <p>Select python.log for local inspection. Values not mapped with verified meaning are entered by the participant. Replay and screenshot files may be attached as supporting evidence according to the event policy.</p>
+        <p>Select python.log locally only to extract the score value required for the configured round. The full file stays on this computer. Enter other required values from their stated game screens. Replay and screenshot evidence is separate and follows the event policy.</p>
       </div>
       <div class="two-column">
         <form id="submission-form" class="card form-stack">
@@ -255,7 +256,7 @@
         <details class="admin-health-details">
           <summary>View storage, connection, and backup details</summary>
           <dl id="admin-persistence-health" class="metadata"></dl>
-          <p class="help">Local activity counters reset when DWBOT restarts. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
+          <p class="help">Local activity counters reset when DWBOT restarts. The persistence status panel shows the last successful backup and last restore record. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
         </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
         <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle includes system health and a small, sanitized set of Participant Reader event types. It records whether Reader diagnostics were included, empty, or unavailable, and whether the previous DWBOT session ended cleanly, was interrupted, or could not be confirmed. It excludes participant records, tournament names, credentials, local paths, raw log contents, and user-supplied text.</p>
@@ -342,7 +343,7 @@
             <p id="evidence-retention-status" role="status">No cleanup preview loaded. Nothing is removed automatically.</p>
           </section>
           <div class="list-heading"><h3>Events <span class="beta-availability">Beta · Available</span></h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
-          <p id="events-status" class="help" role="status" aria-live="polite">Waiting for local role setup.</p>
+          <p id="events-status" class="help" role="status" aria-live="polite">Choose Refresh to load events available to this local administrator.</p>
           <ul id="event-list" class="event-list"></ul>
           <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title">Event roster <span class="beta-availability">Beta · Available</span></h3><p class="help">Roster view is limited to event members available to this local administrator. Remote Discord views require a participant or captain roster entry linked to that person’s Discord account.</p><p id="admin-roster-status" class="help" role="status" aria-live="polite">Choose View roster on an event to load its authorized roster.</p>
             <div class="action-row"><label for="roster-export-format">Export format</label><select id="roster-export-format" disabled><option value="csv">CSV for spreadsheets</option><option value="json">JSON data</option></select><button type="button" id="export-participant-roster" class="button secondary" disabled>Save participant export</button></div><p id="roster-export-status" class="help" role="status" aria-live="polite">Exports include display names and roster assignments. Discord account IDs are excluded. If Windows blocks Desktop and Documents, DWBOT saves the file under Local AppData.</p>
@@ -367,7 +368,7 @@
               <select id="admin-action-history-event" required disabled><option value="">Load events first</option></select>
               <button type="submit" class="button secondary" id="admin-action-history-refresh" disabled>Refresh action history</button>
             </form>
-            <p id="admin-action-history-status" class="help" role="status" aria-live="polite">Waiting for local administrator access.</p>
+            <p id="admin-action-history-status" class="help" role="status" aria-live="polite">Choose an event, then select Refresh action history.</p>
             <ul id="admin-action-history-results" class="event-list"></ul>
           </div>
           <div class="status-box">
@@ -377,7 +378,7 @@
               <label for="admin-appeals-event">Event</label><select id="admin-appeals-event" required disabled><option value="">Load events first</option></select>
               <button type="submit" class="button secondary" id="admin-appeals-refresh" disabled>Load appeal cases</button>
             </form>
-            <p id="admin-appeals-status" class="help" role="status" aria-live="polite">Waiting for local administrator access.</p>
+            <p id="admin-appeals-status" class="help" role="status" aria-live="polite">Choose an event, then load appeal cases.</p>
             <div id="admin-appeals-list" class="screenshot-review-list" aria-live="polite"></div>
             <form id="admin-event-closeout-form" class="form-stack">
               <h4>Change event status</h4>
@@ -396,8 +397,15 @@
               <select id="admin-operation-health-event" required disabled><option value="">Load events first</option></select>
               <button type="submit" class="button secondary" id="admin-operation-health-refresh" disabled>Refresh relay health</button>
             </form>
-            <p id="admin-operation-health-status" class="help" role="status" aria-live="polite">Waiting for local administrator access.</p>
+            <p id="admin-operation-health-status" class="help" role="status" aria-live="polite">Choose an event to load relay health.</p>
             <dl id="admin-operation-health-details" class="metadata"></dl>
+          </div>
+          <div class="status-box">
+            <h3 id="admin-recent-logs-title">Recent diagnostics</h3>
+            <p class="help">Local, redacted event types help diagnose startup, backup, and connection problems. This view does not show raw log lines, participant names, file paths, or credentials.</p>
+            <button type="button" class="button secondary" id="admin-recent-logs-refresh" disabled>Refresh recent diagnostics</button>
+            <p id="admin-recent-logs-status" class="help" role="status" aria-live="polite">Choose Refresh to load recent diagnostic events.</p>
+            <ul id="admin-recent-logs-results" class="event-list"></ul>
           </div>
           <div class="status-box">
             <h3 id="admin-audit-history-title">Administrator audit history <span class="beta-availability">Beta · Available</span></h3>
@@ -412,7 +420,7 @@
                 <button type="button" class="button secondary" id="admin-audit-history-load-older" disabled>Load older page</button>
               </div>
             </form>
-            <p id="admin-audit-history-status" class="help" role="status" aria-live="polite">Waiting for local administrator access.</p>
+            <p id="admin-audit-history-status" class="help" role="status" aria-live="polite">Select Refresh newest page to review recorded changes.</p>
             <ul id="admin-audit-history-results" class="event-list"></ul>
           </div>
           <div class="status-box">
@@ -426,7 +434,7 @@
               <p class="help" id="admin-search-help">Search is limited to the selected event and does not change a submission.</p>
               <button type="submit" class="button secondary" id="admin-submission-search-button" disabled>Search submissions</button>
             </form>
-            <p id="admin-search-status" class="help" role="status" aria-live="polite">Waiting for local role setup.</p>
+            <p id="admin-search-status" class="help" role="status" aria-live="polite">Choose an event and enter a submission ID or participant name.</p>
             <ul id="admin-search-results" class="event-list"></ul>
           </div>
           <div class="status-box">
@@ -438,7 +446,7 @@
               <p class="help" id="admin-ocr-help">Use the submission ID from an authorized local record. Loading evidence does not change the participant’s claim or calculated score.</p>
               <button type="submit" class="button secondary" id="load-admin-ocr" disabled>Load submission evidence</button>
             </form>
-            <p id="admin-ocr-status" class="help" role="status" aria-live="polite">Waiting for local role setup.</p>
+            <p id="admin-ocr-status" class="help" role="status" aria-live="polite">Enter a submission ID to load the authorized evidence record.</p>
             <dl id="admin-ocr-evidence" class="metadata" hidden></dl>
             <div id="admin-python-log-reconciliation-list" class="screenshot-review-list" aria-live="polite"></div>
             <div class="action-row"><button type="button" class="button secondary" id="load-pending-screenshots" disabled>Load pending screenshot reviews</button><p id="screenshot-queue-status" class="help" role="status" aria-live="polite">Pending screenshots will appear here.</p></div>
@@ -472,7 +480,20 @@
             <p id="admin-reader-input-preview-status" class="help" role="status" aria-live="polite">No submission selected.</p>
             <div id="admin-reader-input-previews" class="reader-previews"></div>
           </div>
-          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates local readable, unencrypted backup bundles every six hours, checks that the latest backup exists and tracks its age, and keeps up to five verified managed copies. On Windows, each backup folder is restricted to the current account. The persistence status panel shows the last successful backup, last restore record, next run, retained count, and any backup warning.</p></div>
+          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours and keeps up to five verified managed copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
+            <div class="form-stack">
+              <label for="backup-copy-directory">Copy to folder (optional)</label><input id="backup-copy-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Leave blank for a local manual-backups folder" aria-describedby="backup-copy-help">
+              <p id="backup-copy-help" class="help">Choose an existing folder outside DWBOT's own data folder, such as a removable drive. DWBOT creates a new verified backup folder inside it and never overwrites an existing copy.</p>
+              <button type="button" id="save-backup-copy" class="button secondary" disabled>Save backup copy</button><p id="backup-copy-status" class="help" role="status" aria-live="polite">No manual backup has been created in this session.</p>
+              <label for="backup-restore-directory">Backup folder to restore</label><input id="backup-restore-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Paste the folder containing manifest.json" aria-describedby="backup-restore-help">
+              <p id="backup-restore-help" class="help">Restore verifies the backup and creates a separate profile. It never replaces the active tournament. Review that profile before switching devices or installations.</p>
+              <button type="button" id="restore-backup-copy" class="button secondary" disabled>Restore to separate profile</button><p id="backup-restore-status" class="help" role="status" aria-live="polite">No backup has been restored in this session.</p>
+              <label class="setup-checkbox"><input id="backup-secondary-enabled" type="checkbox"><span>Also copy each scheduled backup to a second folder</span></label>
+              <label for="backup-secondary-directory">Second folder</label><input id="backup-secondary-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Existing folder on a separate drive" aria-describedby="backup-secondary-help">
+              <p id="backup-secondary-help" class="help">Off by default. Choose an existing folder outside DWBOT's data folder, ideally on a separate drive. DWBOT keeps up to five copies there. If the drive is disconnected, local backups continue and this panel shows a warning.</p>
+              <button type="button" id="save-backup-secondary" class="button secondary" disabled>Save copy setting</button><p id="backup-secondary-status" class="help" role="status" aria-live="polite">Automatic second-folder copying is off.</p>
+            </div>
+          </div>
         </section>
       </div>
     </section>

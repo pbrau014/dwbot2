@@ -7,13 +7,24 @@ const MAX_QUEUE_BYTES = 160 * 1024 * 1024;
 const OPEN_TIMEOUT_MS = 10_000;
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
 
-export function buildReplayUpload(replayFile, logFile, sourcePath, gameId) {
+export function buildReplayUpload(replayFile, logFile, sourcePath, gameId, scoreMetrics) {
+  if (logFile) throw new Error('raw_battle_log_disallowed');
+  let scores;
+  if (scoreMetrics !== undefined) {
+    const entries = scoreMetrics && Object.entries(scoreMetrics);
+    if (!gameId || entries?.length !== 1 ||
+        !['damage', 'kills'].includes(entries[0][0]) ||
+        !Number.isSafeInteger(entries[0][1]) || entries[0][1] < 0) {
+      throw new Error('invalid_score_metrics');
+    }
+    scores = Object.fromEntries(entries);
+  }
   const header = new TextEncoder().encode(JSON.stringify({
     replayFilename: replayFile?.name ?? null, replayLength: replayFile?.size ?? 0,
-    battleLogFilename: logFile ? 'python.log' : null, battleLogLength: logFile?.size ?? 0,
-    battleLogSourcePath: logFile ? sourcePath : null,
-    battleLogLastModified: logFile ? (Number.isSafeInteger(logFile.lastModified) ? logFile.lastModified : 0) : null,
+    battleLogFilename: null, battleLogLength: 0,
+    battleLogSourcePath: null, battleLogLastModified: null,
     ...(gameId ? { gameId } : {}),
+    ...(scores ? { scoreMetrics: scores } : {}),
   }));
   if (header.length > 4096) throw new Error('invalid_submission_package');
   const prefix = new Uint8Array(12);
@@ -21,11 +32,10 @@ export function buildReplayUpload(replayFile, logFile, sourcePath, gameId) {
   new DataView(prefix.buffer).setUint32(8, header.length, false);
   const parts = [prefix, header];
   if (replayFile) parts.push(replayFile);
-  if (logFile) parts.push(logFile);
   return new Blob(parts);
 }
 
-export function decodeReplayUploadPackage(value) {
+export function decodeReplayUploadPackage(value, { allowScoreMetrics = false } = {}) {
   const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : ArrayBuffer.isView(value)
     ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : null;
   if (!bytes || bytes.byteLength < 14 || new TextDecoder().decode(bytes.subarray(0, 8)) !== 'DWBEVID2') throw new Error('invalid_replay_package');
@@ -34,9 +44,11 @@ export function decodeReplayUploadPackage(value) {
   let header;
   try { header = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(12, 12 + headerLength))); }
   catch { throw new Error('invalid_replay_package'); }
+  if (header?.battleLogLength > 0) throw new Error('raw_battle_log_disallowed');
   const baseKeys = ['battleLogFilename', 'battleLogLastModified', 'battleLogLength', 'battleLogSourcePath', 'replayFilename', 'replayLength'];
   const keys = header && typeof header === 'object' && !Array.isArray(header) ? Object.keys(header).sort() : [];
-  const expected = [...baseKeys, ...(keys.includes('gameId') ? ['gameId'] : [])].sort();
+  const hasScores = keys.includes('scoreMetrics');
+  const expected = [...baseKeys, ...(keys.includes('gameId') ? ['gameId'] : []), ...(allowScoreMetrics && hasScores ? ['scoreMetrics'] : [])].sort();
   if (keys.join(',') !== expected.join(',') || !Number.isSafeInteger(header.replayLength) || header.replayLength < 0 || header.replayLength > MAX_REPLAY_BYTES ||
       !Number.isSafeInteger(header.battleLogLength) || header.battleLogLength < 0 || header.battleLogLength > MAX_LOG_BYTES ||
       12 + headerLength + header.replayLength + header.battleLogLength !== bytes.byteLength ||
@@ -46,13 +58,17 @@ export function decodeReplayUploadPackage(value) {
     ? header.battleLogFilename === null && header.battleLogLastModified === null && header.battleLogSourcePath === null
     : header.battleLogFilename === 'python.log' && Number.isSafeInteger(header.battleLogLastModified) && header.battleLogLastModified >= 0 &&
       ['profile/python.log', 'python.log'].includes(header.battleLogSourcePath);
-  if (!replayNameValid || !logNameValid || (header.replayLength === 0 && header.battleLogLength === 0)) throw new Error('invalid_replay_package');
+  if (!replayNameValid || !logNameValid || (header.replayLength === 0 && header.battleLogLength === 0 && !hasScores)) throw new Error('invalid_replay_package');
+  if (hasScores) {
+    if (!header.scoreMetrics || typeof header.scoreMetrics !== 'object' || Array.isArray(header.scoreMetrics) || header.battleLogLength !== 0) throw new Error('invalid_score_metrics');
+    buildReplayUpload(null, null, null, header.gameId, header.scoreMetrics);
+  }
   const dataOffset = 12 + headerLength;
   const replay = header.replayLength ? new File([bytes.subarray(dataOffset, dataOffset + header.replayLength)], header.replayFilename) : null;
   const logOffset = dataOffset + header.replayLength;
   const log = header.battleLogLength ? new File([bytes.subarray(logOffset)], 'python.log', { lastModified: header.battleLogLastModified }) : null;
   if ((replay && !validFile(replay, 'replay')) || (log && !validFile(log, 'log'))) throw new Error('invalid_replay_package');
-  return { replay, log, logSourcePath: header.battleLogSourcePath || 'profile/python.log', gameId: header.gameId ?? null };
+  return { replay, log, logSourcePath: header.battleLogSourcePath || 'profile/python.log', gameId: header.gameId ?? null, ...(hasScores ? { scoreMetrics: header.scoreMetrics } : {}) };
 }
 
 function validFile(file, kind) {
@@ -131,6 +147,29 @@ function evidenceQueue(record) {
   return record?.submissionId ? [record] : [];
 }
 
+export async function purgeLegacyPendingLogs({ indexedDBImpl = globalThis.indexedDB, now = Date.now, openTimeoutMs = OPEN_TIMEOUT_MS } = {}) {
+  if (!validOpenTimeout(openTimeoutMs) || typeof now !== 'function') throw new Error('browser_storage_unavailable');
+  let removed = 0;
+  return withStore(indexedDBImpl, 'readwrite', (store) => ({
+    request: store.openCursor(),
+    mapResult(cursor) {
+      if (!cursor) return removed;
+      const source = evidenceQueue(cursor.value);
+      const queue = source.filter((item) => {
+        if (!item?.log) return true;
+        removed += 1;
+        return false;
+      });
+      if (queue.length !== source.length) {
+        if (queue.length) cursor.update({ eventCode: cursor.value.eventCode, queue });
+        else cursor.delete();
+      }
+      cursor.continue();
+      return removed;
+    },
+  }), openTimeoutMs);
+}
+
 function evidenceBytes(record) {
   return (record.replay?.size || 0) + (record.log?.size || 0);
 }
@@ -153,17 +192,18 @@ export async function loadPendingEvidenceQueue(eventCode, { indexedDBImpl = glob
         if (!record) return [];
         const source = evidenceQueue(record);
         const seen = new Set();
-        const queue = source.filter((item) => {
-          if (!validPendingRecord(item, now()) || seen.has(item.submissionId)) return false;
+        const storedQueue = source.filter((item) => {
+          if (item?.log || !validPendingRecord(item, now()) || seen.has(item.submissionId)) return false;
           seen.add(item.submissionId);
           return true;
-        }).map((item) => ({ ...item, eventCode, queued: item.queued === true, retryNotBefore: item.retryNotBefore || 0 }));
+        });
+        const queue = storedQueue.map((item) => ({ ...item, eventCode, queued: item.queued === true, retryNotBefore: item.retryNotBefore || 0 }));
         if (diskOrder.length) {
           const ranks = new Map(diskOrder.map((id, index) => [id, index]));
           queue.sort((left, right) => (ranks.get(left.submissionId) ?? diskOrder.length) -
             (ranks.get(right.submissionId) ?? diskOrder.length));
         }
-        if (queue.length) transaction.objectStore(STORE_NAME).put({ eventCode, queue });
+        if (storedQueue.length) transaction.objectStore(STORE_NAME).put({ eventCode, queue });
         else store.delete(eventCode);
         return queue;
       },
@@ -173,8 +213,8 @@ export async function loadPendingEvidenceQueue(eventCode, { indexedDBImpl = glob
 
 export async function savePendingEvidence(eventCode, { replay = null, log = null, logSourcePath = 'profile/python.log', submissionId, gameId = null, queued = false, onlyIfMissing = false } = {},
   { indexedDBImpl = globalThis.indexedDB, now = Date.now, openTimeoutMs = OPEN_TIMEOUT_MS } = {}) {
-  if (typeof eventCode !== 'string' || !EVENT_CODE.test(eventCode) || (!replay && !log) ||
-      (replay && !validFile(replay, 'replay')) || (log && !validFile(log, 'log')) ||
+  if (typeof eventCode !== 'string' || !EVENT_CODE.test(eventCode) || !replay || log ||
+      !validFile(replay, 'replay') ||
       !['profile/python.log', 'python.log'].includes(logSourcePath) || !/^[A-Za-z0-9_-]{16,100}$/.test(submissionId || '') || typeof queued !== 'boolean' ||
       (gameId !== null && (typeof gameId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(gameId))) || !validOpenTimeout(openTimeoutMs)) return false;
   try {
@@ -182,6 +222,7 @@ export async function savePendingEvidence(eventCode, { replay = null, log = null
       request: store.get(eventCode),
       mapResult(existing) {
         const queue = evidenceQueue(existing);
+        if (queue.some((item) => item?.log)) return false;
         const index = queue.findIndex((item) => item.submissionId === submissionId);
         if (index >= 0 && onlyIfMissing) return true;
         if (index >= 0 && queue[index].held === true) return false;
@@ -208,8 +249,9 @@ export async function markPendingEvidenceQueued(eventCode, submissionId, { queue
       request: store.get(eventCode),
       mapResult(record) {
         const queue = evidenceQueue(record);
+        if (queue.some((item) => item?.log)) return false;
         const item = queue.find((entry) => entry.submissionId === submissionId);
-        if (!item || (item.held === true && queued)) return false;
+        if (!item || item.log || (item.held === true && queued)) return false;
         item.queued = queued;
         if (hold) item.held = true;
         if (retryNotBefore !== undefined) item.retryNotBefore = Math.max(item.retryNotBefore || 0, retryNotBefore);

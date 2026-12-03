@@ -112,10 +112,11 @@ test('completed questionnaire creates a reviewable rule draft without enabling a
   assert.deepEqual(result.rulePackage.evidenceRetentionPolicy, {
     appealWindow: { choiceId: 'one_hour_after_last_game', label: 'Recommended default: until one hour after the last scheduled game actually ends', detail: null },
     replay: { choiceId: '48_hours_minimum', label: 'At least 48 hours after the battle; extend through any unresolved appeal or dispute', detail: null },
-    participantPythonLog: { choiceId: '48_hours_after_resolution', label: '48 hours after the final appeal window and all disputes have closed', detail: null },
+    participantPythonLog: null,
+    participantLogScoreRetention: { choiceId: '48_hours_after_resolution', label: 'Score value: 48 hours after the final appeal window and all disputes have closed', detail: null },
     status: 'host_selected_draft_policy_not_enforced', automaticDeletionEnabled: false,
     enforcementMode: 'administrator_confirmed_after_archival',
-    screenshotRetention: 'same_as_participant_python_log',
+    screenshotRetention: 'same_as_score_evidence',
     deletionHold: 'retain while an appeal, dispute, review, or required scoring operation remains open',
   });
   assert.equal(result.rulePackage.administratorEdition.evidenceRetentionPolicy.automaticDeletionEnabled, false);

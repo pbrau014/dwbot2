@@ -3142,7 +3142,7 @@
     {
       "id": "evidence-requirements-files",
       "stage": "specific",
-      "title": "Required evidence: replay and battle log",
+      "title": "Required evidence: replay and score values",
       "sourceTopic": "Participant evidence, privacy, and submission requirements",
       "questions": [
         {
@@ -3189,7 +3189,7 @@
           "id": "evidence_requirement_python_log",
           "answerType": "choice",
           "required": true,
-          "prompt": "python.log: require it, make it optional, or do not collect it? It may contain private client details; only disclosed, locally retained, source-backed mappings may be used.",
+          "prompt": "Score from local python.log: require only the configured score value, allow it optionally, or do not collect it. The full file stays on the participant's computer and is never uploaded or retained by DWBOT.",
           "sourceTopic": "Evidence collection policy",
           "sourceRefs": [
             "project-plan"
@@ -3197,7 +3197,7 @@
           "options": [
             {
               "id": "required",
-              "label": "Required",
+              "label": "Required score value only",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"
@@ -3206,7 +3206,7 @@
             },
             {
               "id": "optional",
-              "label": "Optional",
+              "label": "Optional score value only",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"
@@ -3259,7 +3259,7 @@
           "answerType": "text",
           "required": true,
           "maxLength": 4000,
-          "prompt": "Describe identity checks, participant entry/review for required values, evidence deadlines, reporting, corrections, retention, notice, and appeals. The evidence-requirements screens above set required/optional/not-collected statuses for each screenshot, replay, and python.log and determine whether the policy is tournament-wide or allows occurrence overrides.",
+          "prompt": "Describe identity checks, participant entry/review for required values, evidence deadlines, reporting, corrections, retention, notice, and appeals. The evidence-requirements screens above set required/optional/not-collected statuses for screenshots, replays, and score values extracted locally from python.log; full python.log files are never uploaded or retained.",
           "sourceTopic": "Evidence, restarts, disputes",
           "sourceRefs": [
             "rules-example",
@@ -3433,15 +3433,15 @@
           "id": "participant_python_log_retention",
           "answerType": "choice",
           "required": true,
-          "prompt": "Choose how long the complete participant python.log may be kept after the final appeal window closes and all disputes are resolved. This file may contain unrelated client details. Do not select immediate deletion if an appeal or dispute is open.",
-          "sourceTopic": "Supplemental battle-log retention",
+          "prompt": "Choose how long the selected score value from a local python.log may be kept after the final appeal window closes and all disputes are resolved. DWBOT never stores the full file. Do not select immediate deletion if an appeal or dispute is open.",
+          "sourceTopic": "Score-value retention",
           "sourceRefs": [
             "project-plan"
           ],
           "options": [
             {
               "id": "48_hours_after_resolution",
-              "label": "48 hours after the final appeal window and all disputes have closed",
+              "label": "Score value: 48 hours after the final appeal window and all disputes have closed",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"
@@ -3450,7 +3450,7 @@
             },
             {
               "id": "7_days_after_resolution",
-              "label": "7 days after the final appeal window and all disputes have closed",
+              "label": "Score value: 7 days after the final appeal window and all disputes have closed",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"
@@ -3459,7 +3459,7 @@
             },
             {
               "id": "30_days_after_resolution",
-              "label": "30 days after the final appeal window and all disputes have closed",
+              "label": "Score value: 30 days after the final appeal window and all disputes have closed",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"
@@ -3468,7 +3468,7 @@
             },
             {
               "id": "90_days_after_resolution",
-              "label": "90 days after the final appeal window and all disputes have closed",
+              "label": "Score value: 90 days after the final appeal window and all disputes have closed",
               "status": "host_choice",
               "sourceRefs": [
                 "project-plan"

@@ -107,6 +107,28 @@ export const METRIC_CATALOG = Object.freeze([
 ]);
 
 const metricById = new Map(METRIC_CATALOG.map((item) => [item.id, item]));
+
+/** Return the only log field eligible for extraction for this round. */
+export function logScoreSourcePath(configuredMetric) {
+  const metric = metricById.get(configuredMetric);
+  return metric?.sourceType === 'python_log' && metric.scoreEligible === true ? metric.sourcePath : null;
+}
+
+/** Validate a decoded score-only submission against the server's round configuration. */
+export function validateLogScoreMetrics(metrics, configuredMetric) {
+  if (!logScoreSourcePath(configuredMetric)) {
+    throw new Error('This round does not use a score metric from the battle log.');
+  }
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics) ||
+      Object.keys(metrics).length !== 1 || !Object.hasOwn(metrics, configuredMetric)) {
+    throw new Error('Send only the score metric configured for this round.');
+  }
+  const value = metrics[configuredMetric];
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error('The score metric must be a non-negative whole number.');
+  }
+  return Object.freeze({ [configuredMetric]: value });
+}
 export const SINGLE_METRIC_PRIMARY_IDS = Object.freeze(METRIC_CATALOG.filter((item) => item.scoreEligible).map((item) => item.id));
 
 export function isSupportedPrimaryMetric(id) {

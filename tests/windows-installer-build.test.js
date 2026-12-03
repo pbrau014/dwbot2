@@ -200,6 +200,6 @@ test('installer completion explains live availability, AutoStart and uninstall',
   const completion = builder.split(/\r?\n/).find((line) => line.includes('MessageBox.Show("DWBOT installation completed.'));
   assert.ok(completion);
   assert.match(completion, /Keep DWBOT running on this PC/);
-  assert.match(completion, /Setup does not enable AutoStart/);
+  assert.match(completion, /AutoStart is optional and off by default/);
   assert.match(completion, /Windows Settings > Apps > Installed apps/);
 });
