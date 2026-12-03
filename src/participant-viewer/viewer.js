@@ -655,6 +655,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
     for (const { value } of columns) {
       const td = document.createElement('td'); td.textContent = String(value); tr.append(td);
     }
+    if (row.adjustmentNote && tr.lastElementChild) tr.lastElementChild.append(document.createElement('br'), document.createTextNode(row.adjustmentNote));
     standings.append(tr);
   }
   const tableWrap = document.querySelector('#standings-table-wrap');

@@ -1,3 +1,4 @@
+import { statfsSync } from 'node:fs';
 import { tournamentDate } from '../context/tournament-clock.js';
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -40,7 +41,7 @@ function mapEvent(row) {
  * Typed SQLite boundary for local event and roster operations.
  * @param {{ db: { prepare: Function, exec: Function }, adminAudit: { insertInTransaction: Function } }} opened
  */
-export function createEventsRepository({ db, adminAudit } = {}) {
+export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.exec !== 'function' ||
       typeof adminAudit?.insertInTransaction !== 'function') {
     throw new Error('An open DWBOT event/audit persistence context is required.');
@@ -304,6 +305,16 @@ export function createEventsRepository({ db, adminAudit } = {}) {
       const before=eventById.get(id); if(!before)throw new Error('Event was not found.');
       const allowed={draft:['scheduled'],scheduled:['active'],active:['paused','closed'],paused:['active','closed'],closed:['active','archived'],archived:[]};
       if(!allowed[before.status]?.includes(nextStatus))throw new Error('Event status transition is not allowed.');
+      if (nextStatus === 'active') {
+        if (dataDir) {
+          const disk = statfsSync(dataDir);
+          if (disk.bavail * disk.bsize < 16 * 1024 * 1024) throw new Error('Insufficient storage for live tournament operations.');
+        }
+        const blocked = db.prepare(`SELECT 1 FROM discord_publications WHERE event_id=? AND enabled=1 AND status='failed'
+          UNION ALL SELECT 1 FROM discord_publication_outbox j JOIN discord_publications p USING(publication_id)
+          WHERE j.event_id=? AND p.enabled=1 AND j.source_version=p.source_version AND j.state IN ('failed','retry') LIMIT 1`).get(id,id);
+        if (blocked) throw new Error('Resolve failed or deferred publication operations before going live.');
+      }
       if(nextStatus==='scheduled'&&before.status==='draft'){
         if(!before.starts_at||!before.ends_at)throw new Error('Event start and end times are required before scheduling.');
         const approvedConfiguration=db.prepare(`SELECT c.event_configuration_id,c.configuration_sha256,c.setup_confirmation_id,

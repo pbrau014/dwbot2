@@ -117,7 +117,7 @@ export function createSubmissionsRepository(opened) {
     'SELECT field_name, selected_value_json, review_state FROM reconciled_fields WHERE record_id = ? ORDER BY field_name',
   );
   const participantStatusScore = db.prepare(
-    'SELECT sr.rule_set_id, sr.score_total_microunits, sr.calculated_at FROM score_results sr ' +
+    "SELECT sr.rule_set_id, COALESCE((SELECT d.score_microunits FROM current_tournament_decisions d WHERE d.event_id=sr.event_id AND d.kind='override' AND d.subject=sr.score_result_id),sr.score_total_microunits) AS score_total_microunits, sr.calculated_at FROM score_results sr " +
     'JOIN submissions s ON s.submission_id = sr.submission_id AND s.event_id = sr.event_id ' +
     'JOIN events e ON e.event_id = s.event_id ' +
     'WHERE sr.event_id = ? AND e.event_code = ? AND s.participant_id = ? AND sr.submission_id = ? AND sr.record_id = ? ' +

@@ -285,6 +285,11 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
         db.prepare('UPDATE pilot_setup SET workspace_applied_at=? WHERE id=(SELECT MAX(id) FROM pilot_setup)').run(now());
       }catch{fail('pilot_workspace_pending');}
     }
+    if (current.workspace_applied_at && retry) {
+      const access = await checkAccess({ guildId: accepted.guildId,
+        existingChannelId: workspace.channels['tournament-information']?.channelId }).catch(() => null);
+      if (!access?.ready || access.guildId !== accepted.guildId) fail('pilot_discord_access');
+    }
     if(draft.reader) await getSigningKey?.();
     let ready=await readiness.getStatus({actor});
     if(!ready.canConfirm) fail('pilot_activation_pending');

@@ -25,6 +25,7 @@ export function formatPublicTournamentMessage(snapshot) {
       if (name) parts.push(name);
       if (row.team) parts.push(markdownText(row.team, 80));
       if (row.scoreTotalMicrounits !== null) parts.push((row.scoreTotalMicrounits / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+      if (row.adjustmentNote) parts.push(markdownText(row.adjustmentNote,160));
       if (pages.has('battle_scores') && fields.has('published_battle_score')) {
         const scores = row.battleScores.slice(-3).map((score) => (score.scoreMicrounits / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 })).join(', ');
         if (scores) parts.push('Recent: ' + scores);

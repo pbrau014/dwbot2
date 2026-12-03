@@ -12,7 +12,7 @@ import { createParticipantScreenshotEvidenceService } from '../application/parti
 import { createReplaySubmissionService } from '../application/replay-submissions.js';
 import { createReplayParser } from '../replay/parser.js';
 import { createPythonLogCandidateParser } from '../replay/python-log-candidate-parser.js';
-import { createDiscordWorkspaceProvisioner } from '../application/discord-workspace-provisioner.js';
+import { channelMatchesPlan, createDiscordWorkspaceProvisioner, previewDiscordWorkspace, WEBHOOK_NAME } from '../application/discord-workspace-provisioner.js';
 import { buildDiscordBotAuthorization, summarizeDiscordGuildPermissions } from '../application/discord-install-authorization.js';
 import { createParticipantDiscordOperationsService } from '../application/participant-tournament-chat.js';
 import { createCorrectionService } from '../application/corrections.js';
@@ -287,6 +287,27 @@ export async function createPublicationCredentialRuntime({ store = createWindows
       throw Object.assign(new Error('One-use live viewer codes are on hold. Participants import signed updates shared through Discord.'),
         { code: 'participant_feed_on_hold_signed_discord_update_required' });
     },
+    async workspaceNeedsRepair(workspace) {
+      if (!discordClient) return false;
+      const channels = await discordClient.listGuildChannels({ guildId: workspace.guildId });
+      if (!Array.isArray(channels)) throw new Error('Discord channel inventory unavailable.');
+      const byId = new Map(channels.map(channel => [channel.id, channel]));
+      if (byId.get(workspace.categoryId)?.name !== workspace.categoryName) return true;
+      const bot = await discordClient.getCurrentUser();
+      const plan = previewDiscordWorkspace({ guildId: workspace.guildId, botUserId: bot.id, ownerUserId: workspace.ownerDiscordUserId,
+        categoryName: workspace.categoryName, administratorRoleIds: workspace.roles.filter(r => r.kind === 'administrator').map(r => r.roleId),
+        participantRoleIds: workspace.roles.filter(r => r.kind === 'participant').map(r => r.roleId), enableReplayRelay: workspace.replayRelayEnabled });
+      if (plan.channels.some(c => {
+        const channel = byId.get(workspace.channels[c.purpose]?.channelId);
+        return !channel || !channelMatchesPlan(channel, c, workspace.categoryId);
+      })) return true;
+      if (!workspace.replayRelayEnabled) return false;
+      const channelId = workspace.channels['replay-intake'].channelId;
+      const hooks = await discordClient.listChannelWebhooks({ channelId });
+      if (!Array.isArray(hooks)) throw new Error('Discord webhook inventory unavailable.');
+      return !hooks.some(hook => hook?.name === WEBHOOK_NAME && (hook.channel_id ?? hook.channelId) === channelId &&
+        typeof hook.token === 'string' && hook.token.length >= 20 && !/[\r\n]/.test(hook.token));
+    },
     async provisionDiscordWorkspace(input) {
       if (!workspaceProvisioner || !discordClient) throw new Error('A protected Discord bot credential is required before workspace setup.');
       const bot = await discordClient.getCurrentUser();
@@ -335,7 +356,8 @@ export async function createPublicationCredentialRuntime({ store = createWindows
       const bot = await discordClient.getCurrentUser();
       let permissions;
       try {
-        permissions = await discordClient.getGuildMemberPermissions({ guildId: resolvedGuildId, userId: bot.id });
+        permissions = await discordClient.getGuildMemberPermissions({ guildId: resolvedGuildId, userId: bot.id,
+          ...(input.existingChannelId ? { channelId: input.existingChannelId } : {}) });
       } catch (error) {
         if (error?.status !== 404) throw error;
         return Object.freeze({

@@ -52,6 +52,7 @@ export function createPublicTournamentProjectionService({ repository, clock = ()
         displayName: has('player_display_name') ? row.displayName : null,
         team: has('team_label') ? row.team : null,
         scoreTotalMicrounits: has('total_score') ? score : null,
+        ...(row.adjustmentNote && pages.has('standings') ? { adjustmentNote:row.adjustmentNote } : {}),
         battleScores: pages.has('battle_scores') && has('published_battle_score') ? Object.freeze(allBattleScores) : Object.freeze([]),
         roundScores: pages.has('round_scores') && has('published_round_score') ? Object.freeze(allRoundScores) : Object.freeze([]),
       });

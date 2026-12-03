@@ -361,6 +361,17 @@
               <button type="submit" id="admin-roster-link-submit" class="button primary" disabled>Add participant</button><p id="admin-roster-link-status" class="help" role="status" aria-live="polite">Select an event to enable roster entry.</p>
             </form>
             <ul id="admin-roster" class="event-list"></ul>
+            <details id="governance-panel"><summary>Tournament decisions</summary>
+              <form id="governance-form">
+                <label for="decision-kind">Decision</label><select id="decision-kind"><option value="override">Judge score override</option><option value="disqualify">Disqualification</option><option value="drop_round">Drop round</option><option value="tie_note">Tie-break annotation</option><option value="anonymize">Anonymize participant across events</option></select>
+                <label for="decision-subject">Affected record</label><select id="decision-subject" required></select>
+                <label for="decision-score">Replacement score in points</label><input id="decision-score" type="number" min="0" step="0.000001">
+                <label for="decision-note">Participant-facing explanation</label><input id="decision-note" maxlength="200">
+                <label for="decision-reason">Private audit reason</label><input id="decision-reason" required maxlength="500">
+                <label><input id="decision-reverse" type="checkbox"> Reverse the active decision</label>
+                <button type="submit" id="decision-save" disabled>Record decision</button>
+              </form><p id="decision-status" role="status"></p><ul id="decision-list"></ul>
+            </details>
             <div id="viewer-invite-result" class="status-box" hidden aria-live="polite"><strong>One-use viewer invitation</strong><p id="viewer-invite-status" class="help"></p><p>Send this code only to the selected participant through a private Discord message. It expires in ten minutes and can be exchanged once.</p><code id="viewer-invite-code"></code><div class="action-row"><button type="button" id="copy-viewer-invite" class="button secondary">Copy private invitation</button></div><p id="viewer-invite-copy-status" class="help" role="status"></p></div>
           </div>
           <div class="status-box">
@@ -404,8 +415,14 @@
             <dl id="admin-operation-health-details" class="metadata"></dl>
           </div>
           <div class="status-box">
+            <h3>Operational health and repair</h3>
+            <button type="button" id="admin-ops-refresh">Refresh metrics</button>
+            <label>Repair target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
+            <button type="button" id="admin-repair-run">Run repair</button>
+            <p id="admin-repair-status" role="status" aria-live="polite"></p>
             <h3 id="admin-recent-logs-title">Recent diagnostics</h3>
             <p class="help">Local, redacted event types help diagnose startup, backup, and connection problems. This view does not show raw log lines, participant names, file paths, or credentials.</p>
+            <label>Search diagnostics by event, time, level or trace ID <input id="admin-log-query" maxlength="120" type="search"></label>
             <button type="button" class="button secondary" id="admin-recent-logs-refresh" disabled>Refresh recent diagnostics</button>
             <p id="admin-recent-logs-status" class="help" role="status" aria-live="polite">Choose Refresh to load recent diagnostic events.</p>
             <ul id="admin-recent-logs-results" class="event-list"></ul>
@@ -483,7 +500,7 @@
             <p id="admin-reader-input-preview-status" class="help" role="status" aria-live="polite">No submission selected.</p>
             <div id="admin-reader-input-previews" class="reader-previews"></div>
           </div>
-          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours. The default retention is five verified copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
+          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours. By default it keeps up to five verified managed copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
             <div class="form-stack">
               <label for="backup-copy-directory">Copy to folder (optional)</label><input id="backup-copy-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Leave blank for a local manual-backups folder" aria-describedby="backup-copy-help">
               <p id="backup-copy-help" class="help">Choose an existing folder outside DWBOT's own data folder, such as a removable drive. DWBOT creates a new verified backup folder inside it and never overwrites an existing copy.</p>

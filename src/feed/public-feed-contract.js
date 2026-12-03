@@ -99,10 +99,11 @@ export function validatePublicTournamentSnapshot(snapshot, { expectedEventCode }
   if (!Array.isArray(snapshot.standings) || snapshot.standings.length > MAX_STANDINGS) throw new Error('Snapshot standings exceed the supported count.');
   snapshot.standings.forEach((row, index) => {
     exactObject(row, snapshot.schemaVersion >= 3
-      ? ['rank', 'displayName', 'team', 'scoreTotalMicrounits', 'battleScores', 'roundScores']
+      ? ['rank', 'displayName', 'team', 'scoreTotalMicrounits', 'battleScores', 'roundScores', ...(Object.hasOwn(row,'adjustmentNote')?['adjustmentNote']:[])]
       : ['rank', 'displayName', 'team', 'scoreTotalMicrounits', 'battleScores'], 'Standing');
     if (row.rank !== null && (!selected('standings', 'overall_standing') || (row.rank !== index + 1 && !(index > 0 && row.rank === snapshot.standings[index - 1].rank && row.scoreTotalMicrounits === snapshot.standings[index - 1].scoreTotalMicrounits)))) throw new Error('Standing rank is invalid or unapproved.');
     nullableText(row.displayName, 'Standing display name', 120); nullableText(row.team, 'Standing team', 120);
+    if (Object.hasOwn(row,'adjustmentNote') && (!pages.has('standings') || typeof row.adjustmentNote!=='string' || !row.adjustmentNote.trim() || row.adjustmentNote.length>600)) throw new Error('Standing adjustment note is invalid.');
     const rosterPage = pages.has('team_roster') || pages.has('standings') || pages.has('battle_scores') || pages.has('round_scores');
     if (row.displayName !== null && (!rosterPage || !fields.has('player_display_name'))) throw new Error('Snapshot contains an unapproved participant name.');
     if (row.team !== null && (!rosterPage || !fields.has('team_label'))) throw new Error('Snapshot contains an unapproved team label.');

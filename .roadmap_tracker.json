@@ -50,6 +50,30 @@
       "skipped": 0,
       "final_evidence": "Verified installed direct dependencies, Stable/Beta selection through the authorized Admin API, numeric prerelease ordering, cache behavior, and unavailable, oversized, invalid UTF-8 and malformed release responses.",
       "status": "completed"
+    },
+    "3.1": {
+      "status": "completed",
+      "evidence": "Admin startup and Discord transport checks passed. Verified managed channel rebinding refreshes its publication and clears the old message ID.",
+      "failed": 0,
+      "passed": 83
+    },
+    "3.2": {
+      "status": "completed",
+      "failed": 0,
+      "evidence": "Admin startup and participant command checks passed. Verified private denial, configured administrator role and native Discord Administrator authorization using an isolated migrated database.",
+      "passed": 55
+    },
+    "3.3": {
+      "passed": 48,
+      "status": "completed",
+      "failed": 0,
+      "evidence": "Admin startup and projection checks passed. Isolated database checks covered overrides, disqualification, reinstatement, tie annotations, anonymization, round exclusion and restoration of the original round total."
+    },
+    "3.4": {
+      "evidence": "217 existing checks, 214 passed, zero failed. Two held raw-log scenarios and one superseded questionnaire scenario skipped. All 266 production JavaScript files passed syntax checking. Verified local Admin startup, authenticated repair, queue metrics and diagnostic search. Final focused regression run passed 70 of 70.",
+      "status": "completed",
+      "failed": 0,
+      "passed": 214
     }
   },
   "tasks": [
@@ -611,7 +635,7 @@
         "src/discord/discord-rest-client.js",
         "src/discord/participant-viewer-gateway.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.2",
@@ -620,43 +644,49 @@
         "src/discord/discord-rest-client.js",
         "src/discord/participant-viewer-gateway.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.3",
       "title": "Discord response protection",
       "files": [
         "src/discord/discord-rest-client.js",
-        "src/discord/participant-viewer-gateway.js"
+        "src/discord/participant-viewer-gateway.js",
+        "src/discord/response-json.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.4",
       "title": "Discord channel management",
       "files": [
         "src/application/discord-workspace-provisioner.js",
-        "src/discord/discord-guild-directory.js"
+        "src/discord/discord-guild-directory.js",
+        "src/runtime/publication-credential-runtime.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.5",
       "title": "Automatic channel recovery",
       "files": [
         "src/application/discord-workspace-provisioner.js",
-        "src/discord/discord-guild-directory.js"
+        "src/discord/discord-guild-directory.js",
+        "src/persistence/discord-workspaces-repository.js",
+        "src/runtime/http-server.js",
+        "src/runtime/publication-credential-runtime.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.6",
       "title": "Webhook recovery",
       "files": [
         "src/application/discord-workspace-provisioner.js",
-        "src/discord/discord-guild-directory.js"
+        "src/discord/discord-guild-directory.js",
+        "src/runtime/publication-credential-runtime.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.7",
@@ -665,7 +695,7 @@
         "src/discord/public-tournament-message.js",
         "src/discord/discord-rest-client.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.1.8",
@@ -674,16 +704,19 @@
         "src/discord/participant-viewer-gateway.js",
         "src/discord/replay-intake-catchup.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.9",
       "title": "Role-based command authorization",
       "files": [
         "src/application/role-access-policy.js",
-        "src/persistence/discord-interactions-repository.js"
+        "src/persistence/discord-interactions-repository.js",
+        "src/discord/discord-rest-client.js",
+        "src/discord/participant-viewer-gateway.js",
+        "src/persistence/discord-workspaces-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.10",
@@ -692,16 +725,17 @@
         "src/application/role-access-policy.js",
         "src/persistence/discord-interactions-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.11",
       "title": "Multi-administrator conflict prevention",
       "files": [
         "src/application/role-access-policy.js",
-        "src/persistence/discord-interactions-repository.js"
+        "src/persistence/discord-interactions-repository.js",
+        "src/persistence/administrative-operations.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.12",
@@ -710,7 +744,7 @@
         "src/application/discord-participant-status.js",
         "src/discord/participant-viewer-gateway.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.13",
@@ -719,7 +753,7 @@
         "src/application/discord-participant-status.js",
         "src/discord/participant-viewer-gateway.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.2.14",
@@ -728,7 +762,7 @@
         "src/application/discord-participant-status.js",
         "src/discord/participant-viewer-gateway.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.15",
@@ -736,9 +770,14 @@
       "files": [
         "src/scoring/governance.js",
         "src/application/corrections.js",
-        "src/ui/admin-correction-targets.js"
+        "src/ui/admin-correction-targets.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.16",
@@ -746,9 +785,14 @@
       "files": [
         "src/scoring/governance.js",
         "src/application/corrections.js",
-        "src/ui/admin-correction-targets.js"
+        "src/ui/admin-correction-targets.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.17",
@@ -756,9 +800,15 @@
       "files": [
         "src/scoring/governance.js",
         "src/application/corrections.js",
-        "src/ui/admin-correction-targets.js"
+        "src/ui/admin-correction-targets.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js",
+        "src/persistence/event-games-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.18",
@@ -766,18 +816,28 @@
       "files": [
         "src/scoring/governance.js",
         "src/application/corrections.js",
-        "src/ui/admin-correction-targets.js"
+        "src/ui/admin-correction-targets.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.19",
       "title": "Administrative adjustment indicators",
       "files": [
         "src/application/public-tournament-projection.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.20",
@@ -785,9 +845,14 @@
       "files": [
         "src/persistence/scoring-roster.js",
         "src/scoring/governance.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.3.21",
@@ -795,27 +860,36 @@
       "files": [
         "src/persistence/scoring-roster.js",
         "src/scoring/governance.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/application/tournament-governance.js",
+        "src/persistence/migrations/0079_tournament_governance.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/persistence/public-tournament-projection-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.22",
       "title": "First-run administrator onboarding",
       "files": [
         "src/ui/organizer-setup-view.js",
-        "src/application/organizer-setup-prerequisites.js"
+        "src/application/organizer-setup-prerequisites.js",
+        "src/application/pilot-setup.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.23",
       "title": "Live Discord connection controls",
       "files": [
         "src/runtime/discord-bot-token-validator.js",
-        "src/ui/app.js"
+        "src/ui/app.js",
+        "src/runtime/publication-credential-runtime.js",
+        "src/discord/discord-rest-client.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.24",
@@ -824,7 +898,7 @@
         "src/runtime/windows-credential-store.js",
         "src/runtime/windows-credential-helper.ps1"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.25",
@@ -832,9 +906,10 @@
       "files": [
         "src/runtime/http-server.js",
         "src/runtime/start.js",
-        "src/ui/app.js"
+        "src/ui/app.js",
+        "src/runtime/synthetic-test-mode.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.26",
@@ -842,17 +917,22 @@
       "files": [
         "src/runtime/http-server.js",
         "src/runtime/start.js",
-        "src/ui/app.js"
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.27",
       "title": "Automated go-live prerequisites",
       "files": [
-        "src/application/organizer-setup-readiness.js"
+        "src/application/organizer-setup-readiness.js",
+        "src/persistence/events-repository.js",
+        "src/persistence/database.js",
+        "src/application/pilot-setup.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.28",
@@ -860,9 +940,12 @@
       "files": [
         "src/ui/admin-health-view.js",
         "src/persistence/health.js",
-        "src/runtime/http-server.js"
+        "src/runtime/http-server.js",
+        "src/runtime/publication-credential-runtime.js",
+        "src/ui/index.html",
+        "src/ui/app.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.29",
@@ -870,9 +953,11 @@
       "files": [
         "src/ui/admin-health-view.js",
         "src/persistence/health.js",
-        "src/runtime/http-server.js"
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.30",
@@ -880,9 +965,12 @@
       "files": [
         "src/ui/admin-audit-history-view.js",
         "src/runtime/recent-log-events.js",
-        "src/persistence/administrative-operations.js"
+        "src/persistence/administrative-operations.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.31",
@@ -890,7 +978,7 @@
       "files": [
         "src/runtime/support-bundle.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.32",
@@ -899,7 +987,7 @@
         "src/application/participant-roster-export.js",
         "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.33",
@@ -908,15 +996,17 @@
         "src/application/participant-roster-export.js",
         "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.34",
       "title": "Participant invitation configuration export",
       "files": [
-        "src/application/participant-viewer-invites.js"
+        "src/application/participant-viewer-invites.js",
+        "src/application/participant-viewer-package-export.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "3.4.35",
@@ -925,7 +1015,7 @@
         "src/runtime/update-check.js",
         "src/ui/app.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "4.1.1",
@@ -2171,9 +2261,9 @@
       "completed": 45
     },
     "3": {
-      "status": "mapped",
+      "status": "completed",
       "total": 35,
-      "completed": 0
+      "completed": 35
     },
     "4": {
       "status": "mapped",

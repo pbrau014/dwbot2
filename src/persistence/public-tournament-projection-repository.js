@@ -41,7 +41,7 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
      SELECT ep.participant_id,p.display_name,ep.team_assignment,
             COALESCE(SUM(CASE WHEN rs.score_rank=1 THEN rs.score_total_microunits ELSE 0 END),0) AS score_total_microunits,
             COUNT(DISTINCT CASE WHEN rs.score_rank=1 THEN rs.submission_id END) AS battle_count
-     FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id AND p.deletion_state='active'
+     FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id AND p.deletion_state IN ('active','anonymized')
      LEFT JOIN ranked_scores rs ON rs.participant_id=ep.participant_id AND rs.score_rank=1
      WHERE ep.event_id=? AND ep.event_role IN ('participant','captain')
        AND ${fourNightScoringRosterPredicate('ep','p')}
@@ -49,7 +49,8 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
      ORDER BY score_total_microunits DESC,p.display_name COLLATE NOCASE ASC,ep.participant_id ASC`);
   const battleScores = db.prepare(
     `WITH ranked_scores AS (
-       SELECT sr.submission_id,s.participant_id,sr.score_total_microunits,sr.calculated_at,
+       SELECT sr.score_result_id,sr.submission_id,s.participant_id,sr.score_total_microunits,sr.calculated_at,
+              (SELECT g.round_number FROM submission_game_assignments a JOIN event_games g USING(game_id) WHERE a.submission_id=sr.submission_id) AS round_number,
               ROW_NUMBER() OVER (PARTITION BY sr.submission_id,sr.record_id ORDER BY sr.calculated_at DESC,sr.score_result_id DESC) AS score_rank
        FROM score_results sr JOIN submissions s ON s.submission_id=sr.submission_id AND s.event_id=sr.event_id
        JOIN reconciled_records rr ON rr.record_id=sr.record_id AND rr.submission_id=s.submission_id
@@ -64,9 +65,9 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
          AND (NOT EXISTS (SELECT 1 FROM submission_game_assignments a WHERE a.submission_id=s.submission_id)
           OR round_result.round_number=(SELECT g.round_number FROM submission_game_assignments a JOIN event_games g ON g.game_id=a.game_id WHERE a.submission_id=s.submission_id))
        )
-     ) SELECT participant_id,score_total_microunits,calculated_at FROM ranked_scores WHERE score_rank=1 ORDER BY participant_id,calculated_at,submission_id`);
+     ) SELECT score_result_id,submission_id,round_number,participant_id,score_total_microunits,calculated_at FROM ranked_scores WHERE score_rank=1 ORDER BY participant_id,calculated_at,submission_id`);
   const roundScores = db.prepare(`WITH ranked AS (
-    SELECT sr.participant_id,sr.round_number,sr.score_total_microunits,sr.calculated_at,sr.event_configuration_id,
+    SELECT sr.score_result_id,sr.participant_id,sr.round_number,sr.score_total_microunits,sr.calculated_at,sr.event_configuration_id,
       ROW_NUMBER() OVER (PARTITION BY sr.participant_id,sr.round_number ORDER BY sr.calculated_at DESC,sr.score_result_id DESC) AS position
     FROM score_results sr JOIN events e ON e.event_id=sr.event_id AND e.scoring_rule_set_id=sr.rule_set_id
     JOIN scoring_rule_sets rules ON rules.rule_set_id=sr.rule_set_id AND rules.status='active'
@@ -78,7 +79,7 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
         JOIN submission_game_assignments a ON a.submission_id=s.submission_id JOIN event_games g ON g.game_id=a.game_id
         WHERE s.event_id=sr.event_id AND s.participant_id=sr.participant_id AND s.status='completed'
           AND g.round_number=sr.round_number AND g.status!='void' AND rr.selected_at>sr.calculated_at)
-    ) SELECT participant_id,round_number,score_total_microunits,calculated_at,event_configuration_id FROM ranked WHERE position=1 ORDER BY participant_id,round_number`);
+    ) SELECT score_result_id,participant_id,round_number,score_total_microunits,calculated_at,event_configuration_id FROM ranked WHERE position=1 ORDER BY participant_id,round_number`);
   const schedule = db.prepare("SELECT title,description,starts_at,ends_at,event_timezone,status FROM event_schedule_items WHERE event_id=? AND visibility='public' ORDER BY starts_at,display_order,schedule_item_id LIMIT 100");
   // Approved game planning is the schedule when no separately curated schedule
   // exists. An explicit private schedule must never trigger a public fallback.
@@ -126,6 +127,12 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
     getEventById({ eventId } = {}) { return eventById.get(validEventId(eventId)) || null; },
     getFeedTarget({ eventId } = {}) { return feedTarget.get(validEventId(eventId)) || null; },
     getEnabledDiscordSourceVersion({ eventId } = {}) { return discordVersion.get(validEventId(eventId))?.source_version ?? null; },
+    getJudgeScoreTargets(eventId) {
+      const id=validEventId(eventId);
+      const names=new Map(standings.all(id,id).map(r=>[r.participant_id,r.display_name]));
+      return [...roundScores.all(id),...battleScores.all(id)].filter(r=>names.has(r.participant_id))
+        .map(r=>({id:r.score_result_id,name:names.get(r.participant_id),round:r.round_number,score:r.score_total_microunits}));
+    },
     getPublicProjectionRows({ eventId } = {}) {
       const id = validEventId(eventId);
       const configurationRow = latestConfiguration.get(id);
@@ -136,7 +143,31 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
       try { configuration = JSON.parse(configurationRow.configuration_json); }
       catch { throw new Error('The current participant view configuration is invalid.'); }
       const freshness = dataAsOf.get(id,id,id,id,id,id,id,id,id,id);
-      const latestRounds=roundScores.all(id);
+      const decisions=db.prepare('SELECT * FROM current_tournament_decisions WHERE event_id=? ORDER BY revision').all(id);
+      const overrides=new Map(decisions.filter(d=>d.kind==='override').map(d=>[d.subject,d]));
+      const drops=new Map(decisions.filter(d=>d.kind==='drop_round').map(d=>[Number(d.subject),d]));
+      const excluded=new Set(decisions.filter(d=>d.kind==='disqualify').map(d=>d.subject));
+      const notes=new Map();
+      function note(person,message) {
+        if (!notes.has(person)) notes.set(person,new Set());
+        notes.get(person).add(message);
+      }
+      for (const d of decisions.filter(d=>d.kind==='tie_note')) note(d.subject,'Tie-break: '+d.public_note);
+      function effective(scores) {
+        return scores.filter(s=>{
+          if(excluded.has(s.participant_id)) return false;
+          const drop=drops.get(s.round_number);
+          if(drop) note(s.participant_id,'Round '+s.round_number+' excluded'+(drop.public_note?' — '+drop.public_note:''));
+          return !drop;
+        }).map(s=>{
+          const change=overrides.get(s.score_result_id);
+          if(!change) return s;
+          note(s.participant_id,'Judge-adjusted score'+(change.public_note?' — '+change.public_note:''));
+          return {...s, score_total_microunits:change.score_microunits};
+        });
+      }
+      const latestRounds=effective(roundScores.all(id));
+      const latestBattles=effective(battleScores.all(id));
       const pilot=db.prepare('SELECT accepted_json FROM pilot_setup WHERE event_id=?').get(id);
       const fourNight=pilot?.accepted_json && JSON.parse(pilot.accepted_json).format==='four_night_beta';
       const registrations=fourNight ? new Map(db.prepare('SELECT participant_id, joined_at, registration_sequence AS sequence FROM event_participants WHERE event_id=?').all(id).map(r=>[r.participant_id,r])) : null;
@@ -148,7 +179,8 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
       const mergedStandings=standings.all(id,id).map(row=>{
         const rounds=latestRounds.filter(score=>score.participant_id===row.participant_id);
         const extraBattles=rounds.reduce((count,score)=>count+Number(db.prepare("SELECT count(*) AS n FROM submission_game_assignments a JOIN submissions s ON s.submission_id=a.submission_id JOIN event_games g ON g.game_id=a.game_id WHERE s.event_id=? AND s.participant_id=? AND s.status='completed' AND g.round_number=? AND g.status!='void'").get(id,row.participant_id,score.round_number).n),0);
-        return {...row,score_total_microunits:Number(row.score_total_microunits)+rounds.reduce((sum,score)=>sum+Number(score.score_total_microunits),0),battle_count:Number(row.battle_count)+extraBattles};
+        const battles=latestBattles.filter(s=>s.participant_id===row.participant_id);
+        return {...row,score_total_microunits:[...battles,...rounds].reduce((sum,s)=>sum+Number(s.score_total_microunits),0),battle_count:new Set(battles.map(s=>s.submission_id)).size+extraBattles};
       }).sort((a,b)=>b.score_total_microunits-a.score_total_microunits||registrationOrder(a,b)||a.display_name.localeCompare(b.display_name)||a.participant_id.localeCompare(b.participant_id));
       return Object.freeze({
         dataAsOf: freshness.data_as_of || null,
@@ -158,8 +190,9 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
         standings: Object.freeze(mergedStandings.map((row) => Object.freeze({
           registrationTime: registrations?.get(row.participant_id)?.joined_at, registrationSequence: registrations?.get(row.participant_id)?.sequence, participantKey: row.participant_id, displayName: row.display_name, team: row.team_assignment,
           scoreTotalMicrounits: Number(row.score_total_microunits), battleCount: Number(row.battle_count),
+          adjustmentNote: Array.from(notes.get(row.participant_id)||[]).join('; ').slice(0,600),
         }))),
-        battleScores: Object.freeze(battleScores.all(id).map((row) => Object.freeze({
+        battleScores: Object.freeze(latestBattles.map((row) => Object.freeze({
           participantKey: row.participant_id, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at,
         }))),
         roundScores: Object.freeze(latestRounds.map(row => Object.freeze({ participantKey: row.participant_id, roundNumber: row.round_number, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at, configurationId: row.event_configuration_id }))),

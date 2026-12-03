@@ -1,16 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readDiscordJson as responseJson } from './response-json.js';
 import { createTraceId, getCurrentTraceId } from '../context/trace-context.js';
 import { observeDiscordTime } from '../context/tournament-clock.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
-async function responseJson(response, maximumBytes = 64 * 1024) {
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > maximumBytes) throw Object.assign(new Error('Discord returned an oversized response.'), { code: 'discord_invalid_response', retryable: false });
-  if (response.status === 204 || bytes.byteLength === 0) return null;
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
-  catch { throw Object.assign(new Error('Discord returned invalid JSON.'), { code: 'discord_invalid_response', retryable: false }); }
-}
 
 function retryAfterMilliseconds(response, result) {
   const header = response.headers.get('retry-after');
@@ -223,11 +217,13 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
         /^\d{17,24}$/.test(role.id||'') && role.id!==guildId && role.managed!==true && typeof role.name==='string')
         .slice(0,250).map(role=>({id:role.id,name:role.name.slice(0,100)})) };
   }
-  async function getGuildMemberPermissions({ guildId, userId } = {}) {
+  async function getGuildMemberPermissions({ guildId, userId, channelId } = {}) {
     if (!/^\d{17,24}$/.test(guildId || '') || !/^\d{17,24}$/.test(userId || '')) {
       throw new Error('Discord guild and user IDs are required.');
     }
-    const result = await request('GET', `/guilds/${guildId}/permissions/member/${userId}`);
+    if (channelId !== undefined && !/^\d{17,24}$/.test(channelId)) throw new Error('Discord channel ID is invalid.');
+    const target = channelId ? `/channels/${channelId}` : `/guilds/${guildId}`;
+    const result = await request('GET', target + '/permissions/member/' + userId);
     if (typeof result.permissions !== 'string' || !/^\d+$/.test(result.permissions)) {
       throw Object.assign(new Error('Discord returned an invalid guild permission bitfield.'), { code: 'discord_invalid_response', retryable: false });
     }
@@ -285,6 +281,14 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     const existing = await request('GET', collection);
     const match = Array.isArray(existing) ? existing.find((item) => item?.name === command.name && item?.type === command.type) : null;
     return request(match ? 'PATCH' : 'POST', match ? collection + '/' + encodeURIComponent(match.id) : collection, command);
+  }
+  async function registerAdminHealthCommand({ applicationId, guildId }) {
+    const inventory = await listGuildCommands({ applicationId, guildId });
+    const command = { name: 'dwbot-health', description: 'Privately check the tournament database connection.',
+      type: 1, default_member_permissions: null };
+    const prior = inventory.find(item => item?.type === 1 && item.name === command.name);
+    const collection = '/applications/' + applicationId + '/guilds/' + guildId + '/commands';
+    return request(prior ? 'PATCH' : 'POST', prior ? collection + '/' + encodeURIComponent(prior.id) : collection, command);
   }
   async function registerParticipantReceiptCommand({ applicationId, guildId } = {}) {
     if (!/^\d{17,24}$/.test(applicationId || '') || !/^\d{17,24}$/.test(guildId || '')) throw new Error('Discord application and guild IDs are required.');
@@ -441,11 +445,28 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       { type: 5, data: { flags: 64 } }, { acknowledgeDeadline: performance.now() + 2_500 });
   }
   async function editViewerInteractionReply({ applicationId, interactionToken, content } = {}) {
-    if (!/^\d{17,24}$/.test(applicationId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048 || typeof content !== 'string' || content.length > 2000) throw new Error('Discord interaction reply is invalid.');
-    return interactionRequest('PATCH', `/webhooks/${applicationId}/${encodeURIComponent(interactionToken)}/messages/@original`, { content, allowed_mentions: { parse: [], users: [], roles: [] } });
+    if (!/^\d{17,24}$/.test(applicationId || '') || typeof interactionToken !== 'string' || interactionToken.length < 20 || interactionToken.length > 2048 || typeof content !== 'string' || !content.length || content.length > 10000) throw new Error('Discord interaction reply is invalid.');
+    const endpoint = '/webhooks/' + applicationId + '/' + encodeURIComponent(interactionToken);
+    const mentions = { parse: [], users: [], roles: [] };
+    let first = true;
+    let result;
+    while (content.length) {
+      let end = Math.min(2000, content.length);
+      if (end < content.length) {
+        const newline = content.lastIndexOf('\n', end - 1);
+        if (newline >= 1000) end = newline + 1;
+        else if (/[\uD800-\uDBFF]/.test(content[end - 1])) end--;
+      }
+      const body = { content: content.slice(0, end), allowed_mentions: mentions };
+      if (first) result = await interactionRequest('PATCH', endpoint + '/messages/@original', body);
+      else await interactionRequest('POST', endpoint, { ...body, flags: 64 });
+      content = content.slice(end);
+      first = false;
+    }
+    return result;
   }
   return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
-    registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantStatusCommand, registerParticipantReceiptCommand,
+    registerAdminHealthCommand, registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantStatusCommand, registerParticipantReceiptCommand,
     registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,
     registerParticipantResultCommand,

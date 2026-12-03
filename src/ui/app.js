@@ -320,7 +320,8 @@ async function loadAdminRecentLogs() {
   button.disabled = true;
   statusText('admin-recent-logs-status', 'Loading the newest redacted diagnostic events…');
   try {
-    const result = await requestJson('/api/admin/recent-logs?limit=50', { timeoutMs: 10000 });
+    const query = byId('admin-log-query').value.trim();
+    const result = await requestJson('/api/admin/recent-logs?limit=50' + (query ? '&q=' + encodeURIComponent(query) : ''), { timeoutMs: 10000 });
     const rendered = renderAdminRecentLogs(byId('admin-recent-logs-results'), result);
     statusText('admin-recent-logs-status', rendered.displayedCount
       ? `Showing ${countLabel(rendered.displayedCount, 'redacted diagnostic event')}. Refresh to check for newer events.${rendered.truncated ? ' Additional entries were not displayed.' : ''}`
@@ -893,10 +894,63 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   return eventRows;
 }
 
+let decisionState = null;
+function paintDecisionTargets() {
+  const kind=byId('decision-kind').value;
+  const target=byId('decision-subject');
+  target.replaceChildren();
+  for(const item of (kind==='override'?decisionState?.scores:kind==='drop_round'?decisionState?.rounds:decisionState?.participants)||[]){
+    const label=kind==='override' ? item.name+' · '+(item.round?'Round '+item.round:'Battle')+' · '+item.score/1000000+' points · '+item.id :
+      kind==='drop_round'?'Round '+item.number:item.name;
+    target.add(new Option(label,item.id??String(item.number)));
+  }
+  byId('decision-score').disabled=kind!=='override'||byId('decision-reverse').checked;
+  byId('decision-score').required=!byId('decision-score').disabled;
+  byId('decision-reverse').disabled=kind==='anonymize';
+  if(kind==='anonymize') byId('decision-reverse').checked=false;
+  byId('decision-note').required=kind==='tie_note'&&!byId('decision-reverse').checked;
+  byId('decision-save').disabled=!decisionState||!target.options.length;
+}
+async function loadDecisions(eventId){
+  decisionState=null;
+  byId('decision-list').replaceChildren();
+  paintDecisionTargets();
+  if(!eventId||!byId('governance-panel').open) return;
+  try {
+    const data=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/governance');
+    if(eventId!==activeRosterEventId)return;
+    decisionState=data;
+    for(const d of data.decisions){
+      const li=document.createElement('li'); li.textContent=d.kind+' · '+d.subject+(d.score===null?'':' · '+d.score/1000000+' points')+(d.publicNote?' · '+d.publicNote:'');
+      byId('decision-list').append(li);
+    }
+    paintDecisionTargets();
+  }catch{statusText('decision-status','Tournament decisions could not be loaded.','error');}
+}
+byId('governance-panel').addEventListener('toggle',()=>void loadDecisions(activeRosterEventId));
+byId('decision-kind').addEventListener('change',paintDecisionTargets);
+byId('decision-reverse').addEventListener('change',paintDecisionTargets);
+byId('governance-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const id=activeRosterEventId, kind=byId('decision-kind').value;
+  if(!decisionState||!id)return;
+  const confirmed=kind==='anonymize' && window.confirm('Replace this participant’s name and account identifiers across all events? Historical scores will remain. This cannot be undone.');
+  if(kind==='anonymize'&&!confirmed)return;
+  const input={kind,subject:byId('decision-subject').value,enabled:!byId('decision-reverse').checked,
+    score:Math.round(Number(byId('decision-score').value)*1000000),publicNote:byId('decision-note').value,
+    reason:byId('decision-reason').value,expectedRevision:decisionState.revision,confirmIdentityRemoval:confirmed};
+  byId('decision-save').disabled=true;
+  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/governance',{method:'POST',body:JSON.stringify(input)});
+    statusText('decision-status','Decision recorded in the audit history.','success');byId('governance-form').reset();
+  }catch(error){statusText('decision-status',error.status===409?'Decision conflicted with saved state. Review the refreshed records.':'Decision could not be saved. Check the selected record and reason.','error');}
+  await loadDecisions(activeRosterEventId);
+});
+
 async function showAdminRoster(eventId) {
   const list = byId('admin-roster');
   const sequence = ++activeRosterLoadSequence;
   activeRosterEventId = eventId;
+  void loadDecisions(eventId);
   activeRosterLoaded = false;
   const linkForm = byId('admin-roster-link-form');
   linkForm.hidden = false;
@@ -1059,6 +1113,7 @@ async function refreshAdminBackgroundData() {
   try {
     await refreshStatus();
     await loadEvents({ quiet: true });
+    if (byId('admin-ops-refresh').getClientRects().length && !byId('admin-repair-run').disabled) await showOperationalHealth(false);
   } catch {
     // Preserve the last rendered rows, but tell the organizer that they may be stale.
     statusText('events-status', 'The tournament list could not be refreshed. The last loaded list is still shown. Check the local connection and try again.', 'error');
@@ -3321,6 +3376,24 @@ byId('download-support-bundle').addEventListener('click', () => { void downloadS
 byId('save-backup-copy').addEventListener('click', () => { void saveManualBackupCopy(); });
 byId('restore-backup-copy').addEventListener('click', () => { void restoreBackupCopy(); });
 byId('save-backup-secondary').addEventListener('click', () => { void saveSecondaryBackupSetting(); });
+async function showOperationalHealth(repair) {
+  const select = byId('admin-repair-target');
+  const target = select.value;
+  if (repair && !window.confirm('Repair ' + select.selectedOptions[0].textContent + '?')) return;
+  byId('admin-repair-run').disabled = true;
+  try {
+    const result = await requestJson('/api/admin/repair', repair ? { method: 'POST', body: JSON.stringify({ target }) } : {});
+    select.replaceChildren(new Option('Local database and publications', 'local'),
+      ...result.workspaces.map(w => new Option(w.name + ' (' + w.guildId + ')', w.guildId)));
+    select.value = target;
+    statusText('admin-repair-status', (repair ? 'Repair completed. ' : '') + 'Uptime ' + result.uptimeSeconds +
+      ' seconds. Pending deliveries ' + result.pending + '. Oldest pending ' + result.oldestPendingSeconds +
+      ' seconds. Discord ' + result.connection + '. Last backup ' + (result.lastBackup || 'unavailable') + '.');
+  } catch { statusText('admin-repair-status', 'Operation failed. Check the Admin session, storage and Discord connection.', 'error'); }
+  finally { byId('admin-repair-run').disabled = false; }
+}
+byId('admin-ops-refresh').addEventListener('click', () => void showOperationalHealth(false));
+byId('admin-repair-run').addEventListener('click', () => void showOperationalHealth(true));
 byId('admin-recent-logs-refresh').addEventListener('click', () => { void loadAdminRecentLogs(); });
 byId('backup-secondary-enabled').addEventListener('change', () => { backupSettingsDirty = true; });
 byId('backup-secondary-directory').addEventListener('input', () => { backupSettingsDirty = true; });

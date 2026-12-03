@@ -90,6 +90,16 @@ export function createDiscordWorkspacesRepository({ db, adminAudit } = {}) {
     try {
       const prior = workspaceByGuild.get(guildId);
       const workspaceId = prior?.workspace_id || id;
+      const oldHub = prior && channelsByWorkspace.all(workspaceId).find(c => c.purpose === 'tournament-information');
+      const newHub = workspace.channels['tournament-information'];
+      if (oldHub && newHub?.visibility === 'public' && oldHub.channel_id !== newHub.channelId) {
+        const rebound = db.prepare(`UPDATE discord_publications SET channel_id=?,message_id=NULL,content_sha256=NULL,
+          published_version=0,last_published_at=NULL,last_error_code=NULL WHERE channel_id=? AND purpose='participant_hub'
+          AND visibility='public' AND enabled=1 AND event_id IN (SELECT event_id FROM events WHERE status!='archived') RETURNING event_id`)
+          .all(newHub.channelId, oldHub.channel_id);
+        const refresh = db.prepare('UPDATE events SET updated_at=? WHERE event_id=?');
+        for (const row of rebound) refresh.run(updatedAt, row.event_id);
+      }
       insertWorkspace.run(workspaceId, guildId, ownerId, categoryId, categoryName, workspace.replayRelayEnabled ? 1 : 0,
         workspace.participantCommandsEnabled === true ? 1 : 0,
         requiredText(workspace.setupVersion || 'DWBOT-WORKSPACE-V1', 'Workspace setup version', 40), createdBy, createdAt, updatedBy, updatedAt);

@@ -1,6 +1,7 @@
 import { createParticipantViewerCodeService } from '../application/participant-viewer-code-service.js';
 import { createReplayIntakeCatchup } from './replay-intake-catchup.js';
 import { tournamentDate } from '../context/tournament-clock.js';
+import { readDiscordJson } from './response-json.js';
 import { createHash } from 'node:crypto';
 import { createTraceId, getCurrentTraceId, runWithTraceId } from '../context/trace-context.js';
 
@@ -15,9 +16,7 @@ function isDiscordGatewayUrl(value) {
 }
 
 async function readBoundedJson(response, limit = 16384) {
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > limit) throw new Error('Discord response exceeded its limit.');
-  try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('Discord response was invalid.'); }
+  return readDiscordJson(response, limit);
 }
 
 function fixedScore(value) {
@@ -142,7 +141,7 @@ function participantStandingsReply(result) {
     const name = safeDiscordLabel(row.displayName || 'Participant', 32);
     const team = row.team ? ` · ${safeDiscordLabel(row.team, 20)}` : '';
     const score = Number.isSafeInteger(row.scoreTotalMicrounits) ? ` · ${fixedScore(row.scoreTotalMicrounits)}` : '';
-    lines.push(`${rank} ${name}${team}${score}`);
+    lines.push(`${rank} ${name}${team}${score}`+(row.adjustmentNote?' · '+safeDiscordLabel(row.adjustmentNote,160):''));
   }
   return boundedDiscordReply(lines);
 }
@@ -445,6 +444,24 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
 
   async function handleInteractionInTrace(interaction) {
     if (interaction?.type !== 2 || interaction.application_id !== applicationId || interaction.guild_id !== guildId) return;
+    if (interaction.data?.name === 'dwbot-health') {
+      const credentials = { applicationId, interactionToken: interaction.token };
+      await restClient.deferViewerInteraction({ ...credentials, interactionId: interaction.id });
+      const permissions = interaction.member?.permissions;
+      let content = 'This private command requires a tournament administrator role or Discord Administrator permission.';
+      try {
+        const workspace = opened?.repositories?.discordWorkspaces?.getForGuild({ guildId });
+        const memberRoles = Array.isArray(interaction.member?.roles) ? interaction.member.roles : [];
+        const organizer = workspace && (interaction.member?.user?.id === workspace.ownerDiscordUserId ||
+          workspace.roles.some(role => role.kind === 'administrator' && memberRoles.includes(role.roleId)));
+        if (organizer || (typeof permissions === 'string' && /^\d{1,20}$/.test(permissions) && (BigInt(permissions) & 8n) !== 0n)) {
+          const version = opened.db.prepare('SELECT MAX(migration_id) AS version FROM schema_migrations').get().version;
+          content = 'DWBOT is connected. Tournament database schema ' + version + ' is available.';
+        }
+      } catch { content = 'DWBOT could not complete this private check. Contact the tournament administrator.'; }
+      await restClient.editViewerInteractionReply({ ...credentials, content });
+      return;
+    }
     if (interaction.data?.name === 'reader-update') {
       try {
         await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
@@ -725,7 +742,9 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
       socket = connectionSocket;
       connectionSocket.addEventListener('message', (event) => {
         if (stopped || socket !== connectionSocket) return;
-        let packet; try { packet = JSON.parse(String(event.data)); } catch { socket?.close(4000, 'invalid gateway payload'); return; }
+        if (typeof event.data !== 'string' || Buffer.byteLength(event.data) > 1024 * 1024) { socket?.close(4000, 'invalid gateway payload'); return; }
+        let packet; try { packet = JSON.parse(event.data); } catch { socket?.close(4000, 'invalid gateway payload'); return; }
+        if (!packet || !Number.isInteger(packet.op)) { socket?.close(4000, 'invalid gateway payload'); return; }
         if (Number.isSafeInteger(packet.s)) sequence = packet.s;
         if (packet.op === 10) {
           const interval = Number(packet.d?.heartbeat_interval);
@@ -817,6 +836,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
       if (registerCommand) {
         const expectedCommands = [];
         const register = async (name, method) => { await method({ applicationId, guildId }); expectedCommands.push(name); };
+        if (opened?.db && restClient.registerAdminHealthCommand) await register('dwbot-health', restClient.registerAdminHealthCommand.bind(restClient));
         if (viewerCodeService) await register('dwbot-view', restClient.registerParticipantViewerCommand.bind(restClient));
         if (participantStatusService) await register('my-score', restClient.registerParticipantScoreCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getLiveStatus === 'function') await register('status', restClient.registerParticipantStatusCommand.bind(restClient));

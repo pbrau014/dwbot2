@@ -65,6 +65,7 @@ import { createParticipantViewerUpdateExportService } from '../application/parti
 import { createOrganizerSetupDraftService } from '../application/organizer-setup-drafts.js';
 import { archiveCompletedRounds } from '../persistence/round-archives.js';
 import { createAdministrativeOperations } from '../persistence/administrative-operations.js';
+import { createTournamentGovernance } from '../application/tournament-governance.js';
 import { createPilotStarterPreparation } from '../application/pilot-starter-preparation.js';
 import { createOrganizerSetupReadinessService } from '../application/organizer-setup-readiness.js';
 import { createOrganizerSetupPrerequisitesProvider } from '../application/organizer-setup-prerequisites.js';
@@ -418,6 +419,7 @@ export async function startLocalServer(options = {}) {
   const simulationMode = runtimeEnv.DWBOT_SIMULATION_MODE === '1';
   if (simulationMode) {
     assertSyntheticTestDataDirectory({ env: runtimeEnv, dataDirectory: options.dataDir || options.opened?.dataDir });
+    if (options.opened) assertSyntheticTestDataDirectory({ env: runtimeEnv, dataDirectory: options.opened.dataDir });
     if (options.credentialStore || options.publicationCredentialStore || options.apiServices?.credentialSetup) {
       throw new Error('Simulation mode cannot start with Discord credentials or credential setup services.');
     }
@@ -442,6 +444,7 @@ export async function startLocalServer(options = {}) {
   const ownsPersistence = !options.opened;
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
   const administrativeOperations = createAdministrativeOperations(opened.db);
+  const governance = createTournamentGovernance(opened);
   let lock;
   let writeSessionMarker;
   let previousSessionExitState = 'unknown';
@@ -767,7 +770,22 @@ export async function startLocalServer(options = {}) {
       now: options.now,
     });
   }
+  const workspaceChanges = new Set();
+  function repairWorkspace(w, actor) {
+    return savePilotWorkspace({ guildId: w.guildId, ownerUserId: w.ownerDiscordUserId, categoryName: w.categoryName,
+      administratorRoleIds: w.roles.filter(r => r.kind === 'administrator').map(r => r.roleId),
+      participantRoleIds: w.roles.filter(r => r.kind === 'participant').map(r => r.roleId),
+      includeReplayIntake: Boolean(w.channels['replay-intake']), enableReplayRelay: w.replayRelayEnabled,
+      enableParticipantCommands: w.participantCommandsEnabled }, actor);
+  }
   async function savePilotWorkspace(body, actor) {
+    const target = body.guildId || body.serverName || body.existingChannelId;
+    if (workspaceChanges.has(target)) throw Object.assign(new Error('Discord workspace setup already in progress.'), { status: 409 });
+    workspaceChanges.add(target);
+    try { return await provisionPilotWorkspace(body, actor); }
+    finally { workspaceChanges.delete(target); }
+  }
+  async function provisionPilotWorkspace(body, actor) {
     const provision = options.provisionDiscordWorkspace || publicationRuntime?.provisionDiscordWorkspace;
     if (typeof provision !== 'function') throw Object.assign(new Error('Discord workspace setup unavailable.'), {status:503});
     const result = await provision({ ...body, confirmCreate: true });
@@ -888,13 +906,13 @@ export async function startLocalServer(options = {}) {
     backupScheduler = createBackupScheduler({
       opened,
       destinationDirectory: resolveBackupDestinationDirectory({
-        backupDestinationDirectory: options.backupDestinationDirectory,
+        backupDestinationDirectory: simulationMode ? opened.dataDir + '-simulation-backups' : options.backupDestinationDirectory,
         env: options.env || process.env,
       }),
       applicationVersion,
       intervalMs: 6 * 60 * 60 * 1000,
       keepMostRecent,
-      syncSecondary: () => backupControls.syncSecondary(),
+      syncSecondary: simulationMode ? undefined : () => backupControls.syncSecondary(),
       prepareArchive: (timestamp, keep) => opened.writeQueue.run(() => archiveCompletedRounds(opened.db, timestamp, keep)),
     });
     await backupScheduler.start();
@@ -933,11 +951,24 @@ export async function startLocalServer(options = {}) {
       });
       await publicationRuntime.start();
       opened.repositories.publicationOutbox.recoverInterrupted();
+      let nextWorkspaceCheck = Date.now() + 5000;
       const pump = () => {
         if (!publicationRuntime?.worker || publicationPumpPromise) return publicationPumpPromise;
         const stallTimer = options.onPublicationStall ? setTimeout(options.onPublicationStall, 15 * 60 * 1000) : null;
         stallTimer?.unref();
-        publicationPumpPromise = publicationRuntime.worker.publishPending({ limit: 10 }).catch((error) => {
+        const runtime = publicationRuntime;
+        publicationPumpPromise = runtime.worker.publishPending({ limit: 10 }).then(async () => {
+          if (Date.now() < nextWorkspaceCheck || !runtime.discordPublishingAvailable || runtime !== publicationRuntime) return;
+          nextWorkspaceCheck = Date.now() + 10 * 60_000;
+          for (const workspace of opened.repositories.discordWorkspaces.listWorkspaces()) {
+            try {
+              if (await runtime.workspaceNeedsRepair(workspace) && runtime === publicationRuntime &&
+                  opened.repositories.discordWorkspaces.getForGuild({guildId:workspace.guildId})?.updatedAt === workspace.updatedAt) {
+                await repairWorkspace(workspace, { identity: 'dwbot-workspace-recovery', role: 'technical_operator' });
+              }
+            } catch { console.warn('Discord workspace recovery deferred.'); }
+          }
+        }).catch((error) => {
           console.error('Background publication failed unexpectedly.', error?.code || 'publication_worker_error');
         })
           .finally(() => { clearTimeout(stallTimer); publicationPumpPromise = null; });
@@ -2444,10 +2475,55 @@ if (publicationTargetMatch && request.method === 'GET') {
         return;
       }
 
+      if (url.pathname === '/api/admin/repair' && ['GET','POST'].includes(request.method)) {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-organizer-setup', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        try {
+          if (request.method === 'POST') {
+            const body = await readJsonBody(request, 512);
+            if (!hasOnlyKeys(body, ['target']) || typeof body.target !== 'string') {
+              sendJson(response, 400, { error: 'invalid_repair_target' }); return;
+            }
+            if (body.target === 'local') {
+              await opened.writeQueue.run(() => {
+                verifyDatabaseIntegrity(opened);
+                opened.db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();
+                // A new projection supersedes permanently failed deliveries without altering scores or replaying an old message.
+                const now = new Date().toISOString();
+                opened.db.exec('BEGIN IMMEDIATE');
+                try {
+                  const repaired = opened.db.prepare(`UPDATE events SET updated_at=? WHERE status!='archived' AND event_id IN
+                    (SELECT event_id FROM discord_publications WHERE enabled=1 AND status='failed')`).run(now);
+                  opened.repositories.adminAudit.insertInTransaction({ actor: access.actor, action: 'runtime.repair', targetType: 'runtime',
+                    targetId: 'local', occurredAt: now, after: { refreshedEvents: Number(repaired.changes) } });
+                  opened.db.exec('COMMIT');
+                } catch (error) { opened.db.exec('ROLLBACK'); throw error; }
+              });
+              if (!backupScheduler.getStatus().backupExists) await backupScheduler.runNow();
+            } else {
+              if (simulationMode) { sendJson(response, 409, { error: 'disabled_in_simulation' }); return; }
+              if (!/^\d{17,24}$/.test(body.target)) { sendJson(response, 400, { error: 'invalid_repair_target' }); return; }
+              const w = opened.repositories.discordWorkspaces.getForGuild({ guildId: body.target });
+              if (!w) { sendJson(response, 404, { error: 'workspace_not_found' }); return; }
+              await repairWorkspace(w, access.actor);
+            }
+          }
+          const queue = opened.db.prepare(`SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM discord_publication_outbox
+            WHERE state IN ('queued','retry','processing')`).get();
+          sendJson(response, 200, { uptimeSeconds: Math.floor(process.uptime()), pending: queue.count,
+            oldestPendingSeconds: queue.oldest ? Math.max(0, Math.floor((Date.now()-Date.parse(queue.oldest))/1000)) : 0,
+            lastBackup: backupScheduler.getStatus().lastSuccessAt, connection: publicationRuntime?.discordGatewayStatus?.state || 'offline',
+            workspaces: opened.repositories.discordWorkspaces.listWorkspaces().map(w => ({ guildId: w.guildId, name: w.categoryName })) });
+        } catch (error) { sendJson(response, error.status || 503, { error: 'runtime_repair_unavailable' }); }
+        return;
+      }
       if (url.pathname === '/api/admin/recent-logs' && request.method === 'GET') {
         const parameters = [...url.searchParams];
         const rawLimit = url.searchParams.get('limit') ?? '50';
-        if (parameters.length > 1 || parameters.some(([key]) => key !== 'limit') ||
+        const query = url.searchParams.get('q') || '';
+        if (new Set(parameters.map(([key]) => key)).size !== parameters.length ||
+            parameters.some(([key]) => !['limit', 'q'].includes(key)) || query.length > 120 ||
             !/^(?:[1-9]|[1-4][0-9]|50)$/.test(rawLimit)) {
           sendJson(response, 400, { error: 'invalid_recent_logs_request' });
           return;
@@ -2461,7 +2537,7 @@ if (publicationTargetMatch && request.method === 'GET') {
             ownerDirectory: typeof configuredLogDirectory === 'string' && path.isAbsolute(configuredLogDirectory)
               ? configuredLogDirectory : path.join(opened.dataDir, 'logs'),
             readerDirectory: resolveParticipantDiagnosticsLogDirectory({ env: options.env || process.env }),
-            limit: Number(rawLimit),
+            limit: Number(rawLimit), query,
           });
           sendJson(response, 200, result, { 'cache-control': 'no-store' });
         } catch { sendJson(response, 503, { error: 'recent_logs_unavailable' }, { 'cache-control': 'no-store' }); }
@@ -2739,6 +2815,18 @@ if (publicationTargetMatch && request.method === 'GET') {
         }catch{sendJson(response,409,{error:'appeal_transition_rejected'});}
         return;
       }
+      const decisionRoute = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/governance$/.exec(url.pathname);
+      if(decisionRoute && ['GET','POST'].includes(request.method)){
+        const eventId=decisionRoute[1];
+        const access=await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-event-configuration',details:{eventId}});
+        if(access.error){ sendJson(response,access.status,{error:access.error}); return; }
+        try {
+          if(request.method==='GET'){ sendJson(response,200,governance.read(eventId)); return; }
+          const input=await readJsonBody(request,4096);
+          sendJson(response,200,await opened.writeQueue.run(()=>governance.apply(eventId,input,access.actor)));
+        } catch(error){sendJson(response,error.status||500,{error:error.status?error.code:'governance_unavailable'});}
+        return;
+      }
       if(eventStatusMatch&&request.method==='POST'){
         const eventId=eventStatusMatch[1];
         const access=await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-event-configuration',details:{eventId}});
@@ -2747,6 +2835,14 @@ if (publicationTargetMatch && request.method === 'GET') {
         try{
           const body=await readJsonBody(request,8192);
           if(!hasOnlyKeys(body,['nextStatus','reason'])){sendJson(response,400,{error:'invalid_event_status_request'});return;}
+          if (body.nextStatus === 'active') {
+            const check = options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions;
+            const channels = opened.db.prepare('SELECT DISTINCT channel_id FROM discord_publications WHERE event_id=? AND enabled=1').all(eventId);
+            for (const channel of channels) {
+              const result = await check?.({ existingChannelId: channel.channel_id });
+              if (!result?.ready) { sendJson(response,409,{error:'discord_publication_channel_unavailable'}); return; }
+            }
+          }
           const result=await opened.writeQueue.run(()=>opened.repositories.events.transitionStatus({...body,eventId,actor:access.actor}));
           sendJson(response,200,result);
         }catch(error){

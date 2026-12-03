@@ -216,7 +216,7 @@ export function openDatabase(options = {}) {
       eventScoringCoefficients: createEventScoringCoefficientsRepository({ db, adminAudit }),
       eventSideAwards: createEventSideAwardsRepository({ db, adminAudit }),
       eventGames,
-      events: createEventsRepository({ db, adminAudit }),
+      events: createEventsRepository({ db, adminAudit, dataDir }),
       fieldCandidates: createFieldCandidatesRepository({ db }),
       corrections,
       imageArtifacts: createImageArtifactsRepository({ db }),

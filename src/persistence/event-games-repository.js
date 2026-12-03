@@ -17,7 +17,9 @@ export function createEventGamesRepository({db,adminAudit}) {
   return accepted?.format==='four_night_beta' ? accepted.nights.find(n=>n.roundNumber===roundNumber) : null;
  }
  function priorNightsScored(eventId,roundNumber) {
+  const dropped = new Set(db.prepare("SELECT subject FROM current_tournament_decisions WHERE event_id=? AND kind='drop_round'").all(eventId).map(row => Number(row.subject)));
   for(let prior=1;prior<roundNumber;prior++) {
+    if (dropped.has(prior)) continue;
     const games=list({eventId}).filter(g=>g.round_number===prior && g.status!=='void');
     if(games.length!==1 || games[0].status!=='closed') return false;
     const missing=db.prepare(`SELECT COUNT(*) AS n FROM event_participants p JOIN participants person USING(participant_id) WHERE p.event_id=? AND p.event_role IN ('participant','captain') AND person.deletion_state='active' AND ${fourNightScoringRosterPredicate('p','person')} AND NOT EXISTS (SELECT 1 FROM score_results s WHERE s.event_id=p.event_id AND s.participant_id=p.participant_id AND s.round_number=? AND s.event_configuration_id=? AND s.calculated_at>=? AND NOT EXISTS(SELECT 1 FROM reconciled_records r JOIN submission_game_assignments a USING(submission_id) WHERE a.game_id=? AND r.selected_at>s.calculated_at))`).get(eventId,prior,games[0].event_configuration_id,games[0].closed_at,games[0].game_id);

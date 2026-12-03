@@ -62,7 +62,7 @@ function ownerEvent(line, now) {
 }
 
 /** Return only fixed event names and derived severity, never raw diagnostic text. */
-export async function readRecentLogEvents({ ownerDirectory, readerDirectory, limit = 50, now = Date.now() } = {}) {
+export async function readRecentLogEvents({ ownerDirectory, readerDirectory, limit = 50, now = Date.now(), query = '' } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || !Number.isFinite(now)) throw new TypeError('Recent log limit is invalid.');
   const events = [];
   for (const fileName of OWNER_LOG_FILES) {
@@ -80,5 +80,8 @@ export async function readRecentLogEvents({ ownerDirectory, readerDirectory, lim
     }
   }
   events.sort((left, right) => right.timestamp.localeCompare(left.timestamp));
-  return Object.freeze({ items: Object.freeze(events.slice(0, limit).map((item) => Object.freeze(item))) });
+  const needle = query.trim().toLowerCase();
+  const matches = needle ? events.filter(item => Object.values(item).some(value =>
+    typeof value === 'string' && value.toLowerCase().includes(needle))) : events;
+  return Object.freeze({ items: Object.freeze(matches.slice(0, limit).map((item) => Object.freeze(item))) });
 }

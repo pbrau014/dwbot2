@@ -4,7 +4,7 @@ const SEND_MESSAGES = 1n << 11n;
 const MANAGE_WEBHOOKS = 1n << 29n;
 import { DISCORD_WORKSPACE_REQUIRED_PERMISSIONS } from '../discord/workspace-permissions.js';
 const WORKSPACE_MARKER = 'DWBOT-WORKSPACE-V1:';
-const WEBHOOK_NAME = 'DWBOT Participant Replay Relay';
+export const WEBHOOK_NAME = 'DWBOT Participant Replay Relay';
 
 function validId(value, label) {
   if (typeof value !== 'string' || !DISCORD_ID.test(value)) throw new Error(`${label} is invalid.`);
@@ -104,7 +104,7 @@ function normalizedPermissions(channel) {
       .sort((left, right) => permissionKey(left).localeCompare(permissionKey(right)));
   } catch { return null; }
 }
-function channelMatchesPlan(channel, planned, categoryId) {
+export function channelMatchesPlan(channel, planned, categoryId) {
   const actual = normalizedPermissions(channel);
   const expected = normalizedPermissions({ permissionOverwrites: planned.permissionOverwrites });
   const legacyIntakeTopic = planned.purpose === 'replay-intake' &&
@@ -209,7 +209,8 @@ export function createDiscordWorkspaceProvisioner({ discordClient, storeReplayWe
       const existingWebhooks = await discordClient.listChannelWebhooks({ channelId: intakeChannelId });
       if (!Array.isArray(existingWebhooks)) throw new Error('Discord replay webhook inventory is unavailable.');
       let webhook = existingWebhooks.find((item) => item?.name === WEBHOOK_NAME &&
-        (item.channel_id ?? item.channelId) === intakeChannelId && typeof item.token === 'string');
+        (item.channel_id ?? item.channelId) === intakeChannelId && /^\d{17,24}$/.test(item.id || '') &&
+        typeof item.token === 'string' && item.token.length >= 20 && !/[\r\n]/.test(item.token));
       if (!webhook) webhook = await discordClient.createIncomingWebhook({ channelId: intakeChannelId, name: WEBHOOK_NAME });
       if ((webhook?.channel_id ?? webhook?.channelId) !== intakeChannelId) {
         throw new Error('The replay webhook is not attached to the private replay-intake channel.');

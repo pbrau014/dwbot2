@@ -167,6 +167,7 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
         rank: Number.isSafeInteger(row.rank) && row.rank > 0 ? row.rank : null,
         displayName: typeof row.displayName === 'string' ? row.displayName.slice(0, 80) : null,
         team: typeof row.team === 'string' ? row.team.slice(0, 80) : null,
+        ...(row.adjustmentNote ? {adjustmentNote:row.adjustmentNote} : {}),
         scoreTotalMicrounits: Number.isSafeInteger(row.scoreTotalMicrounits) && row.scoreTotalMicrounits >= 0 ? row.scoreTotalMicrounits : null,
       }))) });
   }
