@@ -62,6 +62,7 @@ test('synthetic owner session starts and returns through isolated persisted appl
     let request = await connect();
     const preferencesPath = '/api/setup/application-preferences';
     const first = await request(preferencesPath);
+    assert.equal(first.timezone, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     const readiness = await request('/api/setup/application-readiness');
     assert.equal(readiness.ready, false);
     assert.ok(readiness.checks.some(check => check.id === 'discord-bot-token' && check.status !== 'ready'));
