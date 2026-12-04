@@ -1,6 +1,6 @@
 import { sign, verify } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { validatePublicTournamentSnapshot, publicSnapshotLimits } from './public-feed-contract.js';
+import { validatePublicTournamentSnapshot, publicSnapshotLimits, publicSnapshotSha256 } from './public-feed-contract.js';
 
 const TEXT_PREFIX = 'DWBOT1.';
 const COMPRESSED_TEXT_PREFIX = 'DWBOT2.';
@@ -23,7 +23,7 @@ function parseEnvelope(envelope) {
       Object.keys(envelope).sort().join(',') !== keys ||
       ![1, 2].includes(envelope.schemaVersion) || typeof envelope.keyId !== 'string' || !KEY_ID.test(envelope.keyId) ||
       (v2 && (!Number.isSafeInteger(envelope.updateSequence) || envelope.updateSequence < 1)) ||
-      typeof envelope.signature !== 'string' || !/^[A-Za-z0-9_-]{86}$/.test(envelope.signature)) {
+      typeof envelope.signature !== 'string' || !/^[A-Za-z0-9_-]{85}[AQgw]$/.test(envelope.signature)) {
     throw new Error('Signed snapshot envelope is invalid.');
   }
   const serializedSnapshot = serializeSnapshot(envelope.snapshot);
@@ -55,8 +55,62 @@ export function verifySignedPublicSnapshot(envelope, { publicKey, expectedEventC
   return envelope.snapshot;
 }
 
+const deltaFields = new Set(['schemaVersion', 'view', 'event', 'sourceVersion', 'dataAsOf', 'publishedAt', 'standings', 'schedule', 'awards']);
+function parseTransfer(envelope) {
+  if (envelope?.schemaVersion !== 3) return parseEnvelope(envelope);
+  if (Object.keys(envelope).sort().join(',') !== 'baseSequence,baseSha256,changes,eventCode,keyId,schemaVersion,signature,updateSequence' ||
+      !EVENT_CODE.test(envelope.eventCode) || !KEY_ID.test(envelope.keyId) || !/^[A-Za-z0-9_-]{86}$/.test(envelope.signature) ||
+      !Number.isSafeInteger(envelope.baseSequence) || envelope.baseSequence < 1 || !Number.isSafeInteger(envelope.updateSequence) ||
+      envelope.updateSequence <= envelope.baseSequence || !/^[a-f0-9]{64}$/.test(envelope.baseSha256) ||
+      !envelope.changes || Array.isArray(envelope.changes) || typeof envelope.changes !== 'object' ||
+      Object.keys(envelope.changes).some(field => !deltaFields.has(field)) || Buffer.byteLength(JSON.stringify(envelope)) > MAX_ENVELOPE_BYTES) throw new Error('Signed snapshot delta is invalid.');
+}
+
+export function createSignedSnapshotTransfer(base, target) {
+  if (base?.schemaVersion !== 2 || target.schemaVersion !== 2 || base.keyId !== target.keyId ||
+      base.snapshot.event.eventCode !== target.snapshot.event.eventCode || base.updateSequence >= target.updateSequence ||
+      Object.keys(base.snapshot).join(',') !== Object.keys(target.snapshot).join(',')) return target;
+  const changes = Object.create(null);
+  for (const [field, value] of Object.entries(target.snapshot)) {
+    const previous = base.snapshot[field];
+    if (JSON.stringify(previous) === JSON.stringify(value)) continue;
+    if (Array.isArray(value) && Array.isArray(previous)) {
+      const rows = new Map(previous.map((row, index) => [JSON.stringify(row), index]));
+      changes[field] = value.map(row => rows.get(JSON.stringify(row)) ?? row);
+    } else changes[field] = value;
+  }
+  const delta = { schemaVersion: 3, keyId: target.keyId, signature: target.signature, eventCode: target.snapshot.event.eventCode,
+    updateSequence: target.updateSequence, baseSequence: base.updateSequence, baseSha256: publicSnapshotSha256(base.snapshot), changes };
+  return Buffer.byteLength(JSON.stringify(delta)) < Buffer.byteLength(JSON.stringify(target)) ? delta : target;
+}
+
+export function expandSignedSnapshotTransfer(transfer, base) {
+  if (transfer?.schemaVersion !== 3) return transfer;
+  parseTransfer(transfer);
+  if (base?.updateSequence !== transfer.baseSequence || base.keyId !== transfer.keyId || base.snapshot.event.eventCode !== transfer.eventCode ||
+      publicSnapshotSha256(base.snapshot) !== transfer.baseSha256) throw Object.assign(new Error('signed_update_full_snapshot_required'), { status: 409 });
+  const snapshot = { ...base.snapshot };
+  let expandedBytes = 0;
+  for (const [field, value] of Object.entries(transfer.changes)) {
+    if (!Object.hasOwn(snapshot, field)) throw new Error('Signed snapshot delta field is invalid.');
+    if (Array.isArray(snapshot[field])) {
+      const previous = snapshot[field];
+      if (!Array.isArray(value) || value.length > 1000) throw new Error('Signed snapshot delta list is invalid.');
+      snapshot[field] = value.map(row => {
+        if (typeof row !== 'number') return row;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= previous.length) throw new Error('Signed snapshot delta row is invalid.');
+        expandedBytes += Buffer.byteLength(JSON.stringify(previous[row]));
+        if (expandedBytes > publicSnapshotLimits().maxBytes) throw new Error('Signed snapshot delta expands beyond its size limit.');
+        return previous[row];
+      });
+    } else snapshot[field] = value;
+  }
+  // The existing Ed25519 signature covers every reconstructed field and the target sequence.
+  return { schemaVersion: 2, keyId: transfer.keyId, signature: transfer.signature, snapshot, updateSequence: transfer.updateSequence };
+}
+
 export function encodeCompactPublicSnapshot(envelope) {
-  parseEnvelope(envelope);
+  parseTransfer(envelope);
   const bytes = Buffer.from(JSON.stringify(envelope), 'utf8');
   const plain = TEXT_PREFIX + bytes.toString('base64url');
   const compressed = COMPRESSED_TEXT_PREFIX + deflateRawSync(bytes, { level: 9 }).toString('base64url');
@@ -80,7 +134,7 @@ export function decodeCompactPublicSnapshot(text) {
   catch { throw new Error('Compact signed snapshot has invalid compressed data or exceeds the supported size.'); }
   let envelope;
   try { envelope = JSON.parse(bytes.toString('utf8')); } catch { throw new Error('Compact signed snapshot is invalid.'); }
-  parseEnvelope(envelope);
+  parseTransfer(envelope);
   return envelope;
 }
 

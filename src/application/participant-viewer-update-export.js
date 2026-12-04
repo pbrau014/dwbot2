@@ -10,7 +10,7 @@ export function createParticipantViewerUpdateExportService({ eventsRepository, p
       typeof signer?.sign !== 'function' || typeof auditRepository?.append !== 'function') {
     throw new Error('Event, participant projection, signing, and administrator audit services are required.');
   }
-  async function exportUpdate({ actor, eventId } = {}) {
+  async function exportUpdate({ actor, eventId, baseSequence } = {}) {
     if (actor?.role !== 'administrator' || typeof actor.identity !== 'string' || !actor.identity.trim()) throw new Error('Participant viewer updates require an administrator.');
     if (!ID.test(eventId || '')) throw new Error('Event identity is invalid.');
     const details = eventsRepository.getEventDetails({ eventId });
@@ -20,7 +20,7 @@ export function createParticipantViewerUpdateExportService({ eventsRepository, p
     if (!EVENT_CODE.test(event.eventCode || '')) throw new Error('Event does not have a valid public event code.');
     const snapshot = projection.buildPreview({ eventId });
     if (snapshot.event.eventCode !== event.eventCode) throw new Error('Participant projection does not match the selected event.');
-    const envelope = await signer.sign(snapshot);
+    const envelope = await signer.sign(snapshot, { baseSequence });
     const compactText = encodeCompactPublicSnapshot(envelope);
     const content = Buffer.from(JSON.stringify(envelope, null, 2) + '\n', 'utf8');
     if (content.byteLength > 300 * 1024) throw new Error('Signed participant update exceeds its file size limit.');

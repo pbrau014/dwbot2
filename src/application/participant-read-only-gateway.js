@@ -14,7 +14,7 @@ function bearerToken(value) {
 }
 function result(status, body, extra = {}) { return Object.freeze({ status, body: Object.freeze(body), ...extra }); }
 
-export function createParticipantReadOnlyGateway({ eventsRepository, projection, auditRepository, signer = null, acceptReplaySubmission = null, replayEnabled = () => true, getRouteStatus = () => ({ state: 'pending', routeState: 'pending' }), routeReadiness = null, clock = () => Date.now(), randomBytes = cryptoRandomBytes, sessionTtlMs = 4 * 60 * 60 * 1000 } = {}) {
+export function createParticipantReadOnlyGateway({ eventsRepository, projection, auditRepository, signer = null, readDiscordHistory = null, acceptReplaySubmission = null, replayEnabled = () => true, getRouteStatus = () => ({ state: 'pending', routeState: 'pending' }), routeReadiness = null, clock = () => Date.now(), randomBytes = cryptoRandomBytes, sessionTtlMs = 4 * 60 * 60 * 1000 } = {}) {
   const replayAvailable = () => typeof acceptReplaySubmission === 'function' && replayEnabled() === true;
   if (typeof eventsRepository?.getEventDetails !== 'function') throw new Error('The local event repository is required.');
   if (typeof projection?.buildPreview !== 'function') throw new Error('The public tournament projection service is required.');
@@ -116,7 +116,7 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
     return session;
   }
 
-  function readSnapshot({ eventCode, authorization } = {}) {
+  function readSnapshot({ eventCode, authorization, transferRequested = false, baseSequence = null } = {}) {
     const session = requireActiveSession(eventCode, authorization);
     const snapshot = projection.buildPreview({ eventId: session.eventId });
     validatePublicTournamentSnapshot(snapshot, { expectedEventCode: session.eventCode });
@@ -126,7 +126,14 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
       ...(typeof acceptReplaySubmission === 'function' ? { replayUploadAvailable: replayAvailable() } : {}),
     };
     if (!signer) return Object.freeze(publicResult);
-    return Promise.resolve(signer.sign(snapshot)).then((signedSnapshot) => Object.freeze({ ...publicResult, signedSnapshot }))
+    return Promise.resolve(signer.sign(snapshot, { baseSequence })).then((signedSnapshot) => {
+      if (!transferRequested) return Object.freeze({ ...publicResult, signedSnapshot });
+      const { snapshot: ignored, ...metadata } = publicResult;
+      if (signedSnapshot.schemaVersion === 2 && signedSnapshot.updateSequence === baseSequence) {
+        return Object.freeze({ ...metadata, unchangedSignature: signedSnapshot.signature });
+      }
+      return Object.freeze({ ...metadata, signedTransfer: signedSnapshot });
+    })
       .catch(() => { throw Object.assign(new Error('The signed tournament update is temporarily unavailable.'), { status: 503 }); });
   }
 
@@ -169,8 +176,24 @@ export function createParticipantReadOnlyGateway({ eventsRepository, projection,
         return result(201, session);
       }
       if (method === 'GET') {
+        const history = /^\/v1\/events\/([A-Z0-9][A-Z0-9_-]{0,39})\/reader-history$/.exec(pathname || '');
+        if (history) {
+          const session = requireActiveSession(history[1], headers.authorization);
+          if (!readDiscordHistory) return result(503, { error: 'reader_history_unavailable' });
+          let archive;
+          try { archive = await readDiscordHistory(session.eventId, session.eventCode); }
+          catch { return result(503, { error: 'reader_history_unavailable' }); }
+          requireActiveSession(history[1], headers.authorization);
+          return result(200, archive);
+        }
         const match = /^\/v1\/events\/([A-Z0-9][A-Z0-9_-]{0,39})\/snapshot$/.exec(pathname || '');
-        if (match) return result(200, await readSnapshot({ eventCode: match[1], authorization: headers.authorization }));
+        if (match) {
+          const transferRequested = headers['x-dwbot-snapshot-transfer'] === '1';
+          const rawBase = headers['x-dwbot-base-sequence'];
+          const baseSequence = transferRequested && rawBase !== undefined ? Number(rawBase) : null;
+          if (baseSequence !== null && (!Number.isSafeInteger(baseSequence) || baseSequence < 1)) return result(400, { error: 'invalid_request' });
+          return result(200, await readSnapshot({ eventCode: match[1], authorization: headers.authorization, transferRequested, baseSequence }));
+        }
       }
       if (method === 'DELETE' && pathname === '/v1/viewer-sessions') return result(200, revokeViewerSession({ authorization: headers.authorization }));
       return result(404, { error: 'not_found' }, { allow: 'GET, POST, DELETE' });

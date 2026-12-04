@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { mergeParticipantEventProfiles, participantEventProfileLimits } from './event-profile.js';
+import { recoverStoredParticipantProfiles, participantEventProfileLimits } from './event-profile.js';
 
 const PROFILE_FILE = 'event-profiles.json';
 const LAST_GOOD_FILE = 'event-profiles.last-good.json';
@@ -23,7 +23,9 @@ async function readProfileDocument(directory, name) {
       document.schemaVersion !== 1 || !Array.isArray(document.profiles) || document.profiles.length > participantEventProfileLimits().maxProfiles) {
     throw new Error('Legacy Participant Viewer profile data has an unsupported schema.');
   }
-  return mergeParticipantEventProfiles([], document.profiles);
+  const recovered = recoverStoredParticipantProfiles(document.profiles);
+  if (recovered.rejected && !recovered.profiles.length) throw new Error('Legacy Participant Viewer profiles could not be verified.');
+  return recovered.profiles;
 }
 
 async function readOriginConfig(directory) {

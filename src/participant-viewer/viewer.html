@@ -37,7 +37,11 @@
         <select id="event-profile-select"><option value="">Loading saved tournaments…</option></select>
         <div class="actions"><button id="select-event-profile" class="quiet" type="button" disabled>Use selected tournament</button><button id="remove-event-profile" class="quiet" type="button" disabled>Remove selected tournament</button></div>
         <div class="actions reader-recovery-actions"><button id="reader-save-settings" class="quiet" type="button" aria-keyshortcuts="Control+S" title="Save this viewer (Ctrl+S)" disabled>Save this viewer</button><button id="reader-restore-last-good" class="quiet" type="button" disabled>Restore last saved viewer</button></div>
+        <div class="actions"><button id="export-reader-backup" class="quiet" type="button">Export portable backup</button><button id="import-reader-backup" class="quiet" type="button">Import recovery file</button><input id="reader-backup-file" type="file" accept=".json,application/json" hidden></div>
+        <p id="portable-recovery-report" class="hint" role="status"></p>
         <p id="reader-recovery-status" class="status" role="status" aria-live="polite">Your saved tournament profiles and signed update are stored on this computer.</p>
+        <button id="reader-download-diagnostics" class="quiet" type="button">Download redacted Reader diagnostics</button>
+        <span id="reader-diagnostics-status" role="status"></span>
         <details>
           <summary>Add a tournament profile</summary>
           <p class="hint">Choose the public event profile file provided by that tournament’s organizer. It contains the public key used to verify that tournament’s signed updates; it must come from your organizer. <span class="beta-availability">Beta · Available</span></p>
@@ -64,8 +68,8 @@
       </section>
       <p class="hint">To find events linked to your Discord account, open <code>#tournament-help</code> in the tournament server and run <code>/my-events</code>. Discord replies privately.</p>
     </section>
+    <p id="connection-indicator" class="connection-indicator" role="status" hidden></p>
     <section id="dashboard" hidden>
-      <p id="connection-indicator" class="connection-indicator" role="status" hidden></p>
       <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved requests are kept in this browser profile for up to 24 hours. If you opt in below, selected battle files are saved unencrypted in this browser and on this PC until the private intake confirms delivery. Choosing “Find allowed battle files and send” starts the upload. Sign-out clears text drafts but keeps unconfirmed uploads for recovery; clearing browser data removes the browser copy.</p>
       <aside id="read-only-gateway-notice" class="score-evidence-warning" role="note" hidden>
         <h2>Where to submit evidence</h2>
@@ -198,6 +202,7 @@
           <p id="evidence-checklist-limit" class="hint">Full battle logs are not accepted. Use the separate private controls for score values and screenshots when available.</p>
           <form id="first-log-score-form">
             <h3>Send a score</h3>
+            <p class="hint">The full log stays on this computer; only the configured Damage or Kills value is sent to DWBOT for review with the selected battle ID.</p>
             <label>Game <select id="first-log-score-game" required><option value="">Choose a game</option></select></label>
             <p>The log stays on this computer. Check the extracted value before sending it for review.</p>
             <label>Battle ID <input id="first-log-score-arena" inputmode="numeric" pattern="[0-9]{1,40}" required></label>

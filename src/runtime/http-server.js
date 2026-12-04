@@ -1,4 +1,5 @@
 import { createPilotSetupService } from '../application/pilot-setup.js';
+import { recordActiveLoopbackPort } from '../participant-viewer/stable-origin-port.js';
 import { createEvidenceRetentionService } from '../application/evidence-retention.js';
 import { createCorrectionService } from '../application/corrections.js';
 import { createLogResultReviewService } from '../application/log-result-review.js';
@@ -38,7 +39,8 @@ import { createPythonLogCandidateParser } from '../replay/python-log-candidate-p
 import { acquireInstanceLock } from './instance-lock.js';
 import { startOwnerInterfaceActivation } from './owner-interface-activation.js';
 import { canAccessOperation } from '../application/role-access-policy.js';
-import { createPublicationCredentialRuntime, DISCORD_REPLAY_WEBHOOK_CREDENTIAL_NAME } from './publication-credential-runtime.js';
+import { createPublicationCredentialRuntime, downloadDiscordAttachment, DISCORD_REPLAY_WEBHOOK_CREDENTIAL_NAME } from './publication-credential-runtime.js';
+import { collectReaderDiscordHistory } from '../application/reader-discord-history.js';
 import { createDiscordReplayRelay } from '../feed/discord-replay-relay.js';
 import { createPublicationRefreshToken } from '../persistence/publication-outbox-repository.js';
 import { formatPublicTournamentMessage } from '../discord/public-tournament-message.js';
@@ -83,8 +85,7 @@ import { createLocalMapModeCorroborationService } from '../application/local-map
 import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
 import { createSupportBundleService } from './support-bundle.js';
 import { readRecentLogEvents } from './recent-log-events.js';
-import { sanitizeParticipantDiagnosticEvents, resolveParticipantDiagnosticsLogDirectory, PARTICIPANT_DIAGNOSTICS_MAX_BYTES,
-  PARTICIPANT_DIAGNOSTICS_LOG_FILES } from '../participant-viewer/diagnostics-log.js';
+import { readParticipantDiagnosticHistory, resolveParticipantDiagnosticsLogDirectory } from '../participant-viewer/diagnostics-log.js';
 import { createUpdateCheckService } from './update-check.js';
 import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
@@ -447,6 +448,7 @@ export async function startLocalServer(options = {}) {
   const governance = createTournamentGovernance(opened);
   let lock;
   let writeSessionMarker;
+  let clearActivePort;
   let previousSessionExitState = 'unknown';
   let server;
   let boundAddress;
@@ -556,7 +558,7 @@ export async function startLocalServer(options = {}) {
     systemRoot: options.systemRoot,
   });
   const participantSnapshotSigner = options.participantSnapshotSigner || (options.credentialStore
-    ? createParticipantSnapshotSigningService({ store: options.credentialStore }) : null);
+    ? createParticipantSnapshotSigningService({ store: options.credentialStore, db: opened.db, writeQueue: opened.writeQueue }) : null);
   const authorizeLocalEvidenceRead = async (actor, { submissionId }) => {
     if (!actor || typeof submissionId !== 'string') return false;
     const row = opened.repositories.submissionEvidence.findSubmissionOwner({ submissionId });
@@ -716,12 +718,45 @@ export async function startLocalServer(options = {}) {
       clock: options.participantGatewayClock || Date.now,
     })
     : null;
+  let historyScan;
+  async function readManagedDiscordHistory(eventId, profile) {
+    const publications = opened.db.prepare("SELECT channel_id FROM discord_publications WHERE event_id=? AND purpose='participant_hub' AND visibility='public' AND enabled=1").all(eventId);
+    const targets = opened.repositories.discordWorkspaces.listWorkspaces().map(workspace =>
+      ({ guildId: workspace.guildId, channel: workspace.channels?.['tournament-information'] }))
+      .filter(({channel}) => channel?.visibility === 'public' && (!publications.length || publications.some(p => p.channel_id === channel.channelId)));
+    if (targets.length !== 1 || !profile.snapshotKeyId) throw new Error('An unambiguous managed public event channel and signing key are required.');
+    const { guildId, channel } = targets[0];
+    const key = [eventId, channel.channelId, profile.snapshotKeyId].join('/');
+    if (historyScan && historyScan.key === key && (historyScan.pending || historyScan.expires > Date.now())) return historyScan.promise;
+    if (historyScan?.pending) throw new Error('Another managed history scan is in progress.');
+    const scan = { key, pending: true, expires: 0 };
+    historyScan = scan;
+    scan.promise = (async () => {
+      const botToken = await options.credentialStore?.get('discord-bot-token');
+      if (!botToken || simulationMode) throw new Error('Discord history is unavailable.');
+      const client = createDiscordRestClient({ botToken, fetchImpl: options.fetchImpl });
+      try {
+        const remote = await client.getChannel({ channelId: channel.channelId });
+        if (remote.guildId !== guildId || remote.type !== 0) throw new Error('Discord workspace mismatch.');
+        return await collectReaderDiscordHistory({ profile, channelId: channel.channelId,
+          listMessages: client.listChannelMessages, download: input => downloadDiscordAttachment(input, options.fetchImpl || globalThis.fetch) });
+      } finally { client.clear(); }
+    })().finally(() => { scan.pending = false; scan.expires = Date.now() + 60_000; });
+    return scan.promise;
+  }
   participantGateway = options.participantReadOnlyGateway || createParticipantReadOnlyGateway({
     eventsRepository: opened.repositories.events,
     projection: apiServices.publicTournamentProjection,
     auditRepository: apiServices.adminAuditHistory || opened.repositories.adminAudit,
     signer: participantSnapshotSigner,
     acceptReplaySubmission,
+    readDiscordHistory: async (eventId, eventCode) => {
+      const { publicKeyPem, keyId } = await participantSnapshotSigner.getPublicKey();
+      const event = opened.repositories.events.getEventDetails({ eventId })?.event;
+      if (event?.eventCode !== eventCode) throw new Error('Event identity changed.');
+      return readManagedDiscordHistory(eventId, { schemaVersion: 1, eventCode, displayName: event.name,
+        snapshotPublicKeyPem: publicKeyPem, snapshotKeyId: keyId, manifestVersion: 1 });
+    },
     replayEnabled: replayWorkspaceStillEnabled,
     getRouteStatus: () => participantGatewayServer?.getStatus?.() || ({ state: 'pending', routeState: 'pending' }),
     routeReadiness: participantGatewayRouteReadiness,
@@ -931,15 +966,7 @@ export async function startLocalServer(options = {}) {
       }),
       getParticipantViewerEvents: async () => {
         const directory = resolveParticipantDiagnosticsLogDirectory({ env: options.env || process.env });
-        const lines = [];
-        for (const name of PARTICIPANT_DIAGNOSTICS_LOG_FILES) {
-          try {
-            const bytes = await readFile(path.join(directory, name));
-            if (bytes.length > PARTICIPANT_DIAGNOSTICS_MAX_BYTES) throw new Error('Participant diagnostic log exceeds its configured bound.');
-            lines.push(...bytes.toString('utf8').split(/\r?\n/).filter(Boolean));
-          } catch (error) { if (error?.code !== 'ENOENT') throw error; }
-        }
-        return sanitizeParticipantDiagnosticEvents(lines, { limit: 100 });
+        return readParticipantDiagnosticHistory(directory);
       },
     });
     apiServices.updateCheck ||= createUpdateCheckService({ currentVersion: applicationVersion, fetchImpl: options.updateFetchImpl || globalThis.fetch });
@@ -3034,9 +3061,14 @@ if (publicationTargetMatch && request.method === 'GET') {
         if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') { sendJson(response, 415, { error: 'unsupported_content_type' }); return; }
         try {
           const body = await readJsonBody(request, 1024);
-          if (!hasOnlyKeys(body, [])) { sendJson(response, 400, { error: 'invalid_participant_event_profile_request' }); return; }
+          const withHistory = hasOnlyKeys(body, ['includeDiscordHistory']) && body.includeDiscordHistory === true;
+          if (!withHistory && !hasOnlyKeys(body, [])) { sendJson(response, 400, { error: 'invalid_participant_event_profile_request' }); return; }
           if (typeof apiServices.participantViewerPackageExport?.exportEventProfile !== 'function') { sendJson(response, 503, { error: 'participant_event_profile_unavailable' }); return; }
           const exported = await apiServices.participantViewerPackageExport.exportEventProfile({ actor: access.actor, eventId });
+          if (withHistory) {
+            sendJson(response, 200, await readManagedDiscordHistory(eventId, exported.profile));
+            return;
+          }
           response.writeHead(200, { ...securityHeaders(), 'content-type': 'application/json; charset=utf-8', 'content-length': exported.bytes.byteLength,
             'content-disposition': `attachment; filename="${exported.fileName}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
             'x-dwbot-event-profile-sha256': exported.sha256 });
@@ -3057,9 +3089,9 @@ if (publicationTargetMatch && request.method === 'GET') {
         if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') { sendJson(response, 415, { error: 'unsupported_content_type' }); return; }
         try {
           const body = await readJsonBody(request, 1024);
-          if (!hasOnlyKeys(body, [])) { sendJson(response, 400, { error: 'invalid_participant_update_request' }); return; }
+          if (!hasOnlyKeys(body, ['baseSequence']) || (body.baseSequence !== undefined && (!Number.isSafeInteger(body.baseSequence) || body.baseSequence < 1))) { sendJson(response, 400, { error: 'invalid_participant_update_request' }); return; }
           if (typeof apiServices.participantViewerUpdateExport?.exportUpdate !== 'function') { sendJson(response, 503, { error: 'participant_update_unavailable' }); return; }
-          const update = await apiServices.participantViewerUpdateExport.exportUpdate({ actor: access.actor, eventId });
+          const update = await apiServices.participantViewerUpdateExport.exportUpdate({ actor: access.actor, eventId, ...body });
           sendJson(response, 200, { fileName: update.fileName, eventCode: update.eventCode, sourceVersion: update.sourceVersion,
             exportedAt: update.exportedAt, sha256: update.sha256, compactText: update.compactText, compactTextLimit: update.compactTextLimit,
             envelope: update.envelope });
@@ -3313,15 +3345,21 @@ if (publicationTargetMatch && request.method === 'GET') {
 
     const port = Number.isInteger(options.port) ? options.port : 0;
     if (port < 0 || port > 65535) throw new Error('DWBOT port must be between 0 and 65535.');
-    await new Promise((resolve, reject) => {
+    const listenLocal = candidate => new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => {
+      server.listen(candidate, '127.0.0.1', () => {
         server.removeListener('error', reject);
         resolve();
       });
     });
 
+    try { await listenLocal(port); }
+    catch (error) {
+      if (!port || !['EACCES','EADDRINUSE'].includes(error.code)) throw error;
+      await listenLocal(0);
+    }
     const address = server.address();
+    clearActivePort = await recordActiveLoopbackPort(opened.dataDir, 'admin', address.port);
     if (writeSessionMarker) {
       console.log(JSON.stringify({ event: 'SESSION_READY', timestamp: new Date().toISOString(), pid: process.pid, port: address.port }));
     }
@@ -3365,6 +3403,7 @@ if (publicationTargetMatch && request.method === 'GET') {
           ownsPersistence,
           lock,
           writeSessionMarker,
+          clearActivePort,
         });
       },
     };
@@ -3384,6 +3423,7 @@ if (publicationTargetMatch && request.method === 'GET') {
         opened,
         ownsPersistence,
         lock,
+        clearActivePort,
       });
     } catch (cleanupError) {
       if (error && typeof error === 'object') error.cleanupError = cleanupError;
@@ -3406,6 +3446,7 @@ async function closeLocalServerResources({
   ownsPersistence,
   lock,
   writeSessionMarker,
+  clearActivePort,
 }) {
   const failures = [];
   const attempt = async (label, operation) => {
@@ -3429,6 +3470,7 @@ async function closeLocalServerResources({
     }));
   }
   await attempt('Database write queue drain', () => opened.writeQueue?.drain?.());
+  await attempt('Active port cleanup', () => clearActivePort?.());
   if (ownsPersistence) await attempt('Database cleanup', () => opened.close());
   if (failures.length === 0 && writeSessionMarker) {
     await attempt('Clean exit marker', () => writeSessionMarker('SESSION_CLEAN_EXIT'));

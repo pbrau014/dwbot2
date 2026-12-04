@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { createServer } from 'node:net';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomically } from '../persistence/atomic-file.js';
 
@@ -9,12 +9,27 @@ const MIN_PORT = 32_000;
 const MAX_PORT = 41_999;
 const MAX_PORT_ATTEMPTS = 16;
 
+export async function recordActiveLoopbackPort(directory, component, port) {
+  if (!['reader','admin'].includes(component) || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid local endpoint.');
+  const folder = path.join(directory, 'active-ports');
+  const name = component + '-' + process.pid + '-' + port + '.json';
+  const file = path.join(folder, name);
+  await writeFileAtomically(file, JSON.stringify({ schemaVersion: 1, host: '127.0.0.1', port, pid: process.pid, startedAt: new Date().toISOString() }), { mode: 0o600 });
+  for (const item of await readdir(folder)) {
+    const match = /^(?:reader|admin)-(\d+)-(\d+)\.json$/.exec(item);
+    if (!match || item === name) continue;
+    try { process.kill(Number(match[1]), 0); }
+    catch (error) { if (error.code === 'ESRCH') await unlink(path.join(folder,item)).catch(e => { if (e.code !== 'ENOENT') throw e; }); }
+  }
+  return () => unlink(file).catch(error => { if (error.code !== 'ENOENT') throw error; });
+}
+
 export async function bindParticipantViewerWithFallback(preferredPort, start) {
-  for (const port of [preferredPort, ...Array.from({ length: 11 }, (_, index) => 49152 + index)]) {
+  for (const port of new Set([preferredPort, ...Array.from({ length: 11 }, (_, index) => 49152 + index)])) {
     try {
       return await start(port);
     } catch (error) {
-      if (error?.code !== 'EADDRINUSE' && !(port !== preferredPort && error?.code === 'EACCES')) throw error;
+      if (!['EADDRINUSE','EACCES'].includes(error?.code)) throw error;
     }
   }
   throw new Error('All Participant Reader addresses are busy or unavailable. Close other local apps and restart the Reader.');

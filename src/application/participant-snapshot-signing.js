@@ -1,5 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
-import { createSignedPublicSnapshot } from '../feed/signed-public-snapshot.js';
+import { createSignedPublicSnapshot, createSignedSnapshotTransfer } from '../feed/signed-public-snapshot.js';
+import { publicSnapshotSha256 } from '../feed/public-feed-contract.js';
 
 const CREDENTIAL_NAME = 'participant-snapshot-signing-private-key';
 const keyMaterialQueues = new WeakMap();
@@ -11,7 +12,7 @@ function enqueueByStore(queues, store, task) {
   return operation;
 }
 
-export function createParticipantSnapshotSigningService({ store, generateKeyPair = () => generateKeyPairSync('ed25519') } = {}) {
+export function createParticipantSnapshotSigningService({ store, db, writeQueue, generateKeyPair = () => generateKeyPairSync('ed25519') } = {}) {
   if (typeof store?.get !== 'function' || typeof store?.set !== 'function') throw new Error('Protected credential storage is required for participant snapshot signing.');
 
   async function readKeyMaterial({ createIfMissing = true } = {}) {
@@ -41,6 +42,7 @@ export function createParticipantSnapshotSigningService({ store, generateKeyPair
   }
 
   return Object.freeze({
+    supportsDelta: Boolean(db && writeQueue),
     async getStatus() {
       try {
         const material = await keyMaterial({ createIfMissing: false });
@@ -53,7 +55,7 @@ export function createParticipantSnapshotSigningService({ store, generateKeyPair
       const { publicPem, keyId } = await keyMaterial();
       return Object.freeze({ publicKeyPem: publicPem, keyId });
     },
-    async sign(snapshot) {
+    async sign(snapshot, { baseSequence = null } = {}) {
       if (!snapshot?.event?.eventCode || !/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(snapshot.event.eventCode)) throw new Error('A valid event code is required for signed updates.');
       const { privateKey, keyId } = await keyMaterial();
       return enqueueByStore(sequenceQueues, store, async () => {
@@ -62,6 +64,28 @@ export function createParticipantSnapshotSigningService({ store, generateKeyPair
         try { current = await store.get(name); } catch { throw new Error('Signed update sequence storage is unavailable.'); }
         const parsed = current === null || current === undefined ? 0 : Number(current);
         if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error('Stored signed update sequence is invalid.');
+        if (db) return writeQueue.run(() => {
+          const eventCode = snapshot.event.eventCode;
+          const digest = publicSnapshotSha256(snapshot);
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            const previous = db.prepare('SELECT * FROM participant_signed_snapshots WHERE event_code=? ORDER BY update_sequence DESC LIMIT 1').get(eventCode);
+            let target;
+            if (previous?.snapshot_sha256 === digest && previous.key_id === keyId && previous.update_sequence >= parsed) {
+              target = JSON.parse(previous.envelope_json);
+            } else {
+              if (previous && JSON.parse(previous.envelope_json).snapshot.sourceVersion > snapshot.sourceVersion) throw new Error('Signed snapshot source version cannot move backward.');
+              const updateSequence = Math.max(previous?.update_sequence || 0, parsed) + 1;
+              target = createSignedPublicSnapshot(snapshot, { privateKey, keyId, updateSequence });
+              db.prepare('INSERT INTO participant_signed_snapshots VALUES (?,?,?,?,?)').run(eventCode, updateSequence, keyId, digest, JSON.stringify(target));
+              db.prepare('DELETE FROM participant_signed_snapshots WHERE event_code=? AND update_sequence <= ?').run(eventCode, updateSequence - 16);
+            }
+            const base = Number.isSafeInteger(baseSequence) && baseSequence > 0 ? db.prepare('SELECT envelope_json FROM participant_signed_snapshots WHERE event_code=? AND update_sequence=?').get(eventCode, baseSequence) : null;
+            const transfer = base ? createSignedSnapshotTransfer(JSON.parse(base.envelope_json), target) : target;
+            db.exec('COMMIT');
+            return transfer;
+          } catch (error) { db.exec('ROLLBACK'); throw error; }
+        });
         const updateSequence = parsed + 1;
         if (!Number.isSafeInteger(updateSequence)) throw new Error('Signed update sequence is exhausted.');
         try { await store.set(name, String(updateSequence)); } catch { throw new Error('Signed update sequence could not be stored.'); }

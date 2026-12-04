@@ -76,7 +76,7 @@ export async function readRecentLogEvents({ ownerDirectory, readerDirectory, lim
     for (const item of sanitizeParticipantDiagnosticEvents(lines, { limit: 200, now })) {
       events.push({ timestamp: item.timestamp,
         level: ERROR_EVENTS.has(item.event) ? 'error' : /failed|offline/.test(item.event) ? 'warn' : 'info',
-        event: item.event, traceId: null });
+        event: item.event, traceId: item.trace_id || null });
     }
   }
   events.sort((left, right) => right.timestamp.localeCompare(left.timestamp));

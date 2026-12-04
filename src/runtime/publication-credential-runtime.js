@@ -22,7 +22,7 @@ export const PUBLIC_FEED_CREDENTIAL_NAME = 'participant-feed-publisher-token';
 export const DISCORD_REPLAY_WEBHOOK_CREDENTIAL_NAME = 'discord-replay-intake-webhook-url';
 export const PARTICIPANT_OPERATION_RELAY_CREDENTIAL_NAME = 'participant-operation-relay-token';
 
-async function downloadDiscordAttachment({ url, maximumBytes, signal } = {}, fetchImpl) {
+export async function downloadDiscordAttachment({ url, maximumBytes, signal } = {}, fetchImpl) {
   let parsed;
   try { parsed = new URL(url); } catch { throw new Error('Discord attachment URL is invalid.'); }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port ||

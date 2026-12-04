@@ -76,6 +76,7 @@ export async function createRotatingLogWriter({ directory, fileName, maxBytes = 
 
   return Object.freeze({
     stream: writer,
+    directory: root,
     close: () => new Promise((resolve, reject) => {
       if (writer.destroyed || writer.writableEnded) { resolve(); return; }
       writer.once('error', reject);

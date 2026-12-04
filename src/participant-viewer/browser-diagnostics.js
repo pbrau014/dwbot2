@@ -7,7 +7,7 @@ const EVENT_TYPES = new Set([
   'snapshot_refresh_started', 'snapshot_refresh_succeeded', 'snapshot_refresh_failed', 'snapshot_cache_write_failed',
   'signed_update_import_started', 'signed_update_import_succeeded', 'signed_update_import_failed', 'evidence_saved_local',
   'evidence_outbox_queued', 'evidence_retry_started', 'evidence_retry_succeeded', 'evidence_retry_failed', 'evidence_cleared',
-  'disk_evidence_recovery_failed',
+  'disk_evidence_recovery_failed', 'reader_request_failed', 'reader_snapshot_received', 'reader_recovery_completed',
 ]);
 const ERROR_NAMES = new Set([
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
@@ -25,6 +25,7 @@ function normalizeEvent(value, now) {
   const timestamp = Number.isFinite(parsed) ? parsed : now();
   if (timestamp > now() + 60_000 || now() - timestamp > MAX_EVENT_AGE_MS) return null;
   const event = { type: value.type, occurredAt: new Date(timestamp).toISOString() };
+  if (typeof value.trace_id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(value.trace_id)) event.trace_id = value.trace_id;
   if ((event.type === 'page_error' || event.type === 'unhandled_rejection') && ERROR_NAMES.has(value.errorName)) {
     event.errorName = value.errorName;
   }
@@ -70,7 +71,7 @@ export function createParticipantBrowserDiagnostics({
   function record(type, details = {}) {
     let occurredAt;
     try { occurredAt = new Date(now()).toISOString(); } catch { return false; }
-    const event = normalizeEvent({ type, occurredAt, errorName: details.errorName }, now);
+    const event = normalizeEvent({ type, occurredAt, errorName: details.errorName, trace_id: details.trace_id }, now);
     if (!event) return false;
     pending = [...pending, event].slice(-MAX_PENDING_EVENTS);
     persist();
@@ -81,6 +82,9 @@ export function createParticipantBrowserDiagnostics({
   function flush() {
     if (flushing) return flushing;
     if (!launchToken || navigatorObject?.onLine === false || pending.length === 0) return Promise.resolve(false);
+    pending = pending.filter(event => now() - Date.parse(event.occurredAt) <= MAX_EVENT_AGE_MS);
+    persist();
+    if (!pending.length) return Promise.resolve(false);
     const batch = pending.slice(0, 16);
     flushing = (async () => {
       try {
@@ -90,11 +94,15 @@ export function createParticipantBrowserDiagnostics({
           body: JSON.stringify({ events: batch }),
         });
         if (!response.ok) return false;
-        pending = pending.slice(batch.length);
+        pending = pending.filter(event => !batch.includes(event));
         persist();
         return true;
       } catch { return false; }
-    })().finally(() => { flushing = null; });
+    })().then(sent => {
+      flushing = null;
+      if (sent && pending.length) queueMicrotask(() => void flush());
+      return sent;
+    });
     return flushing;
   }
 

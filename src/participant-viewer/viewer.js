@@ -1,5 +1,5 @@
 import { allowsPairedReplayUpload, buildEvidencePolicyInstructions, evidenceChecklistEntries, evidenceItemsForOccurrence, hasScreenshotEvidenceChoice } from './evidence-policy.js';
-import { clearAllParticipantDrafts, loadParticipantDraft, saveParticipantDraft } from './session-recovery.js';
+import { clearAllParticipantDrafts, loadParticipantDraft, saveParticipantDraft, monitorReaderConnection } from './session-recovery.js';
 import { buildReplayUpload, clearPendingEvidence, decodeReplayUploadPackage, loadPendingEvidence as loadPendingEvidenceUnchecked, loadPendingEvidenceQueue as loadPendingEvidenceQueueUnchecked, markPendingEvidenceQueued as markPendingEvidenceQueuedUnchecked, purgeLegacyPendingLogs, savePendingEvidence as savePendingEvidenceUnchecked } from './evidence-recovery.js';
 import { extractScoreFromLog } from './log-score-extract.js';
 import { installParticipantBrowserDiagnostics } from './browser-diagnostics.js';
@@ -32,11 +32,21 @@ const copyReplayReceiptButton = document.querySelector('#copy-replay-receipt');
 const replayInstructions = document.querySelector('#replay-instructions');
 const rulesSlideshowToggle = document.querySelector('#rules-slideshow-toggle');
 const rulesSlideshowFrame = document.querySelector('#rules-slideshow-frame');
-rulesSlideshowToggle?.addEventListener('click', () => {
-  const expanded = rulesSlideshowToggle.getAttribute('aria-expanded') !== 'true';
+function setSlideshowExpanded(expanded) {
+  if (!rulesSlideshowToggle) return;
   rulesSlideshowToggle.setAttribute('aria-expanded', String(expanded));
   rulesSlideshowFrame?.classList.toggle('rules-slideshow-frame--expanded', expanded);
   rulesSlideshowToggle.textContent = expanded ? 'Show compact view' : 'Show larger';
+}
+const slideshowSetting = 'dwbot-reader-expanded-slideshow';
+try { setSlideshowExpanded(localStorage.getItem(slideshowSetting) === 'true'); } catch { /* Browser storage disabled. */ }
+window.addEventListener('storage', event => {
+  if (event.key === slideshowSetting || event.key === null) setSlideshowExpanded(event.newValue === 'true');
+});
+rulesSlideshowToggle?.addEventListener('click', () => {
+  const expanded = rulesSlideshowToggle.getAttribute('aria-expanded') !== 'true';
+  setSlideshowExpanded(expanded);
+  try { localStorage.setItem(slideshowSetting, String(expanded)); } catch { /* Keep the current page setting. */ }
 });
 const participantChatForm = document.querySelector('#participant-chat-form');
 const participantChatMessage = document.querySelector('#participant-chat-message');
@@ -89,6 +99,20 @@ if (launchParameters.get('temporary-address') === '1') {
   document.querySelector('#temporary-address-notice').hidden = false;
 }
 const participantDiagnostics = installParticipantBrowserDiagnostics({ launchToken });
+document.querySelector('#reader-download-diagnostics').addEventListener('click', async () => {
+  const feedback = document.querySelector('#reader-diagnostics-status');
+  try {
+    await participantDiagnostics.flush();
+    const report = await api('/api/diagnostics/export');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'dwbot-reader-diagnostics.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    feedback.textContent = 'Exported ' + report.participantViewerEvents.length + ' redacted events.';
+  } catch { feedback.textContent = 'Diagnostics are unavailable. Reopen the local Reader and try again.'; }
+});
 let legacyLogCleanupSucceeded = false;
 let legacyLogCopiesRemoved = 0;
 try {
@@ -135,6 +159,58 @@ const removeEventProfileButton = document.querySelector('#remove-event-profile')
 const readerSaveButton = document.querySelector('#reader-save-settings');
 const readerRestoreButton = document.querySelector('#reader-restore-last-good');
 const readerRecoveryStatus = document.querySelector('#reader-recovery-status');
+const recoveryReport = document.querySelector('#portable-recovery-report');
+const recoveryInput = document.querySelector('#reader-backup-file');
+function describeRecovery(report) {
+  const details = report.events.map(event => {
+    const missing = [!event.scheduledRounds && 'schedule', !event.standings && 'standings', !event.results && 'published results',
+      !event.receipts && 'submission receipts'].filter(Boolean);
+    const gaps = event.missingSequences.slice(0, 8).map(([first,last]) => first === last ? String(first) : first + '–' + last);
+    return event.eventCode + ' — ' + event.updates + ' signed updates, ' + event.receipts + ' saved receipts. ' +
+      (missing.length ? 'Unavailable in saved records: ' + missing.join(', ') + '. ' : '') +
+      (gaps.length ? 'Missing update sequences: ' + gaps.join(', ') + (event.missingSequences.length > gaps.length ? ' and more' : '') + '. ' : '') +
+      (event.discord ? (event.discord.complete ? 'Reached the beginning of available Discord history.' : 'Older Discord pages remain unchecked.') +
+      ' Unreadable updates: ' + event.discord.skipped + '.' : 'Discord history has not been checked.');
+  });
+  return [report.replacementDevice && 'Restored on a different Reader installation.', report.startupRecovery === 'unavailable' &&
+    'Discord history is unavailable. The Reader can retry while connected or import a matching recovery file.',
+    ...details, !details.length && 'No tournament history is saved on this computer.'].filter(Boolean).join(' ');
+}
+if (recoveryReport) void api('/api/reader-recovery').then(report => { recoveryReport.textContent = describeRecovery(report); })
+  .catch(() => { recoveryReport.textContent = 'Recovery information is unavailable.'; });
+document.querySelector('#export-reader-backup')?.addEventListener('click', async () => {
+  try {
+    const backup = await api('/api/reader-recovery/export');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2) + '\n'], { type: 'application/json' }));
+    link.download = 'dwbot-reader-backup-' + backup.createdAt.slice(0, 10) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    recoveryReport.textContent = 'Portable backup downloaded for ' + backup.events.length + ' tournament(s).';
+  } catch { recoveryReport.textContent = 'The Reader could not export this backup.'; }
+});
+document.querySelector('#import-reader-backup')?.addEventListener('click', () => recoveryInput?.click());
+recoveryInput?.addEventListener('change', async () => {
+  const file = recoveryInput.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 32 * 1024 * 1024) throw new Error('oversize');
+    const backup = JSON.parse(await file.text());
+    const library = await api('/api/event-profiles');
+    const newEvents = backup.events.filter(event => !library.profiles.some(profile => profile.eventCode === event.profile.eventCode));
+    const trustNewProfiles = newEvents.length > 0;
+    if (trustNewProfiles && !window.confirm('Trust these new tournament profiles from this file? Verify each signing key with the organizer.\n' +
+      newEvents.map(event => event.profile.eventCode + ' · ' + (event.profile.snapshotKeyId || event.profile.feedUrl || event.profile.gatewayUrl)).join('\n'))) return;
+    const result = await api('/api/reader-recovery', { method: 'POST', body: JSON.stringify({ backup, trustNewProfiles }) });
+    await loadEventProfiles(result.activeEventCode);
+    if (result.activeEventCode) {
+      const saved = await api('/api/snapshot').catch(() => null);
+      if (saved?.snapshot) { currentEvent = result.activeEventCode; dashboard.hidden = false; render(saved.snapshot, saved.lastRefreshedAt, saved.stale, saved.source, saved.staleReason); }
+    }
+    recoveryReport.textContent = describeRecovery(result);
+  } catch { recoveryReport.textContent = 'Import failed. Check the backup format, event signing key, and update history.'; }
+  finally { recoveryInput.value = ''; }
+});
 const discordNextStepsText = document.querySelector('#discord-next-steps-text');
 const discordNextStepsStatus = document.querySelector('#discord-next-steps-status');
 let liveGatewayAvailable = false;
@@ -171,7 +247,7 @@ function updateGatewaySessionControls(sessionActive) {
   if (connectFeedButton) connectFeedButton.hidden = !canConnect;
   if (signoutButton) signoutButton.hidden = !sessionActive;
 }
-fetch('/api/config', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null).then((config) => {
+api('/api/config', { signal: AbortSignal.timeout(10000) }).then((config) => {
   liveGatewayAvailable = config?.liveGatewayAvailable === true;
   if (config?.eventCode && eventCodeInput) eventCodeInput.value = config.eventCode;
   currentEvent = config?.viewerSessionActive === true ? config.eventCode || '' : '';
@@ -179,28 +255,17 @@ fetch('/api/config', { cache: 'no-store' }).then((response) => response.ok ? res
   if (config?.signedUpdateAvailable && signedUpdateImport) signedUpdateImport.hidden = false;
   updateGatewaySessionControls(config?.viewerSessionActive === true);
   if (form) form.hidden = true;
-  if (config?.hasInitialSnapshot) fetch('/api/snapshot', { cache: 'no-store' }).then((response) => {
-    if (!response.ok) throw new Error('snapshot_unavailable');
-    return response.json();
-  }).then((body) => {
-    if (body?.snapshot) {
-      currentEvent = body.viewerSessionActive === true ? body.snapshot.event.eventCode : '';
-      render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason, body.viewerSessionActive === true, body.replayUploadAvailable === true);
-      if (body.viewerSessionActive === true) void resumeEvidenceRecovery(currentEvent);
-    }
-    else status('Tournament data is unavailable. Reload this page or ask the organizer to check the feed.', true);
-  }).catch(() => {
-    status('Tournament data could not be loaded. Reload this page or ask the organizer to check the feed.', true);
-  });
+  if (!launchToken) status('Open the Reader from its launcher to load your saved tournament view.', true);
 }).catch(() => {
   status('The participant viewer could not connect to its local service. Reload this page or reopen the viewer.', true);
 });
 async function loadEventProfiles(preferredCode = null) {
   try {
     const body = await api('/api/event-profiles');
+    activeReaderProfile = body.activeEventCode;
     const profiles = Array.isArray(body.profiles) ? body.profiles : [];
     eventProfileSelect.replaceChildren(new Option(profiles.length ? 'Choose a saved tournament' : 'No tournaments added yet', ''));
-    for (const item of profiles) eventProfileSelect.add(new Option(`${item.displayName} · ${item.eventCode}`, item.eventCode));
+    for (const item of profiles) eventProfileSelect.add(new Option(`${item.displayName} · ${item.eventCode}${item.updateSequence ? ' · update ' + item.updateSequence : ''}`, item.eventCode));
     const selected = preferredCode || body.activeEventCode || '';
     if (selected && profiles.some((item) => item.eventCode === selected)) eventProfileSelect.value = selected;
     selectEventProfileButton.disabled = !eventProfileSelect.value;
@@ -550,7 +615,14 @@ async function api(path, options = {}) {
     ...(options.headers || {}), 'x-dwbot-viewer-launch-token': launchToken,
   } });
   let body = {}; try { body = await response.json(); } catch {}
-  if (!response.ok) throw new Error(body.error || 'viewer_request_failed');
+  const trace_id = response.headers.get('x-dwbot-trace-id');
+  if (!response.ok) {
+    participantDiagnostics.record('reader_request_failed', { trace_id });
+    throw new Error(body.error || 'viewer_request_failed');
+  }
+  if (path === '/api/snapshot' || path === '/api/import-signed-update') participantDiagnostics.record('reader_snapshot_received', { trace_id });
+  if (options.method === 'POST' && /restore|recovery/.test(path)) participantDiagnostics.record('reader_recovery_completed', { trace_id });
+  if (options.method && ['/api/select-event', '/api/import-signed-update', '/api/logout', '/api/exchange', '/api/reader-restore-last-good', '/api/event-profiles'].some(route => path === route || path.startsWith(route + '/'))) wakeReader?.();
   return body;
 }
 async function importSignedUpdate(source) {
@@ -564,10 +636,12 @@ async function importSignedUpdate(source) {
     render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason);
     participantDiagnostics.record('signed_update_import_succeeded');
     status('Showing the signed tournament update shared by the Tournament Administrator. This is a read-only snapshot saved on this computer. Check Discord and import a newer signed update when one is posted.');
-    signedUpdateImportStatus.textContent = `Verified update v${body.snapshot.sourceVersion} for ${currentEvent}, data as of ${safeDate(body.snapshot.dataAsOf)}.`;
-  } catch {
+    signedUpdateImportStatus.textContent = `Verified update v${body.snapshot.sourceVersion} for ${currentEvent}, data as of ${safeDate(body.snapshot.dataAsOf)}.${body.updateSequence ? ' For a smaller Discord update, use base_sequence ' + body.updateSequence + ' with /reader-update.' : ''}`;
+  } catch (error) {
     participantDiagnostics.record('signed_update_import_failed');
-    signedUpdateImportStatus.textContent = 'This update could not be verified for this event. Confirm that it came from the Tournament Administrator and that the package matches this tournament.';
+    signedUpdateImportStatus.textContent = error.message === 'signed_update_full_snapshot_required'
+      ? 'This change needs a different starting update. Run /reader-update without base_sequence or import the latest full signed file from the organizer.'
+      : 'This update could not be verified for this event. Confirm that it came from the Tournament Administrator and that the package matches this tournament.';
   }
 }
 document.querySelector('#import-signed-update-file')?.addEventListener('click', async () => {
@@ -602,16 +676,21 @@ function snapshotStatusMessage(stale, source, staleReason) {
   return 'Tournament view is current with the latest signed update imported on this computer.';
 }
 let connectionMessage = '';
+let renderedSnapshot = null;
+let activeReaderProfile;
+let wakeReader;
 function showConnection(nextMessage = connectionMessage) {
   connectionMessage = nextMessage;
   const message = nextMessage && !navigator.onLine
-    ? 'Offline · Showing the last verified view'
+    ? (renderedSnapshot ? 'Offline · Showing the last verified view' : 'Offline · Local Reader only')
     : nextMessage;
   if (connectionIndicator.textContent !== message) connectionIndicator.textContent = message;
   connectionIndicator.hidden = !message;
 }
 function score(value) { return (value / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
 function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = null, sessionActive = false, canUploadReplay = false) {
+  const previousOccurrence = renderedSnapshot?.eventCode === snapshot.event.eventCode ? evidenceOccurrence.value : '';
+  renderedSnapshot = { eventCode: snapshot.event.eventCode, sourceVersion: snapshot.sourceVersion, lastRefreshedAt, sessionActive, stale };
   replayUploadAvailable = sessionActive && canUploadReplay;
   replayUploadCard.hidden = !replayUploadAvailable;
   const event = snapshot.event;
@@ -693,6 +772,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   else if (evidence?.scope === 'per_occurrence_override') {
     evidenceOccurrence.add(new Option('Choose a scheduled game', ''));
     for (const occurrence of evidence.occurrences || []) evidenceOccurrence.add(new Option(`Round ${occurrence.roundNumber} · Game ${occurrence.gameNumber}`, occurrence.gameId));
+    if (previousOccurrence && [...evidenceOccurrence.options].some(option => option.value === previousOccurrence)) evidenceOccurrence.value = previousOccurrence;
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
   updateEvidencePolicyPresentation();
@@ -1851,9 +1931,9 @@ form.addEventListener('submit', async (event) => {
 let participantSnapshotRefreshInFlight = false;
 let participantSessionGeneration = 0;
 async function refreshParticipantSnapshot({ background = false, reconnecting = false } = {}) {
-  if (participantSnapshotRefreshInFlight || !currentEvent || dashboard.hidden) return;
+  if (participantSnapshotRefreshInFlight || (!currentEvent && !renderedSnapshot)) return;
   const sessionGeneration = participantSessionGeneration;
-  const eventCode = currentEvent;
+  const eventCode = currentEvent || renderedSnapshot.eventCode;
   const focused = document.activeElement;
   if (background && focused instanceof Element && focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) return;
   participantSnapshotRefreshInFlight = true;
@@ -1865,7 +1945,7 @@ async function refreshParticipantSnapshot({ background = false, reconnecting = f
   try {
     participantDiagnostics.record('snapshot_refresh_started');
     const body = await api('/api/snapshot', { signal: AbortSignal.timeout(15_000) });
-    if (sessionGeneration !== participantSessionGeneration || currentEvent !== eventCode) return;
+    if (sessionGeneration !== participantSessionGeneration || body.snapshot?.event?.eventCode !== eventCode) return;
     participantDiagnostics.record('snapshot_refresh_succeeded');
     currentEvent = body.viewerSessionActive === true ? body.snapshot.event.eventCode : '';
     render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason, body.viewerSessionActive === true, body.replayUploadAvailable === true);
@@ -1875,7 +1955,7 @@ async function refreshParticipantSnapshot({ background = false, reconnecting = f
     if (body.staleReason === 'snapshot_cache_write_failed') participantDiagnostics.record('snapshot_cache_write_failed');
     if (body.viewerSessionActive === true) await resumeEvidenceRecovery(currentEvent);
   } catch (error) {
-    if (sessionGeneration !== participantSessionGeneration || currentEvent !== eventCode) return;
+    if (sessionGeneration !== participantSessionGeneration) return;
     participantDiagnostics.record('snapshot_refresh_failed', { errorName: error?.name });
     if (!signoutButton.hidden) showConnection('Live connection unavailable · Showing the last verified view');
     if (error?.message === 'viewer_session_expired') {
@@ -1891,31 +1971,76 @@ async function refreshParticipantSnapshot({ background = false, reconnecting = f
     }
   } finally {
     participantSnapshotRefreshInFlight = false;
-    if (currentEvent && !dashboard.hidden) refreshButton.disabled = false;
+    if (!dashboard.hidden) refreshButton.disabled = false;
   }
 }
 refreshButton.addEventListener('click', () => { void refreshParticipantSnapshot(); });
-setInterval(() => {
-  if (liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden && !document.hidden && navigator.onLine) {
-    void refreshParticipantSnapshot({ background: true });
+let heartbeatGeneration = 0;
+let recoveryRevision = 0;
+async function receiveHeartbeat(beat) {
+  const generation = ++heartbeatGeneration;
+  if (recoveryReport && beat.recoveryRevision && beat.recoveryRevision !== recoveryRevision) {
+    const report = await api('/api/reader-recovery').catch(() => null);
+    if (report && generation === heartbeatGeneration) {
+      recoveryRevision = beat.recoveryRevision;
+      recoveryReport.textContent = describeRecovery(report);
+    }
   }
-}, 30_000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden) {
-    void refreshParticipantSnapshot({ background: true }).then(() => drainQueuedEvidence());
+  if (activeReaderProfile !== beat.eventCode || (renderedSnapshot && renderedSnapshot.eventCode !== beat.eventCode) ||
+      (renderedSnapshot?.sessionActive && !beat.viewerSessionActive)) {
+    resetParticipantSession();
+    await loadEventProfiles(beat.eventCode);
+    if (generation !== heartbeatGeneration || activeReaderProfile !== beat.eventCode) return;
   }
-});
-window.addEventListener('online', () => {
-  showConnection();
-  if (liveGatewayAvailable && currentEvent && !dashboard.hidden && !signoutButton.hidden) {
-    void refreshParticipantSnapshot({ background: true, reconnecting: true }).then(() => drainQueuedEvidence());
+  const sessionGeneration = participantSessionGeneration;
+  if (beat.eventCode && beat.sourceVersion != null && (
+      renderedSnapshot?.eventCode !== beat.eventCode || renderedSnapshot.sourceVersion !== beat.sourceVersion ||
+      renderedSnapshot.lastRefreshedAt !== beat.lastRefreshedAt || renderedSnapshot.sessionActive !== beat.viewerSessionActive ||
+      replayUploadAvailable !== beat.replayUploadAvailable)) {
+    showConnection('Synchronizing the verified tournament view…');
+    const body = await api('/api/snapshot?cached=1', { signal: AbortSignal.timeout(10000) });
+    if (generation !== heartbeatGeneration || sessionGeneration !== participantSessionGeneration || body.snapshot?.event?.eventCode !== beat.eventCode) return;
+    const restoringSession = body.viewerSessionActive && !renderedSnapshot?.sessionActive;
+    currentEvent = body.viewerSessionActive ? beat.eventCode : '';
+    render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason, body.viewerSessionActive === true, body.replayUploadAvailable === true);
+    if (restoringSession) {
+      restoreParticipantDraft();
+      await resumeEvidenceRecovery(currentEvent);
+    }
   }
+  if (generation !== heartbeatGeneration || sessionGeneration !== participantSessionGeneration) return;
+  if (beat.gatewayUnavailable) showConnection('Organizer connection interrupted · Retrying automatically');
+  else if (beat.viewerSessionActive && renderedSnapshot && !renderedSnapshot.stale) showConnection('Live · Synced with the organizer');
+  else if (beat.viewerSessionActive) showConnection('Reader connected · Waiting for a verified organizer update');
+  else if (renderedSnapshot) showConnection('Reader connected · Showing the last verified view');
+  else showConnection('Local Reader connected');
+}
+if (launchToken) wakeReader = monitorReaderConnection({
+  async poll() {
+    const beat = await api('/api/heartbeat', { signal: AbortSignal.timeout(8000) });
+    await receiveHeartbeat(beat);
+    if (beat.viewerSessionActive && !document.hidden && navigator.onLine && activeReaderProfile === beat.eventCode) {
+      currentEvent = beat.eventCode;
+      await refreshParticipantSnapshot({ background: true, reconnecting: renderedSnapshot?.stale });
+      if (renderedSnapshot?.eventCode === beat.eventCode) {
+        beat.lastRefreshedAt = renderedSnapshot.lastRefreshedAt;
+        beat.sourceVersion = renderedSnapshot.sourceVersion;
+        beat.gatewayUnavailable = renderedSnapshot.stale || connectionMessage.startsWith('Live connection unavailable');
+      }
+      await drainQueuedEvidence();
+    }
+    return beat;
+  },
+  receive: receiveHeartbeat,
+  unavailable: () => showConnection('Local Reader unavailable · Retrying automatically'),
+  recovering: () => showConnection('Reconnecting to the local Reader…'),
 });
 window.addEventListener('offline', () => {
-  if (!dashboard.hidden) showConnection();
+  showConnection();
 });
 function resetParticipantSession() {
   participantSessionGeneration++;
+  renderedSnapshot = null;
   replayUploadAvailable = false;
   replayUploadCard.hidden = true;
   showConnection('');

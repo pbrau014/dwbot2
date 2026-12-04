@@ -14,7 +14,7 @@ export function createParticipantReaderUpdateService({ eventsRepository, project
   if (typeof clock !== 'function') throw new Error('Participant Reader update clock is invalid.');
   const recentRequests = new Map();
 
-  async function issueUpdate({ discordUserId, eventCode } = {}) {
+  async function issueUpdate({ discordUserId, eventCode, baseSequence } = {}) {
     const code = typeof eventCode === 'string' ? eventCode.trim().toUpperCase() : '';
     if (!DISCORD_USER_ID.test(discordUserId || '') || !EVENT_CODE.test(code)) return null;
     const membership = eventsRepository.findParticipantEventByCode({ discordUserId, eventCode: code });
@@ -30,7 +30,7 @@ export function createParticipantReaderUpdateService({ eventsRepository, project
     recentRequests.set(requestKey, now);
     const snapshot = projection.buildPreview({ eventId: membership.eventId });
     if (!snapshot?.event || snapshot.event.eventCode !== code || !Number.isSafeInteger(snapshot.sourceVersion)) return null;
-    const envelope = await signer.sign(snapshot);
+    const envelope = await signer.sign(snapshot, { baseSequence });
     const compactText = encodeCompactPublicSnapshot(envelope);
     if (compactText.length > MAX_DISCORD_REPLY_CHARS) {
       return Object.freeze({ status: 'too_large', eventCode: code, sourceVersion: snapshot.sourceVersion });
@@ -39,5 +39,5 @@ export function createParticipantReaderUpdateService({ eventsRepository, project
       updateSequence: envelope.updateSequence ?? null, compactText });
   }
 
-  return Object.freeze({ issueUpdate });
+  return Object.freeze({ issueUpdate, supportsDelta: signer.supportsDelta === true });
 }

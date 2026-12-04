@@ -472,7 +472,8 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
             content: 'The signed Participant Reader update is not available for this request. Check the event code and try again.' });
           return;
         }
-        const update = await participantReaderUpdateService.issueUpdate({ discordUserId, eventCode });
+        const baseSequence = interaction.data?.options?.find(option => option?.name === 'base_sequence')?.value;
+        const update = await participantReaderUpdateService.issueUpdate({ discordUserId, eventCode, ...(baseSequence === undefined ? {} : { baseSequence }) });
         const content = update?.status === 'ready'
           ? `Signed update for ${update.eventCode}, version ${update.sourceVersion}. Copy the text below, open the matching event in DWBOT Participant Reader, and paste it into **Import signed update text**.\n\n${update.compactText}`
           : update?.status === 'rate_limited'
@@ -844,7 +845,8 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
         if (participantStatusService) await register('my-submissions', restClient.registerParticipantSubmissionsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyAppeals === 'function') await register('my-appeals', restClient.registerParticipantAppealsCommand.bind(restClient));
         if (participantStatusService && typeof participantStatusService.getMyEvents === 'function') await register('my-events', restClient.registerParticipantEventsCommand.bind(restClient));
-        if (participantReaderUpdateService) await register('reader-update', restClient.registerParticipantReaderUpdateCommand.bind(restClient));
+        if (participantReaderUpdateService) await register('reader-update', scope =>
+          restClient.registerParticipantReaderUpdateCommand({ ...scope, supportsDelta: participantReaderUpdateService.supportsDelta === true }));
         if (participantOperationsService) {
           await register('report-values', restClient.registerParticipantReportValuesCommand.bind(restClient));
           await register('correct-result', restClient.registerParticipantCorrectionCommand.bind(restClient));

@@ -9,9 +9,10 @@ import { decodeReplaySubmissionPackage, encodeReplaySubmissionPackage, DEFAULT_M
 import { encodeScreenshotEvidencePackage, MAX_SCREENSHOT_EVIDENCE_BYTES } from '../domain/screenshot-evidence-package.js';
 import { validateParticipantOperationEnvelope } from '../feed/participant-operation-relay.js';
 import { publicSnapshotSha256, validatePublicTournamentSnapshot } from '../feed/public-feed-contract.js';
-import { verifySignedPublicSnapshot, decodeCompactPublicSnapshot, signedSnapshotLimits } from '../feed/signed-public-snapshot.js';
-import { normalizeParticipantEventProfile } from './event-profile.js';
-import { PARTICIPANT_DIAGNOSTIC_EVENT_TYPES } from './diagnostics-log.js';
+import { verifySignedPublicSnapshot, decodeCompactPublicSnapshot, signedSnapshotLimits, expandSignedSnapshotTransfer } from '../feed/signed-public-snapshot.js';
+import { recoveryLimit } from './reader-recovery.js';
+import { normalizeParticipantEventProfile, participantPublicKeyPem } from './event-profile.js';
+import { PARTICIPANT_DIAGNOSTIC_EVENT_TYPES, readParticipantDiagnosticHistory } from './diagnostics-log.js';
 import { createParticipantReplayDiskOutbox } from './replay-upload-outbox.js';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
@@ -111,7 +112,7 @@ function feedRoot(value, allowInsecureLocalhost) {
 
 export async function startParticipantViewer({ gatewayUrl = null, eventCode = null, snapshotPublicKeyPem = null, snapshotKeyId = null, initialSignedUpdateEnvelope = null, eventProfileStore = null, port = 0, allowInsecureLocalhost = false, fetchImpl = globalThis.fetch,
   maxReplayBytes = 64 * 1024 * 1024, maxBattleLogBytes = DEFAULT_MAX_BATTLE_LOG_BYTES, maxScreenshotBytes = MAX_SCREENSHOT_EVIDENCE_BYTES, diagnosticsLogWriter = null, includeTraceDiagnostics = false,
-  replayOutboxDirectory = null, replayOutbox = null } = {}) {
+  replayOutboxDirectory = null, replayOutbox = null, loadDiscordHistory = null } = {}) {
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new Error('Participant Viewer port is invalid.');
   if (typeof fetchImpl !== 'function') throw new Error('Fetch is unavailable for the participant viewer.');
   if (replayOutbox !== null && (typeof replayOutbox.enqueue !== 'function' || typeof replayOutbox.saveReceipt !== 'function' ||
@@ -125,10 +126,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
   if (!eventProfileStore && gatewayUrl === null && !hasSignedUpdateTrust) throw new Error('Participant viewer needs an event profile store, owner-configured HTTPS gateway, or a pinned signed-update public key.');
   const root = gatewayUrl === null ? null : feedRoot(gatewayUrl, allowInsecureLocalhost);
   if (hasSignedUpdateTrust) {
-    const { createPublicKey, createHash } = await import('node:crypto');
-    let key;
-    try { key = createPublicKey(snapshotPublicKeyPem); } catch { throw new Error('Participant signed-update public key is invalid.'); }
-    if (key.asymmetricKeyType !== 'ed25519' || createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 24) !== snapshotKeyId) throw new Error('Participant signed-update key ID does not match the public key.');
+    snapshotPublicKeyPem = participantPublicKeyPem(snapshotPublicKeyPem, snapshotKeyId);
   }
   if (eventCode !== null && !safeEventCode(eventCode)) throw new Error('Participant viewer event code is invalid.');
   let packageSnapshot = null;
@@ -145,6 +143,9 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     if (typeof eventProfileStore.list !== 'function' || typeof eventProfileStore.add !== 'function' || typeof eventProfileStore.remove !== 'function') throw new Error('Participant event profile store is invalid.');
     for (const profile of await eventProfileStore.list()) profiles.set(profile.eventCode, normalizeParticipantEventProfile(profile));
   }
+  const hadRecords = profiles.size > 0;
+  let startupRecovery = null;
+  let recoveryRevision = 0;
   if (eventCode) {
     const legacyProfile = normalizeParticipantEventProfile({ schemaVersion: 1, eventCode, displayName: eventCode, gatewayUrl,
       ...(hasSignedUpdateTrust ? { snapshotPublicKeyPem, snapshotKeyId } : {}), manifestVersion: 1,
@@ -153,6 +154,16 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       if (eventProfileStore) await eventProfileStore.add(legacyProfile);
       profiles.set(eventCode, legacyProfile);
     }
+  }
+  if (!hadRecords && hasSignedUpdateTrust && eventCode && loadDiscordHistory && eventProfileStore?.importRecovery) {
+    try {
+      const history = await loadDiscordHistory();
+      if (history) {
+        await eventProfileStore.importRecovery(history, { historyOnly: true });
+        for (const profile of await eventProfileStore.list()) profiles.set(profile.eventCode, normalizeParticipantEventProfile(profile));
+        startupRecovery = 'restored';
+      }
+    } catch { startupRecovery = 'unavailable'; }
   }
   const initialSnapshots = new Map();
   for (const [code, profile] of profiles) {
@@ -168,15 +179,17 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
   if (diagnosticsLogWriter !== null && typeof diagnosticsLogWriter.stream?.write !== 'function') throw new Error('Participant diagnostics log writer is invalid.');
   const diagnosticsRate = [];
   let session = null;
-  let activeProfileCode = packageSnapshot?.snapshot?.event?.eventCode || configuredEventCode || null;
+  const selected = await eventProfileStore?.selectedEvent?.();
+  let activeProfileCode = configuredEventCode || (profiles.has(selected) ? selected : null) || packageSnapshot?.snapshot?.event?.eventCode || null;
   const lastSnapshots = new Map(initialSnapshots);
-  let lastSnapshot = packageSnapshot;
+  let lastSnapshot = lastSnapshots.get(activeProfileCode) || null;
   let server;
 
   function getProfile(code = activeProfileCode) { return code ? profiles.get(code) || null : null; }
   function getRoot(code = activeProfileCode) { const endpoint = getProfile(code)?.gatewayUrl; return endpoint ? feedRoot(endpoint, allowInsecureLocalhost) : null; }
   function safeProfile(profile) { return { eventCode: profile.eventCode, displayName: profile.displayName, gatewayAvailable: Boolean(profile.gatewayUrl), readOnlyGateway: true, feedAvailable: false,
-    signedUpdateAvailable: Boolean(profile.snapshotPublicKeyPem), hasInitialSnapshot: Boolean(profile.initialSnapshot) }; }
+    signedUpdateAvailable: Boolean(profile.snapshotPublicKeyPem), hasInitialSnapshot: Boolean(profile.initialSnapshot),
+    ...(profile.initialSnapshot?.updateSequence ? { updateSequence: profile.initialSnapshot.updateSequence } : {}) }; }
   function activeProfileIsReadOnlyGateway() { return Boolean(session); }
   async function clearActiveSession({ removeSnapshot = false } = {}) {
     const oldSession = session; const oldCode = oldSession?.eventCode || activeProfileCode;
@@ -197,15 +210,76 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     if (!response.ok) throw Object.assign(new Error(body.error || 'feed_request_failed'), { status: response.status, code: body.error || 'feed_request_failed' });
     return body;
   }
+  async function recoverGatewayHistory(current) {
+    if (!eventProfileStore?.importRecovery || !getProfile(current.eventCode)?.snapshotKeyId ||
+        current.historyPending || current.historyAttemptAfter > Date.now()) return;
+    current.historyPending = true;
+    try {
+      const saved = (await eventProfileStore.recoveryReport()).events.find(event => event.eventCode === current.eventCode);
+      if (session !== current || current.expiresAt <= Date.now()) return;
+      if (saved?.discord?.complete && !saved.discord.skipped && !saved.missingSequences.length) {
+        current.historyAttemptAfter = Infinity;
+        return;
+      }
+      const response = await fetchImpl(getRoot(current.eventCode) + '/v1/events/' + encodeURIComponent(current.eventCode) + '/reader-history', {
+        headers: { authorization: 'Bearer ' + current.token }, redirect: 'error', signal: AbortSignal.timeout(120_000),
+      });
+      if (!response.ok) { await response.body?.cancel(); throw new Error('reader_history_unavailable'); }
+      const chunks = [];
+      let length = 0;
+      for await (const chunk of response.body) {
+        length += chunk.byteLength;
+        if (length > recoveryLimit) throw new Error('reader_history_limit');
+        chunks.push(chunk);
+      }
+      const archive = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (session !== current || current.expiresAt <= Date.now()) return;
+      if (archive.events?.length !== 1 || archive.events[0]?.profile?.eventCode !== current.eventCode) throw new Error('reader_history_unrelated');
+      const result = await eventProfileStore.importRecovery(archive, { historyOnly: true });
+      const scan = result.events.find(event => event.eventCode === current.eventCode)?.discord;
+      current.historyAttemptAfter = scan?.complete && !scan.skipped ? Infinity : Date.now() + 300_000;
+      startupRecovery = 'restored';
+    } catch {
+      current.historyAttemptAfter = Date.now() + 60_000;
+      startupRecovery = 'unavailable';
+    } finally {
+      current.historyPending = false;
+      recoveryRevision++;
+    }
+  }
   async function refreshSnapshot() {
     if (!session || session.expiresAt <= Date.now()) { session = null; throw new Error('viewer_session_expired'); }
     const refreshSession = session;
+    void recoverGatewayHistory(refreshSession);
     try {
       const activeRoot = getRoot(session.eventCode);
       if (!activeRoot) throw new Error('event_feed_unavailable');
-      const body = await feedRequest(activeRoot + '/v1/events/' + encodeURIComponent(session.eventCode) + '/snapshot', {
-        method: 'GET', headers: { authorization: 'Bearer ' + session.token },
+      const profile = getProfile(refreshSession.eventCode);
+      const base = profile?.initialSnapshot;
+      const requestSnapshot = (withBase) => feedRequest(activeRoot + '/v1/events/' + encodeURIComponent(refreshSession.eventCode) + '/snapshot', {
+        method: 'GET', headers: { authorization: 'Bearer ' + refreshSession.token,
+          ...(profile?.snapshotPublicKeyPem ? { 'x-dwbot-snapshot-transfer': '1' } : {}),
+          ...(withBase && base?.updateSequence ? { 'x-dwbot-base-sequence': String(base.updateSequence) } : {}) },
       });
+      function decodeResponse(body, prior) {
+        if (!body || (!Object.hasOwn(body, 'unchangedSignature') && !Object.hasOwn(body, 'signedTransfer'))) return body;
+        const { signedTransfer, unchangedSignature, ...metadata } = body;
+        const unchanged = Object.hasOwn(body, 'unchangedSignature');
+        const fields = ['eventCode', 'dataAsOf', 'sha256', unchanged ? 'unchangedSignature' : 'signedTransfer'];
+        if (Object.hasOwn(body, 'replayUploadAvailable')) fields.push('replayUploadAvailable');
+        if (!exactKeys(body, fields)) throw new Error('feed_snapshot_invalid');
+        if (unchanged && (!prior || prior.signature !== unchangedSignature || publicSnapshotSha256(prior.snapshot) !== metadata.sha256)) {
+          throw Object.assign(new Error('signed_update_full_snapshot_required'), { status: 409 });
+        }
+        const envelope = unchanged ? prior : expandSignedSnapshotTransfer(signedTransfer, prior);
+        return { ...metadata, signedSnapshot: envelope, snapshot: envelope.snapshot };
+      }
+      let body;
+      try { body = decodeResponse(await requestSnapshot(true), base); }
+      catch (error) {
+        if (error.message !== 'signed_update_full_snapshot_required' || !base || session !== refreshSession) throw error;
+        body = decodeResponse(await requestSnapshot(false), null);
+      }
       if (session !== refreshSession) throw new Error('viewer_session_expired');
       const hasSignedSnapshot = Object.hasOwn(body || {}, 'signedSnapshot');
       const fields = ['snapshot', 'sha256', ...(hasSignedSnapshot ? ['signedSnapshot'] : [])];
@@ -228,7 +302,10 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       if (cached && snapshot.sourceVersion < cached.snapshot.sourceVersion) {
         throw Object.assign(new Error('feed_snapshot_rollback'), { code: 'feed_snapshot_rollback' });
       }
-      if (cached && snapshot.sourceVersion === cached.snapshot.sourceVersion && body.sha256 !== cached.sha256) {
+      if (profile?.snapshotPublicKeyPem && !hasSignedSnapshot) {
+        throw Object.assign(new Error('feed_snapshot_unsigned'), { code: 'feed_snapshot_unsigned' });
+      }
+      if (cached && !hasSignedSnapshot && snapshot.sourceVersion === cached.snapshot.sourceVersion && body.sha256 !== cached.sha256) {
         throw Object.assign(new Error('feed_snapshot_version_conflict'), { code: 'feed_snapshot_version_conflict' });
       }
       let cachePersisted = false;
@@ -246,15 +323,17 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         const previous = profile.initialSnapshot;
         const previousSequence = Number.isSafeInteger(previous?.updateSequence) ? previous.updateSequence : null;
         const incomingSequence = Number.isSafeInteger(body.signedSnapshot.updateSequence) ? body.signedSnapshot.updateSequence : null;
-        if (previous && (incomingSequence === null || (previousSequence !== null && incomingSequence < previousSequence) ||
+        if (previous && ((incomingSequence === null && previous.signature !== body.signedSnapshot.signature) || (previousSequence !== null && incomingSequence < previousSequence) ||
             signedSnapshot.sourceVersion < previous.snapshot.sourceVersion)) {
           throw Object.assign(new Error('feed_snapshot_rollback'), { code: 'feed_snapshot_rollback' });
         }
         if (previousSequence !== null && incomingSequence === previousSequence &&
-            createHash('sha256').update(JSON.stringify(previous)).digest('hex') !== createHash('sha256').update(JSON.stringify(body.signedSnapshot)).digest('hex')) {
+            previous.signature !== body.signedSnapshot.signature) {
           throw Object.assign(new Error('feed_snapshot_version_conflict'), { code: 'feed_snapshot_version_conflict' });
         }
-        if (typeof eventProfileStore?.setInitialSnapshot === 'function') {
+        if (previous && previous.signature === body.signedSnapshot.signature) {
+          cachePersisted = Boolean(eventProfileStore);
+        } else if (typeof eventProfileStore?.setInitialSnapshot === 'function') {
           try {
             const updatedProfile = await eventProfileStore.setInitialSnapshot(session.eventCode, body.signedSnapshot);
             profiles.set(session.eventCode, updatedProfile);
@@ -262,7 +341,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
           } catch {
             throw Object.assign(new Error('snapshot_cache_write_failed'), { code: 'snapshot_cache_write_failed' });
           }
-        }
+        } else profiles.set(session.eventCode, normalizeParticipantEventProfile({ ...profile, initialSnapshot: body.signedSnapshot }));
       }
       const source = 'owner_local_gateway';
       if (session !== refreshSession) throw new Error('viewer_session_expired');
@@ -325,7 +404,41 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     const origin = 'http://' + expectedHost;
     const requestOrigin = request.headers.origin;
     if (String(request.headers.host || '').toLowerCase() !== expectedHost || (requestOrigin && requestOrigin !== origin)) { send(response, 421, { error: 'unexpected_host_or_origin' }); return; }
-    const url = new URL(request.url || '/', origin);
+    let url;
+    try { url = new URL(request.url || '/', origin); }
+    catch { send(response, 400, { error: 'invalid_request_target' }); return; }
+    if (url.origin !== origin || request.headers['sec-fetch-site'] === 'cross-site') { send(response, 403, { error: 'unexpected_host_or_origin' }); return; }
+    const publicRead = url.pathname === '/api/config' || (url.pathname === '/api/snapshot' && !url.search);
+    if (request.method === 'GET' && url.pathname.startsWith('/api/') && !publicRead &&
+        !secretMatches(request.headers['x-dwbot-viewer-launch-token'], launchToken)) {
+      send(response, 403, { error: 'invalid_launch_session' }); return;
+    }
+    if (request.method === 'GET' && (url.pathname === '/api/heartbeat' || (url.pathname === '/api/snapshot' && url.searchParams.get('cached') === '1'))) {
+      const code = activeProfileCode;
+      const previous = getProfile(code);
+      if (previous && eventProfileStore?.readProfileChange) {
+        try {
+          const changed = await eventProfileStore.readProfileChange(code, previous.initialSnapshot?.signature);
+          if (changed !== undefined && activeProfileCode === code && getProfile(code) === previous) {
+            if (changed) profiles.set(code, changed);
+            else { profiles.delete(code); activeProfileCode = null; session = null; }
+            const snapshot = changed?.initialSnapshot?.snapshot;
+            lastSnapshot = snapshot ? { snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: new Date().toISOString(), source: 'signed_discord_update', stale: true } : null;
+            if (lastSnapshot) lastSnapshots.set(code, lastSnapshot);
+            else lastSnapshots.delete(code);
+          }
+        } catch { send(response, 503, { error: 'reader_saved_snapshot_unavailable' }); return; }
+      }
+      const cached = lastSnapshots.get(activeProfileCode);
+      const connected = Boolean(session && session.expiresAt > Date.now());
+      const state = { viewerSessionActive: connected, replayUploadAvailable: connected && session.replayUploadAvailable === true };
+      if (url.pathname === '/api/heartbeat') send(response, 200, { ...state, ...(recoveryRevision ? { recoveryRevision } : {}), eventCode: activeProfileCode,
+        sourceVersion: cached?.snapshot?.sourceVersion ?? null, lastRefreshedAt: cached?.lastRefreshedAt ?? null });
+      else if (cached) send(response, 200, { ...cached, ...state, stale: !connected || cached.stale,
+        ...(!connected ? { staleReason: 'viewer_not_connected' } : {}) });
+      else send(response, 404, { error: 'no_cached_snapshot' });
+      return;
+    }
     if (!PARTICIPANT_LIVE_GATEWAY_ENABLED && (url.pathname === '/api/exchange' || url.pathname === '/api/logout')) {
       send(response, 409, { error: 'participant_live_route_on_hold_use_discord_and_signed_updates' }); return;
     }
@@ -333,6 +446,14 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       session?.replayUploadAvailable === true;
     if (isReadOnlyWriteRoute(url.pathname) && !optedInReplayUpload) {
       send(response, 409, { error: 'participant_write_operations_use_discord' }); return;
+    }
+    if (url.pathname === '/api/diagnostics/export' && request.method === 'GET') {
+      try {
+        if (!diagnosticsLogWriter?.directory) throw new Error('Reader diagnostics unavailable.');
+        const events = await readParticipantDiagnosticHistory(diagnosticsLogWriter.directory);
+        send(response, 200, { schemaVersion: 1, createdAt: new Date().toISOString(), participantViewerEvents: events });
+      } catch { send(response, 503, { error: 'diagnostics_unavailable' }); }
+      return;
     }
     if (url.pathname === '/api/diagnostics' && request.method === 'POST') {
       if (!secretMatches(request.headers['x-dwbot-viewer-launch-token'], launchToken)) { send(response, 403, { error: 'invalid_launch_session' }); return; }
@@ -344,19 +465,22 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         if (!exactKeys(body, ['events']) || !Array.isArray(body.events) || body.events.length < 1 || body.events.length > 16) throw new Error('diagnostics_invalid');
         const records = body.events.map((event) => {
           if (!event || typeof event !== 'object' || Array.isArray(event)) throw new Error('diagnostics_invalid');
-          const keys = Object.keys(event).sort().join(',');
+          const keys = Object.keys(event).filter(key => key !== 'trace_id').sort().join(',');
+          if (Object.hasOwn(event, 'trace_id') && (typeof event.trace_id !== 'string' ||
+              !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(event.trace_id))) throw new Error('diagnostics_invalid');
           const hasError = keys === 'errorName,occurredAt,type';
           if ((!hasError && keys !== 'occurredAt,type') || !PARTICIPANT_DIAGNOSTIC_EVENT_TYPES.includes(event.type) ||
               (hasError && !['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AbortError', 'NetworkError', 'SecurityError', 'QuotaExceededError', 'NotFoundError'].includes(event.errorName))) throw new Error('diagnostics_invalid');
           const parsed = Date.parse(event.occurredAt);
           if (!Number.isFinite(parsed) || parsed > now + 60_000 || now - parsed > 7 * 24 * 60 * 60 * 1000) throw new Error('diagnostics_invalid');
-          return { timestamp: new Date(parsed).toISOString(), event: event.type, ...(hasError ? { errorName: event.errorName } : {}) };
+          return { timestamp: new Date(parsed).toISOString(), event: event.type,
+            ...(event.trace_id ? {trace_id: event.trace_id} : {}), ...(hasError ? { errorName: event.errorName } : {}) };
         });
         if (!diagnosticsLogWriter) { send(response, 503, { error: 'diagnostics_unavailable' }); return; }
         try {
           for (const record of records) {
             if (includeTraceDiagnostics) {
-              record.trace_id = response.getHeader('X-DWBOT-Trace-ID');
+              record.trace_id ??= response.getHeader('X-DWBOT-Trace-ID');
               record.severity = /error|rejection|failed/.test(record.event) ? 'error' : record.event === 'offline' ? 'warn' : 'info';
             }
             await new Promise((resolve, reject) => diagnosticsLogWriter.stream.write(JSON.stringify(record) + '\n', (error) => error ? reject(error) : resolve()));
@@ -376,6 +500,38 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     if (url.pathname === '/api/config' && request.method === 'GET') { send(response, 200, { eventCode: activeProfileCode, eventPreconfigured: profiles.size === 1, signedUpdateAvailable: Boolean(getProfile()?.snapshotPublicKeyPem), hasInitialSnapshot: Boolean(lastSnapshots.get(activeProfileCode)), liveGatewayAvailable: PARTICIPANT_LIVE_GATEWAY_ENABLED && Boolean(getRoot()), viewerSessionActive: Boolean(session && session.expiresAt > Date.now()), readOnlyGateway: true, liveFeedAvailable: false, eventLibraryEnabled: true }); return; }
     if (url.pathname === '/api/event-profiles' && request.method === 'GET') {
       send(response, 200, { activeEventCode: activeProfileCode, profiles: [...profiles.values()].map(safeProfile) }); return;
+    }
+    if (['/api/reader-recovery','/api/reader-recovery/export'].includes(url.pathname) && ['GET','POST'].includes(request.method)) {
+      if (!secretMatches(request.headers['x-dwbot-viewer-launch-token'], launchToken)) { send(response, 403, { error: 'invalid_launch_session' }); return; }
+      if (!eventProfileStore?.importRecovery) { send(response, 503, { error: 'reader_recovery_unavailable' }); return; }
+      try {
+        if (request.method === 'GET') {
+          const result = url.pathname.endsWith('/export') ? await eventProfileStore.exportRecovery() : { ...await eventProfileStore.recoveryReport(), startupRecovery };
+          send(response, 200, result); return;
+        }
+        if (url.pathname.endsWith('/export')) { send(response, 405, { error: 'method_not_allowed' }); return; }
+        const body = await readBody(request, recoveryLimit + 128);
+        if (!exactKeys(body, ['backup','trustNewProfiles']) || typeof body.trustNewProfiles !== 'boolean') throw new Error('reader_recovery_incompatible');
+        const result = await eventProfileStore.importRecovery(body.backup, { trustNewProfiles: body.trustNewProfiles });
+        for (const profile of await eventProfileStore.list()) {
+          profiles.set(profile.eventCode, profile);
+          if (profile.initialSnapshot) {
+            const snapshot = profile.initialSnapshot.snapshot;
+            const cached = lastSnapshots.get(profile.eventCode);
+            const sha256 = publicSnapshotSha256(snapshot);
+            if (cached && (cached.sha256 === sha256 || cached.snapshot.sourceVersion > snapshot.sourceVersion)) continue;
+            lastSnapshots.set(profile.eventCode, Object.freeze({ snapshot, sha256,
+              lastRefreshedAt: new Date().toISOString(), stale: true, source: 'signed_package_snapshot' }));
+          }
+        }
+        activeProfileCode ||= profiles.keys().next().value || null;
+        lastSnapshot = lastSnapshots.get(activeProfileCode) || null;
+        send(response, 200, { ...result, activeEventCode: activeProfileCode });
+      } catch (error) {
+        const reason = /^reader_recovery_[a-z_]+$/.test(error.message) ? error.message : 'reader_recovery_invalid_or_conflicting';
+        send(response, error.statusCode || 409, { error: reason });
+      }
+      return;
     }
     if (url.pathname === '/api/reader-backup-status' && request.method === 'GET') {
       try { send(response, 200, await eventProfileStore?.backupStatus?.() || { profileCount: profiles.size, lastGoodExists: false, lastGoodProfileCount: 0, lastGoodSavedAt: null }); }
@@ -435,6 +591,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
       try {
         const body = await readBody(request);
         if (!exactKeys(body, ['eventCode']) || !safeEventCode(body.eventCode) || !profiles.has(body.eventCode)) throw new Error('event_profile_not_found');
+        await eventProfileStore?.selectEvent?.(body.eventCode);
         await clearActiveSession();
         activeProfileCode = body.eventCode;
         lastSnapshot = lastSnapshots.get(activeProfileCode) || null;
@@ -467,21 +624,22 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     if (url.pathname === '/api/import-signed-update' && request.method === 'POST') {
       if (!secretMatches(request.headers['x-dwbot-viewer-launch-token'], launchToken)) { send(response, 403, { error: 'invalid_launch_session' }); return; }
       try {
-        const body = await readBody(request, signedSnapshotLimits().maxEnvelopeBytes + 64);
+        const body = await readBody(request, signedSnapshotLimits().maxCompactChars + 64);
         if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !['envelope', 'compactText'].includes(Object.keys(body)[0])) throw new Error('signed_update_invalid');
-        const envelope = typeof body.compactText === 'string' ? decodeCompactPublicSnapshot(body.compactText) : body.envelope;
-        const incomingCode = envelope?.snapshot?.event?.eventCode;
+        const transfer = typeof body.compactText === 'string' ? decodeCompactPublicSnapshot(body.compactText) : body.envelope;
+        const incomingCode = transfer?.schemaVersion === 3 ? transfer.eventCode : transfer?.snapshot?.event?.eventCode;
         const profile = getProfile(incomingCode);
         if (!profile?.snapshotPublicKeyPem) throw new Error('signed_update_not_configured');
-        const snapshot = verifySignedPublicSnapshot(envelope, { publicKey: profile.snapshotPublicKeyPem, expectedEventCode: incomingCode, expectedKeyId: profile.snapshotKeyId });
         const priorEnvelope = profile.initialSnapshot || null;
+        const envelope = expandSignedSnapshotTransfer(transfer, priorEnvelope);
+        const snapshot = verifySignedPublicSnapshot(envelope, { publicKey: profile.snapshotPublicKeyPem, expectedEventCode: incomingCode, expectedKeyId: profile.snapshotKeyId });
+        if (priorEnvelope && snapshot.sourceVersion < priorEnvelope.snapshot.sourceVersion) throw Object.assign(new Error('signed_update_stale'), { status: 409 });
         const priorSequence = Number.isSafeInteger(priorEnvelope?.updateSequence) ? priorEnvelope.updateSequence : null;
         const incomingSequence = Number.isSafeInteger(envelope?.updateSequence) ? envelope.updateSequence : null;
-        const incomingDigest = createHash('sha256').update(JSON.stringify(envelope)).digest('hex');
-        const priorDigest = priorEnvelope ? createHash('sha256').update(JSON.stringify(priorEnvelope)).digest('hex') : null;
-        if (priorEnvelope && incomingSequence === null && incomingDigest !== priorDigest) throw Object.assign(new Error('signed_update_stale'), { status: 409 });
+        const sameUpdate = priorEnvelope?.signature === envelope.signature;
+        if (priorEnvelope && incomingSequence === null && !sameUpdate) throw Object.assign(new Error('signed_update_stale'), { status: 409 });
         if (priorSequence !== null && (incomingSequence === null || incomingSequence < priorSequence)) throw Object.assign(new Error('signed_update_stale'), { status: 409 });
-        if (priorSequence !== null && incomingSequence === priorSequence && incomingDigest !== priorDigest) throw Object.assign(new Error('signed_update_sequence_conflict'), { status: 409 });
+        if (priorSequence !== null && incomingSequence === priorSequence && !sameUpdate) throw Object.assign(new Error('signed_update_sequence_conflict'), { status: 409 });
         if (priorSequence === null && priorEnvelope && incomingSequence !== null) {
           const previousTime = Date.parse(priorEnvelope.snapshot?.dataAsOf || '');
           const incomingTime = Date.parse(snapshot.dataAsOf || '');
@@ -490,12 +648,12 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
             throw Object.assign(new Error('signed_update_stale'), { status: 409 });
           }
         }
-        if (priorEnvelope && incomingDigest === priorDigest) {
+        if (sameUpdate) {
           await clearActiveSession();
           activeProfileCode = incomingCode;
           lastSnapshot = lastSnapshots.get(incomingCode) || Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: new Date().toISOString(), stale: false, source: 'signed_discord_update' });
           lastSnapshots.set(incomingCode, lastSnapshot);
-          send(response, 200, { snapshot: lastSnapshot.snapshot, lastRefreshedAt: lastSnapshot.lastRefreshedAt, source: lastSnapshot.source || 'signed_discord_update', reused: true });
+          send(response, 200, { snapshot: lastSnapshot.snapshot, updateSequence: incomingSequence, lastRefreshedAt: lastSnapshot.lastRefreshedAt, source: lastSnapshot.source || 'signed_discord_update', reused: true });
           return;
         }
         const updatedProfile = typeof eventProfileStore?.setInitialSnapshot === 'function'
@@ -507,7 +665,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         const importedAt = new Date().toISOString();
         lastSnapshot = Object.freeze({ snapshot, sha256: publicSnapshotSha256(snapshot), lastRefreshedAt: importedAt, stale: false, source: 'signed_discord_update' });
         lastSnapshots.set(activeProfileCode, lastSnapshot);
-        send(response, 200, { snapshot, lastRefreshedAt: importedAt, source: 'signed_discord_update' });
+        send(response, 200, { snapshot, updateSequence: incomingSequence, lastRefreshedAt: importedAt, source: 'signed_discord_update' });
       } catch (error) { send(response, error?.status === 409 ? 409 : 400, { error: error?.status === 409 ? error.message : 'signed_update_invalid_or_untrusted' }); }
       return;
     }
@@ -680,7 +838,10 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         const diskOutbox = replayOutbox && (recoveryConsented || existingOutboxItem) ? replayOutbox : null;
         const queued = diskOutbox ? await diskOutbox.enqueue({ ...outboxKey, bytes }) : null;
         if (queued?.state === 'cancelled') { send(response, 409, { error: 'replay_submission_cancelled' }); return; }
-        if (queued?.state === 'confirmed') { send(response, 202, { ...queued.receipt, duplicate: true }); return; }
+        if (queued?.state === 'confirmed') {
+          await eventProfileStore?.recordRecoveryReceipt?.(uploadSession.eventCode, queued.receipt);
+          send(response, 202, { ...queued.receipt, duplicate: true }); return;
+        }
         const pendingQueue = replayOutbox ? await replayOutbox.listPending({ eventCode: uploadSession.eventCode }) : [];
         if (pendingQueue.length && pendingQueue[0].submissionId !== submissionId) {
           response.setHeader('retry-after', '2');
@@ -691,6 +852,7 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
         forwarding = true;
         const receipt = await forwardReplay({ replay, battleLog, submissionId, gameId, scoreMetrics });
         if (diskOutbox) await diskOutbox.saveReceipt({ eventCode: uploadSession.eventCode, submissionId, sha256: queued.sha256, receipt });
+        await eventProfileStore?.recordRecoveryReceipt?.(uploadSession.eventCode, receipt);
         send(response, 202, receipt);
       } catch (error) {
         const status = error.status || error.statusCode || (error.message === 'viewer_session_expired' ? 401 : forwarding ? 502 : 400);

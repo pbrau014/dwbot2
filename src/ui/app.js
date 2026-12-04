@@ -422,21 +422,29 @@ let signedViewerCompactText = '';
 function updateSignedViewerUpdateControls() {
   const ready = Boolean(sessionToken && health?.database === 'ready' && byId('publication-event')?.value && !signedViewerUpdateBusy);
   byId('download-signed-viewer-update').disabled = !ready;
+  if (byId('download-reader-history')) byId('download-reader-history').disabled = !ready;
   byId('copy-signed-viewer-update').disabled = !ready || !signedViewerCompactText;
 }
 async function downloadSignedViewerUpdate() {
   const eventId = byId('publication-event').value;
   if (!eventId || signedViewerUpdateBusy) return;
+  const baseInput = byId('signed-update-base');
+  if (!baseInput.reportValidity()) return;
+  const baseSequence = baseInput.value === '' ? undefined : baseInput.valueAsNumber;
+  if (baseSequence !== undefined && !Number.isSafeInteger(baseSequence)) {
+    statusText('signed-viewer-update-status', 'Enter a positive whole update sequence.', 'error'); return;
+  }
   signedViewerUpdateBusy = true; signedViewerCompactText = ''; byId('signed-viewer-update-text').value = '';
   updateSignedViewerUpdateControls(); statusText('signed-viewer-update-status', 'Creating and signing the current participant-safe update…');
   try {
     const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/participant-viewer-update`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: '{}',
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: JSON.stringify({ baseSequence }),
     });
     if (!response.ok) { let code = ''; try { code = (await response.json()).error || ''; } catch {} throw new Error(code); }
     const update = await response.json();
     if (!/^dwbot-update-[A-Z0-9][A-Z0-9_-]{0,39}-v\d+\.json$/.test(update.fileName || '') || !/^[a-f0-9]{64}$/.test(update.sha256 || '') ||
-        !Number.isSafeInteger(update.sourceVersion) || !update.envelope || update.envelope.snapshot?.event?.eventCode !== update.eventCode) throw new Error('invalid_signed_update');
+        !Number.isSafeInteger(update.sourceVersion) || !update.envelope ||
+        (update.envelope.schemaVersion === 3 ? update.envelope.eventCode : update.envelope.snapshot?.event?.eventCode) !== update.eventCode) throw new Error('invalid_signed_update');
     const fileText = JSON.stringify(update.envelope, null, 2) + '\n';
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fileText)).then((digest) => [...new Uint8Array(digest)].map((part) => part.toString(16).padStart(2, '0')).join(''));
     if (hash !== update.sha256) throw new Error('invalid_signed_update_hash');
@@ -3052,6 +3060,25 @@ byId('download-participant-viewer-package').addEventListener('click', downloadPa
 byId('export-participant-roster').addEventListener('click', () => { void saveParticipantRosterExport(); });
 byId('download-participant-event-profile').addEventListener('click', downloadParticipantEventProfile);
 byId('download-signed-viewer-update').addEventListener('click', downloadSignedViewerUpdate);
+byId('download-reader-history')?.addEventListener('click', async () => {
+  const eventId = byId('publication-event').value;
+  if (!eventId || signedViewerUpdateBusy) return;
+  signedViewerUpdateBusy = true;
+  updateSignedViewerUpdateControls();
+  statusText('signed-viewer-update-status', 'Reading signed updates in the configured public tournament-information channel…');
+  try {
+    const response = await fetch('/api/events/' + encodeURIComponent(eventId) + '/participant-event-profile', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-dwbot-session-token': sessionToken }, body: JSON.stringify({ includeDiscordHistory: true }) });
+    if (!response.ok) throw new Error('history_unavailable');
+    const history = await response.json();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(history, null, 2) + '\n'], { type: 'application/json' }));
+    link.download = 'discord-history.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    statusText('signed-viewer-update-status', 'Downloaded ' + history.events[0].updates.length + ' verified historical updates. Place discord-history.json beside participant-config.json before first launch, or use Import recovery file in the Reader.', 'success');
+  } catch { statusText('signed-viewer-update-status', 'Could not retrieve authorized history. Check the Discord credential, configured public information channel, and event key.', 'error'); }
+  finally { signedViewerUpdateBusy = false; updateSignedViewerUpdateControls(); }
+});
 byId('copy-signed-viewer-update').addEventListener('click', copySignedViewerUpdate);
 byId('publication-discord-purpose').addEventListener('change', () => {
   if (byId('publication-discord-purpose').value === 'admin_operations') {
