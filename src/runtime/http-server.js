@@ -72,7 +72,7 @@ import { createPublishedFixtureService } from '../application/published-fixture-
 import { createTournamentCompletion } from '../application/tournament-completion.js';
 import { createPilotStarterPreparation } from '../application/pilot-starter-preparation.js';
 import { createOrganizerSetupReadinessService } from '../application/organizer-setup-readiness.js';
-import { createOrganizerSetupPrerequisitesProvider, workspaceIsReady } from '../application/organizer-setup-prerequisites.js';
+import { createOrganizerSetupPrerequisitesProvider } from '../application/organizer-setup-prerequisites.js';
 import { createParticipantActionHistoryService } from '../application/participant-action-history.js';
 import { createCredentialSetupService } from '../application/credential-setup.js';
 import { createAdminAuditService } from '../application/admin-audit.js';
@@ -93,6 +93,7 @@ import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
 import { createActiveSessionSleepGuard } from './active-session-sleep-guard.js';
 import { createWindowsStartupPreference } from './windows-startup-preference.js';
+import { createApplicationReadinessService } from '../application/application-readiness.js';
 
 const MAX_SESSION_BODY_BYTES = 1024;
 const SESSION_COOKIE_NAME = 'dwbot_session';
@@ -790,8 +791,7 @@ export async function startLocalServer(options = {}) {
       discordBotTokenValidator: options.discordBotTokenValidator || createDiscordBotTokenValidator({ fetchImpl: options.fetchImpl }),
     });
   }
-  if (!apiServices.organizerSetupReadiness) {
-    const prerequisitesProvider = options.organizerSetupPrerequisitesProvider || createOrganizerSetupPrerequisitesProvider({
+  const prerequisitesProvider = options.organizerSetupPrerequisitesProvider || createOrganizerSetupPrerequisitesProvider({
       credentialSetup: apiServices.credentialSetup,
       getBackupSchedulerStatus: () => backupScheduler?.getStatus?.() || null,
       getEvidenceRetentionStatus: () => apiServices.evidenceRetention.getStatus(),
@@ -806,6 +806,8 @@ export async function startLocalServer(options = {}) {
         ? replayParser.getRuntimeStatus() : { state: 'unavailable' },
       env: options.env || process.env,
     });
+  apiServices.applicationReadiness ||= createApplicationReadinessService({prerequisitesProvider,database:opened});
+  if (!apiServices.organizerSetupReadiness) {
     apiServices.organizerSetupReadiness = createOrganizerSetupReadinessService({
       setupDraftService: apiServices.organizerSetup,
       repository: opened.repositories.organizerSetupReadiness,
@@ -1521,36 +1523,7 @@ export async function startLocalServer(options = {}) {
           return;
         }
         try {
-          const checks = [];
-          const databaseReady = opened.connection.journalMode === 'wal' && /^\d{4}$/.test(String(opened.schemaVersion));
-          checks.push({id:'local-database',label:'Local database and schema',status:databaseReady?'ready':'blocked',required:true,
-            detail:databaseReady?'The local database is initialized with WAL journaling and current schema migrations.':'The local database is not ready. Restart DWBOT and review its local health status.'});
-          const backup = backupScheduler.getStatus();
-          const backupReady = backup.backupExists === true && ['scheduled','running'].includes(backup.state);
-          checks.push({id:'local-backup',label:'Local backup',status:backupReady?'ready':backup.state==='error'?'blocked':'pending',required:true,
-            detail:backupReady?'A verified local backup is available.':backup.state==='error'?'DWBOT could not verify the local backup. Check the local storage location and retry.':'DWBOT is creating its first verified local backup.'});
-          let credential = null;
-          try {
-            const status = await apiServices.credentialSetup?.getStatus({actor:access.actor});
-            credential = status?.credentials?.find(item=>item.name==='discord-bot-token') || null;
-          } catch {}
-          const discordReady = credential?.status === 'verified';
-          checks.push({id:'discord-credential',label:'Discord bot identity',status:discordReady?'ready':credential?.status==='unavailable'?'blocked':'pending',required:true,
-            detail:discordReady?'The protected Discord bot token is verified.':credential?.status==='unavailable'?'Windows Credential Manager is unavailable. Restart DWBOT and check the Windows account.':'Verify and save a Discord bot token to enable tournament operations.'});
-          let workspaces = [];
-          try { workspaces = opened.repositories.discordWorkspaces.listWorkspaces(); } catch {}
-          const workspaceReady = Array.isArray(workspaces) && workspaces.length === 1 && workspaceIsReady(workspaces[0]);
-          checks.push({id:'discord-workspace',label:'Default Discord workspace',status:workspaceReady?'ready':Array.isArray(workspaces)&&workspaces.length>1?'blocked':'pending',required:true,
-            detail:workspaceReady?'The saved server, organizer, roles, channels, and participant commands are ready for new tournaments.':Array.isArray(workspaces)&&workspaces.length>1?'More than one Discord workspace is saved. Keep one default workspace before creating tournaments.':'Configure and verify the default Discord server, organizer, roles, and managed channels.'});
-          let permissionCheck = null;
-          if (discordReady && workspaceReady) {
-            const checkAccess = options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions;
-            try { permissionCheck = typeof checkAccess === 'function' ? await checkAccess({guildId:workspaces[0].guildId}) : null; } catch {}
-          }
-          const permissionsReady = permissionCheck?.ready === true;
-          checks.push({id:'discord-permissions',label:'Discord server access and permissions',status:permissionsReady?'ready':discordReady&&workspaceReady?'pending':'pending',required:true,
-            detail:permissionsReady?'DWBOT can access the saved server and manage its configured channels.':'Could not confirm current server access. Reconnect DWBOT or check the bot permissions, then refresh this screen.'});
-          sendJson(response,200,{ready:checks.every(check=>!check.required||check.status==='ready'),checks});
+          sendJson(response,200,await apiServices.applicationReadiness.getStatus({actor:access.actor}));
         } catch {
           sendJson(response,503,{error:'application_readiness_unavailable'});
         }

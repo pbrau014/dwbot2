@@ -128,7 +128,17 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     return el;
   }
   function field(parent,key,label,opts={}) {
-    return control(parent,key,label,draft[key],value=>{draft[key]=value;mark(opts.structural);},opts);
+    const element=control(parent,key,label,draft[key],value=>{draft[key]=value;mark(opts.structural);},opts);
+    if(['timezone','publish','reader'].includes(key)) {
+      const defaults=draft.applicationDefaults;
+      const note=node('p','',element.parentElement.parentElement);note.className='help';
+      const update=()=>note.textContent=typeof defaults?.[key]==='undefined'
+        ? 'This saved tournament predates application defaults; its current value is preserved.'
+        : draft[key]===defaults[key] ? 'Using the application default. This tournament can override it.'
+          : 'Tournament override. Application defaults apply to future tournaments.';
+      update();element.addEventListener('input',update);element.addEventListener('change',update);
+    }
+    return element;
   }
   function radio(parent,key,label,options) {
     const fieldset=node('fieldset','',parent);fieldset.id='pilot-'+key;node('legend',label,fieldset);
@@ -417,6 +427,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       backup.id='pilot-backup';
     }
     const discord=detail(form,'discord');
+    if(draft.applicationDefaults?.workspaceGuildId) node('p','Default Discord workspace: '+draft.applicationDefaults.workspaceGuildId+'. New tournaments inherit this saved server; publication settings below remain tournament-specific.',discord).className='help';
     if(credentialStatus!=='verified'&&!state.accepted && openApplicationSettings) {
       const verify=button(discord,'Verify Discord bot in application settings',goToApplicationSettings);
       verify.id='pilot-token';

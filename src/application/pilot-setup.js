@@ -132,6 +132,8 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
     if(!input||typeof input!=='object'||Array.isArray(input)) fail('pilot_invalid_draft');
     const prior=JSON.parse(current.draft_json);
     const d={};
+    d.applicationDefaults=prior.applicationDefaults&&typeof prior.applicationDefaults==='object'&&!Array.isArray(prior.applicationDefaults)
+      ? structuredClone(prior.applicationDefaults) : null;
     for(const key of ['name','date','time','timezone','map','mode','room','roomInstructions','metric']) {
       if(typeof input[key]!=='string'||input[key].length>1000) fail('pilot_invalid_draft');
       d[key]=input[key];

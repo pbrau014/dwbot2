@@ -304,7 +304,10 @@ export async function mountPilotSetup(options) {
     storage.append(storageHeading,backupStatus,retryBackup);
     root.replaceChildren(heading,readiness,discord,storage,form);
     let readinessState = {ready:false,checks:[]};
+    let readinessPolls = 0;
+    let readinessTimer;
     async function refreshReadiness() {
+      clearTimeout(readinessTimer);
       const result = await request('/api/setup/application-readiness');
       readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
       readinessChecks.replaceChildren();
@@ -321,6 +324,11 @@ export async function mountPilotSetup(options) {
       const proceed = form.querySelector('[data-application-continue]');
       if (proceed) proceed.disabled = !readinessState.ready || preferences.revision === 0;
       if (returnButton) returnButton.disabled = !readinessState.ready;
+      if (readinessState.ready) readinessPolls = 0;
+      else if (readinessPolls < 5 && readinessState.checks.some(check=>check.id==='discord-participant-commands'&&check.status==='pending')) {
+        readinessPolls++;
+        readinessTimer=setTimeout(()=>{void refreshReadiness().catch(()=>{});},1500);
+      }
       return readinessState;
     }
     void refreshReadiness().catch(() => {
