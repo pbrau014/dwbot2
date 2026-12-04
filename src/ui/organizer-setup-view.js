@@ -382,7 +382,6 @@ export function groupQuestionnaireScreens(screens = []) {
 export function renderQuestionnaireBundle(container, bundle, catalog, answers = {}) {
   container.replaceChildren();
   appendText(container, 'h2', bundle.title);
-  appendText(container, 'p', bundle.help, 'help');
   if (bundle.type === 'intro') {
     appendText(container, 'p', bundle.intro, 'setup-intro-copy');
     if (bundle.comparison?.length) {
@@ -396,6 +395,7 @@ export function renderQuestionnaireBundle(container, bundle, catalog, answers = 
     }
     return;
   }
+  appendText(container, 'p', bundle.help, 'help');
   for (const screen of bundle.screens) {
     const section = document.createElement('section');
     section.className = 'setup-bundled-screen';
@@ -583,23 +583,15 @@ function renderRuleEdition(container, edition, compact = false) {
 
 export function renderQuestionnaireDerivedArtifacts(container, artifacts, catalog, administrator, reviewState = null) {
   container.replaceChildren();
-  const identity = typeof administrator?.identity === 'string' ? administrator.identity : 'not available';
-  appendText(container, 'h3', 'DWBOT administrator');
-  appendText(container, 'p', 'Signed-in Windows account: ' + identity + '. Role: ' +
-    (administrator?.role === 'administrator' ? 'DWBOT Administrator' : 'unconfirmed') +
-    '. This account is registered as the initial administrator. Some operations remain unavailable until setup is complete.', 'help');
   if (!artifacts?.rulePackage || !artifacts?.participantViewManifest) {
-    appendText(container, 'h3', 'Questionnaire-derived rules and participant view');
-    appendText(container, 'p', 'After all required questionnaire screens are complete, DWBOT builds separate participant and administrator rule drafts plus a proposed participant-view page and field list. These remain drafts until administrator review and required setup choices are complete.', 'help');
+    appendText(container, 'p', 'Complete the required answers to preview the rules and public tournament information.', 'help');
     return;
   }
 
   const rulePackage = artifacts.rulePackage;
   appendText(container, 'h3', reviewState?.status === 'approved_for_prerequisites'
-    ? 'Generated tournament rules — administrator reviewed'
-    : 'Generated tournament rules — review required');
-  appendText(container, 'p', 'Configuration version ' + rulePackage.eventConfigVersion + '; generated from questionnaire registry ' +
-    rulePackage.questionnaireRegistryVersion + '. This is the rules preview; event activation and publication have separate records.', 'help');
+    ? 'Tournament rules approved'
+    : 'Review tournament rules');
   appendText(container, 'p', 'General Tournament Rule Set: ' + (['identified', 'user_designated_current_tournament_rule_source'].includes(rulePackage.generalRuleSet.status)
     ? rulePackage.generalRuleSet.title + ' ' + rulePackage.generalRuleSet.version
     : 'Governing version not selected; event-specific rules do not replace general rules.'), 'status-box');
@@ -629,13 +621,12 @@ export function renderQuestionnaireDerivedArtifacts(container, artifacts, catalo
 
   renderRuleEdition(container, rulePackage.participantEdition, true);
   renderRuleEdition(container, rulePackage.administratorEdition, true);
-  appendText(container, 'p', 'Participant help: ' + rulePackage.participantEdition.guidance, 'setup-guidance');
 
   const manifest = artifacts.participantViewManifest;
   appendText(container, 'h3', 'Public tournament information');
   appendText(container, 'p', manifest.participantReaderEnabled
-      ? 'The participant-local viewer is selected. The same approved public projection also feeds the Discord information channel:'
-    : 'No participant-local viewer is selected. DWBOT uses the approved Discord information channel as the participant view:',
+      ? 'These selections apply to the Participant Reader and Discord information channel.'
+    : 'These selections apply to the Discord information channel.',
   'help');
   const pageLabels = choiceLabels(catalog, 'participant_view_pages', manifest.pageIds);
   const fieldLabels = choiceLabels(catalog, 'participant_public_fields', manifest.publicFieldIds);
@@ -643,12 +634,8 @@ export function renderQuestionnaireDerivedArtifacts(container, artifacts, catalo
   appendText(container, 'p', pageLabels.length ? pageLabels.join(' · ') : 'No pages selected.');
   appendText(container, 'strong', 'Public fields');
   appendText(container, 'p', fieldLabels.length ? fieldLabels.join(' · ') : 'No public fields selected.');
-  if (manifest.discordPublication?.enabled) {
-    appendText(container, 'strong', 'Discord information channel');
-    appendText(container, 'p', 'DWBOT keeps one bot-managed tournament-information message current with the selected public fields. It is the shared event information hub; it does not expose the owner’s local database or browser API.', 'setup-guidance');
-  }
   if (manifest.participantReaderEnabled) {
-      appendText(container, 'strong', 'Participant viewer update choices');
+    appendText(container, 'strong', 'Participant Reader updates');
     const methodLabels = choiceLabels(catalog, 'participant_viewer_sync_methods', manifest.deliveryMethods || []);
     appendText(container, 'p', methodLabels.length ? methodLabels.join(' · ') : 'No update method selected.');
     if (manifest.routeMigrationRequired) appendText(container, 'p', 'This saved setup needs a short review before it can use the current beta update method. Earlier setup history remains saved.', 'notice');
@@ -657,14 +644,16 @@ export function renderQuestionnaireDerivedArtifacts(container, artifacts, catalo
       appendText(container, 'p', 'Signed update formats: ' + (formats.length ? formats.join(' · ') : 'No format selected.'), 'setup-guidance');
     }
     appendText(container, 'p', manifest.deliveryMethods?.includes('live_gateway')
-      ? 'The read-only gateway shows approved public event data after the organizer confirms the external route and participants use a one-use invitation. It does not expose local administration or private evidence. Signed updates remain available when selected.'
-      : 'DWBOT does not contact participants’ viewers automatically. The organizer creates and reviews each signed update, then shares the file or text in the public tournament-information channel. The participant viewer verifies the signature and shows when the data was recorded. It does not connect to the organizer’s administration tools or database.', 'setup-guidance');
-  } else {
-    appendText(container, 'p', 'Discord publication is selected without a separate participant viewer. The organizer still needs to configure the approved information channel and publish the event from DWBOT.', 'setup-guidance');
+      ? 'Verify the read-only gateway before sending private, one-use invitations.'
+      : 'Review each signed update, then share it in the public tournament-information channel.', 'setup-guidance');
   }
-  appendText(container, 'p', manifest.helpText, 'setup-guidance');
   appendText(container, 'p', reviewState?.status === 'approved_for_prerequisites'
-    ? 'Status: this exact local rules and viewer preview has an administrator review record. The preview remains unpublished; event readiness, credential/service setup, and final host confirmation remain separate.'
-    : 'Status: review draft. Publication remains off until the administrator approves the rules, public-field allowlist, support route, selected update methods, and their required setup.', 'help');
+    ? 'Continue with the required setup checks before publishing.'
+    : 'Approve the rules and public information to continue.', 'help');
+  const record = document.createElement('details');
+  appendText(record, 'summary', 'Review record details');
+  appendText(record, 'p', 'Configuration ' + rulePackage.eventConfigVersion + ' · Questionnaire ' + rulePackage.questionnaireRegistryVersion, 'help');
+  if (administrator?.identity) appendText(record, 'p', 'Windows account · ' + administrator.identity, 'help');
+  container.append(record);
 }
 

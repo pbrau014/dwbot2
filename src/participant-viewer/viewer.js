@@ -152,6 +152,19 @@ const signedUpdateText = document.querySelector('#signed-update-text');
 const signedUpdateImportStatus = document.querySelector('#signed-update-import-status');
 const eventProfileSelect = document.querySelector('#event-profile-select');
 const eventProfileFile = document.querySelector('#event-profile-file');
+function hasPendingReaderImport() {
+  return Boolean(eventProfileFile.files.length || signedUpdateFile.files.length || signedUpdateText.value.trim());
+}
+function warnBeforeLeavingWithPendingImport(event) {
+  if (!hasPendingReaderImport()) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+function updateReaderImportWarning() {
+  if (hasPendingReaderImport()) window.addEventListener('beforeunload', warnBeforeLeavingWithPendingImport);
+  else window.removeEventListener('beforeunload', warnBeforeLeavingWithPendingImport);
+}
+for (const input of [eventProfileFile, signedUpdateFile, signedUpdateText]) input.addEventListener('input', updateReaderImportWarning);
 const eventProfileTrust = document.querySelector('#event-profile-trust');
 const eventProfileStatus = document.querySelector('#event-profile-status');
 const selectEventProfileButton = document.querySelector('#select-event-profile');
@@ -177,7 +190,7 @@ function describeRecovery(report) {
     ...details, !details.length && 'No tournament history is saved on this computer.'].filter(Boolean).join(' ');
 }
 if (recoveryReport) void api('/api/reader-recovery').then(report => { recoveryReport.textContent = describeRecovery(report); })
-  .catch(() => { recoveryReport.textContent = 'Recovery information is unavailable.'; });
+  .catch(() => { recoveryReport.textContent = 'The Reader could not load recovery details. Refresh the page and try again.'; });
 document.querySelector('#export-reader-backup')?.addEventListener('click', async () => {
   try {
     const backup = await api('/api/reader-recovery/export');
@@ -338,6 +351,12 @@ eventProfileSelect?.addEventListener('change', () => {
   selectEventProfileButton.disabled = !eventProfileSelect.value;
   removeEventProfileButton.disabled = !eventProfileSelect.value;
 });
+eventProfileSelect?.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.repeat && !selectEventProfileButton.disabled) {
+    event.preventDefault();
+    selectEventProfileButton.click();
+  }
+});
 selectEventProfileButton?.addEventListener('click', async () => {
   if (!eventProfileSelect.value) return;
   selectEventProfileButton.disabled = true;
@@ -378,6 +397,7 @@ document.querySelector('#import-event-profile')?.addEventListener('click', async
     const profile = JSON.parse(await file.text());
     const body = await api('/api/event-profiles', { method: 'POST', body: JSON.stringify({ profile, trustConfirmed: true }) });
     eventProfileTrust.checked = false; eventProfileFile.value = '';
+    updateReaderImportWarning();
     await loadEventProfiles(body.profile.eventCode);
     eventProfileStatus.textContent = `Added ${body.profile.displayName}. Select it, then load a signed update file or paste signed update text shared in Discord.`;
   } catch { eventProfileStatus.textContent = 'This profile is invalid, conflicts with a saved version, or could not be read.'; }
@@ -608,7 +628,10 @@ for (const draftForm of participantDraftForms) {
   draftForm.addEventListener('change', persistParticipantDraft);
 }
 
-function status(message, stale = false) { statusNode.textContent = message; statusNode.classList.toggle('stale', stale); }
+function status(message, stale = false) {
+  if (statusNode.textContent !== message) statusNode.textContent = message;
+  statusNode.classList.toggle('stale', stale);
+}
 async function api(path, options = {}) {
   const response = await fetch(path, { cache: 'no-store', ...options, headers: {
     ...(options.method === 'POST' ? { 'content-type': 'application/json' } : {}),
@@ -630,31 +653,51 @@ async function importSignedUpdate(source) {
   if (!launchToken) { signedUpdateImportStatus.textContent = 'The local viewer session is missing. Close and reopen this viewer package.'; return; }
   try {
     const body = await api('/api/import-signed-update', { method: 'POST', body: JSON.stringify(source) });
+    if (source.envelope) signedUpdateFile.value = '';
+    if (source.compactText) signedUpdateText.value = '';
+    updateReaderImportWarning();
     currentEvent = body.snapshot.event.eventCode;
     document.querySelector('#viewer-code').value = '';
     access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = true;
     render(body.snapshot, body.lastRefreshedAt, body.stale, body.source, body.staleReason);
     participantDiagnostics.record('signed_update_import_succeeded');
-    status('Showing the signed tournament update shared by the Tournament Administrator. This is a read-only snapshot saved on this computer. Check Discord and import a newer signed update when one is posted.');
+    status('Showing the signed update saved on this computer.');
     signedUpdateImportStatus.textContent = `Verified update v${body.snapshot.sourceVersion} for ${currentEvent}, data as of ${safeDate(body.snapshot.dataAsOf)}.${body.updateSequence ? ' For a smaller Discord update, use base_sequence ' + body.updateSequence + ' with /reader-update.' : ''}`;
   } catch (error) {
     participantDiagnostics.record('signed_update_import_failed');
-    signedUpdateImportStatus.textContent = error.message === 'signed_update_full_snapshot_required'
-      ? 'This change needs a different starting update. Run /reader-update without base_sequence or import the latest full signed file from the organizer.'
-      : 'This update could not be verified for this event. Confirm that it came from the Tournament Administrator and that the package matches this tournament.';
+    signedUpdateImportStatus.textContent = ({
+      signed_update_full_snapshot_required: 'This update needs a different starting version. Ask /reader-update for a full update by leaving base_sequence blank.',
+      signed_update_stale: 'The Reader already has a newer update. Get the latest file from your organizer.',
+      signed_update_sequence_conflict: 'Two updates use the same version. Ask your organizer for a new full update.',
+      snapshot_cache_write_failed: 'The Reader could not save this update. Check that your disk has free space, then retry.',
+    })[error.message] || 'The Reader could not verify this update. Check that it came from your organizer and matches the tournament.';
   }
 }
 document.querySelector('#import-signed-update-file')?.addEventListener('click', async () => {
   const file = signedUpdateFile?.files?.[0];
-  if (!file || file.size > 300 * 1024) { signedUpdateImportStatus.textContent = 'Choose a JSON update file no larger than 300 KiB.'; return; }
+  if (!file || file.size > 300 * 1024) {
+    signedUpdateFile.setAttribute('aria-invalid', 'true');
+    signedUpdateImportStatus.textContent = 'Choose a signed JSON update file no larger than 300 KiB.';
+    signedUpdateFile.focus();
+    return;
+  }
   try { const envelope = JSON.parse(await file.text()); await importSignedUpdate({ envelope }); }
-  catch { signedUpdateImportStatus.textContent = 'The selected file is not valid JSON.'; }
+  catch { signedUpdateFile.setAttribute('aria-invalid', 'true'); signedUpdateImportStatus.textContent = 'That file is unreadable. Download the signed JSON file again from Discord.'; }
 });
 document.querySelector('#import-signed-update-text')?.addEventListener('click', async () => {
   const compactText = signedUpdateText?.value?.trim() || '';
-  if (!compactText || compactText.length > 1800) { signedUpdateImportStatus.textContent = 'Paste a compact DWBOT1 or DWBOT2 update of 1,800 characters or less, or load the signed JSON file.'; return; }
+  if (!compactText || compactText.length > 1800) {
+    signedUpdateText.setAttribute('aria-invalid', 'true');
+    signedUpdateImportStatus.textContent = 'Paste the complete update text from Discord, or choose the signed JSON file.';
+    signedUpdateText.focus();
+    return;
+  }
   await importSignedUpdate({ compactText });
 });
+for (const input of [signedUpdateFile, signedUpdateText]) {
+  input.setAttribute('aria-describedby', 'signed-update-import-status');
+  input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+}
 function safeDate(value) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Time unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date); }
 function staleSnapshotStatus(reason) {
   const messages = {
@@ -665,7 +708,7 @@ function staleSnapshotStatus(reason) {
       snapshot_signing_unavailable: 'The organizer could not sign a fresh tournament update. Your last verified view is still shown; try again later or contact the Tournament Administrator.',
       snapshot_cache_write_failed: 'The fresh update could not be saved for offline recovery. Your last verified view remains available; contact the Tournament Administrator if this continues.',
     viewer_not_connected: 'You are viewing the last verified tournament update saved on this computer. Connect to the organizer’s gateway or import a newer signed update shared in Discord.',
-    feed_unavailable: 'The organizer’s gateway is unavailable. Your last verified view remains on this computer and may be out of date; try Refresh again or import a newer signed update.',
+    feed_unavailable: 'The organizer connection is unavailable. You can keep using the last verified update. Refresh later or import a newer update from Discord.',
   };
   return messages[reason] || 'A new tournament update could not be verified. Your last saved scores are still shown; try Refresh again or contact the Tournament Administrator.';
 }
@@ -2090,9 +2133,31 @@ signoutButton.addEventListener('click', async () => {
   }
 });
 
+const readerShortcuts = [...document.querySelectorAll('.reader-shortcuts a')];
+const resultShortcut = document.querySelector('[data-reader-results]');
+function updateResultsShortcut() { resultShortcut.hidden = dashboard.hidden; }
+new MutationObserver(updateResultsShortcut).observe(dashboard, { attributes: true, attributeFilter: ['hidden'] });
+updateResultsShortcut();
+function focusReaderSection(link) {
+  const section = document.getElementById(link.hash.slice(1));
+  if (!section || link.hidden) return false;
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ block: 'start' });
+  for (const item of readerShortcuts) {
+    if (item === link) item.setAttribute('aria-current', 'location');
+    else item.removeAttribute('aria-current');
+  }
+  return true;
+}
+for (const link of readerShortcuts) link.addEventListener('click', event => {
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey && focusReaderSection(link)) event.preventDefault();
+});
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
+  const shortcut = event.altKey && !event.ctrlKey && !event.metaKey && !editingText && !event.repeat &&
+    ['1', '2', '3'].includes(event.key) && readerShortcuts[Number(event.key) - 1];
+  if (shortcut && focusReaderSection(shortcut)) { event.preventDefault(); return; }
   if (event.key === 'Escape' && !editingText && target instanceof Element) {
     const section = target.closest('details[open]');
     if (section) {
@@ -2104,7 +2169,9 @@ document.addEventListener('keydown', (event) => {
   }
   if (!event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 's') {
     const save = document.querySelector('#reader-save-settings');
-    if (save && !save.disabled && save.getClientRects().length) {
+    if (save && !save.disabled && !save.closest('[hidden], [inert]')) {
+      const panel = save.closest('details');
+      if (panel) panel.open = true;
       event.preventDefault();
       save.click();
     }

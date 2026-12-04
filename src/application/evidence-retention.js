@@ -7,6 +7,8 @@ import { calculateEvidenceExpiry } from '../domain/evidence-retention.js';
 const UNDO_WINDOW_MS = 5 * 60 * 1000;
 
 // Cleanup is administrator initiated: the reviewed policy does not authorize automatic deletion.
+import { createSubmissionReviewQuarantine } from './submission-review-quarantine.js';
+
 export function createEvidenceRetentionService({ opened, getBackupScheduler = () => null } = {}) {
   if (!opened?.db || !opened.writeQueue || !opened.artifactsPath) throw new Error('Evidence retention needs local persistence.');
   const { db } = opened;
@@ -23,6 +25,7 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
       catch (error) { db.exec('ROLLBACK'); throw error; }
     });
   }
+  const submissionQuarantine = createSubmissionReviewQuarantine({ opened, transaction, cleanupRunning: () => running });
   function audit(actor, action, evidenceId, after) {
     opened.repositories.adminAudit.insertInTransaction({ actor, action, targetType: 'evidence', targetId: evidenceId,
       occurredAt: new Date().toISOString(), after });
@@ -59,6 +62,7 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
       WHERE e.storage_key IS NOT NULL AND e.deletion_state IN ('present','pending') ORDER BY e.created_at,e.evidence_id`).all();
   }
   function decision(row) {
+    if (submissionQuarantine.holds(row.submission_id)) return { status: 'held', reason: 'submission_review_quarantine' };
     if (db.prepare('SELECT 1 FROM evidence_retention_holds WHERE evidence_id=? AND released_at IS NULL LIMIT 1').get(row.evidence_id)) return {status:'held',reason:'administrator_preservation_hold'};
     if (row.event_status !== 'archived' || !row.archived_at) return { status: 'held', reason: 'event_not_archived' };
     if (row.submission_status === 'review_required' || db.prepare("SELECT 1 FROM participant_appeal_cases WHERE event_id=? AND status IN ('received','under_review') LIMIT 1").get(row.event_id)) return { status: 'held', reason: 'review_or_appeal' };
@@ -124,6 +128,7 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
     if (acknowledgeDeletion !== true) throw new Error('Confirm evidence deletion and backup-copy expiry.');
     if (running) throw new Error('Evidence cleanup is already running.');
     const before = await preview({actor});
+    if (running) throw new Error('Evidence cleanup is already running.');
     if (previewFingerprint !== before.previewFingerprint) throw new Error('Evidence preview changed. Review it again before cleanup.');
     const scheduler = getBackupScheduler();
     if (!scheduler?.expireEvidenceCopies || !['scheduled','running'].includes(scheduler.getStatus().state) || scheduler.getStatus().backupExists !== true) throw new Error('A healthy verified local backup schedule is required.');
@@ -245,5 +250,5 @@ export function createEvidenceRetentionService({ opened, getBackupScheduler = ()
       return {evidenceId,preserved:!release};
     });
   }
-  return Object.freeze({preview,apply,undo,preserve,getStatus:()=>({state:typeof getBackupScheduler()?.expireEvidenceCopies==='function'?'available':'backup_required',mode:'administrator_confirmed',running})});
+  return Object.freeze({preview,apply,undo,preserve,submissionQuarantine,getStatus:()=>({state:typeof getBackupScheduler()?.expireEvidenceCopies==='function'?'available':'backup_required',mode:'administrator_confirmed',running})});
 }

@@ -2,6 +2,7 @@ import { CHANNELS, EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTION
   pilotDetailDefault, discordTarget, getPilotIssues, localDateTime, pilotOptionAvailable, starterRoster } from '../domain/pilot-setup.js';
 import { readOrganizerPanelState, writeOrganizerPanelState } from './organizer-panel-state.js';
 import { createPilotRuntimeNotice } from './pilot-setup.js';
+import { createPilotProgress, paintPilotProgress } from './pilot-setup.js';
 
 const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
   scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
@@ -52,9 +53,10 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   await credentials();
 
   function openField(id) {
-    const field=root.querySelector('#pilot-'+CSS.escape(id)) || root.querySelector('#pilot-review');
+    const target=root.querySelector('#pilot-'+CSS.escape(id));
+    const field=target && !target.disabled ? target : root.querySelector('#pilot-review');
     for(let parent=field;parent&&parent!==root;parent=parent.parentElement) if(parent.tagName==='DETAILS') parent.open=true;
-    const control=field.matches('input, select, textarea, button, summary') ? field : field.querySelector('input, select, textarea, button, summary');
+    const control=field.matches('section, input, select, textarea, button, summary') ? field : field.querySelector('input, select, textarea, button, summary');
     (control||field).focus();
     field.scrollIntoView({block:'center'});
   }
@@ -102,7 +104,10 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   function control(parent,id,label,value,change,opts={}) {
     const wrap=node('label','',parent);
     wrap.className=opts.type==='checkbox'?'pilot-check':'pilot-field';
-    if(opts.type!=='checkbox') node('span',label,wrap);
+    if(opts.type!=='checkbox') {
+      const caption=node('span',label,wrap);
+      if(opts.required===true) node('span','Required',caption).className='required-label';
+    }
     const el=node(opts.options?'select':opts.type==='textarea'?'textarea':'input','',wrap);
     if(id)el.id='pilot-'+id;
     if(opts.required===true)el.required=true;
@@ -144,6 +149,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   const integer=(min,max)=>({type:'number',min,max,step:1});
   function detail(parent,key,summary=captions[key]) {
     const box=node('details','',parent);box.open=expanded.has(key);box.dataset.section=key;
+    if(key==='discord') box.dataset.workflowPhase='discord';
     node('summary',summary,box);
     box.addEventListener('toggle',()=>{
       if(box.open)expanded.add(key); else expanded.delete(key);
@@ -193,32 +199,42 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   function gameSummary() {return 'Game 1 · '+draft.map+' · '+draft.mode+' · '+draft.teamSize+'v'+draft.teamSize+' · '+draft.duration+' min · '+(draft.metric==='kills'?'Kills':'Damage');}
   function renderEvent(parent,event) {
     node('h1',event.name,parent);
+    node('p',event.status==='active'?'Tournament active':'Tournament '+event.status,parent);
+    const administrationStatus=node('p','',parent);administrationStatus.setAttribute('role','status');
+    const administration=button(parent,'Open tournament administration',async()=>{
+      administration.disabled=true;
+      administrationStatus.textContent='';
+      try { await openAdministration(event.eventId,event.name||'One-night Pilot'); }
+      catch { administrationStatus.textContent='Administration could not open. Reload the event and try again.'; }
+      finally { administration.disabled=false; }
+    });
+    administration.className='button primary';
     if(createNext) {
-      const status=node('p','',parent);
-      const next=button(parent,'Set up another tournament',async()=>{
+      const saved=node('details','',parent);node('summary','Set up another tournament',saved);
+      const status=node('p','',saved);status.setAttribute('role','status');
+      const next=button(saved,'Choose a tournament format',async()=>{
         next.disabled=true;
         try { await createNext(); }
         catch { status.textContent='Could not open another setup. Retry from this page.';next.disabled=false; }
       });
     }
-    const statusLine=event.status==='active'?'Tournament active':'Tournament '+event.status;
-    node('p',statusLine,parent);
     const game=event.game;
     if(game) {
       node('h2',game.status==='open'?'Game 1 reporting open':'Game 1 · '+game.status,parent);
       node('p',game.map+' · '+game.mode+' · '+localTime(game.startsAt,event.timezone),parent);
     }
     if(!event.nights && event.roomInstructions) node('p',event.roomInstructions,parent);
-    const roster=node('ul','',parent);
+    const rosterSummary=node('details','',parent);node('summary','Saved roster',rosterSummary);
+    const roster=node('ul','',rosterSummary);
     for(const player of event.roster||[])node('li',[player.name,player.team,player.linkage].filter(Boolean).join(' · '),roster);
-    button(parent,'One-night Pilot administration',()=>openAdministration(event.eventId,'One-night Pilot'));
   }
   function paintSummary() {
     if(!draft||state.complete)return;
     const game=root.querySelector('#pilot-game-summary'); if(game)game.textContent=gameSummary();
     const summaryValues={schedule:draft.date+' '+draft.time,teams:'Blue '+draft.teamSize+' · Gold '+draft.teamSize+' · '+draft.roster.filter(p=>p.sample).length+' sample slots',
       battle:draft.training?(draft.room||'Training Room'):'Standard game setup',scoring:(draft.metric==='kills'?'Kills':'Damage')+' · '+draft.pool+' points',
-      evidence:'Score from local log: '+draft.evidence.python_log, discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
+      evidence:({required:'Local log required',optional:'Local log optional',not_collected:'Local log not collected'})[draft.evidence.python_log],
+      discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
     for(const [id,value] of Object.entries(summaryValues)) {
       const s=root.querySelector('[data-section="'+id+'"] > summary');
       if(s)s.textContent=captions[id]+' · '+value;
@@ -227,8 +243,10 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const currentTime=new Date().toISOString();
     const locally=getPilotIssues(draft,currentTime);
     const issues=[...(dirty||saving?locally:state.issues||locally)];
-    if(!state.accepted && credentialStatus!=='verified') issues.push({field:'token',label:'Verify bot token'});
+    if(!state.accepted && credentialStatus!=='verified') issues.unshift({field:'token',label:'Verify the Discord bot token'});
     else if(!state.accepted && draft.discord.server && !accessReady) issues.push({field:'access',label:'Check Discord access'});
+    paintPilotProgress(root,{issues,accepted:state.accepted,workspaceReady:state.workspaceReady,
+      backupReady:state.backup==='ready',busy,saveError});
     if(!list)return;
     list.replaceChildren();
     list.hidden=issues.length===0;
@@ -242,6 +260,17 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(newTime) newTime.hidden=!locally.some(i=>i.field==='time');
     const timeHelp=root.querySelector('#pilot-time-help');
     if(timeHelp)timeHelp.textContent=locally.find(i=>i.field==='time')?.label||'';
+    const accessActions=root.querySelector('#pilot-discord-actions');
+    accessActions.hidden=credentialStatus!=='verified'||!draft.discord.server.trim()||state.accepted;
+    const access=root.querySelector('#pilot-access');
+    access.className=accessReady?'button secondary':'button primary';
+    access.disabled=busy;
+    const approval=root.querySelector('#pilot-approval');
+    if(approval) approval.hidden=!grantUrl||accessReady;
+    const connect=root.querySelector('#pilot-connect');
+    if(connect) connect.hidden=accessReady||Boolean(grantUrl);
+    const discoveredRoles=root.querySelector('#pilot-discovered-roles');
+    if(discoveredRoles) discoveredRoles.hidden=!accessReady;
     const preview=root.querySelector('#pilot-review-summary');
     if(preview)preview.textContent=draft.name+' · '+draft.date+' '+draft.time+' '+draft.timezone+' · '+gameSummary()+
       (!dirty&&!saving&&state.gameStart?' · Match at '+localTime(state.gameStart,draft.timezone):'');
@@ -264,7 +293,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     }
   }
   async function liveAccess(action) {
-    if(busy)return;
+    if(busy||credentialStatus!=='verified'||!draft.discord.server.trim())return;
     busy=true;connection=action==='prepare'?'Preparing Discord connection…':'Checking Discord access…';render();
     try {
       await flush();
@@ -302,26 +331,29 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     root.replaceChildren();
     if(state.event&&(state.complete||!draft)) {renderEvent(root,state.event);return;}
     node('h1','Single-night Pilot setup',root);
-    root.append(createPilotRuntimeNotice());
-
     const head=node('div','',root);head.className='pilot-actions';
+    const next=button(head,'Review and start',()=>openField(next.dataset.target));
+    next.id='pilot-next-action';next.className='button primary';
     const saveText=node('span',saveError?'Couldn’t save · Retry':dirty?'Saving':'Saved',head); saveText.id='pilot-save-state';saveText.setAttribute('role','status');
     const saveAll=button(head,'Save all answers',saveAllAnswers);saveAll.id='pilot-save-all';saveAll.setAttribute('aria-keyshortcuts','Control+S');saveAll.title='Save all answers (Ctrl+S)';
     const retry=button(head,foreignRevision?'Load saved review':'Retry save',async()=>{if(foreignRevision){state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();}else await save().catch(()=>{});});
     retry.id='pilot-save-retry';retry.hidden=!saveError;
-    button(head,'Jump to review',()=>openField('review'));
-    if(!state.accepted) button(head,'Change format',async()=>{await flush();document.removeEventListener('visibilitychange',refreshAccess);window.removeEventListener('beforeunload',confirmPendingSave);chooseFormat();});
+    if(!state.accepted) button(head,'Change format',async()=>{
+      try { await flush(); await chooseFormat(); }
+      catch { status('Could not change format. Check the connection and retry.'); return; }
+      document.removeEventListener('visibilitychange',refreshAccess);
+      window.removeEventListener('beforeunload',confirmPendingSave);
+    });
+    createPilotProgress(root,openField);
     const form=node('div','',root);
     const attention=node('aside','',form);attention.id='pilot-attention';
     const top=node('div','',form);top.className='pilot-grid';
-    field(top,'name','Tournament name',{maxLength:160});field(top,'date','Date',{type:'date'});
-    const rules=state.generalRuleSet;
-    if (rules) control(top,'generalRuleSet','General Tournament Rule Set',rules.title+' '+rules.version+' · Accepted',null).readOnly=true;
-    field(top,'time','Start time',{type:'time'});
-    control(top,'timezone','Time zone',draft.timezone,v=>{draft.timezone=v;mark();},{options:Intl.supportedValuesOf('timeZone')});
+    field(top,'name','Tournament name',{maxLength:160,required:true});field(top,'date','Date',{type:'date',required:true});
+    field(top,'time','Start time',{type:'time',required:true});
+    control(top,'timezone','Time zone',draft.timezone,v=>{draft.timezone=v;mark();},{options:Intl.supportedValuesOf('timeZone'),required:true});
 
     const timeHelp=node('p','',form);timeHelp.id='pilot-time-help';
-    button(form,'Start now',()=>{try {const t=localDateTime(new Date().toISOString(),draft.timezone);[draft.date,draft.time]=t.split('T');mark(true);}catch{openField('timezone');}}).id='pilot-start-now';
+    button(form,'Use current time',()=>{try {const t=localDateTime(new Date().toISOString(),draft.timezone);[draft.date,draft.time]=t.split('T');mark(true);}catch{openField('timezone');}}).id='pilot-start-now';
     button(form,'Choose new time',()=>openField('time')).id='pilot-new-time';
     const game=button(form,gameSummary(),()=>openField('map'));game.id='pilot-game-summary';
     const sched=detail(form,'schedule');
@@ -372,18 +404,43 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       if(value)draft.gameEvidence[key]=value;else delete draft.gameEvidence[key];mark();
     },{options:[['','Use tournament setting'],['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
     EXTRA_QUESTIONS.evidence.forEach(k=>extra(evidence,k));
-    node('p',state.backup==='ready'?'Local backup ready.':'Local backup needs attention. Open Details for recovery.',evidence);
-    if(state.backup!=='ready') {const backup=node('details','',evidence);node('summary','Details',backup);
+    node('p',state.backup==='ready'?'Local backup ready.':'Local backup needs attention.',evidence);
+    if(state.backup!=='ready') {const backup=node('details','',evidence);backup.id='pilot-backup';node('summary','Resolve local backup',backup);
       node('p','Check that the DWBOT backup folder is writable, then reopen DWBOT and retry.',backup);
       button(backup,'Retry backup',async()=>{
         try {const result=await post('/api/setup/pilot/backup',{}); state.backup=result.ready?'ready':'pending';} catch {state.backup='pending';}
         render();
       });}
     const discord=detail(form,'discord');
-    for(const [key,label] of [['server','Server name or ID'],['owner','Organizer username or ID'],['category','Channel category'],['adminRoles','Administrator role IDs'],['playerRoles','Participant role IDs']])
-      control(discord,key,label,draft.discord[key],v=>{draft.discord[key]=v;if(key==='server'){accessReady=false;grantUrl='';connection='';serverName='';serverRoles=[];}mark();},{maxLength:key.endsWith('Roles')?1200:100});
+    if(credentialStatus!=='verified'&&!state.accepted) {
+      const token=control(discord,'token','Discord bot token','',null,{type:'password',maxLength:1200,required:true});
+      token.autocomplete='off';
+      const verify=button(discord,'Verify token',async()=>{
+        if(!token.reportValidity()||verify.disabled)return;
+        verify.disabled=true;
+        const value=token.value;token.value='';
+        try {
+          await post('/api/setup/credentials',{action:'verify-discord',secret:value});
+          await credentials();
+          connection=credentialStatus==='verified'?'Bot identity verified.':'Check the saved bot token and retry.';
+        } catch {connection='Check the bot token and try again.';}
+        render();
+        openField(credentialStatus==='verified'?'server':'token');
+      });
+    }
+    const requiredFields=[['server','Server name or ID'],['owner','Organizer username or ID'],['category','Channel category']];
+    for(const [key,label] of requiredFields)
+      control(discord,key,label,draft.discord[key],v=>{
+        draft.discord[key]=v;
+        if(key==='server'){accessReady=false;grantUrl='';connection='';serverName='';serverRoles=[];}
+        mark();
+      },{maxLength:100,required:true});
+    const roles=detail(discord,'role-ids','Optional Discord role IDs');
+    for(const [key,label] of [['adminRoles','Administrator role IDs'],['playerRoles','Participant role IDs']])
+      control(roles,key,label,draft.discord[key],v=>{draft.discord[key]=v;mark();},{maxLength:1200});
     if(serverRoles.length) {
-      const rolePanel=detail(discord,'roles','Choose Discord roles');
+      const rolePanel=detail(discord,'roles','Choose Discord roles by name');
+      rolePanel.parentElement.id='pilot-discovered-roles';
       for(const [field,title] of [['adminRoles','Administrator roles'],['playerRoles','Participant roles']]) {
         const section=node('fieldset','',rolePanel);node('legend',title,section);
         for(const role of serverRoles) {
@@ -397,19 +454,16 @@ export async function mountOrganizer({ root, request, openAdministration, initia
         }
       }
     }
-    if(credentialStatus!=='verified') {
-      const token=control(discord,'token','Bot token','',null,{type:'password',maxLength:1200});token.autocomplete='off';
-      button(discord,'Verify token',async()=>{if(!token.value)return;const value=token.value;token.value='';
-        try {await post('/api/setup/credentials',{action:'verify-discord',secret:value});await credentials();connection='Bot identity verified.';}
-        catch{connection='Token verification failed. Check the token and retry.';}render();});
-    } else node('p','Bot identity verified.',discord);
-    button(discord,'Check server access',()=>liveAccess('check')).id='pilot-access';
-    if(!accessReady)button(discord,'Connect in Discord',()=>liveAccess('prepare'));
-    if(grantUrl && !accessReady) {
-      const link=node('a','Open Discord approval',discord);link.href=grantUrl;link.target='_blank';link.rel='noopener noreferrer';
+    const accessActions=node('div','',discord);accessActions.id='pilot-discord-actions';accessActions.className='action-row';
+    button(accessActions,'Check Discord access',()=>liveAccess('check')).id='pilot-access';
+    button(accessActions,'Prepare Discord approval',()=>liveAccess('prepare')).id='pilot-connect';
+    if(grantUrl) {
+      const link=node('a','Open Discord approval',accessActions);link.id='pilot-approval';
+      link.href=grantUrl;link.target='_blank';link.rel='noopener noreferrer';
     }
-    const connectionStatus=node('p',connection,discord);connectionStatus.setAttribute('role','status');
-    node('p','DWBOT creates or reuses '+CHANNELS.map(c=>c==='admin-operations'||c==='replay-intake'?'private #'+c:'#'+c).join(', ')+' and registers its commands.',discord);
+    const connectionStatus=node('p',connection,discord);connectionStatus.id='pilot-connection-status';connectionStatus.setAttribute('role','status');
+    const channelDetails=node('details','',discord);node('summary','Discord channels and commands',channelDetails);
+    node('p','DWBOT creates or reuses '+CHANNELS.map(c=>c==='admin-operations'||c==='replay-intake'?'private #'+c:'#'+c).join(', ')+' and registers participant commands.',channelDetails);
     field(discord,'publish','Enable Discord publication',{type:'checkbox',structural:true});
     if(draft.publish)node('p','Preview and send approved updates in Administration.',discord);
     field(discord,'reader','Include signed participant viewer',{type:'checkbox',structural:true});
@@ -425,10 +479,12 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       }
       node('p','Included in final review.',old);
     }
-    const review=node('section','',form);review.id='pilot-review';review.tabIndex=-1;node('h2','Review and start',review);
+    const review=node('section','',form);review.id='pilot-review';review.tabIndex=-1;review.dataset.workflowPhase='review';node('h2','Review and start',review);
     const preview=node('p','',review);preview.id='pilot-review-summary';
     node('p','Discord: '+(serverName||draft.discord.server||'Choose a server')+' · '+draft.discord.category,review);
-    node('p','Defaults and selected settings count as accepted. Start when setup is ready.',review);
+    node('p','Starting accepts these settings and opens tournament operations after setup checks pass.',review);
+    const rules=state.generalRuleSet;
+    if (rules) node('p','General Tournament Rule Set · '+rules.title+' '+rules.version,review);
     if(draft.training)node('p',draft.room+' · '+draft.roomInstructions,review);
     for(const [label,target] of [['Edit schedule','map'],['Edit roster','roster'],['Edit Discord','server']])button(review,label,()=>openField(target));
     if(state.canRevise) button(review,'Revise setup',async()=>{
@@ -445,9 +501,10 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     else if(state.accepted) node('p','Setup accepted. Discord workspace setup is pending.',review);
     const result=node('p',startError,review);result.setAttribute('role','status');
     if(foreignRevision)button(review,'Load saved review',async()=>{state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();});
-    const apply=button(review,busy?'Working…':state.accepted?'Retry start':'Start tournament',start);
+    const apply=button(review,busy?'Working…':state.accepted?'Retry activation':'Accept setup and start tournament',start);
     apply.id='pilot-start';apply.className='button primary';
     if(state.accepted||busy)form.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
+    root.append(createPilotRuntimeNotice());
     paintSummary();
     if(focus)root.querySelector('#'+CSS.escape(focus))?.focus({preventScroll:true});
   }

@@ -13,7 +13,7 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="masthead">
     <a class="brand" href="/" aria-label="DWBOT home"><span class="brand-mark">D</span><span><strong>DWBOT</strong><small>Local tournament control</small></span></a>
-    <div class="connection" id="connection-status" role="status" aria-live="polite">Connecting to the local DWBOT process…</div>
+    <div class="connection" id="connection-status" role="status" aria-live="polite" aria-atomic="true">Connecting to DWBOT…</div>
   </header>
   <div class="beta-route-banner" role="note"><strong>DWBOT Beta · Available:</strong> pilot organizer setup, Discord participant actions, event and roster management, evidence review, scoring, appeals, closeout, local backups, publication, signed participant updates, and an optional read-only live viewer gateway. Live access requires explicit route setup and external reachability checks. Features outside this milestone are hidden or marked <strong>Not available in this beta</strong>.</div>
   <div id="simulation-mode-banner" class="simulation-mode-banner" role="status" hidden><strong>Simulation mode.</strong> Changes are stored in temporary data. Live Discord connections and external update checks are disabled.</div>
@@ -111,12 +111,6 @@
           </section>
         </aside>
       </div>
-    </section>
-
-    <section class="intro">
-      <p class="eyebrow">Event owner's machine</p>
-      <h1>Run your tournament from one local installation.</h1>
-      <p>DWBOT keeps its application, authoritative SQLite records, and evidence files on this computer. Participants use Discord and a read-only viewer. The viewer can import signed updates, or connect through a secure read-only gateway when the organizer configures and confirms that route.</p>
     </section>
 
     <section id="setup-credentials" class="card setup-channel-card" aria-labelledby="setup-credentials-title" hidden>
@@ -238,32 +232,18 @@
     </section>
 
     <section id="administrator-view" class="view admin-action-first" aria-labelledby="administrator-title" hidden>
-      <div class="section-heading"><div><p class="eyebrow">Local operator</p><h2 id="administrator-title">Administration and service status <span class="beta-availability">Beta · Available</span></h2></div><span id="admin-state" class="state-pill">Checking setup</span></div>
+      <div class="section-heading"><div><h2 id="administrator-title">Tournament administration</h2></div><span id="admin-state" class="state-pill">Checking setup</span></div>
+      <p id="admin-interface-preferences-status" class="help" role="status"></p>
       <aside id="update-banner" class="status-box" role="status" aria-live="polite" hidden><strong id="update-banner-message">A DWBOT update is available.</strong> <a href="https://github.com/pbrau014/dwbot2/releases" target="_blank" rel="noopener noreferrer">Review release notes</a></aside>
-      <div class="status-grid" id="service-cards" aria-live="polite">
-        <article class="status-card"><span>Local API</span><strong id="api-state">Checking</strong></article>
-        <article class="status-card"><span>SQLite</span><strong id="database-state">Checking</strong></article>
-        <article class="status-card held-route-controls" hidden><span>Replay parser</span><strong id="replay-parser-state">On hold</strong></article>
-        <article class="status-card held-route-controls" hidden><span>Image/OCR work</span><strong id="provider-state">Checking</strong></article>
-        <article class="status-card"><span>Discord</span><strong id="discord-state">Checking</strong></article>
-        <article class="status-card"><span>Sleep guard</span><strong id="sleep-guard-state">Checking</strong></article>
-        <article class="status-card held-route-controls" hidden><span>Participant feed</span><strong id="feed-state">Checking</strong></article>
-        <article class="status-card"><span>Discord standings</span><strong id="discord-publisher-state">Checking</strong></article>
-        <article class="status-card held-route-controls" hidden><span>Participant action relay</span><strong id="participant-operation-relay-state">Checking</strong></article>
-      </div>
-      <section id="admin-persistence-card" class="card status-box" aria-labelledby="admin-persistence-title">
-          <h3 id="admin-persistence-title">Local database and disk health <span class="beta-availability">Beta · Available</span></h3>
-        <p id="admin-persistence-status" class="help" role="status" aria-live="polite">Loading local SQLite and storage details…</p>
-        <details class="admin-health-details">
-          <summary>View storage, connection, and backup details</summary>
-          <dl id="admin-persistence-health" class="metadata"></dl>
-          <label for="release-channel">Release notifications</label>
-          <select id="release-channel" disabled><option value="stable">Stable releases</option><option value="beta">Stable and Beta releases</option></select>
-          <p class="help">Local activity counters reset when DWBOT restarts. The persistence status panel shows the last successful backup and last restore record. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
-        </details>
-        <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
-        <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle includes system health and a small, sanitized set of Participant Reader event types. It records whether Reader diagnostics were included, empty, or unavailable, and whether the previous DWBOT session ended cleanly, was interrupted, or could not be confirmed. It excludes participant records, tournament names, credentials, local paths, raw log contents, and user-supplied text.</p>
-      </section>
+      <nav id="admin-workflow-nav" class="action-row admin-workflow-nav" aria-label="Administration tasks">
+        <a class="button secondary" href="#admin-events-title">Events</a>
+        <a class="button secondary" href="#roster-title">Roster</a>
+        <a class="button secondary" href="#admin-search-title">Find a submission</a>
+        <a class="button secondary" href="#admin-ocr-title">Review results</a>
+        <a class="button secondary" href="#publication-title">Publish updates</a>
+        <a class="button secondary" href="#admin-appeal-cases-title">Appeals and closeout</a>
+        <a class="button secondary" href="#admin-maintenance-title">Maintenance</a>
+      </nav>
       <div class="two-column admin-columns">
         <form id="event-form" class="card form-stack">
           <h3>Create a draft event <span class="beta-availability">Beta · Available</span></h3>
@@ -279,8 +259,112 @@
           <p id="event-form-status" class="result-message" role="status" aria-live="polite"></p>
         </form>
         <section class="card">
+          <div class="list-heading"><h3 id="admin-events-title" tabindex="-1">Events</h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
+          <p id="events-status" class="help" role="status" aria-live="polite">Refresh to load saved events.</p>
+          <ul id="event-list" class="event-list"></ul>
+          <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title" tabindex="-1">Event roster</h3><p id="admin-roster-status" class="help" role="status" aria-live="polite">Select View roster on an event.</p>
+            <details><summary>Roster access</summary><p>Roster view is limited to event members available to this local administrator. Link participants’ Discord accounts to give them access to event commands.</p></details>
+            <div class="action-row"><label for="roster-export-format">Export format</label><select id="roster-export-format" disabled><option value="csv">CSV for spreadsheets</option><option value="json">JSON data</option></select><button type="button" id="export-participant-roster" class="button secondary" disabled>Save participant export</button></div><p id="roster-export-status" class="help" role="status" aria-live="polite">Exports include display names and roster assignments. Discord account IDs are excluded. If Windows blocks Desktop and Documents, DWBOT saves the file under Local AppData.</p>
+            <form id="admin-roster-link-form" hidden>
+              <h4>Add a participant to the selected event</h4><p id="admin-roster-selected-event" class="help">Choose View roster on an event first.</p>
+              <label for="admin-roster-discord-id">Participant’s Discord user ID</label><input id="admin-roster-discord-id" name="discordUserId" inputmode="numeric" pattern="[0-9]{17,24}" maxlength="24" autocomplete="off" required aria-describedby="admin-roster-discord-id-help"><p id="admin-roster-discord-id-help" class="help">In Discord, enable Developer Mode, then right-click the participant and choose Copy User ID. This private ID is sent only to DWBOT on this computer, is not shown in the roster, and is never sent in the public tournament post.</p>
+              <label for="admin-roster-display-name">Participant display name</label><input id="admin-roster-display-name" name="displayName" maxlength="120" autocomplete="off" required>
+              <label for="admin-roster-assignment">Roster assignment (optional)</label><input id="admin-roster-assignment" name="rosterAssignment" maxlength="120" autocomplete="off">
+              <label for="admin-roster-team-assignment">Team (optional)</label><input id="admin-roster-team-assignment" name="teamAssignment" maxlength="120" autocomplete="off">
+              <label for="admin-roster-event-role">Event role</label><select id="admin-roster-event-role" name="eventRole"><option value="participant">Participant</option><option value="captain">Captain</option></select>
+              <label for="admin-roster-link-reason">Reason for adding this account</label><input id="admin-roster-link-reason" name="reason" maxlength="500" autocomplete="off" required>
+              <button type="submit" id="admin-roster-link-submit" class="button primary" disabled>Add participant</button><p id="admin-roster-link-status" class="help" role="status" aria-live="polite">Select an event to enable roster entry.</p>
+            </form>
+            <ul id="admin-roster" class="event-list"></ul>
+            <details id="governance-panel"><summary>Tournament decisions</summary>
+              <form id="governance-form">
+                <label for="decision-kind">Decision</label><select id="decision-kind"><option value="override">Judge score override</option><option value="disqualify">Disqualification</option><option value="drop_round">Drop round</option><option value="tie_note">Tie-break annotation</option><option value="anonymize">Anonymize participant across events</option></select>
+                <label for="decision-subject">Affected record</label><select id="decision-subject" required></select>
+                <label for="decision-score">Replacement score in points</label><input id="decision-score" type="number" min="0" step="0.000001">
+                <label for="decision-note">Participant-facing explanation</label><input id="decision-note" maxlength="200">
+                <label for="decision-reason">Private audit reason</label><input id="decision-reason" required maxlength="500">
+                <label><input id="decision-reverse" type="checkbox"> Reverse the active decision</label>
+                <button type="submit" id="decision-save" disabled>Record decision</button>
+              </form><p id="decision-status" role="status"></p><ul id="decision-list"></ul>
+            </details>
+            <div id="viewer-invite-result" class="status-box" hidden aria-live="polite"><strong>One-use viewer invitation</strong><p id="viewer-invite-status" class="help"></p><p>Send this code only to the selected participant through a private Discord message. It expires in ten minutes and can be exchanged once.</p><code id="viewer-invite-code"></code><div class="action-row"><button type="button" id="copy-viewer-invite" class="button secondary">Copy private invitation</button></div><p id="viewer-invite-copy-status" class="help" role="status"></p></div>
+          </div>
+          <div class="status-box">
+            <h3 id="admin-search-title" tabindex="-1">Find a submission</h3>
+            <p class="help">Search within one authorized event by submission ID or participant display name. Results omit Discord IDs and only show a bounded list.</p>
+            <form id="admin-submission-search" class="form-stack">
+              <label for="admin-search-event">Event</label>
+              <select id="admin-search-event" required disabled><option value="">Load authorized events first</option></select>
+              <label for="admin-search-query">Submission ID or participant display name</label>
+              <input id="admin-search-query" type="search" maxlength="100" disabled aria-describedby="admin-search-help">
+              <p class="help" id="admin-search-help">Search is limited to the selected event and does not change a submission.</p>
+              <button type="submit" class="button secondary" id="admin-submission-search-button" disabled>Search submissions</button>
+            </form>
+            <p id="admin-search-status" class="help" role="status" aria-live="polite">Choose an event and enter a submission ID or participant name.</p>
+            <ul id="admin-search-results" class="event-list"></ul>
+            <details id="submission-quarantine">
+              <summary>Submission review quarantine</summary>
+              <p class="help">Protect a submission’s evidence from cleanup until an administrator undoes the quarantine. The submission remains visible for review and its scores stay in place.</p>
+              <form id="submission-quarantine-form" class="form-stack">
+                <label for="submission-quarantine-id">Submission ID</label>
+                <input id="submission-quarantine-id" maxlength="100" required pattern="[A-Za-z0-9_\-]{1,100}" autocomplete="off" disabled>
+                <label for="submission-quarantine-reason">Reason for review</label>
+                <textarea id="submission-quarantine-reason" maxlength="500" rows="2" required disabled></textarea>
+                <div class="action-row">
+                  <button type="submit" class="button primary" disabled>Quarantine submission</button>
+                  <button type="button" id="submission-quarantine-find" class="button secondary" disabled>Find quarantined submission</button>
+                </div>
+              </form>
+              <button type="button" id="submission-quarantine-refresh" class="button secondary" disabled>Refresh quarantine</button>
+              <p id="submission-quarantine-status" class="help" role="status"></p>
+              <ul id="submission-quarantine-results" class="event-list"></ul>
+            </details>
+          </div>
+          <div class="status-box">
+            <h3 id="admin-ocr-title" tabindex="-1">Review evidence and scores</h3>
+            <p class="help">Evidence lookup and score review for the selected submission. The local service checks your role and submission access again.</p>
+            <form id="admin-ocr-form" class="form-stack">
+              <label for="admin-submission-id">Submission ID</label>
+              <input id="admin-submission-id" name="submissionId" maxlength="36" pattern="[A-Fa-f0-9-]{36}" required disabled aria-describedby="admin-ocr-help">
+              <p class="help" id="admin-ocr-help">Use the submission ID from an authorized local record. Loading evidence does not change the participant’s claim or calculated score.</p>
+              <button type="submit" class="button secondary" id="load-admin-ocr" disabled>Load submission evidence</button>
+            </form>
+            <p id="admin-ocr-status" class="help" role="status" aria-live="polite">Enter a submission ID to load the authorized evidence record.</p>
+            <dl id="admin-ocr-evidence" class="metadata" hidden></dl>
+            <div id="admin-python-log-reconciliation-list" class="screenshot-review-list" aria-live="polite"></div>
+            <div class="action-row"><button type="button" class="button secondary" id="load-pending-screenshots" disabled>Load pending screenshot reviews</button><p id="screenshot-queue-status" class="help" role="status" aria-live="polite">Pending screenshots will appear here.</p></div>
+            <div id="admin-screenshot-review-list" class="screenshot-review-list" aria-live="polite"></div>
+            <div class="action-row"><button type="button" class="button secondary" id="load-pending-reward-claims" disabled>Load participant score claims</button><p id="reward-claim-queue-status" class="help" role="status" aria-live="polite">Manual reward claims remain unverified until an administrator reviews them. A reviewed field changes numeric points only if the active scoring formula uses that field.</p></div>
+            <div id="admin-reward-claim-review-list" class="screenshot-review-list" aria-live="polite"></div>
+            <section class="status-box held-route-controls" hidden aria-labelledby="admin-map-mode-title">
+              <h4 id="admin-map-mode-title">Corroborate replay Map and Mode from a screenshot</h4>
+              <p class="help">Administrator-only, local processing with the pinned English Tesseract model. This stores only Map and Mode candidate evidence linked to the selected replay run. The screenshot stays on this computer; it is not sent to an OCR provider. Results remain review-required and do not change replay fields, eligibility, or scores. The participant must already have accepted the current image notice.</p>
+              <form id="admin-map-mode-form" class="form-stack">
+                <label for="admin-map-mode-replay-run">Replay parse run from the loaded submission</label>
+                <select id="admin-map-mode-replay-run" required disabled><option value="">Load submission evidence first</option></select>
+                <label for="admin-map-mode-image">Post-battle screenshot (PNG or JPEG, up to 20 MB)</label>
+                <input id="admin-map-mode-image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required disabled>
+                <button type="submit" class="button secondary" id="admin-map-mode-run" disabled>Run local Map/Mode check</button>
+              </form>
+              <p id="admin-map-mode-status" class="help" role="status" aria-live="polite">Load a submission with a replay parse run to enable this action.</p>
+            </section>
+            <section id="admin-correction-panel" hidden aria-labelledby="admin-correction-title">
+              <h4 id="admin-correction-title">Correct a reconciled field</h4>
+              <p class="help">Corrections are appended to the evidence history. A correction does not recalculate or republish a score. For an eligible round, use Events and rounds → scoring readiness → Calculate and save, then preview and confirm the tournament information refresh before treating updated standings as published.</p>
+              <form id="admin-correction-form" class="form-stack">
+                <label for="admin-correction-target">Reconciled field</label><select id="admin-correction-target" required></select>
+                <label for="admin-correction-value">Correct value (JSON)</label><input id="admin-correction-value" maxlength="8000" required aria-describedby="admin-correction-value-help">
+                <p class="help" id="admin-correction-value-help">Enter a JSON value, for example a quoted string or an unquoted number. Source evidence remains unchanged.</p>
+                <label for="admin-correction-reason">Reason and evidence reference</label><textarea id="admin-correction-reason" maxlength="1000" required></textarea>
+                <button type="submit" class="button secondary" id="admin-correction-submit">Append correction</button>
+              </form>
+              <p id="admin-correction-status" class="help" role="status" aria-live="polite"></p>
+            </section>
+            <p id="admin-reader-input-preview-status" class="help" role="status" aria-live="polite">No submission selected.</p>
+            <div id="admin-reader-input-previews" class="reader-previews"></div>
+          </div>
           <form id="publication-form" class="form-stack">
-            <h3>Tournament information publication and Discord hub <span class="beta-availability">Beta · Available</span></h3>
+            <h3 id="publication-title" tabindex="-1">Publish tournament updates</h3>
             <p class="help"><strong>Discord remains the participant communication and submission channel.</strong> The owner’s local SQLite data remains authoritative. Participants use private DWBOT commands and can view approved event information through a verified read-only gateway or signed updates shared in Discord.</p>
             <label for="publication-event">Event</label>
             <select id="publication-event" required disabled><option value="">Load events first</option></select>
@@ -324,13 +408,37 @@
               <p id="publication-refresh-status" class="help" role="status" aria-live="polite">No publication preview loaded.</p>
             </div>
           </form>
-          <div class="status-box"><strong>Event-specific participant viewer <span class="beta-availability">Beta · Available</span></strong><p>Prepare a viewer package with the event’s public verification key when signed updates are configured. When the organizer has completed both live-route checks, the package also includes the verified gateway address. Share signed tournament updates through Discord as a file or compact text; participants can also receive a private one-use gateway invite. Keep the signing private key and bot token on the organizer’s computer.</p><div class="action-row"><button type="button" id="download-participant-viewer-package" class="button secondary" disabled>Download participant viewer package</button><button type="button" id="download-participant-event-profile" class="button secondary" disabled>Download event profile for existing viewers</button></div><p id="participant-viewer-package-status" class="help" role="status" aria-live="polite">Package export supports configured events when a protected signing key or fully verified live viewer route is available.</p><p id="participant-event-profile-status" class="help" role="status" aria-live="polite">An event profile lets a participant add this tournament to an existing viewer without reinstalling. It includes the public key and verified gateway address when configured, never a signing private key, invitation code, or bot token.</p>
-            <h4>Signed participant viewer updates through Discord <span class="beta-availability">Beta · Available</span></h4><p class="help">Create a signed update when participants use file or text sharing. It contains only information approved for public viewing. Download it and attach it to the public tournament-information channel. The participant’s viewer package must include the matching event verification key. Never include private evidence or one-use access codes with the update.</p>
+          <div class="status-box"><strong>Participant Reader</strong>
+            <p>Share the Reader with new participants or send the event profile to people who already have it. Both include the event’s public verification key or its verified live address when available.</p>
+            <div class="action-row"><button type="button" id="download-participant-viewer-package" class="button secondary" disabled>Download Participant Reader</button><button type="button" id="download-participant-event-profile" class="button secondary" disabled>Download event profile</button></div>
+            <p id="participant-viewer-package-status" class="help" role="status" aria-live="polite">Select an event with signed updates or a verified live connection.</p>
+            <p id="participant-event-profile-status" class="help" role="status" aria-live="polite"></p>
+            <h4>Signed updates for Discord</h4><p class="help">Share the signed file or text in <code>#tournament-information</code>. Participants import it using the event profile you gave them.</p>
             <label for="signed-update-base">Reader’s saved update sequence (leave blank for a full update)</label>
             <input id="signed-update-base" type="number" min="1" step="1">
             <div class="action-row"><button type="button" id="download-signed-viewer-update" class="button secondary" disabled>Download signed update file</button><button type="button" id="copy-signed-viewer-update" class="button secondary" disabled>Copy compact update text</button><button type="button" id="download-reader-history" class="button secondary" disabled>Download Discord recovery history</button></div>
             <label for="signed-viewer-update-text">Compact signed update text (available only when it fits within the safe message size)</label><textarea id="signed-viewer-update-text" rows="3" readonly aria-describedby="signed-viewer-update-status"></textarea><p id="signed-viewer-update-status" class="help" role="status" aria-live="polite">Select an active event to create a signed update.</p>
           </div>
+          <div class="status-box">
+            <h3 id="admin-appeal-cases-title" tabindex="-1">Appeals and closeout</h3>
+            <p class="help">Review appeals submitted with <code>/support-request</code> in Discord. Confirm impartiality before issuing a final ruling, then record any correction through score review.</p>
+            <form id="admin-appeals-form" class="form-stack">
+              <label for="admin-appeals-event">Event</label><select id="admin-appeals-event" required disabled><option value="">Load events first</option></select>
+              <button type="submit" class="button secondary" id="admin-appeals-refresh" disabled>Load appeal cases</button>
+            </form>
+            <p id="admin-appeals-status" class="help" role="status" aria-live="polite">Choose an event, then load appeal cases.</p>
+            <div id="admin-appeals-list" class="screenshot-review-list" aria-live="polite"></div>
+            <form id="admin-event-closeout-form" class="form-stack">
+              <h4>Change event status</h4>
+              <label for="admin-event-closeout-status">Next status</label>
+              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Scheduled / approve current event setup</option><option value="active">Active / reopen event</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
+              <label for="admin-event-closeout-reason">Reason</label><textarea id="admin-event-closeout-reason" maxlength="500" required disabled></textarea>
+              <button type="submit" class="button primary" id="admin-event-closeout-submit" disabled>Save event status</button>
+              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
+            </form>
+          </div>
+          <section aria-labelledby="admin-maintenance-title">
+            <h3 id="admin-maintenance-title" tabindex="-1">Maintenance</h3>
           <section class="status-box" aria-labelledby="evidence-retention-title">
           <h3 id="evidence-retention-title">Evidence retention and preservation <span class="beta-availability">Beta · Available</span></h3>
             <p>Evidence is retained until the event is archived and its selected retention period has passed. Open appeals, unresolved reviews and preservation holds prevent cleanup. After confirmation, files enter a five-minute quarantine window; use Undo or Ctrl+Z to restore a file during that window. A fresh review is required before permanent removal.</p>
@@ -347,162 +455,9 @@
             </form>
             <p id="evidence-retention-status" role="status">No cleanup preview loaded. Nothing is removed automatically.</p>
           </section>
-          <div class="list-heading"><h3>Events <span class="beta-availability">Beta · Available</span></h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
-          <p id="events-status" class="help" role="status" aria-live="polite">Choose Refresh to load events available to this local administrator.</p>
-          <ul id="event-list" class="event-list"></ul>
-          <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title">Event roster <span class="beta-availability">Beta · Available</span></h3><p class="help">Roster view is limited to event members available to this local administrator. Remote Discord views require a participant or captain roster entry linked to that person’s Discord account.</p><p id="admin-roster-status" class="help" role="status" aria-live="polite">Choose View roster on an event to load its authorized roster.</p>
-            <div class="action-row"><label for="roster-export-format">Export format</label><select id="roster-export-format" disabled><option value="csv">CSV for spreadsheets</option><option value="json">JSON data</option></select><button type="button" id="export-participant-roster" class="button secondary" disabled>Save participant export</button></div><p id="roster-export-status" class="help" role="status" aria-live="polite">Exports include display names and roster assignments. Discord account IDs are excluded. If Windows blocks Desktop and Documents, DWBOT saves the file under Local AppData.</p>
-            <form id="admin-roster-link-form" hidden>
-              <h4>Add a participant to the selected event</h4><p id="admin-roster-selected-event" class="help">Choose View roster on an event first.</p>
-              <label for="admin-roster-discord-id">Participant’s Discord user ID</label><input id="admin-roster-discord-id" name="discordUserId" inputmode="numeric" pattern="[0-9]{17,24}" maxlength="24" autocomplete="off" required aria-describedby="admin-roster-discord-id-help"><p id="admin-roster-discord-id-help" class="help">In Discord, enable Developer Mode, then right-click the participant and choose Copy User ID. This private ID is sent only to DWBOT on this computer, is not shown in the roster, and is never sent in the public tournament post.</p>
-              <label for="admin-roster-display-name">Participant display name</label><input id="admin-roster-display-name" name="displayName" maxlength="120" autocomplete="off" required>
-              <label for="admin-roster-assignment">Roster assignment (optional)</label><input id="admin-roster-assignment" name="rosterAssignment" maxlength="120" autocomplete="off">
-              <label for="admin-roster-team-assignment">Team (optional)</label><input id="admin-roster-team-assignment" name="teamAssignment" maxlength="120" autocomplete="off">
-              <label for="admin-roster-event-role">Event role</label><select id="admin-roster-event-role" name="eventRole"><option value="participant">Participant</option><option value="captain">Captain</option></select>
-              <label for="admin-roster-link-reason">Reason for adding this account</label><input id="admin-roster-link-reason" name="reason" maxlength="500" autocomplete="off" required>
-              <button type="submit" id="admin-roster-link-submit" class="button primary" disabled>Add participant</button><p id="admin-roster-link-status" class="help" role="status" aria-live="polite">Select an event to enable roster entry.</p>
-            </form>
-            <ul id="admin-roster" class="event-list"></ul>
-            <details id="governance-panel"><summary>Tournament decisions</summary>
-              <form id="governance-form">
-                <label for="decision-kind">Decision</label><select id="decision-kind"><option value="override">Judge score override</option><option value="disqualify">Disqualification</option><option value="drop_round">Drop round</option><option value="tie_note">Tie-break annotation</option><option value="anonymize">Anonymize participant across events</option></select>
-                <label for="decision-subject">Affected record</label><select id="decision-subject" required></select>
-                <label for="decision-score">Replacement score in points</label><input id="decision-score" type="number" min="0" step="0.000001">
-                <label for="decision-note">Participant-facing explanation</label><input id="decision-note" maxlength="200">
-                <label for="decision-reason">Private audit reason</label><input id="decision-reason" required maxlength="500">
-                <label><input id="decision-reverse" type="checkbox"> Reverse the active decision</label>
-                <button type="submit" id="decision-save" disabled>Record decision</button>
-              </form><p id="decision-status" role="status"></p><ul id="decision-list"></ul>
-            </details>
-            <div id="viewer-invite-result" class="status-box" hidden aria-live="polite"><strong>One-use viewer invitation</strong><p id="viewer-invite-status" class="help"></p><p>Send this code only to the selected participant through a private Discord message. It expires in ten minutes and can be exchanged once.</p><code id="viewer-invite-code"></code><div class="action-row"><button type="button" id="copy-viewer-invite" class="button secondary">Copy private invitation</button></div><p id="viewer-invite-copy-status" class="help" role="status"></p></div>
-          </div>
-          <div class="status-box">
-            <h3 id="admin-action-history-title">Participant interface actions <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help">Read-only record of recent participant requests handled by this owner installation. Request text, private Discord IDs, and relay credentials are not shown or stored in this history. Pending relay work is reported separately in service status.</p>
-            <form id="admin-action-history-form" class="form-stack">
-              <label for="admin-action-history-event">Event</label>
-              <select id="admin-action-history-event" required disabled><option value="">Load events first</option></select>
-              <button type="submit" class="button secondary" id="admin-action-history-refresh" disabled>Refresh action history</button>
-            </form>
-            <p id="admin-action-history-status" class="help" role="status" aria-live="polite">Choose an event, then select Refresh action history.</p>
-            <ul id="admin-action-history-results" class="event-list"></ul>
-          </div>
-          <div class="status-box">
-            <h3 id="admin-appeal-cases-title">Appeals and event closeout <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help">Formal appeals sent with Discord <code>/support-request</code> are saved locally and privately announced to <code>#admin-operations</code>. Review each case here. A final ruling requires an impartiality confirmation. Upholding an appeal records the ruling; any correction, recalculation, and public update still use their normal separate approval steps.</p>
-            <form id="admin-appeals-form" class="form-stack">
-              <label for="admin-appeals-event">Event</label><select id="admin-appeals-event" required disabled><option value="">Load events first</option></select>
-              <button type="submit" class="button secondary" id="admin-appeals-refresh" disabled>Load appeal cases</button>
-            </form>
-            <p id="admin-appeals-status" class="help" role="status" aria-live="polite">Choose an event, then load appeal cases.</p>
-            <div id="admin-appeals-list" class="screenshot-review-list" aria-live="polite"></div>
-            <form id="admin-event-closeout-form" class="form-stack">
-              <h4>Change event status</h4>
-              <label for="admin-event-closeout-status">Next status</label>
-              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Scheduled / approve current event setup</option><option value="active">Active / reopen event</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
-              <label for="admin-event-closeout-reason">Reason</label><textarea id="admin-event-closeout-reason" maxlength="500" required disabled></textarea>
-              <button type="submit" class="button primary" id="admin-event-closeout-submit" disabled>Save event status</button>
-              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
-            </form>
-          </div>
-          <div class="status-box held-route-controls" hidden>
-            <h3 id="admin-operation-health-title">Participant relay health</h3>
-            <p class="help">This update method is on hold. Participants use Discord for actions; signed updates are shared separately.</p>
-            <form id="admin-operation-health-form" class="form-stack">
-              <label for="admin-operation-health-event">Event</label>
-              <select id="admin-operation-health-event" required disabled><option value="">Load events first</option></select>
-              <button type="submit" class="button secondary" id="admin-operation-health-refresh" disabled>Refresh relay health</button>
-            </form>
-            <p id="admin-operation-health-status" class="help" role="status" aria-live="polite">Choose an event to load relay health.</p>
-            <dl id="admin-operation-health-details" class="metadata"></dl>
-          </div>
-          <div class="status-box">
-            <h3>Operational health and repair</h3>
-            <button type="button" id="admin-ops-refresh">Refresh metrics</button>
-            <label>Repair target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
-            <button type="button" id="admin-repair-run">Run repair</button>
-            <p id="admin-repair-status" role="status" aria-live="polite"></p>
-            <h3 id="admin-recent-logs-title">Recent diagnostics</h3>
-            <p class="help">Local, redacted event types help diagnose startup, backup, and connection problems. This view does not show raw log lines, participant names, file paths, or credentials.</p>
-            <label>Search diagnostics by event, time, level or trace ID <input id="admin-log-query" maxlength="120" type="search"></label>
-            <button type="button" class="button secondary" id="admin-recent-logs-refresh" disabled>Refresh recent diagnostics</button>
-            <p id="admin-recent-logs-status" class="help" role="status" aria-live="polite">Choose Refresh to load recent diagnostic events.</p>
-            <ul id="admin-recent-logs-results" class="event-list"></ul>
-          </div>
-          <div class="status-box">
-            <h3 id="admin-audit-history-title">Administrator audit history <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help">Read-only owner-local history of administrative changes. Details are redacted before display; Discord identifiers, secrets, and file contents are excluded. Load each page only when requested. This panel does not contact Discord or run in the background.</p>
-            <form id="admin-audit-history-form" class="form-stack">
-              <label for="admin-audit-history-action">Action starts with (optional)</label>
-              <input id="admin-audit-history-action" type="text" maxlength="100" pattern="[a-z][a-z0-9._-]{0,99}" placeholder="event." disabled>
-              <label for="admin-audit-history-target">Target type (optional)</label>
-              <input id="admin-audit-history-target" type="text" maxlength="60" pattern="[a-z][a-z0-9._-]{0,59}" placeholder="event" disabled>
-              <div class="action-row">
-                <button type="submit" class="button secondary" id="admin-audit-history-refresh" disabled>Refresh newest page</button>
-                <button type="button" class="button secondary" id="admin-audit-history-load-older" disabled>Load older page</button>
-              </div>
-            </form>
-            <p id="admin-audit-history-status" class="help" role="status" aria-live="polite">Select Refresh newest page to review recorded changes.</p>
-            <ul id="admin-audit-history-results" class="event-list"></ul>
-          </div>
-          <div class="status-box">
-            <h3 id="admin-search-title">Find a submission <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help">Search within one authorized event by submission ID or participant display name. Results omit Discord IDs and only show a bounded list.</p>
-            <form id="admin-submission-search" class="form-stack">
-              <label for="admin-search-event">Event</label>
-              <select id="admin-search-event" required disabled><option value="">Load authorized events first</option></select>
-              <label for="admin-search-query">Submission ID or participant display name</label>
-              <input id="admin-search-query" type="search" maxlength="100" disabled aria-describedby="admin-search-help">
-              <p class="help" id="admin-search-help">Search is limited to the selected event and does not change a submission.</p>
-              <button type="submit" class="button secondary" id="admin-submission-search-button" disabled>Search submissions</button>
-            </form>
-            <p id="admin-search-status" class="help" role="status" aria-live="polite">Choose an event and enter a submission ID or participant name.</p>
-            <ul id="admin-search-results" class="event-list"></ul>
-          </div>
-          <div class="status-box">
-            <h3 id="admin-ocr-title">Submission evidence and score review <span class="beta-availability">Beta · Available</span></h3>
-            <p class="help">Evidence lookup and score review for the selected submission. The local service checks your role and submission access again.</p>
-            <form id="admin-ocr-form" class="form-stack">
-              <label for="admin-submission-id">Submission ID</label>
-              <input id="admin-submission-id" name="submissionId" maxlength="36" pattern="[A-Fa-f0-9-]{36}" required disabled aria-describedby="admin-ocr-help">
-              <p class="help" id="admin-ocr-help">Use the submission ID from an authorized local record. Loading evidence does not change the participant’s claim or calculated score.</p>
-              <button type="submit" class="button secondary" id="load-admin-ocr" disabled>Load submission evidence</button>
-            </form>
-            <p id="admin-ocr-status" class="help" role="status" aria-live="polite">Enter a submission ID to load the authorized evidence record.</p>
-            <dl id="admin-ocr-evidence" class="metadata" hidden></dl>
-            <div id="admin-python-log-reconciliation-list" class="screenshot-review-list" aria-live="polite"></div>
-            <div class="action-row"><button type="button" class="button secondary" id="load-pending-screenshots" disabled>Load pending screenshot reviews</button><p id="screenshot-queue-status" class="help" role="status" aria-live="polite">Pending screenshots will appear here.</p></div>
-            <div id="admin-screenshot-review-list" class="screenshot-review-list" aria-live="polite"></div>
-            <div class="action-row"><button type="button" class="button secondary" id="load-pending-reward-claims" disabled>Load participant score claims</button><p id="reward-claim-queue-status" class="help" role="status" aria-live="polite">Manual reward claims remain unverified until an administrator reviews them. A reviewed field changes numeric points only if the active scoring formula uses that field.</p></div>
-            <div id="admin-reward-claim-review-list" class="screenshot-review-list" aria-live="polite"></div>
-            <section class="status-box held-route-controls" hidden aria-labelledby="admin-map-mode-title">
-              <h4 id="admin-map-mode-title">Corroborate replay Map and Mode from a screenshot</h4>
-              <p class="help">Administrator-only, local processing with the pinned English Tesseract model. This stores only Map and Mode candidate evidence linked to the selected replay run. The screenshot stays on this computer; it is not sent to an OCR provider. Results remain review-required and do not change replay fields, eligibility, or scores. The participant must already have accepted the current image notice.</p>
-              <form id="admin-map-mode-form" class="form-stack">
-                <label for="admin-map-mode-replay-run">Replay parse run from the loaded submission</label>
-                <select id="admin-map-mode-replay-run" required disabled><option value="">Load submission evidence first</option></select>
-                <label for="admin-map-mode-image">Post-battle screenshot (PNG or JPEG, up to 20 MB)</label>
-                <input id="admin-map-mode-image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required disabled>
-                <button type="submit" class="button secondary" id="admin-map-mode-run" disabled>Run local Map/Mode check</button>
-              </form>
-              <p id="admin-map-mode-status" class="help" role="status" aria-live="polite">Load a submission with a replay parse run to enable this action.</p>
-            </section>
-            <section id="admin-correction-panel" hidden aria-labelledby="admin-correction-title">
-              <h4 id="admin-correction-title">Correct a reconciled field</h4>
-              <p class="help">Corrections are appended to the evidence history. A correction does not recalculate or republish a score. For an eligible round, use Events and rounds → scoring readiness → Calculate and save, then preview and confirm the tournament information refresh before treating updated standings as published.</p>
-              <form id="admin-correction-form" class="form-stack">
-                <label for="admin-correction-target">Reconciled field</label><select id="admin-correction-target" required></select>
-                <label for="admin-correction-value">Correct value (JSON)</label><input id="admin-correction-value" maxlength="8000" required aria-describedby="admin-correction-value-help">
-                <p class="help" id="admin-correction-value-help">Enter a JSON value, for example a quoted string or an unquoted number. Source evidence remains unchanged.</p>
-                <label for="admin-correction-reason">Reason and evidence reference</label><textarea id="admin-correction-reason" maxlength="1000" required></textarea>
-                <button type="submit" class="button secondary" id="admin-correction-submit">Append correction</button>
-              </form>
-              <p id="admin-correction-status" class="help" role="status" aria-live="polite"></p>
-            </section>
-            <p id="admin-reader-input-preview-status" class="help" role="status" aria-live="polite">No submission selected.</p>
-            <div id="admin-reader-input-previews" class="reader-previews"></div>
-          </div>
-          <div class="status-box"><strong>Backups and recovery <span class="beta-availability">Beta · Available</span></strong><p>DWBOT creates readable, unencrypted backup bundles every six hours. By default it keeps up to five verified managed copies. A manual copy includes the database and evidence files. Keep copied folders private.</p>
+          <details class="status-box">
+            <summary>Backups and recovery</summary>
+            <p>DWBOT creates readable, unencrypted backup bundles every six hours and keeps up to five verified managed copies. Keep copies private.</p>
             <div class="form-stack">
               <label for="backup-copy-directory">Copy to folder (optional)</label><input id="backup-copy-directory" type="text" maxlength="1024" autocomplete="off" placeholder="Leave blank for a local manual-backups folder" aria-describedby="backup-copy-help">
               <p id="backup-copy-help" class="help">Choose an existing folder outside DWBOT's own data folder, such as a removable drive. DWBOT creates a new verified backup folder inside it and never overwrites an existing copy.</p>
@@ -515,9 +470,88 @@
               <p id="backup-secondary-help" class="help">Choose an existing folder outside DWBOT's data folder. The secondary folder uses the same retention count as local scheduled backups. If the folder is unavailable, local backups continue.</p>
               <button type="button" id="save-backup-secondary" class="button secondary" disabled>Save copy setting</button><p id="backup-secondary-status" class="help" role="status" aria-live="polite">Automatic second-folder copying is off.</p>
             </div>
+          </details>
+          <details class="status-box">
+            <summary id="admin-action-history-title">Participant request history</summary>
+            <p class="help">Review recent participant requests for an event.</p>
+            <form id="admin-action-history-form" class="form-stack">
+              <label for="admin-action-history-event">Event</label>
+              <select id="admin-action-history-event" required disabled><option value="">Load events first</option></select>
+              <button type="submit" class="button secondary" id="admin-action-history-refresh" disabled>Refresh action history</button>
+            </form>
+            <p id="admin-action-history-status" class="help" role="status" aria-live="polite">Choose an event, then select Refresh action history.</p>
+            <ul id="admin-action-history-results" class="event-list"></ul>
+          </details>
+          <details class="status-box">
+            <summary id="admin-audit-history-title">Administrator audit history</summary>
+            <p class="help">Review a redacted record of administrative changes.</p>
+            <form id="admin-audit-history-form" class="form-stack">
+              <label for="admin-audit-history-action">Action starts with (optional)</label>
+              <input id="admin-audit-history-action" type="text" maxlength="100" pattern="[a-z][a-z0-9._-]{0,99}" placeholder="event." disabled>
+              <label for="admin-audit-history-target">Target type (optional)</label>
+              <input id="admin-audit-history-target" type="text" maxlength="60" pattern="[a-z][a-z0-9._-]{0,59}" placeholder="event" disabled>
+              <div class="action-row">
+                <button type="submit" class="button secondary" id="admin-audit-history-refresh" disabled>Refresh newest page</button>
+                <button type="button" class="button secondary" id="admin-audit-history-load-older" disabled>Load older page</button>
+              </div>
+            </form>
+            <p id="admin-audit-history-status" class="help" role="status" aria-live="polite">Select Refresh newest page to review recorded changes.</p>
+            <ul id="admin-audit-history-results" class="event-list"></ul>
+          </details>
+          <details class="status-box">
+            <summary>Diagnostics and repair</summary>
+            <button type="button" id="admin-ops-refresh">Refresh metrics</button>
+            <label>Repair target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
+            <button type="button" id="admin-repair-run">Run repair</button>
+            <p id="admin-repair-status" role="status" aria-live="polite"></p>
+            <h3 id="admin-recent-logs-title">Recent diagnostics</h3>
+            <p class="help">Local, redacted event types help diagnose startup, backup, and connection problems. This view does not show raw log lines, participant names, file paths, or credentials.</p>
+            <label>Search diagnostics by event, time, level or trace ID <input id="admin-log-query" maxlength="120" type="search"></label>
+            <button type="button" class="button secondary" id="admin-recent-logs-refresh" disabled>Refresh recent diagnostics</button>
+            <p id="admin-recent-logs-status" class="help" role="status" aria-live="polite">Choose Refresh to load recent diagnostic events.</p>
+            <ul id="admin-recent-logs-results" class="event-list"></ul>
+          </details>
+          <div class="status-box held-route-controls" hidden>
+            <h3 id="admin-operation-health-title">Participant relay health</h3>
+            <p class="help">This update method is on hold. Participants use Discord for actions; signed updates are shared separately.</p>
+            <form id="admin-operation-health-form" class="form-stack">
+              <label for="admin-operation-health-event">Event</label>
+              <select id="admin-operation-health-event" required disabled><option value="">Load events first</option></select>
+              <button type="submit" class="button secondary" id="admin-operation-health-refresh" disabled>Refresh relay health</button>
+            </form>
+            <p id="admin-operation-health-status" class="help" role="status" aria-live="polite">Choose an event to load relay health.</p>
+            <dl id="admin-operation-health-details" class="metadata"></dl>
           </div>
+          </section>
         </section>
       </div>
+      <details id="admin-service-details" class="card">
+        <summary>Service status and storage details</summary>
+      <div class="status-grid" id="service-cards" aria-live="polite">
+        <article class="status-card"><span>Local API</span><strong id="api-state">Checking</strong></article>
+        <article class="status-card"><span>SQLite</span><strong id="database-state">Checking</strong></article>
+        <article class="status-card held-route-controls" hidden><span>Replay parser</span><strong id="replay-parser-state">On hold</strong></article>
+        <article class="status-card held-route-controls" hidden><span>Image/OCR work</span><strong id="provider-state">Checking</strong></article>
+        <article class="status-card"><span>Discord</span><strong id="discord-state">Checking</strong></article>
+        <article class="status-card"><span>Sleep guard</span><strong id="sleep-guard-state">Checking</strong></article>
+        <article class="status-card held-route-controls" hidden><span>Participant feed</span><strong id="feed-state">Checking</strong></article>
+        <article class="status-card"><span>Discord standings</span><strong id="discord-publisher-state">Checking</strong></article>
+        <article class="status-card held-route-controls" hidden><span>Participant action relay</span><strong id="participant-operation-relay-state">Checking</strong></article>
+      </div>
+      <section id="admin-persistence-card" class="card status-box" aria-labelledby="admin-persistence-title">
+          <h3 id="admin-persistence-title">Local database and disk health <span class="beta-availability">Beta · Available</span></h3>
+        <p id="admin-persistence-status" class="help" role="status" aria-live="polite">Loading local SQLite and storage details…</p>
+        <details class="admin-health-details">
+          <summary>View storage, connection, and backup details</summary>
+          <dl id="admin-persistence-health" class="metadata"></dl>
+          <label for="release-channel">Release notifications</label>
+          <select id="release-channel" disabled><option value="stable">Stable releases</option><option value="beta">Stable and Beta releases</option></select>
+          <p class="help">Local activity counters reset when DWBOT restarts. The persistence status panel shows the last successful backup and last restore record. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
+        </details>
+        <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
+        <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle includes system health and a small, sanitized set of Participant Reader event types. It records whether Reader diagnostics were included, empty, or unavailable, and whether the previous DWBOT session ended cleanly, was interrupted, or could not be confirmed. It excludes participant records, tournament names, credentials, local paths, raw log contents, and user-supplied text.</p>
+      </section>
+      </details>
     </section>
 
     <footer><span>Authoritative DWBOT runs locally · Discord and signed participant updates</span><span id="session-state">Session not established</span><span class="keyboard-help">Ctrl+S saves the current setup when available · Esc closes an open section · Alt+F4 closes this window</span></footer>

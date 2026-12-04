@@ -480,7 +480,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
             ? 'You requested a signed update recently. Wait a few seconds, then try again.'
           : update?.status === 'too_large'
             ? 'This signed update is too large to send privately. Ask the tournament administrator to share the signed update file in the tournament-information channel.'
-            : 'No readable event was found for your Discord account and that event code. Check the code or contact the tournament administrator.';
+            : 'This event code does not match a tournament linked to your Discord account. Run /my-events or ask the tournament administrator to check the roster.';
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token, content });
       } catch (error) {
         await replyAfterCommandFailure(interaction, 'reader-update', error,
@@ -687,7 +687,7 @@ export function createParticipantViewerGateway({ botToken, applicationId, guildI
       try {
         await restClient.deferViewerInteraction({ interactionId: interaction.id, interactionToken: interaction.token });
         await restClient.editViewerInteractionReply({ applicationId, interactionToken: interaction.token,
-          content: 'The participant viewer code service is not configured on this DWBOT installation.' });
+          content: 'Live Participant Reader access is unavailable. Ask the organizer for a signed tournament update.' });
       } catch (error) {
         logGatewayEvent('participant_viewer_code_unavailable_reply_failed', safeInteractionError(error));
       }

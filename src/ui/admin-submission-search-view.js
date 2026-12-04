@@ -1,7 +1,7 @@
 const DISPLAY_LIMIT = 50;
 const SUBMISSION_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
-export function renderAdminSubmissionSearch(target, payload, createElement) {
+export function renderAdminSubmissionSearch(target, payload, createElement, { showQuarantine = false } = {}) {
   const makeElement = createElement || target?.ownerDocument?.createElement?.bind(target.ownerDocument);
   if (!target || typeof target.replaceChildren !== 'function' || typeof makeElement !== 'function') {
     throw new TypeError('An admin submission-search list is required.');
@@ -37,6 +37,15 @@ export function renderAdminSubmissionSearch(target, payload, createElement) {
       button.dataset.evidenceId = item.submissionId;
       button.setAttribute('aria-label', 'Open evidence for submission ' + item.submissionId);
       row.append(button);
+      if (showQuarantine) {
+        const review = makeElement('button');
+        review.type = 'button';
+        review.className = 'button secondary';
+        review.dataset.reviewQuarantineFor = item.submissionId;
+        review.textContent = 'Review quarantine';
+        review.setAttribute('aria-label', 'Review quarantine for submission ' + item.submissionId);
+        row.append(review);
+      }
     }
     if (item?.crossParticipantDuplicateReview === true) {
       const badge = makeElement('span');

@@ -46,6 +46,8 @@ const OPERATIONS = new Map([
   ['read-setup-credentials', new Set(['administrator'])],
   ['manage-setup-credentials', new Set(['administrator'])],
   ['manage-evidence-retention', new Set(['administrator'])],
+  ['manage-submission-quarantine', new Set(['administrator'])],
+  ['manage-admin-interface-preferences', new Set(['administrator'])],
 ]);
 
 export function canAccessOperation(actor, operation) {

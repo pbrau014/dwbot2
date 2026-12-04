@@ -4,22 +4,28 @@
 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DWBOT participant viewer | World of Warships tournament</title>
+  <title>DWBOT Participant Reader</title>
+  <meta name="description" content="DWBOT Participant Viewer for signed tournament updates, schedules, and results.">
   <link rel="stylesheet" href="/viewer.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <main id="main-content" class="shell" tabindex="-1">
     <header class="topbar">
-      <div><p class="eyebrow">WORLD OF WARSHIPS TOURNAMENT</p><h1>DWBOT participant viewer <span class="beta-availability">Beta · Available</span></h1><p class="hint">Tournament results are read-only. Connect to your organizer or load signed updates from Discord. Your organizer may enable private evidence submission and participant messaging.</p></div>
-      <div class="actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
+      <div><h1>DWBOT Participant Reader</h1><p class="hint">Tournament results are read-only. Connect to your organizer or import a signed update from Discord.</p></div>
     </header>
+    <div class="actions reader-toolbar" role="group" aria-label="Tournament actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
     <p id="temporary-address-notice" class="status" hidden>The Reader’s usual local address is busy. Saved drafts and uploads belong to the address where you created them. Reopen the Reader at that address to continue working with those files.</p>
-    <p id="status" class="status" role="status" aria-live="polite">Choose the tournament profile supplied by your organizer. If a secure live connection is available, connect with a one-use private code; otherwise, import a signed update shared through Discord. This viewer does not read Discord messages automatically.</p>
-    <section class="next-steps discord-next-steps" aria-labelledby="discord-next-steps-title">
-      <h2 id="discord-next-steps-title">What to do next <span class="beta-availability">Beta · Available</span></h2>
+    <nav class="actions reader-shortcuts" aria-label="Participant Reader sections">
+      <a class="resource-button quiet" href="#event-library-title" aria-keyshortcuts="Alt+1">Your tournaments</a>
+      <a class="resource-button quiet" href="#dashboard" data-reader-results hidden aria-keyshortcuts="Alt+2">Results and schedule</a>
+      <a class="resource-button quiet" href="#discord-next-steps-title" aria-keyshortcuts="Alt+3">Discord help</a>
+    </nav>
+    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Choose your tournament, then connect with a private code or import a signed update from Discord.</p>
+    <details class="next-steps discord-next-steps">
+      <summary id="discord-next-steps-title">Discord help and instructions</summary>
       <p>Use Discord for slash commands and event instructions. This viewer can submit evidence or send private participant messages only when those options are enabled for the event.</p>
-      <p class="hint"><strong>Discord browser or desktop app:</strong> either works when you are signed into the same account. Keeping both open does not make DWBOT submit twice. For one result, send the command and attachment once in one client; if you submit it again from the other client, Discord creates a separate request.</p>
+      <p class="hint">Use either the Discord browser or desktop app. Submit each result once.</p>
       <label for="discord-next-steps-text">Discord instructions</label>
       <textarea id="discord-next-steps-text" class="copy-text" rows="7" readonly>1. In your tournament Discord server, open #tournament-help and choose the /my-events slash command from Discord’s command picker. Discord replies privately with events linked to your account.
 2. If no event appears, ask the Tournament Administrator to link your Discord account and confirm the event is published.
@@ -27,24 +33,27 @@
 4. Select the event here. If the organizer enabled a live viewer connection, choose Connect to organizer and enter the private one-use code from Discord. Otherwise, open #tournament-information and import the latest signed DWBOT update.
 5. Follow Discord and the event’s published instructions for registration, scores, appeals, and support. If enabled, submit checklist-approved evidence through this viewer’s private intake. This viewer does not read Discord messages automatically.</textarea>
       <button id="copy-discord-next-steps" class="quiet" type="button">Copy instructions</button>
-      <p id="discord-next-steps-status" class="status" role="status" aria-live="polite">Use the live connection when the organizer enables it; otherwise import signed updates shared in Discord.</p>
-    </section>
+      <p id="discord-next-steps-status" class="status" role="status" aria-live="polite"></p>
+    </details>
     <section id="access" class="card access-card">
       <section class="event-library" aria-labelledby="event-library-title">
-        <h2 id="event-library-title">Your tournaments <span class="beta-availability">Beta · Available</span></h2>
-        <p class="hint">Add a tournament profile shared by its organizer once. You can then switch among tournaments here without reinstalling this viewer.</p>
+        <h2 id="event-library-title" tabindex="-1">Your tournaments</h2>
         <label for="event-profile-select">Choose a tournament</label>
         <select id="event-profile-select"><option value="">Loading saved tournaments…</option></select>
-        <div class="actions"><button id="select-event-profile" class="quiet" type="button" disabled>Use selected tournament</button><button id="remove-event-profile" class="quiet" type="button" disabled>Remove selected tournament</button></div>
-        <div class="actions reader-recovery-actions"><button id="reader-save-settings" class="quiet" type="button" aria-keyshortcuts="Control+S" title="Save this viewer (Ctrl+S)" disabled>Save this viewer</button><button id="reader-restore-last-good" class="quiet" type="button" disabled>Restore last saved viewer</button></div>
+        <div class="actions"><button id="select-event-profile" type="button" disabled>Open tournament</button></div>
+        <details>
+          <summary>Manage saved tournaments and backups</summary>
+          <button id="remove-event-profile" class="quiet" type="button" disabled>Remove selected tournament</button>
+        <div class="actions reader-recovery-actions"><button id="reader-save-settings" class="quiet" type="button" aria-keyshortcuts="Control+S" title="Save Reader settings (Ctrl+S)" disabled>Save Reader settings</button><button id="reader-restore-last-good" class="quiet" type="button" disabled>Restore last saved settings</button></div>
         <div class="actions"><button id="export-reader-backup" class="quiet" type="button">Export portable backup</button><button id="import-reader-backup" class="quiet" type="button">Import recovery file</button><input id="reader-backup-file" type="file" accept=".json,application/json" hidden></div>
         <p id="portable-recovery-report" class="hint" role="status"></p>
         <p id="reader-recovery-status" class="status" role="status" aria-live="polite">Your saved tournament profiles and signed update are stored on this computer.</p>
         <button id="reader-download-diagnostics" class="quiet" type="button">Download redacted Reader diagnostics</button>
         <span id="reader-diagnostics-status" role="status"></span>
+        </details>
         <details>
           <summary>Add a tournament profile</summary>
-          <p class="hint">Choose the public event profile file provided by that tournament’s organizer. It contains the public key used to verify that tournament’s signed updates; it must come from your organizer. <span class="beta-availability">Beta · Available</span></p>
+          <p class="hint">Use the tournament profile from your organizer. The Reader uses it to verify signed updates.</p>
           <label for="event-profile-file">Tournament profile (.json)</label><input id="event-profile-file" type="file" accept="application/json,.json">
           <label class="acknowledgement"><input id="event-profile-trust" type="checkbox"> I trust this profile because it came from the tournament organizer.</label>
           <button id="import-event-profile" type="button">Add tournament</button>
@@ -53,23 +62,22 @@
       </section>
       <form id="access-form" hidden>
         <label for="event-code">Selected tournament code</label><input id="event-code" autocomplete="off" maxlength="40" readonly>
-        <label for="viewer-code">One-use code from your Tournament Administrator</label><input id="viewer-code" autocomplete="off" spellcheck="false" maxlength="64">
+        <label for="viewer-code">One-use code from your tournament administrator</label><input id="viewer-code" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="status">
         <button type="submit">Connect to tournament</button>
       </form>
       <p class="hint">Tournament results cannot be edited here. If your organizer enabled a live gateway, results refresh automatically while connected; otherwise, import signed updates from Discord. Evidence submission and participant messaging appear only when enabled for this event.</p>
       <section id="signed-update-import" class="card" hidden aria-labelledby="signed-update-import-title">
-        <h2 id="signed-update-import-title">Load a tournament update from Discord <span class="beta-availability">Beta · Available</span></h2>
-        <p class="hint">Open the public tournament-information channel in Discord to download the signed update file, or run <code>/reader-update</code> for a private signed text update when that command is enabled. Paste the text here. The viewer checks the tournament, signature, and update sequence before saving. Importing an update does not send your files or information.</p>
-        <label for="signed-update-file">Signed update file</label><input id="signed-update-file" type="file" accept="application/json,.json">
-        <button id="import-signed-update-file" type="button">Load update file</button>
-        <label for="signed-update-text">Or paste compact update text from Discord</label><textarea id="signed-update-text" rows="3" spellcheck="false"></textarea>
-        <button id="import-signed-update-text" type="button">Load pasted update</button>
-        <p id="signed-update-import-status" class="status" role="status" aria-live="polite">This viewer accepts signed updates only for tournaments whose organizer profile is saved here.</p>
+        <h2 id="signed-update-import-title">Import a signed tournament update</h2>
+        <p class="hint">Get a signed update file from <code>#tournament-information</code> or run <code>/reader-update</code> for a private update.</p>
+        <div class="signed-update-options">
+          <div><label for="signed-update-file">Signed update file</label><input id="signed-update-file" type="file" accept="application/json,.json"><button id="import-signed-update-file" type="button">Load update file</button></div>
+          <div><label for="signed-update-text">Or paste compact update text from Discord</label><textarea id="signed-update-text" rows="3" spellcheck="false"></textarea><button id="import-signed-update-text" type="button">Load pasted update</button></div>
+        </div>
+        <p id="signed-update-import-status" class="status" role="status" aria-live="polite"></p>
       </section>
-      <p class="hint">To find events linked to your Discord account, open <code>#tournament-help</code> in the tournament server and run <code>/my-events</code>. Discord replies privately.</p>
     </section>
-    <p id="connection-indicator" class="connection-indicator" role="status" hidden></p>
-    <section id="dashboard" hidden>
+    <p id="connection-indicator" class="connection-indicator" role="status" aria-atomic="true" hidden></p>
+    <section id="dashboard" hidden tabindex="-1" aria-label="Tournament results and schedule">
       <p id="participant-draft-notice" class="hint" role="status" aria-live="polite">Draft text and unresolved requests are kept in this browser profile for up to 24 hours. If you opt in below, selected battle files are saved unencrypted in this browser and on this PC until the private intake confirms delivery. Choosing “Find allowed battle files and send” starts the upload. Sign-out clears text drafts but keeps unconfirmed uploads for recovery; clearing browser data removes the browser copy.</p>
       <aside id="read-only-gateway-notice" class="score-evidence-warning" role="note" hidden>
         <h2>Where to submit evidence</h2>

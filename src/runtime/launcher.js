@@ -92,6 +92,7 @@ export function installedBrowserCandidates(env = process.env) {
 
 function browserLaunchArguments(executable, url) {
   const name = path.basename(executable).toLowerCase();
+  // Let Windows browsers restore their own bounds against the current display layout.
   if (name === 'msedge.exe' || name === 'chrome.exe') return ['--no-first-run', '--new-window', url];
   if (name === 'firefox.exe') return ['-new-window', url];
   return [url];
@@ -100,8 +101,11 @@ function browserLaunchArguments(executable, url) {
 function validateLaunchUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error('DWBOT browser launch URL is invalid.'); }
+  const launchFragment = url.pathname === '/viewer'
+    ? /^#launch=[a-f0-9]{64}(?:&temporary-address=1)?$/
+    : /^#launch=[a-f0-9]{64}$/;
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || url.username || url.password || url.search ||
-      !/^#launch=[a-f0-9]{64}$/.test(url.hash)) {
+      !launchFragment.test(url.hash)) {
     throw new Error('DWBOT may open only its per-launch 127.0.0.1 URL.');
   }
   return url.href;

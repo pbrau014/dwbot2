@@ -35,12 +35,13 @@ export function createEvidenceRetentionRepository({ db, adminAudit } = {}) {
     throw new Error('An open evidence/audit persistence context is required.');
   }
   const find = db.prepare(
-    'SELECT evidence_id, evidence_type, storage_key, content_sha256, byte_length, retention_class, retention_expires_at, deletion_state ' +
+    'SELECT evidence_id, submission_id, evidence_type, storage_key, content_sha256, byte_length, retention_class, retention_expires_at, deletion_state ' +
     'FROM evidence_records WHERE evidence_id = ?',
   );
   const lifecycleUpdate = db.prepare(
     'UPDATE evidence_records SET deletion_state = ? WHERE evidence_id = ? AND deletion_state = ? AND content_sha256 = ?',
   );
+  const cannotRemove = db.prepare('SELECT 1 FROM submission_review_quarantine WHERE submission_id = ? AND restored_at IS NULL');
 
   function findLifecycle({ evidenceId } = {}) {
     if (typeof evidenceId !== 'string' || !ID.test(evidenceId)) throw new Error('Evidence ID is invalid.');
@@ -74,6 +75,7 @@ export function createEvidenceRetentionRepository({ db, adminAudit } = {}) {
     try {
       const row = find.get(evidenceId);
       if (!row) throw new Error('Evidence record was not found.');
+      if (cannotRemove.get(row.submission_id)) throw new Error('Evidence belongs to a submission quarantined for review.');
       if (row.evidence_type !== 'participant_python_log') {
         throw new Error('Only participant python.log evidence is supported by this lifecycle operation.');
       }

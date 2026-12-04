@@ -34,11 +34,17 @@ import { fetchWithTimeout } from './fetch-with-timeout.js';
 import { createLocalProcessHealthMonitor } from './local-process-health-monitor.js';
 import { createDiscordAuthorizationFlowGuard } from './discord-authorization-flow-guard.js';
 import { includeSelectedSavedTournament, openSavedTournament, savedTournamentOpenMessage } from './saved-tournament-navigation.js';
+import { mountAdminStatePreservation } from './admin-state-preservation.js';
+import { mountSubmissionQuarantine } from './admin-submission-quarantine.js';
 const byId = (id) => document.getElementById(id);
 const countLabel = (count, singular, plural = singular + 's') => `${count} ${count === 1 ? singular : plural}`;
 const statusText = (id, message, state = '') => {
   const element = byId(id);
-  element.textContent = message;
+  if (!element.hasAttribute('role') && !element.hasAttribute('aria-live')) {
+    element.setAttribute('role', 'status');
+    element.setAttribute('aria-atomic', 'true');
+  }
+  if (element.textContent !== message) element.textContent = message;
   if (state) element.dataset.state = state;
   else delete element.dataset.state;
 };
@@ -98,6 +104,17 @@ const userFacingError = (code, fallback = 'DWBOT could not complete that action.
   publication_target_conflict: 'That channel and message purpose are already configured. Choose another destination or edit the existing one.',
   invalid_publication_target_update: 'The destination change was not accepted. Check the channel or feed address and the selected destination fields.',
   invalid_request: 'The request could not be accepted. Check the entered values and try again.',
+  invalid_quarantine_submission: 'Enter the submission ID exactly as it appears in the search results.',
+  quarantine_submission_not_found: 'Search the event for the submission, then enter its exact ID.',
+  invalid_quarantine_reason: 'Enter a reason for review using 1 to 500 characters.',
+  quarantine_already_active: 'This submission is already quarantined. Refresh quarantine to see its current entry.',
+  quarantine_changed: 'This quarantine changed since the list was loaded. Refresh quarantine before trying again.',
+  quarantine_cleanup_busy: 'Evidence cleanup is running. Wait for it to finish, then try again.',
+  quarantine_evidence_pending: 'Evidence is already in cleanup. Open Evidence retention to review its state. If Undo is available, restore the evidence before quarantining this submission.',
+  operation_pending: 'This request is still running. Wait a moment, then refresh the list to check its status.',
+  operation_completed: 'This request has already finished. Refresh the list to see the saved result.',
+  operation_interrupted: 'The response was interrupted. Refresh the list to check the saved state before trying again.',
+  response_unreadable: 'DWBOT did not receive a usable response. Refresh the current list and reopen DWBOT if it stays unavailable.',
   request_too_large: 'A selected file is larger than its configured upload limit.',
   idempotency_conflict: 'This submission identifier was already used with different evidence.',
 }[code] || fallback);
@@ -297,6 +314,12 @@ async function saveSecondaryBackupSetting() {
   if (!sessionToken || button.disabled) return;
   const enabled = byId('backup-secondary-enabled').checked;
   const destinationDirectory = enabled ? byId('backup-secondary-directory').value.trim() : null;
+  if (enabled && !destinationDirectory) {
+    const directory = byId('backup-secondary-directory');
+    adminFormState.showFieldError(directory, 'Enter the path to an existing folder on a separate drive.');
+    directory.focus();
+    return;
+  }
   button.disabled = true;
   statusText('backup-secondary-status', 'Saving the second-folder copy setting…');
   try {
@@ -337,7 +360,13 @@ async function loadAdminRecentLogs() {
 
 bindEventSideAwards({ root: byId('event-list'), requestJson });
 
+const adminFormState = mountAdminStatePreservation({ root: byId('administrator-view'), requestJson,
+  confirm: message => window.confirm(message), setStatus: statusText });
+const submissionQuarantine = mountSubmissionQuarantine({ root: byId('submission-quarantine'), requestJson,
+  formState: adminFormState, setStatus: statusText, explainError: userFacingError });
+
 function setEnabled(enabled) {
+  submissionQuarantine.setEnabled(enabled);
   const imageHeld = health?.imageProcessingHold !== false;
   byId('image-intake').hidden = imageHeld;
   for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
@@ -580,6 +609,7 @@ function clearPublicationTargetEdit() {
   byId('save-publication').textContent = 'Add publication destination';
   byId('cancel-publication-edit').hidden = true;
   byId('cancel-publication-edit').disabled = true;
+  adminFormState.clean(byId('publication-form'));
   updatePublicationChannelControl();
 }
 function updateSubmitState() {
@@ -695,7 +725,7 @@ async function loadSavedOriginalImage(artifactId) {
   savedOriginalPreviewUrl = URL.createObjectURL(blob);
   byId('saved-original-preview').src = savedOriginalPreviewUrl;
   byId('saved-original-preview').hidden = false;
-  statusText('saved-original-status', 'Original image loaded from the local artifact store through the authorized loopback route.');
+  statusText('saved-original-status', 'Original evidence image loaded.');
 }
 function setImage(file) {
   if (!file) return;
@@ -811,6 +841,7 @@ async function chooseReplayFolder() {
 }
 
 let organizerEventScope=null;
+let publicationEventScope = '';
 async function loadEvents({ quiet = false, eventScope = organizerEventScope, requiredEventId = null } = {}) {
   const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
   const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
@@ -897,6 +928,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   operationHealthEvent.disabled = !sessionToken || eventRows.length === 0;
   byId('admin-operation-health-refresh').disabled = !sessionToken || eventRows.length === 0;
   publicationEvent.disabled = !sessionToken || eventRows.length === 0;
+  publicationEventScope = publicationEvent.value;
   updatePublicationChannelControl();
   updateSubmitState();
   return eventRows;
@@ -1253,16 +1285,11 @@ function paintQuestionnaire() {
     : questionnaireScreenIndex === questionnaireBundles.length - 1 ? 'Finish for host review' : 'Continue';
   const missingCount = evaluation.missingQuestionIds.length;
   const invalidCount = evaluation.invalidAnswers.length;
-  const eventReady = organizerReadinessStatus?.eventReady === true;
   statusText('setup-state', evaluation.status === 'complete_for_host_review' ? 'Complete for host review' : 'Draft in progress');
-  statusText('setup-review-status', (evaluation.status === 'complete_for_host_review'
-    ? `All required questionnaire answers are present. ${countLabel(evaluation.reviewFlags.filter(flag => flag.status === 'host_defined').length, 'explicit organizer selection')}; ${countLabel(evaluation.reviewFlags.filter(flag => /conflict|unapproved/i.test(flag.status)).length, 'unresolved source conflict')}.`
-    : `${countLabel(missingCount, 'required answer')} remain${missingCount === 1 ? 's' : ''}${invalidCount ? `; ${countLabel(invalidCount, 'answer')} need${invalidCount === 1 ? 's' : ''} correction` : ''}.`) + ` Event readiness: ${eventReady ? 'ready' : 'checklist incomplete'}.`);
-  if (evaluation.status === 'complete_for_host_review') {
-    statusText('setup-readiness-detail', organizerReadinessStatus?.eventReady
-      ? 'The current setup checklist and administrator confirmation are complete. Creating and starting an event remain separate administrator actions.'
-      : 'Questionnaire completion is only one setup stage. The checklist below also requires current approved rules, configured credentials, technical setup, and your final confirmation.');
-  }
+  statusText('setup-review-status', evaluation.status === 'complete_for_host_review'
+    ? questionnaireReviewState?.status === 'approved_for_prerequisites' ? 'Rules approved. Check the remaining setup requirements.' : 'All required answers saved. Review the tournament rules and public information.'
+    : [missingCount && countLabel(missingCount, 'required answer missing', 'required answers missing'),
+        invalidCount && countLabel(invalidCount, 'answer to correct', 'answers to correct')].filter(Boolean).join(' · '));
 }
 
 function renderDirectForwardingTools(bundle) {
@@ -1371,16 +1398,18 @@ function renderFinalReadiness(payload) {
   const administrationAvailable = payload?.eventReady === true && questionnaireAdministrator?.role === 'administrator';
   document.querySelector('.view-tabs').hidden = !administrationAvailable;
   byId('administrator-view').hidden = !administrationAvailable;
+  if (administrationAvailable) void adminFormState.loadPanels();
   byId('participant-view').hidden = true;
   document.querySelector('[data-view="participant-view"]').hidden = true;
   const list = byId('setup-readiness-checks');
   list.replaceChildren();
   const labels = { ready: 'Ready', pending: 'Needs setup', blocked: 'Blocked', unavailable: 'Not verified', not_applicable: 'Not needed' };
-  for (const check of payload?.checks || []) {
+  const checks = payload?.checks || [];
+  const remaining = checks.filter((check) => check.required && !['ready', 'not_applicable'].includes(check.status));
+  for (const check of [...remaining, ...checks.filter((item) => !remaining.includes(item))]) {
     const item = document.createElement('li');
     item.dataset.state = check.status;
-    const requirement = check.required ? 'Required' : 'Optional (does not block setup)';
-    item.textContent = `${check.label} · ${requirement}: ${labels[check.status] || 'Not verified'}${check.detail ? ` — ${check.detail}` : ''}`;
+    item.textContent = `${check.label} · ${check.required ? 'Required' : 'Optional (does not block setup)'} · ${labels[check.status] || 'Not verified'}${check.detail ? ` — ${check.detail}` : ''}`;
     list.append(item);
   }
   const confirmed = payload?.eventReady === true;
@@ -1389,20 +1418,18 @@ function renderFinalReadiness(payload) {
     : 'Event setup is not ready');
   const canConfirm = payload?.canConfirm === true && !confirmed && Boolean(sessionToken);
   statusText('setup-final-readiness-status', confirmed
-    ? 'This exact setup version is confirmed and current.'
-    : canConfirm ? 'Every required check is ready. Read the final confirmation before continuing.'
-      : 'DWBOT remains in setup mode until every required check is ready.');
+    ? 'Setup confirmed.'
+    : canConfirm ? 'Required checks are complete. Confirm setup to open Administration.'
+      : remaining.length ? `${countLabel(remaining.length, 'required check')} remaining. Next: ${remaining[0].label}.`
+        : 'Refresh setup status to check readiness.');
   byId('setup-final-readiness-confirm').checked = confirmed;
   byId('setup-final-readiness-confirm').disabled = !canConfirm;
   byId('setup-final-readiness-submit').disabled = !canConfirm;
-  if (confirmed) statusText('setup-final-readiness-message', 'Setup confirmation is saved. Event creation, Discord submissions, evidence review, and score operations are separate actions.');
-  else statusText('setup-final-readiness-message', canConfirm
-    ? 'Final confirmation is tied to this exact questionnaire revision, reviewed rules, and prerequisite snapshot.'
-    : 'Final confirmation stays unavailable until every required setup check is complete.');
+  statusText('setup-final-readiness-message', !confirmed && remaining.length ? remaining[0].detail || '' : '');
   if (payload?.status === 'setup_incomplete') statusText('setup-state', 'Setup incomplete');
   else if (payload?.status === 'ready_for_final_confirmation') statusText('setup-state', 'Ready for final confirmation');
   else if (confirmed) statusText('setup-state', 'Setup confirmed');
-  if (confirmed) statusText('setup-review-status', 'The current questionnaire revision has approved rules and confirmed setup. Open Administration for event operations; event status and publication are recorded separately.');
+  if (confirmed) statusText('setup-review-status', 'Rules approved and setup confirmed.');
 }
 
 let pilotStarterEnabled = false;
@@ -1433,8 +1460,8 @@ async function loadOrganizerSetupReadiness() {
   }
   renderFinalReadiness(payload);
   statusText('setup-readiness-detail', payload.eventReady
-    ? 'The current setup checklist and administrator confirmation are complete. Creating and starting an event remain separate administrator actions.'
-    : 'Complete the listed prerequisite checks and confirm the current setup before DWBOT enables event operations.');
+    ? 'Open Administration to run the tournament.'
+    : 'Review the required checks below.');
   return payload;
 }
 
@@ -1896,8 +1923,8 @@ async function loadOrganizerSetup() {
   await loadOrganizerSetupCredentials();
   await loadSavedDiscordWorkspace();
   statusText('setup-status', payload.draft
-    ? `Resumed the saved local draft (revision ${questionnaireRevision}).`
-    : 'Choose the broad event shape first. Your answers are saved only when you choose Save for later or Continue.');
+    ? 'Saved draft resumed.'
+    : 'Choose Save for later or Continue to save your answers.');
   await loadOrganizerSetupReadiness();
 }
 
@@ -2214,7 +2241,8 @@ async function loadPilotSetupPage() {
         document.querySelector('[data-view="administrator-view"]').click();
         setEnabled(true);
         for(const id of ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event']) {
-          const field=byId(id);field.value=eventId;field.dispatchEvent(new Event('change'));
+          const field = byId(id);
+          if (field.value !== eventId) { field.value = eventId; field.dispatchEvent(new Event('change')); }
         }
       },
     }).catch(async (error) => {
@@ -2436,7 +2464,21 @@ byId('discord-workspace-guild').addEventListener('input', resetDiscordWorkspaceA
 byId('discord-workspace-existing-channel').addEventListener('input', resetDiscordWorkspaceAuthorization);
 
 for (const tab of document.querySelectorAll('[data-view]')) {
+  tab.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const visible = [...tab.closest('nav').querySelectorAll('[data-view]:not([hidden]):not([disabled])')];
+    if (visible.length < 2) return;
+    const index = visible.indexOf(tab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? visible.length - 1 :
+      (index + (event.key === 'ArrowRight' ? 1 : visible.length - 1)) % visible.length;
+    event.preventDefault();
+    visible[next].focus();
+  });
   tab.addEventListener('click', () => {
+    const administration = byId('administrator-view');
+    if (!administration.hidden && tab.dataset.view !== administration.id &&
+        (backupSettingsDirty || adminFormState.isDirty()) &&
+        !window.confirm('Leave Administration with unsaved changes? You can return to this page to finish them.')) return;
     document.body.dataset.activeView = tab.dataset.view;
     for (const candidate of document.querySelectorAll('[data-view]')) {
       const active = candidate === tab;
@@ -2444,7 +2486,10 @@ for (const tab of document.querySelectorAll('[data-view]')) {
       candidate.setAttribute('aria-pressed', String(active));
     }
     for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== tab.dataset.view;
-    if (tab.dataset.view === 'administrator-view') void loadBackupControlStatus();
+    if (tab.dataset.view === administration.id) {
+      void loadBackupControlStatus();
+      void adminFormState.loadPanels();
+    }
   });
 }
 byId('image-file').addEventListener('change', (event) => setImage(event.target.files?.[0]));
@@ -2493,7 +2538,7 @@ byId('admin-submission-search').addEventListener('submit', async (event) => {
   statusText('admin-search-status', 'Searching authorized submissions for this event…');
   try {
     const payload = await requestJson('/api/submissions/search?' + params.toString());
-    const result = renderAdminSubmissionSearch(byId('admin-search-results'), payload);
+    const result = renderAdminSubmissionSearch(byId('admin-search-results'), payload, undefined, { showQuarantine: true });
     statusText('admin-search-status', 'Found ' + countLabel(result.displayedCount, 'matching submission') +
       (result.hasMore ? '; refine the search to see more.' : '.') + ' No records were changed.');
   } catch {
@@ -2535,11 +2580,13 @@ byId('admin-appeals-form').addEventListener('submit',async(event)=>{event.preven
 byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
   event.preventDefault();const eventId=byId('admin-appeals-event').value;const nextStatus=byId('admin-event-closeout-status').value;const reason=byId('admin-event-closeout-reason').value.trim();
   if(!eventId||!nextStatus||!reason){statusText('admin-event-closeout-status-message','Choose an event and next status, then enter the reason.','error');return;}
+  if (nextStatus === 'archived' && !window.confirm('Archive this event? Review the selected event and reason before confirming.')) return;
   const button=byId('admin-event-closeout-submit');button.disabled=true;statusText('admin-event-closeout-status-message','Saving the audited event status…');
   try{
     const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/status`,{method:'POST',body:JSON.stringify({nextStatus,reason})});
     statusText('admin-event-closeout-status-message',`${result.event.eventCode} is now ${result.event.status}. ${result.event.appealDeadlineAt?`Appeals remain open until ${result.event.appealDeadlineAt}.`:''}`,'success');
     byId('admin-event-closeout-reason').value='';
+    adminFormState.clean(byId('admin-event-closeout-form'));
     try { await loadEvents(); }
     catch { statusText('admin-event-closeout-status-message', `${result.event.eventCode} is now ${result.event.status}, but the tournament list did not refresh. Refresh the list before making another change.`, 'warning'); }
     await loadAdminAppealCases();
@@ -2584,6 +2631,8 @@ byId('admin-audit-history-load-older').addEventListener('click', () => {
   void loadAdminAuditHistory({ older: true });
 });
 byId('admin-search-results').addEventListener('click', (event) => {
+  const review = event.target.closest('button[data-review-quarantine-for]');
+  if (review) { submissionQuarantine.openFor(review.dataset.reviewQuarantineFor); return; }
   const button = event.target.closest('button[data-evidence-id]');
   if (!button) return;
   byId('admin-submission-id').value = button.dataset.evidenceId;
@@ -2639,12 +2688,17 @@ byId('copy-viewer-invite').addEventListener('click', async () => {
 });
 byId('event-list').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-roster-event]');
-  if (button) showAdminRoster(button.dataset.rosterEvent);
+  if (button && (!(adminFormState.isDirty(byId('admin-roster-link-form')) || adminFormState.isDirty(byId('governance-form'))) ||
+      window.confirm('Discard unsaved roster or tournament decision changes and open this roster?'))) {
+    byId('governance-form').reset();
+    void showAdminRoster(button.dataset.rosterEvent);
+  }
 });
 byId('admin-ocr-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const submissionId = byId('admin-submission-id').value.trim();
-  if (!submissionId) return;
+  if (!submissionId || !adminFormState.confirmDiscard(byId('admin-correction-form'))) return;
+  byId('admin-correction-form').reset();
   releaseAdminInputPreviews();
   statusText('admin-reader-input-preview-status', 'No submission selected.');
   const target = byId('admin-ocr-evidence');
@@ -2879,7 +2933,12 @@ byId('admin-correction-form').addEventListener('submit', async (event) => {
   if (!recordId || !fieldName) return;
   let correctedValue;
   try { correctedValue = JSON.parse(byId('admin-correction-value').value); }
-  catch { statusText('admin-correction-status', 'Enter a valid JSON value before submitting.', 'error'); return; }
+  catch {
+    const field = byId('admin-correction-value');
+    adminFormState.showFieldError(field, 'Enter a valid JSON value before submitting. Put text values in double quotation marks.');
+    field.focus();
+    return;
+  }
   byId('admin-correction-submit').disabled = true;
   statusText('admin-correction-status', 'Saving the correction to the authorized local service…');
   try {
@@ -2889,6 +2948,7 @@ byId('admin-correction-form').addEventListener('submit', async (event) => {
     statusText('admin-correction-status', 'Correction ' + result.correctionId + ' recorded. The original image and replay evidence are preserved. The score is provisional until it is recalculated and published.');
     byId('admin-correction-value').value = '';
     byId('admin-correction-reason').value = '';
+    adminFormState.clean(byId('admin-correction-form'));
   } catch {
     statusText('admin-correction-status', 'Correction was not recorded. Check the selected record, field, reason, and reconciliation state.');
   } finally { byId('admin-correction-submit').disabled = false; }
@@ -3047,7 +3107,13 @@ byId('event-form').addEventListener('submit', async (event) => {
     statusText('event-form-status', userFacingError(error.message), 'error');
   } finally { byId('create-event').disabled = !sessionToken; }
 });
-byId('publication-event').addEventListener('change', () => {
+byId('publication-event').addEventListener('change', event => {
+  const field = event.currentTarget;
+  if (field.value !== publicationEventScope && !adminFormState.confirmDiscard(byId('publication-form'))) {
+    field.value = publicationEventScope;
+    return;
+  }
+  publicationEventScope = field.value;
   clearPublicationTargetEdit();
   clearPublicationPreview();
   signedViewerCompactText = ''; byId('signed-viewer-update-text').value = '';
@@ -3088,7 +3154,9 @@ byId('publication-discord-purpose').addEventListener('change', () => {
 });
 byId('refresh-publication-targets').addEventListener('click', loadPublicationTargets);
 byId('load-discord-information-channel').addEventListener('click', () => { void loadSavedDiscordInformationChannel(); });
-byId('cancel-publication-edit').addEventListener('click', clearPublicationTargetEdit);
+byId('cancel-publication-edit').addEventListener('click', () => {
+  if (adminFormState.confirmDiscard(byId('publication-form'))) clearPublicationTargetEdit();
+});
 byId('publication-target-list').addEventListener('click', async (event) => {
   const button = event.target?.closest?.('button[data-target-key]');
   if (!button) return;
@@ -3096,6 +3164,7 @@ byId('publication-target-list').addEventListener('click', async (event) => {
   const reason = byId('publication-reason').value.trim();
   const targetKey = button.dataset.targetKey;
   if (button.dataset.action === 'edit') {
+    if (!adminFormState.confirmDiscard(byId('publication-form'))) return;
     clearPublicationTargetEdit();
     byId('publication-target-key').value = targetKey;
     byId('publication-enabled').checked = button.dataset.enabled === 'true';
@@ -3186,9 +3255,18 @@ byId('publication-form').addEventListener('submit', async (event) => {
   const feedEndpoint = byId('publication-feed-endpoint').value.trim();
   const discordChannelId = byId('publication-discord-channel').value.trim();
   const reason = byId('publication-reason').value.trim();
-  if (!eventId || (!targetKey && (!feedEndpoint && !discordChannelId || feedEndpoint && discordChannelId)) ||
-      (targetKey === 'feed' && discordChannelId) || (targetKey && targetKey !== 'feed' && feedEndpoint) || !reason) {
-    statusText('publication-status', 'Choose one destination, enter a reason, and select an event.', 'error'); return;
+  let invalid;
+  if (!eventId) invalid = ['publication-event', 'Choose an event for this publication destination.'];
+  else if (!reason) invalid = ['publication-reason', 'Enter why this publication destination is changing.'];
+  else if ((!targetKey && Boolean(feedEndpoint) === Boolean(discordChannelId)) ||
+      (targetKey === 'feed' && discordChannelId) || (targetKey && targetKey !== 'feed' && feedEndpoint)) {
+    invalid = ['publication-discord-channel', 'Enter either a Discord channel or a feed address for this destination.'];
+  }
+  if (invalid) {
+    const field = byId(invalid[0]);
+    adminFormState.showFieldError(field, invalid[1]);
+    field.focus();
+    return;
   }
   statusText('publication-status', 'Saving the reasoned publication setting and audit record…');
   byId('save-publication').disabled = true;
@@ -3355,10 +3433,13 @@ byId('event-list').addEventListener('submit',async event=>{
 
 // Retention uses the same protected local owner session as all administrator operations.
 let retentionPreviewFingerprint = null;
+let retentionPreviewHasPermanentRemoval = false;
 let undoEvidenceId = null;
 async function previewEvidenceRetention() {
   const result = await requestJson('/api/admin/evidence-retention');
   retentionPreviewFingerprint = result.previewFingerprint;
+  retentionPreviewHasPermanentRemoval = result.rows.some(row => row.status === 'due' && row.deletionState === 'pending' &&
+    row.undoUntil && Date.parse(row.undoUntil) <= Date.now());
   const list=byId('evidence-retention-results');list.replaceChildren();
   const undoable=result.rows.filter(row=>row.status==='quarantined'&&row.undoUntil).sort((a,b)=>String(b.stagedAt||'').localeCompare(String(a.stagedAt||'')));
   undoEvidenceId=undoable[0]?.evidenceId||null;
@@ -3384,19 +3465,46 @@ async function undoEvidenceCleanup(evidenceId=undoEvidenceId) {
     byId('evidence-retention-status').textContent=result.backupRefresh==='warning'?'Evidence restored. A new backup could not be confirmed; check the backup status before accepting more submissions.':'Evidence restored from quarantine. A fresh local backup was requested.';
   } catch { undoEvidenceId=null; await previewEvidenceRetention().catch(()=>{}); byId('evidence-retention-status').textContent='Undo was not completed. Review the current quarantine state before taking another action.'; }
 }
-byId('preview-evidence-retention').addEventListener('click',()=>previewEvidenceRetention().catch(()=>{byId('evidence-retention-status').textContent='Retention information is unavailable. Nothing was removed.';}));
+byId('preview-evidence-retention').addEventListener('click', () => previewEvidenceRetention().catch(error => {
+  retentionPreviewFingerprint = null;
+  byId('apply-evidence-retention').disabled = true;
+  statusText('evidence-retention-status', userFacingError(error.message,
+    'The retention list could not load. Check local database and backup health, then choose Review evidence retention again.'), 'error');
+}));
 byId('evidence-retention-results').addEventListener('click',event=>{const button=event.target.closest('button[data-retention-undo]');if(button)void undoEvidenceCleanup(button.dataset.retentionUndo);});
 byId('undo-evidence-retention').addEventListener('click',()=>void undoEvidenceCleanup());
 byId('confirm-evidence-retention').addEventListener('change',()=>{byId('apply-evidence-retention').disabled=!retentionPreviewFingerprint||!byId('confirm-evidence-retention').checked;});
 byId('apply-evidence-retention').addEventListener('click',async()=>{
+  if (!retentionPreviewFingerprint || !byId('confirm-evidence-retention').checked) return;
+  const message = retentionPreviewHasPermanentRemoval
+    ? 'Permanently remove the reviewed evidence whose Undo window ended? This batch can also expire older managed backup copies for newly due evidence.'
+    : 'Move the reviewed evidence into temporary quarantine and permanently remove its older managed backup copies?';
+  if (!window.confirm(message)) return;
   byId('apply-evidence-retention').disabled=true;
   try {const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({previewFingerprint:retentionPreviewFingerprint,acknowledgeDeletion:byId('confirm-evidence-retention').checked})});await previewEvidenceRetention();byId('evidence-retention-status').textContent=result.needsNewPreview?'Replay retention entries were indexed. Review the new list and confirm again; no evidence was removed.':result.quarantined?.length?`${result.quarantined.length} evidence file(s) moved to quarantine. Undo remains available for five minutes; review again before permanent removal.`:`${result.completed.length} expired evidence file(s) permanently removed after the undo window; managed backup copies were already expired.`;}
   catch {retentionPreviewFingerprint=null;byId('evidence-retention-status').textContent='Cleanup did not finish. Review the current list; staged evidence remains protected until recovery completes.';}
 });
 byId('preserve-evidence-form').addEventListener('submit',async event=>{
   event.preventDefault();
-  try {await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({action:event.submitter.value,evidenceId:byId('preserve-evidence-id').value.trim(),reason:byId('preserve-evidence-reason').value.trim()})});await previewEvidenceRetention();}
-  catch {byId('evidence-retention-status').textContent='The preservation change was not saved. Check the evidence ID, current state and reason.';}
+  const action = event.submitter?.value || 'preserve';
+  const field = byId('preserve-evidence-reason');
+  const reason = field.value.trim();
+  if (!reason) {
+    adminFormState.showFieldError(field, 'Enter why you are changing this preservation hold.');
+    field.focus();
+    return;
+  }
+  try {
+    await requestJson('/api/admin/evidence-retention', { method: 'POST', body: JSON.stringify({ action, evidenceId: byId('preserve-evidence-id').value.trim(), reason }) });
+  } catch (error) {
+    statusText('evidence-retention-status', userFacingError(error.message,
+      'Choose Review evidence retention to check the evidence ID and its current hold before retrying.'), 'error');
+    return;
+  }
+  byId('preserve-evidence-form').reset();
+  const message = action === 'release' ? 'Preservation hold released.' : 'Preservation hold saved.';
+  try { await previewEvidenceRetention(); statusText('evidence-retention-status', message, 'success'); }
+  catch { statusText('evidence-retention-status', message + ' Choose Review evidence retention to reload the list.', 'warning'); }
 });
 
 byId('download-support-bundle').addEventListener('click', () => { void downloadSupportBundle(); });
@@ -3425,13 +3533,37 @@ byId('admin-recent-logs-refresh').addEventListener('click', () => { void loadAdm
 byId('backup-secondary-enabled').addEventListener('change', () => { backupSettingsDirty = true; });
 byId('backup-secondary-directory').addEventListener('input', () => { backupSettingsDirty = true; });
 window.addEventListener('beforeunload', (event) => {
-  if (backupSettingsDirty) { event.preventDefault(); event.returnValue = ''; }
+  if (backupSettingsDirty || adminFormState.isDirty() || activeUpload) { event.preventDefault(); event.returnValue = ''; }
 });
 
+function focusAdminWorkflowSection(link) {
+  const section = byId(link.hash.slice(1));
+  if (!section || section.closest('[hidden], [inert]')) return false;
+  for (let panel = section.closest('details'); panel; panel = panel.parentElement.closest('details')) panel.open = true;
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ block: 'start' });
+  for (const item of workflowLinks) {
+    if (item === link) item.setAttribute('aria-current', 'location');
+    else item.removeAttribute('aria-current');
+  }
+  return true;
+}
+const workflowLinks = [...document.querySelectorAll('#admin-workflow-nav a')];
+for (const [index, link] of workflowLinks.entries()) {
+  if (index < 7) link.setAttribute('aria-keyshortcuts', 'Alt+' + (index + 1));
+  link.addEventListener('click', event => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && focusAdminWorkflowSection(link)) event.preventDefault();
+  });
+}
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
+  if (!editingText && !event.repeat && event.altKey && !event.ctrlKey && !event.metaKey && /^[1-7]$/.test(event.key)) {
+    const link = workflowLinks[Number(event.key) - 1];
+    if (link?.getClientRects().length && focusAdminWorkflowSection(link)) { event.preventDefault(); return; }
+  }
   if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'z') {
+    if (submissionQuarantine.undoAt(target)) { event.preventDefault(); return; }
     const undo = byId('undo-evidence-retention');
     if (undo && !undo.disabled && undo.getClientRects().length) {
       event.preventDefault();
@@ -3441,7 +3573,9 @@ document.addEventListener('keydown', (event) => {
   }
   if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'f') {
     const search = byId('admin-search-query');
-    if (search && search.getClientRects().length) {
+    const activeSearch = search && !search.disabled && !search.closest('[hidden], [inert]');
+    if (activeSearch) {
+      for (let panel = search.closest('details'); panel; panel = panel.parentElement.closest('details')) panel.open = true;
       event.preventDefault();
       search.focus();
       search.select();
@@ -3459,7 +3593,7 @@ document.addEventListener('keydown', (event) => {
       }
     }
   }
-  if (event.key === 'Escape' && !editingText && target instanceof Element) {
+  if (event.key === 'Escape' && target instanceof Element && !target.closest('dialog[open]')) {
     const section = target.closest('details[open]');
     if (section) {
       event.preventDefault();

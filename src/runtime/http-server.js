@@ -119,6 +119,8 @@ const STATIC_ASSETS = new Map([
   ...['/organizer/one-night','/organizer/four-night'].map(route=>[route,{file:'../ui/index.html',contentType:'text/html; charset=utf-8'}]),
   ['/', { file: '../ui/index.html', contentType: 'text/html; charset=utf-8' }],
   ['/assets/app.js', { file: '../ui/app.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/assets/admin-state-preservation.js', { file: '../ui/admin-state-preservation.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/assets/admin-submission-quarantine.js', { file: '../ui/admin-submission-quarantine.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/discord-authorization-flow-guard.js', { file: '../ui/discord-authorization-flow-guard.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/local-process-health-monitor.js', { file: '../ui/local-process-health-monitor.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/assets/saved-tournament-navigation.js', { file: '../ui/saved-tournament-navigation.js', contentType: 'text/javascript; charset=utf-8' }],
@@ -1961,6 +1963,67 @@ export async function startLocalServer(options = {}) {
           sendJson(response, 200, { routeState: 'pending', reason: 'not_checked', routeHost: parsed.host.toLowerCase() });
         } catch (error) {
           sendJson(response, error?.status || 400, { error: 'invalid_gateway_route_configuration' });
+        }
+        return;
+      }
+
+      if (url.pathname === '/api/admin/interface-preferences' && ['GET', 'PUT'].includes(request.method)) {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-admin-interface-preferences', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        try {
+          if (request.method === 'GET') {
+            const rows = opened.db.prepare('SELECT panel, expanded FROM admin_interface_preferences WHERE actor_identity = ?').all(access.actor.identity);
+            sendJson(response, 200, { panels: Object.fromEntries(rows.map(row => [row.panel, Boolean(row.expanded)])) });
+            return;
+          }
+          if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+            sendJson(response, 415, { error: 'unsupported_content_type' }); return;
+          }
+          const body = await readJsonBody(request, 1024);
+          if (!hasOnlyKeys(body, ['panel', 'expanded'], ['panel', 'expanded']) ||
+              !['health', 'governance', 'submission-quarantine'].includes(body.panel) || typeof body.expanded !== 'boolean') {
+            sendJson(response, 400, { error: 'invalid_interface_preferences' }); return;
+          }
+          await opened.writeQueue.run(() => opened.db.prepare(`INSERT INTO admin_interface_preferences (actor_identity, panel, expanded)
+            VALUES (?, ?, ?) ON CONFLICT (actor_identity, panel) DO UPDATE SET expanded = excluded.expanded`)
+            .run(access.actor.identity, body.panel, Number(body.expanded)));
+          sendJson(response, 200, { panel: body.panel, expanded: body.expanded });
+        } catch (error) {
+          sendJson(response, [400, 413].includes(error?.status) ? error.status : 503, { error: 'interface_preferences_unavailable' });
+        }
+        return;
+      }
+
+      if (url.pathname === '/api/admin/submission-quarantine' && ['GET', 'POST'].includes(request.method)) {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-submission-quarantine', details: {} });
+        if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
+        const quarantine = apiServices.evidenceRetention.submissionQuarantine;
+        try {
+          if (request.method === 'GET') {
+            if ([...url.searchParams.keys()].length > 1 || [...url.searchParams.keys()].some(key => key !== 'submissionId')) {
+              sendJson(response, 400, { error: 'invalid_quarantine_request' }); return;
+            }
+            const submissionId = url.searchParams.get('submissionId') ?? undefined;
+            sendJson(response, 200, quarantine.list({ actor: access.actor, submissionId }));
+            return;
+          }
+          if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+            sendJson(response, 415, { error: 'unsupported_content_type' }); return;
+          }
+          const body = await readJsonBody(request, 4096);
+          const keys = body?.action === 'quarantine' ? ['action', 'submissionId', 'reason'] : ['action', 'submissionId', 'quarantineId'];
+          if (!hasOnlyKeys(body, keys, keys)) { sendJson(response, 400, { error: 'invalid_quarantine_request' }); return; }
+          const item = await quarantine.change({ ...body, actor: access.actor });
+          sendJson(response, body.action === 'quarantine' ? 201 : 200, item);
+        } catch (error) {
+          if (typeof error?.code === 'string' && /^(?:invalid_quarantine_|quarantine_)/.test(error.code) && Number.isInteger(error.status)) {
+            sendJson(response, error.status, { error: error.code });
+          } else {
+            const status = [400, 413].includes(error?.status) ? error.status : 503;
+            sendJson(response, status, { error: status === 503 ? 'quarantine_unavailable' : 'invalid_quarantine_request' });
+          }
         }
         return;
       }
