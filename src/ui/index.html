@@ -276,6 +276,17 @@
               <button type="submit" id="admin-roster-link-submit" class="button primary" disabled>Add participant</button><p id="admin-roster-link-status" class="help" role="status" aria-live="polite">Select an event to enable roster entry.</p>
             </form>
             <ul id="admin-roster" class="event-list"></ul>
+            <details id="participation-limits-panel" hidden><summary>Participation windows and limits</summary>
+              <form id="participation-limits-form" class="form-stack">
+                <label>Submissions per participant, including evidence uploads (optional)<input name="submissionCap" type="number" min="1" step="1"></label>
+                <label>Submission deadline (UTC, optional)<input name="deadlineAt" type="datetime-local" step="1"></label>
+                <label>Check-in opens (UTC, optional)<input name="checkInOpensAt" type="datetime-local" step="1"></label>
+                <label>Check-in closes (UTC, optional)<input name="checkInClosesAt" type="datetime-local" step="1"></label>
+                <label>Published rule or event notice authorizing these settings<input name="policyReference" maxlength="500" required></label>
+                <button type="submit">Save participation settings</button>
+                <p role="status" aria-live="polite"></p>
+              </form>
+            </details>
             <details id="governance-panel"><summary>Tournament decisions</summary>
               <form id="governance-form">
                 <label for="decision-kind">Decision</label><select id="decision-kind"><option value="override">Judge score override</option><option value="disqualify">Disqualification</option><option value="drop_round">Drop round</option><option value="tie_note">Tie-break annotation</option><option value="anonymize">Anonymize participant across events</option></select>
@@ -284,6 +295,8 @@
                 <label for="decision-note">Participant-facing explanation</label><input id="decision-note" maxlength="200">
                 <label for="decision-reason">Private audit reason</label><input id="decision-reason" required maxlength="500">
                 <label><input id="decision-reverse" type="checkbox"> Reverse the active decision</label>
+                <button type="submit" id="decision-preview" class="secondary" disabled>Preview standings</button>
+                <ul id="decision-effects" aria-live="polite"></ul>
                 <button type="submit" id="decision-save" disabled>Record decision</button>
               </form><p id="decision-status" role="status"></p><ul id="decision-list"></ul>
             </details>
@@ -436,6 +449,29 @@
               <button type="submit" class="button primary" id="admin-event-closeout-submit" disabled>Save event status</button>
               <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
             </form>
+            <section aria-labelledby="completion-title">
+              <details id="fixture-admin">
+                <summary>Published tournament fixtures and standings</summary>
+                <form id="fixture-load" class="form-stack"><label for="fixture-event">Tournament</label><select id="fixture-event" required disabled><option value="">Load events first</option></select><button class="button secondary" type="submit">Load fixtures and standings</button></form>
+                <div id="fixture-config" hidden><p>Enter the fixture policy exactly as approved in the published event rules. DWBOT validates the settings before saving and does not supply tournament defaults.</p><label for="fixture-rules-reference">Published rules reference</label><input id="fixture-rules-reference" maxlength="400"><label for="fixture-roster-mode">Entrant type</label><select id="fixture-roster-mode"><option value="team">Published teams</option><option value="individual">Individuals</option></select><label for="fixture-policy-json">Approved fixture policy (JSON)</label><textarea id="fixture-policy-json" rows="12" spellcheck="false" aria-describedby="fixture-policy-help"></textarea><p id="fixture-policy-help">Include stages, seeding, placement, reseeding, separation, resetFinal, scoring, win, draw, loss, byePoints, bestN, tie-breaks and drawSeed. For example, drawSeed should match the organizer’s published draw seed.</p><label for="fixture-group-map">Published group or clan assignments (JSON)</label><textarea id="fixture-group-map" rows="4" spellcheck="false" placeholder='{"team-one":"Group A","team-two":"Group B"}'></textarea><label class="consent-check"><input id="fixture-rule-confirm" type="checkbox">I confirm this policy matches the published event rules</label><button type="button" id="fixture-configure">Save published fixture policy</button></div>
+                <label for="fixture-reason">Reason for this fixture decision</label><input id="fixture-reason" maxlength="500">
+                <label for="fixture-late-entry-id">Enrolled participant ID for a rules-permitted late entry</label><input id="fixture-late-entry-id" maxlength="80"><button type="button" id="fixture-late-entry" hidden>Add permitted late entry</button><ol id="fixture-results"></ol><button type="button" id="fixture-advance" hidden>Advance tournament</button><p id="fixture-status" role="status" aria-live="polite">Load an event to view its published fixtures.</p>
+              </details>
+            </section>
+            <section aria-labelledby="completion-title">
+              <h4 id="completion-title">Tournament reminders and round results</h4>
+              <button type="button" id="completion-load">Load selected tournament</button>
+              <div id="completion-controls" hidden>
+                <label for="completion-lead">Game deadline reminder in minutes (0 disables)</label>
+                <input id="completion-lead" type="number" min="0" max="10080" step="1" required>
+                <button type="button" id="completion-save">Save reminder timing</button>
+                <p id="completion-channel"></p>
+                <h5>Outstanding game submissions</h5><ul id="completion-missing"></ul>
+                <h5>Completed rounds</h5><div id="completion-recaps"></div>
+                <label for="completion-export-format">Championship archive format</label><select id="completion-export-format"><option value="html">HTML</option><option value="markdown">Markdown</option><option value="csv">CSV</option><option value="json">JSON</option></select><button type="button" id="completion-export" hidden>Download final championship archive</button>
+              </div>
+              <p id="completion-status" role="status" aria-live="polite"></p>
+            </section>
           </div>
           <section aria-labelledby="admin-maintenance-title">
             <h3 id="admin-maintenance-title" tabindex="-1">Maintenance</h3>

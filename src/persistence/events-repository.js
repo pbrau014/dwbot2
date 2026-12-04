@@ -1,4 +1,5 @@
 import { statfsSync } from 'node:fs';
+import { archiveChampionship } from './championship-archive.js';
 import { tournamentDate } from '../context/tournament-clock.js';
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -86,7 +87,7 @@ export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
   const insertRoster = db.prepare('INSERT INTO event_participants (event_id, participant_id, roster_assignment, team_assignment, event_role, joined_at) VALUES (?, ?, ?, ?, ?, ?)');
   const eventList = db.prepare('SELECT event_id, event_code, name, format, timezone, starts_at, ends_at, status, rules_version, scoring_rule_set_id, closed_at, appeal_deadline_at, archived_at, created_at, updated_at FROM events ORDER BY created_at DESC, event_id LIMIT ?');
   const eventParticipants = db.prepare(
-    "SELECT p.participant_id, p.display_name, ep.roster_assignment, ep.team_assignment, ep.event_role, ep.joined_at " +
+    "SELECT p.participant_id, p.display_name, ep.roster_assignment, ep.team_assignment, ep.event_role, ep.joined_at, ep.first_eligible_round, ep.withdrawn_from_round, ep.checked_in_at " +
     "FROM event_participants ep JOIN participants p ON p.participant_id = ep.participant_id " +
     "WHERE ep.event_id = ? AND p.deletion_state = 'active' ORDER BY p.display_name, p.participant_id",
   );
@@ -285,6 +286,82 @@ export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
     return Object.freeze({ events: Object.freeze(events) });
   }
 
+  function rosterCheckInOpensAt(event) {
+    const policy = participationLimits(event.event_id);
+    if (policy?.checkInOpensAt) return policy.checkInOpensAt;
+    const setup = db.prepare("SELECT json_extract(accepted_json,'$.checkIn') AS lead FROM pilot_setup WHERE event_id=? AND accepted_json IS NOT NULL").get(event.event_id);
+    return event.starts_at && Number.isInteger(setup?.lead) ? new Date(Date.parse(event.starts_at) - setup.lead * 60000).toISOString() : null;
+  }
+
+  function participationLimits(eventId) {
+    return db.prepare(`SELECT revision,submission_cap AS submissionCap,deadline_at AS deadlineAt,
+      check_in_opens_at AS checkInOpensAt,check_in_closes_at AS checkInClosesAt,policy_reference AS policyReference
+      FROM event_participation_limits WHERE event_id=?`).get(eventId) || null;
+  }
+
+  function setParticipationLimits({eventId,expectedRevision,submissionCap,deadlineAt,checkInOpensAt,checkInClosesAt,policyReference,actor,occurredAt}) {
+    const id = identifier(eventId,'event ID');
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+      (submissionCap !== null && (!Number.isSafeInteger(submissionCap) || submissionCap < 1))) throw new Error('Invalid participation limits.');
+    for (const value of [deadlineAt,checkInOpensAt,checkInClosesAt]) utcTimestamp(value,'Participation window',true);
+    if (checkInClosesAt && (!checkInOpensAt || checkInClosesAt < checkInOpensAt)) throw new Error('Invalid check-in window.');
+    const reference = requiredText(policyReference,'Published policy reference',500);
+    const values = {submissionCap,deadlineAt,checkInOpensAt,checkInClosesAt,policyReference:reference};
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const event = eventById.get(id);
+      if (!event) throw new Error('Event not found.');
+      const before = participationLimits(id);
+      if (!before || !Object.entries(values).every(([key,value]) => value === before[key])) {
+        if (expectedRevision !== (before?.revision || 0) || ['closed','archived'].includes(event.status) ||
+          db.prepare("SELECT 1 FROM event_games WHERE event_id=? AND status IN ('open','closed') LIMIT 1").get(id) ||
+          db.prepare('SELECT 1 FROM submissions WHERE event_id=? LIMIT 1').get(id) ||
+          db.prepare('SELECT 1 FROM event_participants WHERE event_id=? AND checked_in_at IS NOT NULL LIMIT 1').get(id))
+          throw Object.assign(new Error('Participation limits are locked or changed.'),{code:'participation_limits_conflict'});
+        db.prepare(`INSERT INTO event_participation_limits(event_id,revision,submission_cap,deadline_at,check_in_opens_at,check_in_closes_at,policy_reference)
+          VALUES(?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET revision=excluded.revision,submission_cap=excluded.submission_cap,
+          deadline_at=excluded.deadline_at,check_in_opens_at=excluded.check_in_opens_at,check_in_closes_at=excluded.check_in_closes_at,policy_reference=excluded.policy_reference`)
+          .run(id,expectedRevision+1,submissionCap,deadlineAt,checkInOpensAt,checkInClosesAt,reference);
+        adminAudit.insertInTransaction({actor,action:'event.participation.limits',targetType:'event',targetId:id,before:before || undefined,after:{...values,revision:expectedRevision+1},occurredAt});
+      }
+      const result = participationLimits(id);
+      db.exec('COMMIT');
+      return result;
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+
+  function recordRosterAction({ eventId, participantId, action, actor, reason, occurredAt }) {
+    const id = identifier(eventId, 'event ID');
+    const player = identifier(participantId, 'participant ID');
+    const timestamp = utcTimestamp(occurredAt, 'Roster action time');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const event = eventById.get(id);
+      const member = db.prepare("SELECT ep.* FROM event_participants ep JOIN participants p USING(participant_id) WHERE ep.event_id=? AND ep.participant_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active'").get(id, player);
+      if (!event || !member) throw new Error('Roster participant not found.');
+      if (!['check_in','withdraw'].includes(action)) throw new Error('Invalid roster action.');
+      if (!(action === 'check_in' ? member.checked_in_at : member.withdrawn_from_round)) {
+        if (['closed','archived'].includes(event.status)) throw new Error('Roster changes require an unfinished event.');
+        const after = {eventId:id, reason};
+        if (action === 'check_in') {
+          const opensAt = rosterCheckInOpensAt(event);
+          const closesAt = participationLimits(id)?.checkInClosesAt || event.ends_at;
+          if (member.withdrawn_from_round || !opensAt || timestamp < opensAt || (closesAt && timestamp > closesAt))
+            throw new Error('Participant is outside the configured check-in window.');
+          db.prepare('UPDATE event_participants SET checked_in_at=? WHERE event_id=? AND participant_id=?').run(timestamp,id,player);
+          after.checkedInAt = timestamp;
+        } else {
+          const started = db.prepare("SELECT MAX(round_number) AS last FROM event_games WHERE event_id=? AND status IN ('open','closed')").get(id);
+          after.withdrawnFromRound = Math.max(member.first_eligible_round,(started.last || 0) + 1);
+          db.prepare('UPDATE event_participants SET withdrawn_from_round=? WHERE event_id=? AND participant_id=?').run(after.withdrawnFromRound,id,player);
+        }
+        adminAudit.insertInTransaction({actor,action:'event.roster.'+action,targetType:'event_roster',targetId:player,after,occurredAt:timestamp});
+      }
+      db.exec('COMMIT');
+      return {eventId:id,participantId:player,action};
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+
   function getEventDetails({ eventId } = {}) {
     const id = identifier(eventId, 'event ID');
     const event = eventById.get(id);
@@ -292,8 +369,9 @@ export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
     const participants = eventParticipants.all(id).map((row) => Object.freeze({
       participantId: row.participant_id, displayName: row.display_name, rosterAssignment: row.roster_assignment,
       teamAssignment: row.team_assignment, eventRole: row.event_role, joinedAt: row.joined_at,
+      firstEligibleRound: row.first_eligible_round, withdrawnFromRound: row.withdrawn_from_round, checkedInAt: row.checked_in_at,
     }));
-    return Object.freeze({ event: mapEvent(event), participants: Object.freeze(participants) });
+    return Object.freeze({ event: mapEvent(event), participationLimits: participationLimits(id), checkInOpensAt: rosterCheckInOpensAt(event), participants: Object.freeze(participants) });
   }
 
   function transitionStatus({ eventId, nextStatus, actor, reason, occurredAt = tournamentDate().toISOString() } = {}) {
@@ -377,6 +455,7 @@ export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
         const published=db.prepare("SELECT 1 AS found FROM discord_publications WHERE event_id=? AND purpose='participant_hub' AND visibility='public' AND enabled=1 AND status='published' AND published_version=source_version AND last_published_at IS NOT NULL LIMIT 1").get(id);
         if(!published)throw new Error('Publish the current closed participant hub before archiving the event.');
         archivedAt=occurredAt;
+        archiveChampionship(db,id,occurredAt);
       }
       db.prepare('UPDATE events SET status=?,closed_at=?,appeal_deadline_at=?,archived_at=?,updated_at=? WHERE event_id=?')
         .run(nextStatus,closedAt,appealDeadlineAt,archivedAt,occurredAt,id);
@@ -392,6 +471,6 @@ export function createEventsRepository({ db, adminAudit, dataDir } = {}) {
     findActiveEventParticipant, findParticipantForEnrollment, eventExists, hasActiveEvent,
     findActiveEventByCode, findActiveRosterMemberByParticipantId, findAppealEventByParticipant,
     findParticipantEventByCode, listParticipantEventsByDiscordUserId,
-    enrollParticipantWithAudit, createAndEnrollDiscordParticipantWithAudit, listEvents, getEventDetails, transitionStatus,
+    enrollParticipantWithAudit, createAndEnrollDiscordParticipantWithAudit, recordRosterAction, setParticipationLimits, listEvents, getEventDetails, transitionStatus,
   });
 }

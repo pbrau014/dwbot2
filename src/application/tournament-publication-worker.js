@@ -1,4 +1,5 @@
 import { publicSnapshotSha256 } from '../feed/public-feed-contract.js';
+import { createTournamentCompletion } from './tournament-completion.js';
 import { formatPublicTournamentMessage } from '../discord/public-tournament-message.js';
 import { createTraceId, runWithTraceId } from '../context/trace-context.js';
 
@@ -46,6 +47,12 @@ export function createTournamentPublicationWorker({ opened, projectionService, f
     }
     for (let index = 0; index < limit; index += 1) {
       const progressed = await publishOneDiscord(); if (!progressed) break; discord += 1;
+    }
+    if (discordClient && opened.writeQueue) {
+      const completion = createTournamentCompletion(opened);
+      for (let index=0; index<limit; index++) {
+        if (!await completion.publishOne(discordClient,clock())) break;
+      }
     }
     return Object.freeze({ feedJobs: feed, discordJobs: discord });
   } });

@@ -111,7 +111,7 @@ export function createScoreResultsRepository(opened) {
       const rules=db.prepare('SELECT status,source_sha256 FROM scoring_rule_sets WHERE rule_set_id=?').get(ruleSetId);
       const config=db.prepare('SELECT event_configuration_id FROM event_configuration_versions WHERE event_id=? ORDER BY configuration_version DESC LIMIT 1').get(eventId);
       if(event?.status!=='active' || event.scoring_rule_set_id!==ruleSetId || rules?.status!=='active' || rules.source_sha256!==calculation.sourceSha256 || config?.event_configuration_id!==configurationId) throw new Error('Round scoring authority or configuration is not current.');
-      const roster=db.prepare(`SELECT ep.participant_id FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p')}`).all(eventId).map(row=>row.participant_id);
+      const roster=db.prepare(`SELECT ep.participant_id FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p',roundNumber)}`).all(eventId).map(row=>row.participant_id);
       if(roster.length!==rows.length || rows.some(row=>!roster.includes(row.participantId))) throw new Error('Round calculation must cover the active roster exactly.');
       const results=[];
       for(const row of rows){
@@ -146,7 +146,7 @@ export function createScoreResultsRepository(opened) {
     if(rules?.status!=='active'||rules.source_sha256!==sourceSha256) blockers.push({code:'scoring_rule_set_source_not_active'});
     const latestConfiguration=db.prepare('SELECT event_configuration_id FROM event_configuration_versions WHERE event_id=? ORDER BY configuration_version DESC LIMIT 1').get(eventId);
     if(latestConfiguration?.event_configuration_id!==configurationId) blockers.push({code:'round_configuration_is_not_current'});
-    const currentRoster=db.prepare(`SELECT ep.participant_id FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p')} ORDER BY ep.participant_id`).all(eventId).map(row=>row.participant_id);
+    const currentRoster=db.prepare(`SELECT ep.participant_id FROM event_participants ep JOIN participants p ON p.participant_id=ep.participant_id WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p',roundNumber)} ORDER BY ep.participant_id`).all(eventId).map(row=>row.participant_id);
     if(currentRoster.length!==ids.length||currentRoster.some((id,index)=>id!==ids[index])) blockers.push({code:'active_roster_changed'});
     const stored=db.prepare('SELECT participant_id,calculated_at FROM score_results WHERE event_id=? AND round_number=? AND event_configuration_id=? AND rule_set_id=? AND calculation_version=? AND inputs_sha256=? ORDER BY participant_id')
       .all(eventId,roundNumber,configurationId,ruleSetId,version,inputsSha256);

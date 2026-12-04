@@ -867,6 +867,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   const adminSearchEvent = byId('admin-search-event'); adminSearchEvent.replaceChildren(new Option('Choose an event', ''));
   const actionHistoryEvent = byId('admin-action-history-event'); actionHistoryEvent.replaceChildren(new Option('Choose an event', ''));
   const appealsEvent=byId('admin-appeals-event');appealsEvent.replaceChildren(new Option('Choose an event',''));
+  const fixtureSelect=byId('fixture-event');fixtureSelect.replaceChildren(new Option('Choose an event',''));
   const operationHealthEvent = byId('admin-operation-health-event'); operationHealthEvent.replaceChildren(new Option('Choose an event', ''));
   const publicationEvent = byId('publication-event'); publicationEvent.replaceChildren(new Option('Choose an event', ''));
   for (const event of eventRows) {
@@ -876,6 +877,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
     adminSearchEvent.add(adminOption(event.eventCode + ' · ' + event.name));
     actionHistoryEvent.add(adminOption(event.eventCode + ' · ' + event.name));
     appealsEvent.add(adminOption(event.eventCode + ' · ' + event.name + ' · ' + event.status));
+    fixtureSelect.add(adminOption(event.eventCode + ' · ' + event.name + ' · ' + event.status));
     operationHealthEvent.add(adminOption(event.eventCode + ' · ' + event.name));
     publicationEvent.add(adminOption(event.eventCode + ' · ' + event.name));
     eventSelect.add(adminOption(`${event.name} · ${event.status}`));
@@ -935,6 +937,13 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
 }
 
 let decisionState = null;
+let decisionPreview = null;
+let decisionRequest = 0;
+function clearDecisionPreview() {
+  decisionPreview=null;
+  decisionRequest++;
+  byId('decision-effects').replaceChildren();
+}
 function paintDecisionTargets() {
   const kind=byId('decision-kind').value;
   const target=byId('decision-subject');
@@ -950,8 +959,10 @@ function paintDecisionTargets() {
   if(kind==='anonymize') byId('decision-reverse').checked=false;
   byId('decision-note').required=kind==='tie_note'&&!byId('decision-reverse').checked;
   byId('decision-save').disabled=!decisionState||!target.options.length;
+  byId('decision-preview').disabled=byId('decision-save').disabled||kind==='anonymize';
 }
 async function loadDecisions(eventId){
+  clearDecisionPreview();
   decisionState=null;
   byId('decision-list').replaceChildren();
   paintDecisionTargets();
@@ -970,6 +981,7 @@ async function loadDecisions(eventId){
 byId('governance-panel').addEventListener('toggle',()=>void loadDecisions(activeRosterEventId));
 byId('decision-kind').addEventListener('change',paintDecisionTargets);
 byId('decision-reverse').addEventListener('change',paintDecisionTargets);
+byId('governance-form').addEventListener('input',clearDecisionPreview);
 byId('governance-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const id=activeRosterEventId, kind=byId('decision-kind').value;
@@ -980,13 +992,34 @@ byId('governance-form').addEventListener('submit',async event=>{
     score:Math.round(Number(byId('decision-score').value)*1000000),publicNote:byId('decision-note').value,
     reason:byId('decision-reason').value,expectedRevision:decisionState.revision,confirmIdentityRemoval:confirmed};
   byId('decision-save').disabled=true;
-  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/governance',{method:'POST',body:JSON.stringify(input)});
+  const route='/api/events/'+encodeURIComponent(id)+'/governance';
+  if(kind!=='anonymize' && event.submitter?.id==='decision-preview'){
+    const sequence=++decisionRequest;
+    try{
+      const result=await requestJson(route+'/preview',{method:'POST',body:JSON.stringify(input)});
+      if(sequence!==decisionRequest || id!==activeRosterEventId)return;
+      decisionPreview=result.previewDigest;
+      byId('decision-effects').replaceChildren(...result.changes.map(change=>{
+        const item=document.createElement('li');
+        item.textContent=change.name+' · rank '+(change.beforeRank??'unranked')+' → '+(change.afterRank??'unranked')+
+          ' · points '+(change.beforeScore===null?'—':change.beforeScore/1000000)+' → '+(change.afterScore===null?'—':change.afterScore/1000000);
+        return item;
+      }));
+      statusText('decision-status',(result.changes.length?'Review the standings changes above.':'Rank and total points stay the same.')+' Select Record decision to apply.','success');
+    }catch(error){
+      if(sequence===decisionRequest)statusText('decision-status',error.status===409?'The saved decision changed. Reopen Tournament decisions to refresh.':'Standings preview unavailable. Check the selected record and reason.','error');
+    }finally{if(id===activeRosterEventId && decisionState)byId('decision-save').disabled=false;}
+    return;
+  }
+  if(decisionPreview)input.previewDigest=decisionPreview;
+  try{await requestJson(route,{method:'POST',body:JSON.stringify(input)});
     statusText('decision-status','Decision recorded in the audit history.','success');byId('governance-form').reset();
   }catch(error){statusText('decision-status',error.status===409?'Decision conflicted with saved state. Review the refreshed records.':'Decision could not be saved. Check the selected record and reason.','error');}
   await loadDecisions(activeRosterEventId);
 });
 
 async function showAdminRoster(eventId) {
+  byId('participation-limits-panel').hidden = true;
   const list = byId('admin-roster');
   const sequence = ++activeRosterLoadSequence;
   activeRosterEventId = eventId;
@@ -1007,6 +1040,16 @@ async function showAdminRoster(eventId) {
     const payload = await requestJson(`/api/events/${encodeURIComponent(eventId)}`);
     if (sequence !== activeRosterLoadSequence || activeRosterEventId !== eventId) return;
     const roster = renderAdminRoster(list, payload, { eventId });
+    const limitsForm = byId('participation-limits-form');
+    const policy = payload.participationLimits;
+    limitsForm.dataset.event = eventId;
+    limitsForm.dataset.revision = String(policy?.revision || 0);
+    for (const field of ['deadlineAt','checkInOpensAt','checkInClosesAt']) limitsForm.elements[field].value = policy?.[field]?.slice(0,19) || '';
+    limitsForm.elements.submissionCap.value = policy?.submissionCap ?? '';
+    limitsForm.elements.policyReference.value = policy?.policyReference || '';
+    limitsForm.querySelector('[role="status"]').textContent = '';
+    limitsForm.querySelector('button').disabled = ['closed','archived'].includes(payload.event?.status);
+    byId('participation-limits-panel').hidden = false;
     activeRosterLoaded = true;
     byId('roster-export-format').disabled = !sessionToken;
     byId('export-participant-roster').disabled = !sessionToken;
@@ -2577,6 +2620,156 @@ async function loadAdminAppealCases(){
   }catch{statusText('admin-appeals-status','The local appeal queue is unavailable to this administrator session.');}
 }
 byId('admin-appeals-form').addEventListener('submit',async(event)=>{event.preventDefault();await loadAdminAppealCases();});
+let loadedCompletionEvent = null;
+const completionEvent = () => byId('admin-appeals-event').value;
+const completionUrl = id => '/api/events/'+encodeURIComponent(id)+'/completion';
+function resetCompletion() {
+  loadedCompletionEvent=null;
+  byId('completion-controls').hidden=true;
+  byId('completion-status').textContent='';
+}
+byId('admin-appeals-event').addEventListener('change',resetCompletion);
+async function loadCompletion() {
+  resetCompletion();
+  const id=completionEvent();
+  if (!id) {byId('completion-status').textContent='Select a tournament first.'; return;}
+  try {
+    const result=await requestJson(completionUrl(id));
+    if (id!==completionEvent()) return;
+    loadedCompletionEvent=id;
+    byId('completion-lead').value=result.leadMinutes;
+    byId('completion-save').disabled=result.event.status==='archived';
+    byId('completion-channel').textContent=result.announcementChannelConfigured?'Game deadline reminders use the enabled public announcement channel.':'Configure a public Discord announcement channel to enable game deadline reminders.';
+    const missing=byId('completion-missing');
+    missing.replaceChildren();
+    for(const row of result.outstanding) {
+      const item=document.createElement('li');
+      item.textContent=`${row.name} · Round ${row.round}, game ${row.game} `;
+      if(row.canNotify) {
+        const button=document.createElement('button');
+        button.type='button'; button.textContent='Send private reminder';
+        button.onclick=async()=>{
+          if(id!==completionEvent()) return;
+          button.disabled=true;
+          try {
+            const out=await requestJson(completionUrl(id),{method:'POST',body:JSON.stringify({action:'notify',gameId:row.gameId,participantId:row.participantId})});
+            if(id===completionEvent()) byId('completion-status').textContent=out.queued?'Private reminder queued.':'A reminder for this obligation was already requested.';
+          } catch {button.disabled=false;byId('completion-status').textContent='Could not queue the reminder. Reload current obligations.';}
+        };
+        item.append(button);
+      }
+      missing.append(item);
+    }
+    if(!result.outstanding.length) {const item=document.createElement('li');item.textContent='No outstanding submissions for open games.';missing.append(item);}
+    const summaries=byId('completion-recaps');
+    summaries.replaceChildren();
+    for(const round of result.rounds) {
+      const title=document.createElement('h6'); title.textContent='Round '+round.round;
+      const list=document.createElement('ul');
+      for(const row of round.placements) {
+        const item=document.createElement('li');
+        const movement=row.movement===null?'first placement':row.movement===0?'unchanged':(row.movement>0?'up ':'down ')+Math.abs(row.movement);
+        item.textContent=`#${row.rank} ${row.name} · ${row.scoreMicrounits===null?'no round score':row.scoreMicrounits/1e6+' points'} · ${row.totalMicrounits/1e6} total · ${movement}`;
+        list.append(item);
+      }
+      if(!round.placements.length) list.textContent='No verified round scores.';
+      summaries.append(title,list);
+    }
+    if(!result.rounds.length) summaries.textContent='No completed rounds.';
+    byId('completion-export').hidden=result.event.status!=='archived';
+    byId('completion-controls').hidden=false;
+    byId('completion-status').textContent=result.notices.length?result.notices.map(row=>row.count+' '+row.state).join(', '):'No tournament reminders requested.';
+  } catch {if(id===completionEvent()) byId('completion-status').textContent='Could not load tournament completion details.';}
+}
+byId('completion-load').addEventListener('click',loadCompletion);
+let fixtureRevision=0, fixtureCurrent=null;
+const fixtureEvent=()=>byId('fixture-event').value;
+async function loadFixtures(){
+  const id=fixtureEvent(), status=byId('fixture-status'), list=byId('fixture-results');
+  list.replaceChildren(); fixtureCurrent=null;
+  if(!id){status.textContent='Choose a tournament first.';return;}
+  try{
+    const data=await requestJson('/api/events/'+encodeURIComponent(id)+'/fixtures');
+    fixtureRevision=data.revision;fixtureCurrent=data.state;
+    const policyInput=byId('fixture-policy-json');
+    policyInput.value=data.tournamentPolicy?JSON.stringify(data.tournamentPolicy,null,2):'';
+    policyInput.readOnly=Boolean(data.tournamentPolicy);
+    byId('fixture-config').hidden=Boolean(data.state);
+    byId('fixture-configure').disabled=!data.tournamentPolicy;
+    if(!data.tournamentPolicy) byId('fixture-status').textContent='The approved event settings do not contain a complete structured tournament policy.';
+    for(const row of data.standings){const li=document.createElement('li');li.textContent=row.rank+'. '+row.id+' · '+row.points+' points · '+row.wins+' wins, '+row.losses+' losses, '+row.draws+' draws';list.append(li);}
+    if(data.state && !data.state.rounds.length && data.state.stageIndex===0){
+      const seedList=document.createElement('ol');seedList.setAttribute('aria-label','Initial seed order');
+      for(const id of data.state.stageSeeds){const item=document.createElement('li');item.textContent=id;seedList.append(item);}
+      const up=document.createElement('button');up.type='button';up.textContent='Move selected seed up';
+      const down=document.createElement('button');down.type='button';down.textContent='Move selected seed down';
+      const selector=document.createElement('select');selector.setAttribute('aria-label','Participant seed to move');
+      for(const id of data.state.stageSeeds)selector.add(new Option(id,id));
+      const save=document.createElement('button');save.type='button';save.textContent='Save audited seed order';
+      up.addEventListener('click',()=>{const i=selector.selectedIndex;if(i>0){[data.state.stageSeeds[i-1],data.state.stageSeeds[i]]=[data.state.stageSeeds[i],data.state.stageSeeds[i-1]];selector.replaceChildren(...data.state.stageSeeds.map(id=>new Option(id,id)));selector.selectedIndex=i-1;}});
+      down.addEventListener('click',()=>{const i=selector.selectedIndex;if(i>=0&&i<data.state.stageSeeds.length-1){[data.state.stageSeeds[i+1],data.state.stageSeeds[i]]=[data.state.stageSeeds[i],data.state.stageSeeds[i+1]];selector.replaceChildren(...data.state.stageSeeds.map(id=>new Option(id,id)));selector.selectedIndex=i+1;}});
+      save.addEventListener('click',()=>void saveFixture({action:'seed',seeds:data.state.stageSeeds}));
+      list.append(seedList,selector,up,down,save);
+    }
+    if(data.state)for(const [roundIndex,round] of data.state.rounds.entries())for(const [index,match] of round.entries()){
+      const li=document.createElement('li');li.textContent='Round '+(roundIndex+1)+': '+match.a+(match.b?' vs '+match.b:' · bye')+(match.outcome?' · '+match.outcome:' · pending');
+      if(match.b&&!match.outcome){const result=document.createElement('select');result.add(new Option('Choose verified outcome',''));result.add(new Option(match.a+' wins','a'));result.add(new Option(match.b+' wins','b'));result.add(new Option('Draw','draw'));const scoreA=document.createElement('input');scoreA.type='number';scoreA.min='0';scoreA.step='1';scoreA.placeholder=match.a+' points';scoreA.setAttribute('aria-label',match.a+' score');const scoreB=document.createElement('input');scoreB.type='number';scoreB.min='0';scoreB.step='1';scoreB.placeholder=match.b+' points';scoreB.setAttribute('aria-label',match.b+' score');const save=document.createElement('button');save.type='button';save.textContent='Record result';save.addEventListener('click',async()=>{await saveFixture({action:'result',index,outcome:result.value,pointsA:Number(scoreA.value),pointsB:Number(scoreB.value),forfeit:false});});li.append(result,scoreA,scoreB,save);}
+      list.append(li);
+    }
+    byId('fixture-advance').hidden=!data.state;
+    byId('fixture-late-entry').hidden=!data.state?.policy.lateEntry;
+    if(data.state)for(const entrant of data.state.entrants.filter(item=>!data.state.withdrawn.includes(item.id))){
+      const button=document.createElement('button');button.type='button';button.textContent='Withdraw '+entrant.id;
+      button.addEventListener('click',()=>void saveFixture({action:'withdraw',entrant:entrant.id}));
+      list.append(button);
+    }
+    status.textContent=data.state?'Revision '+data.revision+' · published rules: '+data.state.rulesReference:'No fixture schedule exists yet.';
+  }catch{status.textContent='Fixtures are unavailable to this administrator or event.';}
+}
+async function saveFixture(fields){
+  const reason=byId('fixture-reason').value.trim();
+  if(!reason){byId('fixture-status').textContent='Enter a reason before saving a tournament change.';return;}
+  try{await requestJson('/api/events/'+encodeURIComponent(fixtureEvent())+'/fixtures',{method:'POST',body:JSON.stringify({...fields,revision:fixtureRevision,reason})});await loadFixtures();}
+  catch(error){byId('fixture-status').textContent=error.message||'The fixture change could not be saved. Reload the current schedule.';}
+}
+byId('fixture-load').addEventListener('submit',event=>{event.preventDefault();void loadFixtures();});
+byId('fixture-configure').addEventListener('click',async()=>{
+  const reference=byId('fixture-rules-reference').value.trim();
+  if(!reference || !byId('fixture-rule-confirm').checked){byId('fixture-status').textContent='Enter the published rules reference and confirm the policy matches those rules.';return;}
+  let policy;
+  try{policy=JSON.parse(byId('fixture-policy-json').value);}catch{byId('fixture-status').textContent='The fixture policy must be valid JSON.';return;}
+  let groups={};
+  try{const raw=byId('fixture-group-map').value.trim();groups=raw?JSON.parse(raw):{};if(!groups||Array.isArray(groups)||typeof groups!=='object')throw new Error();}
+  catch{byId('fixture-status').textContent='Group assignments must be a JSON object keyed by published entrant ID.';return;}
+  await saveFixture({action:'configure',rosterMode:byId('fixture-roster-mode').value,rulesReference:reference,confirmPublishedRules:true,policy,groups});
+});
+byId('fixture-advance').addEventListener('click',()=>void saveFixture({action:'advance'}));
+byId('fixture-late-entry').addEventListener('click',()=>{
+  const participantId=byId('fixture-late-entry-id').value.trim();
+  if(!participantId){byId('fixture-status').textContent='Enter the ID of an enrolled participant.';return;}
+  void saveFixture({action:'late_entry',participantId});
+});
+byId('completion-save').addEventListener('click',async()=>{
+  const id=loadedCompletionEvent, input=byId('completion-lead');
+  if(!id || id!==completionEvent() || !input.reportValidity()) return;
+  try {
+    await requestJson(completionUrl(id),{method:'POST',body:JSON.stringify({action:'schedule',leadMinutes:input.valueAsNumber})});
+    if(id===completionEvent()) byId('completion-status').textContent='Reminder timing saved.';
+  } catch {byId('completion-status').textContent='Could not save timing. Check the configured public announcement channel.';}
+});
+byId('completion-export').addEventListener('click',async()=>{
+  const id=loadedCompletionEvent;
+  if(!id || id!==completionEvent()) return;
+  try {
+    const format=byId('completion-export-format').value;
+    const archive=await requestJson(completionUrl(id)+'?export=archive&format='+encodeURIComponent(format));
+    const extensions={html:'html',markdown:'md',csv:'csv',json:'json'};
+    const types={html:'text/html;charset=utf-8',markdown:'text/markdown;charset=utf-8',csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8'};
+    const url=URL.createObjectURL(new Blob([archive.content],{type:types[format]}));
+    const link=document.createElement('a');link.href=url;link.download=archive.eventCode+'-championship.'+extensions[format];link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  } catch {byId('completion-status').textContent='Could not download the final archive.';}
+});
 byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
   event.preventDefault();const eventId=byId('admin-appeals-event').value;const nextStatus=byId('admin-event-closeout-status').value;const reason=byId('admin-event-closeout-reason').value.trim();
   if(!eventId||!nextStatus||!reason){statusText('admin-event-closeout-status-message','Choose an event and next status, then enter the reason.','error');return;}
@@ -3308,6 +3501,46 @@ bootstrap()
   })
   .finally(startLocalProcessHealthMonitor);
 window.addEventListener('pagehide', () => localProcessHealthMonitor?.stop(), { once: true });
+
+byId('participation-limits-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget, eventId = form.dataset.event;
+  if (!eventId || eventId !== activeRosterEventId) return;
+  const data = new FormData(form);
+  const values = {expectedRevision:Number(form.dataset.revision),submissionCap:data.get('submissionCap') ? Number(data.get('submissionCap')) : null,
+    policyReference:String(data.get('policyReference')).trim()};
+  for (const field of ['deadlineAt','checkInOpensAt','checkInClosesAt']) values[field] = data.get(field) ? new Date(data.get(field)+'Z').toISOString() : null;
+  const button = form.querySelector('button'), status = form.querySelector('[role="status"]');
+  button.disabled = true;
+  try {
+    const result = await requestJson('/api/events/'+encodeURIComponent(eventId)+'/participation-limits',{method:'POST',body:JSON.stringify(values)});
+    if (eventId === activeRosterEventId) {
+      await showAdminRoster(eventId);
+      if (eventId === activeRosterEventId) status.textContent = 'Participation settings saved (revision '+result.revision+').';
+    }
+  } catch {
+    if (eventId === activeRosterEventId) status.textContent = 'Settings were rejected. Verify the UTC windows and refresh the event. Settings lock when play, check-in, or submissions begin.';
+  } finally { if (eventId === activeRosterEventId) button.disabled = false; }
+});
+
+byId('admin-roster')?.addEventListener('submit', async (event) => {
+  const form = event.target.closest('form[data-roster-participant]');
+  if (!form) return;
+  event.preventDefault();
+  const action = event.submitter?.value;
+  if (!['withdraw','check_in'].includes(action)) return;
+  const eventId = form.dataset.rosterEvent;
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(button => {button.disabled = true;});
+  try {
+    await requestJson('/api/events/'+encodeURIComponent(eventId)+'/participants/'+encodeURIComponent(form.dataset.rosterParticipant)+'/attendance',{
+      method:'POST',body:JSON.stringify({action,reason:new FormData(form).get('reason')}),
+    });
+    if (eventId === activeRosterEventId) await showAdminRoster(eventId);
+  } catch {
+    form.querySelector('[role="status"]').textContent = action === 'check_in' ? 'Check-in was rejected. Check the published window and current roster.' : 'Withdrawal was rejected. Refresh the roster and check the event status.';
+  } finally { buttons.forEach(button => {button.disabled = false;}); }
+});
 
 byId('admin-roster')?.addEventListener('submit', async (event) => {
   const form = event.target.closest('form[data-game-account-participant]');

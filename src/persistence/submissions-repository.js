@@ -1,5 +1,6 @@
 import { FIELD_NAMES } from '../domain/field-candidate-parser.js';
 import { createTraceId, getCurrentTraceId } from '../context/trace-context.js';
+import { applyGatewayOutageDeadlineGrace } from '../domain/appeal-window.js';
 
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,80}$/;
 const EVENT_CODE = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
@@ -176,6 +177,28 @@ export function createSubmissionsRepository(opened) {
     if (insideTransaction && !db.isTransaction) throw new Error('An active transaction is required.');
     if (!insideTransaction) db.exec('BEGIN IMMEDIATE');
     try {
+      const limits = db.prepare('SELECT submission_cap,deadline_at FROM event_participation_limits WHERE event_id=?').get(validEventId);
+      if (limits?.submission_cap) {
+        const used = db.prepare("SELECT COUNT(*) AS count FROM submissions WHERE event_id=? AND participant_id=? AND status NOT IN ('failed','cancelled')")
+          .get(validEventId,validParticipantId).count;
+        if (used >= limits.submission_cap) throw Object.assign(new Error('Participant submission cap reached.'),{code:'submission_cap_reached'});
+      }
+      if (limits?.deadline_at && validTimestamp > limits.deadline_at) {
+        let cutoff = limits.deadline_at;
+        const guilds = db.prepare(`SELECT DISTINCT w.guild_id FROM discord_publications pub
+          JOIN discord_workspace_channels wc USING(channel_id) JOIN discord_workspaces w USING(workspace_id)
+          WHERE pub.event_id=? AND pub.enabled=1
+          UNION SELECT w.guild_id FROM pilot_setup ps JOIN discord_workspaces w
+          ON w.guild_id=json_extract(ps.accepted_json,'$.discord.server') WHERE ps.event_id=?`).all(validEventId,validEventId);
+        for (const {guild_id:guildId} of guilds) {
+          const tracker = opened.discordGatewayOutages;
+          if (!tracker || tracker.getTrackingState() !== 'ready') throw new Error('Discord outage tracking is unavailable.');
+          const outages = tracker.listForAppealGrace({guildId,asOf:validTimestamp});
+          const grace = applyGatewayOutageDeadlineGrace({deadlineAt:limits.deadline_at,outages,asOf:validTimestamp});
+          if (grace.deadlineAt > cutoff) cutoff = grace.deadlineAt;
+        }
+        if (validTimestamp > cutoff) throw Object.assign(new Error('The submission deadline has passed.'),{code:'submission_deadline_passed'});
+      }
       insertStatement.run(validSubmissionId, validEventId, validParticipantId, validKey, validTimestamp, metadataJson);
       insertTraceStatement.run(validSubmissionId, getCurrentTraceId() || createTraceId(), validTimestamp);
       if (!insideTransaction) db.exec('COMMIT');

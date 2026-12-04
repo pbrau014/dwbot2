@@ -15,6 +15,10 @@ export function formatPublicTournamentMessage(snapshot) {
   header.push(`Updated <t:${timestamp}:R> · Data as of <t:${timestamp}:F>`);
 
   const sections = [];
+  if (snapshot.event.status === 'archived' && pages.has('standings') && fields.has('overall_standing') && fields.has('player_display_name')) {
+    const podium = snapshot.standings.filter(row => row.rank >= 1 && row.rank <= 3 && row.displayName);
+    if (podium.length) sections.push({heading: '**Final championship podium**', lines: podium.map(row => row.rank + '. ' + markdownText(row.displayName,100))});
+  }
   if (pages.has('standings') || pages.has('team_roster') || pages.has('battle_scores') || pages.has('round_scores')) {
     const rows = [];
     if (snapshot.standings.length === 0) rows.push('No verified scores have been published yet.');

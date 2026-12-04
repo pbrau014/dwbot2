@@ -182,20 +182,23 @@ export function createPublicTournamentProjectionRepository({ db } = {}) {
         const battles=latestBattles.filter(s=>s.participant_id===row.participant_id);
         return {...row,score_total_microunits:[...battles,...rounds].reduce((sum,s)=>sum+Number(s.score_total_microunits),0),battle_count:new Set(battles.map(s=>s.submission_id)).size+extraBattles};
       }).sort((a,b)=>b.score_total_microunits-a.score_total_microunits||registrationOrder(a,b)||a.display_name.localeCompare(b.display_name)||a.participant_id.localeCompare(b.participant_id));
+      const frozen = db.prepare('SELECT results_json FROM championship_archives WHERE event_id=?').get(id);
+      const championship = frozen && JSON.parse(frozen.results_json);
+      const identities = championship && db.prepare('SELECT display_name FROM participants WHERE participant_id=?');
       return Object.freeze({
         dataAsOf: freshness.data_as_of || null,
         fourNight,
         participantViewManifest: configuration.participantViewManifest || null,
         occurrences: Object.freeze(db.prepare('SELECT g.game_id,g.round_number,g.game_number,g.primary_metric,g.score_kind,p.statuses_json FROM event_games g LEFT JOIN event_game_evidence_policies p ON p.game_id=g.game_id WHERE g.event_id=? AND g.status IN (\'open\',\'closed\') ORDER BY g.round_number,g.game_number').all(id).map(row=>Object.freeze({gameId:row.game_id,roundNumber:row.round_number,gameNumber:row.game_number,logScoreMetric:['damage','kills'].includes(row.primary_metric||row.score_kind)?(row.primary_metric||row.score_kind):null,items:row.statuses_json?JSON.parse(row.statuses_json):null}))),
-        standings: Object.freeze(mergedStandings.map((row) => Object.freeze({
+        standings: championship ? championship.standings.map(row => ({...row, displayName: identities.get(row.participantKey)?.display_name ?? 'Anonymous'})) : Object.freeze(mergedStandings.map((row) => Object.freeze({
           registrationTime: registrations?.get(row.participant_id)?.joined_at, registrationSequence: registrations?.get(row.participant_id)?.sequence, participantKey: row.participant_id, displayName: row.display_name, team: row.team_assignment,
           scoreTotalMicrounits: Number(row.score_total_microunits), battleCount: Number(row.battle_count),
           adjustmentNote: Array.from(notes.get(row.participant_id)||[]).join('; ').slice(0,600),
         }))),
-        battleScores: Object.freeze(latestBattles.map((row) => Object.freeze({
-          participantKey: row.participant_id, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at,
+        battleScores: championship?.battleScores ?? Object.freeze(latestBattles.map((row) => Object.freeze({
+          participantKey: row.participant_id, roundNumber: row.round_number, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at,
         }))),
-        roundScores: Object.freeze(latestRounds.map(row => Object.freeze({ participantKey: row.participant_id, roundNumber: row.round_number, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at, configurationId: row.event_configuration_id }))),
+        roundScores: championship?.roundScores ?? Object.freeze(latestRounds.map(row => Object.freeze({ participantKey: row.participant_id, roundNumber: row.round_number, scoreMicrounits: Number(row.score_total_microunits), calculatedAt: row.calculated_at, configurationId: row.event_configuration_id }))),
         schedule: Object.freeze([...schedule.all(id), ...plannedSchedule.all(id)].map((row) => Object.freeze({
           title: fourNight && row.round_number ? 'Night '+row.round_number+' · '+({damage:'Damage',kills:'Kills',race:'Race',grand:'Grand YOLO'}[row.score_kind]||row.score_kind) : row.title, description: row.description, startsAt: row.starts_at, endsAt: row.ends_at,
           timezone: row.event_timezone, status: row.status,

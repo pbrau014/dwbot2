@@ -68,6 +68,8 @@ import { createOrganizerSetupDraftService } from '../application/organizer-setup
 import { archiveCompletedRounds } from '../persistence/round-archives.js';
 import { createAdministrativeOperations } from '../persistence/administrative-operations.js';
 import { createTournamentGovernance } from '../application/tournament-governance.js';
+import { createPublishedFixtureService } from '../application/published-fixture-service.js';
+import { createTournamentCompletion } from '../application/tournament-completion.js';
 import { createPilotStarterPreparation } from '../application/pilot-starter-preparation.js';
 import { createOrganizerSetupReadinessService } from '../application/organizer-setup-readiness.js';
 import { createOrganizerSetupPrerequisitesProvider } from '../application/organizer-setup-prerequisites.js';
@@ -319,6 +321,7 @@ function routeError(error) {
   const message = String(error?.message || '').toLowerCase();
   if (error?.code === 'source_candidate_review_required') return { status: 409, error: 'source_candidate_review_required' };
   const reconciliationConflicts = new Set([
+    'participation_limits_conflict','submission_cap_reached','submission_deadline_passed',
     'candidate_not_eligible', 'candidate_ambiguous', 'candidate_conflicts_with_field',
     'candidate_conflicts_with_claim', 'stale_reconciled_record', 'stale_event_configuration',
     'occurrence_link_required', 'occurrence_policy_unavailable', 'metric_policy_unavailable',
@@ -448,6 +451,8 @@ export async function startLocalServer(options = {}) {
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
   const administrativeOperations = createAdministrativeOperations(opened.db);
   const governance = createTournamentGovernance(opened);
+  const fixtures = createPublishedFixtureService(opened);
+  const completion = createTournamentCompletion(opened);
   let lock;
   let writeSessionMarker;
   let clearActivePort;
@@ -1455,6 +1460,8 @@ export async function startLocalServer(options = {}) {
       const eventItemMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})$/.exec(url.pathname);
       const eventParticipantExportMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/export$/.exec(url.pathname);
       const eventParticipantsMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants$/.exec(url.pathname);
+      const attendanceMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/([A-Za-z0-9_-]{1,80})\/attendance$/.exec(url.pathname);
+      const participationLimitsMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participation-limits$/.exec(url.pathname);
       const linkEventParticipantMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/link$/.exec(url.pathname);
       const viewerInviteMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participants\/([A-Za-z0-9_-]{1,100})\/viewer-invites$/.exec(url.pathname);
       const participantViewerPackageMatch = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/participant-viewer-package$/.exec(url.pathname);
@@ -2905,16 +2912,41 @@ if (publicationTargetMatch && request.method === 'GET') {
         }catch{sendJson(response,409,{error:'appeal_transition_rejected'});}
         return;
       }
-      const decisionRoute = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/governance$/.exec(url.pathname);
-      if(decisionRoute && ['GET','POST'].includes(request.method)){
+      const decisionRoute = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/governance(\/preview)?$/.exec(url.pathname);
+      if(decisionRoute && (request.method==='POST'||(request.method==='GET'&&!decisionRoute[2]))){
         const eventId=decisionRoute[1];
         const access=await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-event-configuration',details:{eventId}});
         if(access.error){ sendJson(response,access.status,{error:access.error}); return; }
         try {
           if(request.method==='GET'){ sendJson(response,200,governance.read(eventId)); return; }
           const input=await readJsonBody(request,4096);
-          sendJson(response,200,await opened.writeQueue.run(()=>governance.apply(eventId,input,access.actor)));
+          sendJson(response,200,await opened.writeQueue.run(()=>governance.apply(eventId,input,access.actor,Boolean(decisionRoute[2]))));
         } catch(error){sendJson(response,error.status||500,{error:error.status?error.code:'governance_unavailable'});}
+        return;
+      }
+      const fixtureRoute = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/fixtures$/.exec(url.pathname);
+      if (fixtureRoute && ['GET','POST'].includes(request.method)) {
+        const eventId=fixtureRoute[1];
+        const access=await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-event-configuration',details:{eventId}});
+        if(access.error || access.actor?.role!=='administrator') {sendJson(response,access.status||403,{error:access.error||'not_authorized'});return;}
+        try {
+          const body=request.method==='POST'?await readJsonBody(request,16384):null;
+          const result=body?await opened.writeQueue.run(()=>fixtures.change(eventId,body,access.actor)):fixtures.read(eventId);
+          sendJson(response,200,result);
+        } catch(error) {sendJson(response,error.status||500,{error:error.status===409?error.message:'fixture_request_failed'});}
+        return;
+      }
+      const completionRoute = /^\/api\/events\/([A-Za-z0-9_-]{1,80})\/completion$/.exec(url.pathname);
+      if (completionRoute && ['GET','POST'].includes(request.method)) {
+        const eventId = completionRoute[1];
+        const access = await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-event-configuration',details:{eventId}});
+        if (access.error || access.actor?.role!=='administrator') { sendJson(response,access.status || 403,{error:access.error || 'not_authorized'}); return; }
+        try {
+          const body = request.method==='POST' && await readJsonBody(request,4096);
+          const result = await opened.writeQueue.run(()=>request.method==='GET'
+            ? completion.read(eventId,url.searchParams.get('export')==='archive',url.searchParams.get('format')||'json') : completion.change(eventId,body,access.actor));
+          sendJson(response,200,result);
+        } catch(error) { sendJson(response,error.status || 500,{error:error.status ? error.code : 'tournament_completion_unavailable'}); }
         return;
       }
       if(eventStatusMatch&&request.method==='POST'){
@@ -3162,6 +3194,32 @@ if (publicationTargetMatch && request.method === 'GET') {
           const message = String(error?.message || '').toLowerCase();
           const status = /active event|configured readable event|administrator|identity is invalid|valid public event code/.test(message) ? 409 : /not found/.test(message) ? 404 : 503;
           sendJson(response, status, { error: status === 409 ? 'participant_update_not_available' : status === 404 ? 'event_not_found' : 'participant_update_export_failed' });
+        }
+        return;
+      }
+
+      if ((attendanceMatch || participationLimitsMatch) && request.method === 'POST') {
+        const [,eventId,participantId] = attendanceMatch || participationLimitsMatch;
+        const access = await resolveApiActor({options,request,expectedOrigin,sessionEstablished,sessionToken,operation:'manage-roster-attendance',details:{eventId,participantId}});
+        if (access.error) { sendJson(response,access.status,{error:access.error}); return; }
+        if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+          sendJson(response,415,{error:'unsupported_content_type'}); return;
+        }
+        try {
+          const body = await readJsonBody(request,4096);
+          if (participationLimitsMatch) {
+            const fields = ['expectedRevision','submissionCap','deadlineAt','checkInOpensAt','checkInClosesAt','policyReference'];
+            if (!hasOnlyKeys(body,fields,fields)) { sendJson(response,400,{error:'invalid_participation_limits'}); return; }
+            sendJson(response,200,await apiServices.events.setParticipationLimits({eventId,...body,actor:access.actor}));
+            return;
+          }
+          if (!hasOnlyKeys(body,['action','reason'],['action','reason']) || !['check_in','withdraw'].includes(body.action)) {
+            sendJson(response,400,{error:'invalid_roster_request'}); return;
+          }
+          sendJson(response,200,await apiServices.events.recordRosterAction({eventId,participantId,...body,actor:access.actor}));
+        } catch (error) {
+          const result = routeError(error);
+          sendJson(response,result.status,{error:result.error});
         }
         return;
       }

@@ -4,6 +4,7 @@ import { SCORING_GOVERNANCE_NOTICE } from '../scoring/governance.js';
 import { TOURNAMENT_RULE_CATALOG, getRuleClauseReference } from '../setup/tournament-rule-catalog.js';
 import { createScoreFieldPolicy, OPTIONAL_MANUAL_SCREENSHOT_METRICS } from './score-field-policy.js';
 import { createMetricCollectionPolicy } from '../scoring/metric-catalog.js';
+import { compileTournamentPolicy } from './tournament-policy.js';
 import { activeParticipantUpdateMethods, hasHeldParticipantRouteAnswers } from './participant-update-route-policy.js';
 
 const PAGE_QUESTION_ID = 'participant_view_pages';
@@ -227,6 +228,7 @@ export function buildQuestionnaireDerivedArtifacts({
     Object.freeze({ id: 'ship_xp', status: metricCollectionPolicy.defaults.ship_xp }),
   ]) });
   const compiledScoringProfile = compileWorkbookProfile(answers);
+  const tournamentPolicy = compileTournamentPolicy(answers);
   const evidenceRetentionPolicy = Object.freeze({
     appealWindow: selectedPolicyChoice(catalog, answers, 'evidence_appeal_window'),
     replay: selectedPolicyChoice(catalog, answers, 'replay_retention_period'),
@@ -333,6 +335,7 @@ export function buildQuestionnaireDerivedArtifacts({
     manualMetricPolicy,
     prizeConfiguration,
     compiledScoringProfile,
+    tournamentPolicy,
     evidenceRetentionPolicy,
     evidenceCollectionPolicy,
     sections: governedSections,
@@ -356,6 +359,7 @@ export function buildQuestionnaireDerivedArtifacts({
     manualMetricPolicy,
     prizeConfiguration,
     compiledScoringProfile,
+    tournamentPolicy,
     scoringGovernance: SCORING_GOVERNANCE_NOTICE,
     evidenceRetentionPolicy,
     evidenceCollectionPolicy,

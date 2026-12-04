@@ -8,6 +8,7 @@ const OPERATIONS = new Map([
   ['create-event', new Set(['administrator'])],
   ['read-event', new Set(['administrator'])],
   ['enroll-event-participant', new Set(['administrator'])],
+  ['manage-roster-attendance', new Set(['administrator'])],
   ['link-event-participant', new Set(['administrator'])],
   ['export-participant-roster', new Set(['administrator'])],
   ['search-submissions', new Set(['administrator'])],

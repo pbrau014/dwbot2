@@ -22,7 +22,7 @@ export function createEventGamesRepository({db,adminAudit}) {
     if (dropped.has(prior)) continue;
     const games=list({eventId}).filter(g=>g.round_number===prior && g.status!=='void');
     if(games.length!==1 || games[0].status!=='closed') return false;
-    const missing=db.prepare(`SELECT COUNT(*) AS n FROM event_participants p JOIN participants person USING(participant_id) WHERE p.event_id=? AND p.event_role IN ('participant','captain') AND person.deletion_state='active' AND ${fourNightScoringRosterPredicate('p','person')} AND NOT EXISTS (SELECT 1 FROM score_results s WHERE s.event_id=p.event_id AND s.participant_id=p.participant_id AND s.round_number=? AND s.event_configuration_id=? AND s.calculated_at>=? AND NOT EXISTS(SELECT 1 FROM reconciled_records r JOIN submission_game_assignments a USING(submission_id) WHERE a.game_id=? AND r.selected_at>s.calculated_at))`).get(eventId,prior,games[0].event_configuration_id,games[0].closed_at,games[0].game_id);
+    const missing=db.prepare(`SELECT COUNT(*) AS n FROM event_participants p JOIN participants person USING(participant_id) WHERE p.event_id=? AND p.event_role IN ('participant','captain') AND person.deletion_state='active' AND ${fourNightScoringRosterPredicate('p','person',prior)} AND NOT EXISTS (SELECT 1 FROM score_results s WHERE s.event_id=p.event_id AND s.participant_id=p.participant_id AND s.round_number=? AND s.event_configuration_id=? AND s.calculated_at>=? AND NOT EXISTS(SELECT 1 FROM reconciled_records r JOIN submission_game_assignments a USING(submission_id) WHERE a.game_id=? AND r.selected_at>s.calculated_at))`).get(eventId,prior,games[0].event_configuration_id,games[0].closed_at,games[0].game_id);
     if(missing.n) return false;
   }
   return true;
@@ -247,7 +247,7 @@ export function createEventGamesRepository({db,adminAudit}) {
      ? accepted.nights?.find(night=>night.roundNumber===roundNumber) : null;
    const participants=db.prepare(`SELECT p.participant_id,p.display_name FROM event_participants ep
      JOIN participants p ON p.participant_id=ep.participant_id
-     WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p')}
+     WHERE ep.event_id=? AND ep.event_role IN ('participant','captain') AND p.deletion_state='active' AND ${fourNightScoringRosterPredicate('ep','p',roundNumber)}
      ORDER BY p.participant_id`).all(eventId);
    const evidenceByGame=new Map();
    for(const game of games){

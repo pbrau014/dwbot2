@@ -12,7 +12,7 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <main id="main-content" class="shell" tabindex="-1">
     <header class="topbar">
-      <div><h1>DWBOT Participant Reader</h1><p class="hint">Tournament results are read-only. Connect to your organizer or import a signed update from Discord.</p></div>
+      <div><h1>DWBOT Participant Reader</h1><p class="hint">Tournament results are read-only. Open your tournament below. If it is missing, choose “Add a tournament profile” and select the file from your organizer. Then load the latest signed update from Discord.</p></div>
     </header>
     <div class="actions reader-toolbar" role="group" aria-label="Tournament actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
     <p id="temporary-address-notice" class="status" hidden>The Reader’s usual local address is busy. Saved drafts and uploads belong to the address where you created them. Reopen the Reader at that address to continue working with those files.</p>
@@ -24,6 +24,12 @@
     <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Choose your tournament, then connect with a private code or import a signed update from Discord.</p>
     <details class="next-steps discord-next-steps">
       <summary id="discord-next-steps-title">Discord help and instructions</summary>
+      <p id="reader-connection-check" role="status" aria-live="polite">Checking the local Reader and Discord connection…</p>
+      <button id="retry-connection-check" type="button" class="quiet">Check connection again</button>
+      <details><summary>Help with a blocked connection on Windows</summary>
+        <p>If the local Reader is unavailable, reopen it from its launcher on this PC. If Discord is unavailable, try opening Discord in your browser. A saved signed update still works offline.</p>
+        <p>Keep Windows Firewall and antivirus enabled. Check Windows Security protection history for a blocked Reader. Verify the application with your organizer before asking your device administrator to allow it. The Reader uses a local connection and needs no inbound firewall rule or router port forwarding.</p>
+      </details>
       <p>Use Discord for slash commands and event instructions. This viewer can submit evidence or send private participant messages only when those options are enabled for the event.</p>
       <p class="hint">Use either the Discord browser or desktop app. Submit each result once.</p>
       <label for="discord-next-steps-text">Discord instructions</label>
@@ -84,13 +90,14 @@
         <p>Use the battle file controls below when your organizer enables them. For screenshots, corrections, chat, and support, follow the event rules in Discord. If the battle file controls are unavailable, use the Discord evidence instructions too.</p>
       </aside>
       <section class="card event-card">
-        <div><p class="eyebrow">EVENT STATUS</p><h2 id="event-name"></h2><p id="event-meta" class="muted"></p><span class="beta-availability">Beta · Available</span></div>
+        <div><p class="eyebrow">EVENT STATUS</p><h2 id="event-name"></h2><p id="event-meta" class="muted"></p></div>
         <div class="data-times"><span id="data-as-of"></span><span id="last-refresh"></span></div>
       </section>
       <section id="participant-rules-card" class="card participant-rules-card" aria-labelledby="participant-rules-title">
         <div class="section-heading"><div><p class="eyebrow">RULES AND TACTICS</p><h2 id="participant-rules-title">There Is No Team, It Is a YOLO <span class="beta-availability">Beta · Available</span></h2></div></div>
         <p class="rules-intro">Start with this compact visual overview. Your Tournament Administrator’s published event rules and configuration determine which options apply to your event.</p>
         <div class="rules-material-actions">
+          <p id="reader-score-explanation"></p>
           <button id="rules-slideshow-toggle" class="quiet" type="button" aria-controls="rules-slideshow-frame" aria-expanded="false">Show larger</button>
           <a class="resource-button quiet" href="/resources/yolo-slideshow" target="_blank" rel="noopener noreferrer">Open slideshow in a new tab</a>
           <a class="resource-button quiet" href="/resources/yolo-decision-architecture" target="_blank" rel="noopener noreferrer" aria-label="Open the YOLO decision architecture in a new tab">Open YOLO decision architecture</a>

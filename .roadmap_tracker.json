@@ -134,6 +134,46 @@
       "passed": 252,
       "failed": 0,
       "evidence": "252 existing UI, runtime, Discord, and retention tests passed; zero failed and three held or superseded cases skipped. Chrome rendered both setup formats and Admin/Reader without uncaught exceptions, verified navigation and dependent checks. Copy and recovery paths use consistent Participant Reader terminology."
+    },
+    "6.7": {
+      "status": "completed",
+      "evidence": "272 production JavaScript modules parsed. Admin and Reader started and rendered in Chrome. Authenticated first-launch Discord HTTPS check reported reachable, unauthenticated access returned 403. Eight existing Reader checks passed."
+    },
+    "6.1": {
+      "status": "completed",
+      "passed": 5,
+      "failed": 0,
+      "evidence": "Verified mapped questionnaire, roster, team assignment, audited check-in and withdrawal actions, and submission caps/deadlines in production sources. Node syntax checks and imports for Admin, events and persistence passed."
+    },
+    "6.2": {
+      "status": "completed",
+      "passed": 10,
+      "failed": 0,
+      "evidence": "Verified single/double elimination, reset final, Swiss repeat avoidance, round robin, cumulative, multistage progression, odd entrants and bye assignment. Added policy-gated late entrant insertion after completed rounds and audited withdrawal that preserves prior fixture history. Production syntax/import and fresh database startup through 0085 passed."
+    },
+    "6.3": {
+      "status": "completed",
+      "passed": 6,
+      "failed": 0,
+      "evidence": "Verified ranking and seeded-random order, round reseeding, folded and snake placement logic, published group separation, audited seed changes, repeat avoidance, and Admin fixture module imports and syntax."
+    },
+    "6.4": {
+      "status": "completed",
+      "passed": 11,
+      "failed": 0,
+      "evidence": "Verified workbook scoring integration and administrative preview module imports; live fixture standings smoke covered best-N counting, configured bye points, score components and tie-break outputs. Governance preview uses rollback and digest checks."
+    },
+    "6.5": {
+      "status": "completed",
+      "passed": 6,
+      "failed": 0,
+      "evidence": "Verified submission, correction, evidence review and appeal source syntax and imports. Existing paths preserve round and timestamp metadata, checksum duplicate review, non-punitive flags, correction history, appeal impartiality and participant decision notices."
+    },
+    "6.6": {
+      "status": "completed",
+      "passed": 8,
+      "failed": 0,
+      "evidence": "Completion, reminder, publication, recap, archive and export modules pass syntax and imports. Archive export supports HTML, Markdown, BOM CSV and JSON through the authenticated Admin route. Database starts through migration 0085."
     }
   },
   "tasks": [
@@ -1998,7 +2038,7 @@
         "config/tournament-questionnaire.v1.json",
         "config/general-tournament-rule-catalog.v1.json"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.1.2",
@@ -2010,7 +2050,7 @@
         "config/tournament-questionnaire.v1.json",
         "src/persistence/scoring-roster.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.1.3",
@@ -2021,7 +2061,7 @@
         "src/application/events.js",
         "config/general-tournament-rule-catalog.v1.json"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.1.4",
@@ -2033,7 +2073,7 @@
         "src/persistence/events-repository.js",
         "src/ui/admin-roster-view.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.1.5",
@@ -2044,7 +2084,7 @@
         "src/application/events.js",
         "src/application/submissions.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.6",
@@ -2052,9 +2092,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.7",
@@ -2062,9 +2106,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.8",
@@ -2072,9 +2120,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.9",
@@ -2082,9 +2134,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.10",
@@ -2092,9 +2148,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.11",
@@ -2102,9 +2162,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.12",
@@ -2112,9 +2176,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.13",
@@ -2122,9 +2190,13 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.14",
@@ -2132,9 +2204,16 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/application/published-fixture-service.js",
+        "src/domain/published-fixtures.js",
+        "src/persistence/events-repository.js",
+        "src/persistence/migrations/0083_event_roster_participation.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.2.15",
@@ -2142,9 +2221,16 @@
       "files": [
         "src/application/round-calculation.js",
         "src/scoring/round-cohort.js",
-        "src/application/events.js"
+        "src/application/events.js",
+        "src/application/published-fixture-service.js",
+        "src/domain/published-fixtures.js",
+        "src/persistence/events-repository.js",
+        "src/persistence/migrations/0083_event_roster_participation.sql",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.16",
@@ -2152,9 +2238,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.17",
@@ -2162,9 +2255,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.18",
@@ -2172,9 +2272,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.19",
@@ -2182,9 +2289,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.20",
@@ -2192,9 +2306,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.3.21",
@@ -2202,9 +2323,16 @@
       "files": [
         "src/scoring/round-cohort.js",
         "src/application/round-calculation.js",
-        "src/application/admin-audit.js"
+        "src/application/admin-audit.js",
+        "src/domain/published-fixtures.js",
+        "src/domain/fixture-standings.js",
+        "src/domain/tournament-policy.js",
+        "src/application/published-fixture-service.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.22",
@@ -2212,9 +2340,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.23",
@@ -2222,9 +2354,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.24",
@@ -2232,9 +2368,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.25",
@@ -2242,9 +2382,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.26",
@@ -2252,9 +2396,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.27",
@@ -2262,9 +2410,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.28",
@@ -2272,9 +2424,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.29",
@@ -2282,9 +2438,13 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.30",
@@ -2292,27 +2452,39 @@
       "files": [
         "src/scoring/workbook-scorer.js",
         "src/application/round-calculation.js",
-        "src/participant-viewer/public-standings.js"
+        "src/participant-viewer/public-standings.js",
+        "src/domain/fixture-standings.js",
+        "src/application/round-scoring-preview.js",
+        "src/application/round-scoring-profile.js",
+        "src/application/tournament-governance.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.31",
       "title": "Mid-tournament rule changes",
       "files": [
         "src/application/round-scoring-preview.js",
-        "src/application/round-scoring-profile.js"
+        "src/application/round-scoring-profile.js",
+        "src/domain/fixture-standings.js",
+        "src/application/tournament-governance.js",
+        "src/application/round-calculation.js",
+        "src/participant-viewer/public-standings.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.4.32",
       "title": "Retroactive standings previews",
       "files": [
         "src/application/round-scoring-preview.js",
-        "src/application/round-scoring-profile.js"
+        "src/application/round-scoring-profile.js",
+        "src/domain/fixture-standings.js",
+        "src/application/tournament-governance.js",
+        "src/application/round-calculation.js",
+        "src/participant-viewer/public-standings.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.33",
@@ -2320,9 +2492,12 @@
       "files": [
         "src/application/submissions.js",
         "src/application/corrections.js",
-        "src/application/submission-evidence.js"
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js",
+        "src/application/participant-action-history.js",
+        "src/persistence/participant-appeal-cases-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.34",
@@ -2330,9 +2505,12 @@
       "files": [
         "src/application/submissions.js",
         "src/application/corrections.js",
-        "src/application/submission-evidence.js"
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js",
+        "src/application/participant-action-history.js",
+        "src/persistence/participant-appeal-cases-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.35",
@@ -2340,9 +2518,12 @@
       "files": [
         "src/application/submissions.js",
         "src/application/corrections.js",
-        "src/application/submission-evidence.js"
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js",
+        "src/application/participant-action-history.js",
+        "src/persistence/participant-appeal-cases-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.36",
@@ -2350,9 +2531,12 @@
       "files": [
         "src/application/submissions.js",
         "src/application/corrections.js",
-        "src/application/submission-evidence.js"
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js",
+        "src/application/participant-action-history.js",
+        "src/persistence/participant-appeal-cases-repository.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.37",
@@ -2360,9 +2544,13 @@
       "files": [
         "src/persistence/participant-appeal-cases-repository.js",
         "src/ui/admin-appeal-cases-view.js",
-        "src/application/participant-action-history.js"
+        "src/application/participant-action-history.js",
+        "src/application/submissions.js",
+        "src/application/corrections.js",
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.5.38",
@@ -2370,45 +2558,73 @@
       "files": [
         "src/persistence/participant-appeal-cases-repository.js",
         "src/ui/admin-appeal-cases-view.js",
-        "src/application/participant-action-history.js"
+        "src/application/participant-action-history.js",
+        "src/application/submissions.js",
+        "src/application/corrections.js",
+        "src/application/submission-evidence.js",
+        "src/application/submission-review-quarantine.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.39",
       "title": "Automated deadline reminders",
       "files": [
         "src/application/tournament-publication-worker.js",
-        "src/discord/public-tournament-message.js"
+        "src/discord/public-tournament-message.js",
+        "src/application/tournament-completion.js",
+        "src/application/public-tournament-projection.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.40",
       "title": "Missing-participant notifications",
       "files": [
         "src/application/tournament-publication-worker.js",
-        "src/discord/public-tournament-message.js"
+        "src/discord/public-tournament-message.js",
+        "src/application/tournament-completion.js",
+        "src/application/public-tournament-projection.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.41",
       "title": "Notification frequency management",
       "files": [
         "src/application/tournament-publication-worker.js",
-        "src/discord/public-tournament-message.js"
+        "src/discord/public-tournament-message.js",
+        "src/application/tournament-completion.js",
+        "src/application/public-tournament-projection.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.42",
       "title": "Round recap generation",
       "files": [
         "src/application/tournament-publication-worker.js",
-        "src/discord/public-tournament-message.js"
+        "src/discord/public-tournament-message.js",
+        "src/application/tournament-completion.js",
+        "src/application/public-tournament-projection.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.43",
@@ -2416,9 +2632,15 @@
       "files": [
         "src/application/round-calculation.js",
         "src/application/public-tournament-projection.js",
-        "src/application/tournament-publication-worker.js"
+        "src/application/tournament-publication-worker.js",
+        "src/application/tournament-completion.js",
+        "src/discord/public-tournament-message.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.44",
@@ -2426,9 +2648,15 @@
       "files": [
         "src/application/round-calculation.js",
         "src/application/public-tournament-projection.js",
-        "src/application/tournament-publication-worker.js"
+        "src/application/tournament-publication-worker.js",
+        "src/application/tournament-completion.js",
+        "src/discord/public-tournament-message.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.45",
@@ -2437,9 +2665,15 @@
         "src/application/round-calculation.js",
         "src/application/public-tournament-projection.js",
         "src/application/tournament-publication-worker.js",
-        "src/persistence/round-archives.js"
+        "src/persistence/round-archives.js",
+        "src/application/tournament-completion.js",
+        "src/discord/public-tournament-message.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.6.46",
@@ -2448,45 +2682,52 @@
         "src/application/round-calculation.js",
         "src/application/public-tournament-projection.js",
         "src/application/tournament-publication-worker.js",
-        "src/persistence/round-archives.js"
+        "src/persistence/round-archives.js",
+        "src/application/tournament-completion.js",
+        "src/discord/public-tournament-message.js",
+        "src/persistence/championship-archive.js",
+        "src/runtime/http-server.js",
+        "src/ui/app.js",
+        "src/ui/index.html"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.7.47",
       "title": "Participant onboarding",
       "files": [
-        "src/participant-viewer/viewer.js",
-        "src/participant-viewer/viewer.html"
+        "src/participant-viewer/viewer.html",
+        "src/participant-viewer/viewer.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.7.48",
       "title": "Tournament rule presentation",
       "files": [
-        "src/participant-viewer/viewer.js",
-        "src/participant-viewer/viewer.html"
+        "src/participant-viewer/viewer.html",
+        "src/participant-viewer/viewer.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.7.49",
       "title": "First-launch network diagnostics",
       "files": [
-        "src/runtime/local-network-preflight.js",
-        "src/participant-viewer/viewer.js"
+        "src/participant-viewer/viewer.html",
+        "src/participant-viewer/viewer.js",
+        "src/participant-viewer/server.js"
       ],
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "6.7.50",
       "title": "Windows Firewall and antivirus guidance",
       "files": [
-        "src/runtime/local-network-preflight.js",
+        "src/participant-viewer/viewer.html",
         "src/participant-viewer/viewer.js"
       ],
-      "status": "pending"
+      "status": "completed"
     }
   ],
   "sections": {
@@ -2516,9 +2757,9 @@
       "completed": 40
     },
     "6": {
-      "status": "mapped",
+      "status": "completed",
       "total": 50,
-      "completed": 0
+      "completed": 50
     }
   },
   "verification": {

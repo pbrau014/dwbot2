@@ -19,6 +19,36 @@ export function renderAdminRoster(target, payload, { eventId = null, viewerInvit
     const assignment = target.ownerDocument.createElement('small');
     assignment.textContent = `${display(participant?.eventRole, 'participant')} · roster ${display(participant?.rosterAssignment, 'unassigned')} · team ${display(participant?.teamAssignment, 'unassigned')}`;
     item.append(name, assignment);
+    if (ID.test(eventId || '') && ID.test(participant?.participantId || '') && RECIPIENT_ROLES.has(participant.eventRole) && participant.firstEligibleRound) {
+      const attendance = target.ownerDocument.createElement('small');
+      attendance.textContent = [
+        participant.firstEligibleRound > 1 && 'Eligible from round '+participant.firstEligibleRound,
+        participant.checkedInAt && 'Checked in '+participant.checkedInAt,
+        participant.withdrawnFromRound && 'Withdrawn from round '+participant.withdrawnFromRound,
+      ].filter(Boolean).join(' · ');
+      if (attendance.textContent) item.append(attendance);
+      if (!participant.withdrawnFromRound && !['closed','archived'].includes(payload.event?.status)) {
+        const actions = target.ownerDocument.createElement('form');
+        actions.className = 'form-stack';
+        actions.dataset.rosterParticipant = participant.participantId;
+        actions.dataset.rosterEvent = eventId;
+        const label = target.ownerDocument.createElement('label');
+        label.textContent = 'Reason for attendance change';
+        const reason = target.ownerDocument.createElement('input');
+        reason.name = 'reason'; reason.required = true; reason.maxLength = 500;
+        label.append(reason); actions.append(label);
+        const choices = [['withdraw','Record withdrawal']];
+        if (payload.checkInOpensAt && !participant.checkedInAt) choices.unshift(['check_in','Confirm check-in']);
+        for (const [action, caption] of choices) {
+          const button = target.ownerDocument.createElement('button');
+          button.type = 'submit'; button.value = action; button.textContent = caption;
+          if (action === 'check_in') button.title = 'Check-in opens '+payload.checkInOpensAt;
+          actions.append(button);
+        }
+        const status = target.ownerDocument.createElement('small');
+        status.setAttribute?.('role','status'); actions.append(status); item.append(actions);
+      }
+    }
     if (typeof eventId === 'string' && eventId && ID.test(eventId) && typeof participant?.participantId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(participant.participantId) && RECIPIENT_ROLES.has(participant.eventRole)) {
       if (viewerInvitesEnabled === true) {
         const invite = target.ownerDocument.createElement('button');

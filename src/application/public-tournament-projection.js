@@ -9,6 +9,21 @@ function normalizedTimestamp(value, label, nullable = false) {
   return new Date(value).toISOString();
 }
 
+function registrationOrder(left, right) {
+  return left.registrationTime.localeCompare(right.registrationTime) ||
+    (left.registrationSequence ?? 0) - (right.registrationSequence ?? 0);
+}
+
+export function standingRanks(rows) {
+  let placement = 0;
+  return rows.standings.map((row, index) => {
+    const previous = rows.standings[index - 1];
+    if (!previous || row.scoreTotalMicrounits !== previous.scoreTotalMicrounits ||
+        (rows.fourNight && registrationOrder(previous, row))) placement = index + 1;
+    return placement;
+  });
+}
+
 export function createPublicTournamentProjectionService({ repository, clock = () => new Date() } = {}) {
   const required = ['getEventByCode', 'getEventById', 'getFeedTarget', 'getEnabledDiscordSourceVersion', 'getPublicProjectionRows'];
   if (!repository || required.some((name) => typeof repository[name] !== 'function')) throw new Error('A public tournament projection repository is required.');
@@ -33,11 +48,7 @@ export function createPublicTournamentProjectionService({ repository, clock = ()
       roundScoresByParticipant.set(scoreRow.participantKey, scores);
     }
     const hasRosterPage = pages.has('team_roster') || pages.has('standings') || pages.has('battle_scores') || pages.has('round_scores');
-    function registrationOrder(left, right) {
-      return left.registrationTime.localeCompare(right.registrationTime) ||
-        (left.registrationSequence ?? 0) - (right.registrationSequence ?? 0);
-    }
-    let placement = 0;
+    const ranks = standingRanks(rows);
     const standings = hasRosterPage ? rows.standings.map((row, index) => {
       const score = row.scoreTotalMicrounits;
       if (!Number.isSafeInteger(score) || score < 0 || !Number.isSafeInteger(row.battleCount) || row.battleCount < 0) throw new Error('Stored tournament score exceeds the public numeric range.');
@@ -45,10 +56,8 @@ export function createPublicTournamentProjectionService({ repository, clock = ()
       const allRoundScores = roundScoresByParticipant.get(row.participantKey) || [];
       const sourcedTotal = [...allBattleScores, ...allRoundScores].reduce((total, item) => total + item.scoreMicrounits, 0);
       if (sourcedTotal !== score) throw new Error('Published battle and round score details do not match the public total.');
-      const previous = rows.standings[index - 1];
-      if (!rows.fourNight || !previous || score !== previous.scoreTotalMicrounits || registrationOrder(previous, row)) placement = index + 1;
       return Object.freeze({
-        rank: has('overall_standing') ? placement : null,
+        rank: has('overall_standing') ? ranks[index] : null,
         displayName: has('player_display_name') ? row.displayName : null,
         team: has('team_label') ? row.team : null,
         scoreTotalMicrounits: has('total_score') ? score : null,

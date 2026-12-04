@@ -205,12 +205,13 @@ export function openDatabase(options = {}) {
       INSERT INTO publication_traces VALUES ('feed', NEW.feed_job_id, dwbot_trace_id()); END;`);
     const schemaVersion = db.prepare('SELECT MAX(migration_id) AS version FROM schema_migrations').get().version;
     const adminAudit = createAdminAuditRepository({ db });
+    const discordGatewayOutages = createDiscordGatewayOutagesRepository({ db });
     const eventGames = createEventGamesRepository({ db, adminAudit });
     const replayArtifacts = createReplayArtifactsRepository({ db, eventGames, adminAudit });
     const corrections = createCorrectionsRepository({ db });
     const repositories = Object.freeze({
       submissionSearch: createSubmissionSearchRepository({ db }),
-      submissions: createSubmissionsRepository({ db }),
+      submissions: createSubmissionsRepository({ db, discordGatewayOutages }),
       adminAudit,
       eventConfigurations: createEventConfigurationsRepository({ db, adminAudit }),
       eventScoringCoefficients: createEventScoringCoefficientsRepository({ db, adminAudit }),
@@ -225,7 +226,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       readerRuns: createReaderRunsRepository({ db }),
       discordInteractions: createDiscordInteractionsRepository({ db }),
       discordGatewaySessions: createDiscordGatewaySessionsRepository({ db }),
-      discordGatewayOutages: createDiscordGatewayOutagesRepository({ db }),
+      discordGatewayOutages,
       discordReplayIntakeCursors: createDiscordReplayIntakeCursorsRepository({ db }),
       reconciliations: createReconciliationsRepository({ db, adminAudit }),
       scoreResults: createScoreResultsRepository({ db, adminAudit }),

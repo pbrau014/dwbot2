@@ -133,6 +133,12 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       return result;
     }
   }
+  async function openDirectChannel(userId) {
+    if (!/^\d{17,24}$/.test(userId || '')) throw new Error('Discord recipient ID is invalid.');
+    const channel = await request('POST','/users/@me/channels',{recipient_id:userId});
+    if (!/^\d{17,24}$/.test(channel.id || '')) throw new Error('Discord direct channel ID is invalid.');
+    return channel.id;
+  }
   async function publishMessage({ channelId, messageId = null, content, idempotencyKey } = {}) {
     if (!/^\d{17,24}$/.test(channelId || '') || (messageId !== null && !/^\d{17,24}$/.test(messageId))) throw new Error('Discord channel or message ID is invalid.');
     if (typeof content !== 'string' || content.length < 1 || content.length > 2000) throw new Error('Discord message content is invalid.');
@@ -466,7 +472,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     }
     return result;
   }
-  return Object.freeze({ publishMessage, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
+  return Object.freeze({ publishMessage, openDirectChannel, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
     registerAdminHealthCommand, registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantStatusCommand, registerParticipantReceiptCommand,
     registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,

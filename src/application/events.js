@@ -199,11 +199,25 @@ export function createEventService({
     return details;
   }
 
+  async function recordRosterAction({eventId,participantId,action,reason,actor} = {}) {
+    if (await authorizeAdmin(actor, {operation:'manage-roster-attendance',eventId,participantId}) !== true)
+      throw new Error('Roster changes require administrator authorization.');
+    const explanation = requiredText(reason,'Roster action reason',500);
+    if (/[\u0000-\u001f\u007f]/.test(explanation)) throw new Error('Invalid roster reason.');
+    return writeQueue.run(() => repository.recordRosterAction({eventId,participantId,action,reason:explanation,actor,occurredAt:now()}));
+  }
+
+  async function setParticipationLimits({actor,...options} = {}) {
+    if (await authorizeAdmin(actor,{operation:'manage-roster-attendance',eventId:options.eventId}) !== true)
+      throw new Error('Participation limits require administrator authorization.');
+    return writeQueue.run(() => repository.setParticipationLimits({...options,actor,occurredAt:now()}));
+  }
+
   function hasActiveEvent() {
     if (typeof repository.hasActiveEvent !== 'function') return false;
     return repository.hasActiveEvent() === true;
   }
 
   return Object.freeze({ createEvent, linkDiscordParticipant, resolveDiscordParticipant, enrollParticipant,
-    createAndEnrollDiscordParticipant, listEvents, getEvent, hasActiveEvent, get pendingWrites() { return writeQueue.pending; } });
+    createAndEnrollDiscordParticipant, recordRosterAction, setParticipationLimits, listEvents, getEvent, hasActiveEvent, get pendingWrites() { return writeQueue.pending; } });
 }

@@ -260,6 +260,26 @@ function updateGatewaySessionControls(sessionActive) {
   if (connectFeedButton) connectFeedButton.hidden = !canConnect;
   if (signoutButton) signoutButton.hidden = !sessionActive;
 }
+const retryConnectionCheck = document.querySelector('#retry-connection-check');
+async function checkReaderConnection() {
+  const label = document.querySelector('#reader-connection-check');
+  retryConnectionCheck.disabled = true;
+  try {
+    const result = await api('/api/connection-check', { signal: AbortSignal.timeout(7000) });
+    const messages = {
+      reachable: 'Discord is reachable. Use /my-events in your tournament server to find your event.',
+      rate_limited: 'Discord is busy. Wait a minute before checking again.',
+      service_unavailable: 'Discord returned a service error. Try again later or open a saved update.',
+      unreachable: 'Discord could not be reached. Check your internet connection or open a saved update.',
+    };
+    label.textContent = 'Local Reader connected. ' + messages[result.discord];
+  } catch {
+    label.textContent = 'Local Reader check unavailable. Reopen the Reader from its launcher and check again.';
+  } finally { retryConnectionCheck.disabled = false; }
+}
+retryConnectionCheck.addEventListener('click', checkReaderConnection);
+if (launchToken) void checkReaderConnection();
+else document.querySelector('#reader-connection-check').textContent = 'Open the Reader from its launcher to check the connection.';
 api('/api/config', { signal: AbortSignal.timeout(10000) }).then((config) => {
   liveGatewayAvailable = config?.liveGatewayAvailable === true;
   if (config?.eventCode && eventCodeInput) eventCodeInput.value = config.eventCode;
@@ -757,6 +777,12 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   });
   document.querySelector('#event-name').textContent = event.name || 'Tournament';
   document.querySelector('#event-meta').textContent = [event.eventCode, event.status, event.timezone].filter(Boolean).join(' · ');
+  const scoringGuide = document.querySelector('#reader-score-explanation');
+  const policy = snapshot.view.evidenceRequirements;
+  const metrics = new Set((policy?.scoreGames || policy?.occurrences || []).map(game => game.logScoreMetric));
+  const names = ['damage', 'kills'].filter(metric => metrics.has(metric)).map(metric => metric === 'damage' ? 'damage dealt' : 'ships destroyed');
+  scoringGuide.textContent = (names.length ? 'For the games identified in this update, the organizer collects ' + names.join(' and ') + '. ' : '') +
+    'Check the published event rules for which games count, how points are added and how ties are settled. The standings show the results your organizer has published. If a result looks wrong, keep its receipt and contact your tournament administrator in Discord.';
   document.querySelector('#data-as-of').textContent = `Data as of ${safeDate(snapshot.dataAsOf)}`;
   document.querySelector('#last-refresh').textContent = `Last refreshed ${safeDate(lastRefreshedAt)}`;
   const standingCount = document.querySelector('#standing-count');

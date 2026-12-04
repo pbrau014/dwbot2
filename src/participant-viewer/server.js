@@ -184,6 +184,24 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
   const lastSnapshots = new Map(initialSnapshots);
   let lastSnapshot = lastSnapshots.get(activeProfileCode) || null;
   let server;
+  let connectionProbe;
+  let nextProbeAt = 0;
+  function checkDiscordConnection() {
+    if (!connectionProbe || Date.now() >= nextProbeAt) {
+      nextProbeAt = Date.now() + 30_000;
+      connectionProbe = (async () => {
+        try {
+          const result = await fetchImpl('https://discord.com/api/v10/gateway', {
+            redirect: 'error', signal: AbortSignal.timeout(4000), credentials: 'omit',
+          });
+          await result.body?.cancel();
+          if (result.ok) return 'reachable';
+          return result.status === 429 ? 'rate_limited' : 'service_unavailable';
+        } catch { return 'unreachable'; }
+      })();
+    }
+    return connectionProbe;
+  }
 
   function getProfile(code = activeProfileCode) { return code ? profiles.get(code) || null : null; }
   function getRoot(code = activeProfileCode) { const endpoint = getProfile(code)?.gatewayUrl; return endpoint ? feedRoot(endpoint, allowInsecureLocalhost) : null; }
@@ -412,6 +430,9 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     if (request.method === 'GET' && url.pathname.startsWith('/api/') && !publicRead &&
         !secretMatches(request.headers['x-dwbot-viewer-launch-token'], launchToken)) {
       send(response, 403, { error: 'invalid_launch_session' }); return;
+    }
+    if (request.method === 'GET' && url.pathname === '/api/connection-check') {
+      send(response, 200, { discord: await checkDiscordConnection() }); return;
     }
     if (request.method === 'GET' && (url.pathname === '/api/heartbeat' || (url.pathname === '/api/snapshot' && url.searchParams.get('cached') === '1'))) {
       const code = activeProfileCode;
