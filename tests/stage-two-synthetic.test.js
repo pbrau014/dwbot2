@@ -20,6 +20,7 @@ import { createApplicationReadinessService } from '../src/application/applicatio
 import { createOrganizerSetupPrerequisitesProvider } from '../src/application/organizer-setup-prerequisites.js';
 import { createTournamentCompletion } from '../src/application/tournament-completion.js';
 import { createTournamentGovernance } from '../src/application/tournament-governance.js';
+import { createRoundCalculationService } from '../src/application/round-calculation.js';
 import { createDiscordParticipantStatusService } from '../src/application/discord-participant-status.js';
 import { createParticipantScreenshotEvidenceService } from '../src/application/participant-screenshot-evidence.js';
 import { storeReplayArtifact } from '../src/replay/replay-artifact-storage.js';
@@ -289,7 +290,7 @@ test('saved tournament values outrank application preferences and per-night sett
   assert.equal(nights[1].pool, draft.pool);
 });
 
-test('four-night organizer activates a Unicode roster and keeps the accepted dates after a default change', async () => {
+test('four-night organizer preserves accepted dates and scores all four nights from reviewed inputs', async () => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-four-night-'));
   let opened;
   try {
@@ -313,7 +314,8 @@ test('four-night organizer activates a Unicode roster and keeps the accepted dat
     const initial = await service.get(actor);
     const draft = initial.draft;
     assert.equal(draft.timezone, 'America/Chicago');
-    Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2 });
+    Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2,
+      evidence: Object.fromEntries(Object.keys(draft.evidence).map(key => [key, 'optional'])) });
     const names = ['海風 ⚓', 'Zoë', '한별', 'Łukasz'];
     draft.roster = draft.roster.filter(row => /[12]$/.test(row.slot)).map((row, index) => ({ ...row, name: names[index], sample: false }));
     Object.assign(draft.discord, { server: '11111111111111111', owner: '33333333333333333' });
@@ -337,6 +339,38 @@ test('four-night organizer activates a Unicode roster and keeps the accepted dat
     assert.equal(returning.draft.timezone, 'America/Chicago');
     assert.equal(opened.db.prepare('SELECT accepted_json FROM pilot_setup').get().accepted_json, row.accepted_json);
     assert.deepEqual(repositories.eventGames.list({ eventId: row.event_id }), games);
+    for (const game of games) {
+      const roundNumber = game.round_number;
+      if (roundNumber > 1) repositories.eventGames.transition({ gameId: game.game_id, nextStatus: 'open', actor,
+        reason: 'Open the next synthetic night', occurredAt: game.starts_at });
+      for (const [index, participant] of roster.entries()) {
+        const id = `reviewed-${roundNumber}-${index}`;
+        repositories.submissions.createReceived({ submissionId: id, eventId: row.event_id, participantId: participant.participantId,
+          idempotencyKey: `synthetic-score-${id}`, receivedAt: game.starts_at, eventMetadata: {} });
+        const { db } = opened;
+        // Start at the reviewed record boundary without invoking any parked parser.
+        db.prepare("UPDATE submissions SET status='completed' WHERE submission_id=?").run(id);
+        db.prepare(`INSERT INTO reconciled_records(record_id,submission_id,record_schema_version,status,selected_at,reconciliation_method,reconciliation_version)
+          VALUES (?,?,'v1','complete',?,'synthetic-reviewed','v1')`).run(id, id, game.starts_at);
+        for (const [field, value] of Object.entries({ damage: 10000 + index * 1000, kills: index + 1 })) {
+          db.prepare(`INSERT INTO reconciled_fields(record_id,field_name,selected_value_json,review_state)
+            VALUES (?,?,?,'human_reviewed')`).run(id, field, JSON.stringify(value));
+        }
+        repositories.eventGames.assign({ submissionId: id, gameId: game.game_id, actor,
+          evidenceReference: 'Synthetic reviewed score', assignedAt: game.starts_at });
+        if (['race', 'grand'].includes(game.score_kind)) repositories.eventGames.recordTimingInput({
+          gameId: game.game_id, participantId: participant.participantId,
+          metricCode: game.score_kind === 'race' ? 'race_elapsed_seconds' : 'grand_elapsed_seconds',
+          value: 100 + index, reason: 'Synthetic verified timing', sourceReference: id,
+          idempotencyKey: `synthetic-time-${id}`, actor, recordedAt: game.starts_at });
+      }
+      repositories.eventGames.transition({ gameId: game.game_id, nextStatus: 'closed', actor,
+        reason: 'Close the synthetic night', occurredAt: game.ends_at });
+      const result = await createRoundCalculationService({ opened, now: () => new Date(game.ends_at) })
+        .calculate({ eventId: row.event_id, roundNumber, actor });
+      assert.equal(result.stored, true, JSON.stringify(result.blockers));
+      assert.equal(result.results.length, roster.length);
+    }
   } finally {
     try { opened?.close(); }
     finally { await rm(dataDir, { recursive: true, force: true }); }
