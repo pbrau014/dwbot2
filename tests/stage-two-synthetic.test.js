@@ -403,6 +403,26 @@ test('Best-N standings expose dropped values and carry exact opponent and head-t
   }
 });
 
+test('a withdrawal changes later fixture eligibility without changing completed stage records', () => {
+  const ids = ['海風', 'Zoë', '한별'];
+  const completed = [{ stageIndex: 0, rounds: [[{ a: ids[0], b: ids[1], outcome: 'a', pointsA: 3, pointsB: 0 }]],
+    standings: [{ id: ids[0], rank: 1, points: 3 }, { id: ids[1], rank: 2, points: 0 }] }];
+  const before = structuredClone(completed);
+  const policy = publishedFixturePolicy({ stages: [{ format: 'cumulative', rounds: 1, advance: 3 }, { format: 'round_robin' }],
+    seeding: 'registration', placement: 'adjacent', reseed: false, separate: false, resetFinal: false,
+    scoring: 'points', win: 3, draw: 1, loss: 0, byePoints: 0, bestN: null, tiebreaks: [], drawSeed: 'withdrawal' });
+  const state = { policy, entrants: ids.map((id, registration) => ({ id, registration })), stageSeeds: ids,
+    stageIndex: 1, rounds: [], completed, withdrawn: [ids[0]] };
+  const next = advanceFixtureStage(state);
+  assert.deepEqual(next.rounds.flat().filter(match => !match.bye).map(({ a, b }) => [a, b].sort()),
+    [[ids[1], ids[2]].sort()]);
+  const scored = recordFixtureOutcome(next, { index: 0, outcome: 'a', pointsA: 7, pointsB: 2, forfeit: false });
+  const finished = advanceFixtureStage(scored);
+  assert.equal(finished.finished, true);
+  assert.deepEqual(finished.completed[0], before[0]);
+  assert.equal(finished.completed[1].standings.some(row => row.id === ids[0]), false);
+});
+
 test('championship archive uses a stable game snapshot and serves four export formats', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-archive-'));
   let opened;
