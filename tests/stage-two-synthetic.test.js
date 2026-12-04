@@ -9,6 +9,9 @@ import sharp from 'sharp';
 import { syntheticPng } from './helpers/synthetic-images.js';
 import { IMAGE_PROCESSING_HOLD, REPLAY_SCORE_EXTRACTION_ENABLED } from '../src/config/runtime-feature-state.js';
 import { createDiscordRestClient } from '../src/discord/discord-rest-client.js';
+import { createParticipantViewerGateway } from '../src/discord/participant-viewer-gateway.js';
+import { createDiscordScreenshotEvidenceHandler } from '../src/application/discord-submissions.js';
+import { createEventService } from '../src/application/events.js';
 import { publishedFixturePolicy, initialSeeds, recordFixtureOutcome, advanceFixtureStage } from '../src/domain/published-fixtures.js';
 import { fixtureStandings } from '../src/domain/fixture-standings.js';
 import { createFourNightSchedule } from '../src/domain/four-night-beta.js';
@@ -489,8 +492,8 @@ test('championship archive uses a stable game snapshot and serves four export fo
     const { db } = opened;
     db.prepare(`INSERT INTO events (event_id,event_code,name,format,timezone,status,rules_version,created_at,updated_at)
       VALUES ('archive','SYN_FINAL',?,'pilot','America/Chicago','active','rules',?,?)`).run(name, now, now);
-    const artifacts = { participantViewManifest: { enabled: true, pageIds: ['standings'],
-      publicFieldIds: ['overall_standing', 'player_display_name', 'total_score'] }, rulePackage: { evidenceCollectionPolicy: {
+    const artifacts = { participantViewManifest: { enabled: true, pageIds: ['event_overview', 'standings'],
+      publicFieldIds: ['event_name', 'event_status', 'overall_standing', 'player_display_name', 'total_score'] }, rulePackage: { evidenceCollectionPolicy: {
       scope: 'tournament_wide', items: ['personal_score', 'team_score', 'detailed_report', 'credits_xp', 'replay', 'python_log']
         .map(id => ({ id, status: id === 'detailed_report' ? 'required' : 'optional' })),
     }, manualMetricPolicy: { schemaVersion: 1, items: [{ id: 'spotting_damage', status: 'optional' }] } } };
@@ -557,6 +560,39 @@ test('championship archive uses a stable game snapshot and serves four export fo
     await assert.rejects(screenshots.submit({ ...input, screenshotKind: 'personal_score' }), { code: 'screenshot_idempotency_conflict' });
     assert.deepEqual(statusService.getMyLatestSubmissionReceipt({ discordUserId: '11111111111111111' }).fileHashes,
       [{ label: 'Original file', sha256: createHash('sha256').update(input.bytes).digest('hex') }]);
+    const discordUserId = '11111111111111111';
+    const guildId = '1559037347939749960';
+    const applicationId = '10000000000000001';
+    const replies = [];
+    const gateway = createParticipantViewerGateway({ botToken: 'synthetic'.repeat(6), applicationId, guildId, opened,
+      restClient: { deferViewerInteraction: async () => replies.push('deferred'),
+        editViewerInteractionReply: async ({ content }) => replies.push(content) },
+      participantStatusService: createDiscordParticipantStatusService({ eventsRepository: events, submissionsRepository: submissions,
+        projectionService: createPublicTournamentProjectionService({ repository: opened.repositories.publicTournamentProjection }) }),
+      screenshotEvidenceHandler: createDiscordScreenshotEvidenceHandler({ opened,
+        eventService: createEventService({ opened, authorizeAdmin: () => false, authorizeRead: () => true,
+          authorizeDiscordIdentity: (actor, identity) => actor.type === 'discord' && actor.identity === identity.discordUserId }),
+        screenshotEvidenceService: createParticipantScreenshotEvidenceService({ opened, now: () => new Date('2026-11-01T06:32:00.000Z') }),
+        authorizeInteraction: async actor => actor.identity === discordUserId, fetchAttachment: async () => input.bytes }),
+    });
+    let interactionId = 10000000000000000n;
+    const invoke = (name, options = [], resolved) => gateway.handleInteractionForDevelopment({ id: String(++interactionId),
+      type: 2, application_id: applicationId, guild_id: guildId, token: 'synthetic-interaction-token',
+      member: { user: { id: discordUserId } }, data: { name, options, resolved } });
+    await invoke('status', [{ name: 'event_code', value: input.eventCode }]);
+    assert.equal(replies.shift(), 'deferred');
+    assert.match(replies.shift(), /SYN_FINAL/);
+    await invoke('submit-screenshot', [{ name: 'event_code', value: input.eventCode }, { name: 'image', type: 11, value: 'image-1' },
+      { name: 'screenshot_kind', value: input.screenshotKind }, { name: 'private_evidence_acknowledged', value: true }],
+    { attachments: { 'image-1': { id: 'image-1', url: 'https://cdn.discordapp.com/attachments/synthetic.png',
+      filename: input.filename, content_type: input.declaredMediaType, size: input.bytes.length } } });
+    assert.equal(replies.shift(), 'deferred');
+    assert.match(replies.shift(), /review/i);
+    await invoke('receipt');
+    assert.equal(replies.shift(), 'deferred');
+    const storedReceipt = statusService.getMyLatestSubmissionReceipt({ discordUserId });
+    assert.notEqual(storedReceipt.submissionId, screenshot.submissionId);
+    assert.ok(replies.shift().includes(storedReceipt.fileHashes[0].sha256));
     const manual = opened.repositories.participantManualMetricClaims;
     const claimInput = { eventId: 'archive', participantId: 'captain', submissionId: 'submission',
       values: { spotting_damage: 1250 }, reason: 'Manually read the synthetic Detailed Report',
