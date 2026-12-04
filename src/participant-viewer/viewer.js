@@ -663,7 +663,8 @@ async function api(path, options = {}) {
     participantDiagnostics.record('reader_request_failed', { trace_id });
     throw new Error(body.error || 'viewer_request_failed');
   }
-  if (path === '/api/snapshot' || path === '/api/import-signed-update') participantDiagnostics.record('reader_snapshot_received', { trace_id });
+  const route = path.split('?', 1)[0];
+  if (route === '/api/snapshot' || route === '/api/import-signed-update') participantDiagnostics.record('reader_snapshot_received', { trace_id });
   if (options.method === 'POST' && /restore|recovery/.test(path)) participantDiagnostics.record('reader_recovery_completed', { trace_id });
   if (options.method && ['/api/select-event', '/api/import-signed-update', '/api/logout', '/api/exchange', '/api/reader-restore-last-good', '/api/event-profiles'].some(route => path === route || path.startsWith(route + '/'))) wakeReader?.();
   return body;
