@@ -255,12 +255,12 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     return get(actor);
   }
   async function start(actor,{revision,reviewKey,retry=false}) {
-    const applicationStatus=await applicationReadiness.getStatus({actor});
-    if(!applicationStatus.ready) fail('pilot_activation_pending');
     let current=row();
     if(!current||current.revision!==revision) fail('pilot_revision_changed');
     if(current.completed_at) return get(actor);
     if(current.accepted_json && !retry) fail('pilot_revision_changed');
+    const applicationStatus=await applicationReadiness.getStatus({actor});
+    if(!applicationStatus.ready) fail('pilot_activation_pending');
     const draft=applyDefaultWorkspace(JSON.parse(current.draft_json));
     let accepted=current.accepted_json&&JSON.parse(current.accepted_json);
     if (!accepted) {

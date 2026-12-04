@@ -213,7 +213,48 @@ export async function mountPilotSetup(options) {
     approval.rel = 'noopener noreferrer';
     const workspaceMessage = document.createElement('p');
     workspaceMessage.setAttribute('role','status');
-    workspaceForm.append(workspaceActions,approval,workspaceMessage);
+    const roleDiscovery = document.createElement('details');
+    roleDiscovery.hidden = true;
+    const roleDiscoverySummary = document.createElement('summary');
+    roleDiscoverySummary.textContent = 'Choose roles by name';
+    roleDiscovery.append(roleDiscoverySummary);
+    function invalidateWorkspaceCheck() {
+      discordAccessReady = false;
+      saveWorkspace.disabled = true;
+      approval.hidden = true;
+      workspaceMessage.textContent = 'Workspace details changed. Check Discord access again before saving.';
+    }
+    function renderDiscoveredRoles(roles) {
+      const safeRoles = Array.isArray(roles) ? roles.filter(role => role && /^\d{17,24}$/.test(role.id || '') && typeof role.name === 'string' && role.name.length <= 100) : [];
+      roleDiscovery.hidden = safeRoles.length === 0;
+      roleDiscovery.replaceChildren(roleDiscoverySummary);
+      for (const [field,title] of [['adminRoles','Administrator roles'],['playerRoles','Participant roles']]) {
+        const group = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.textContent = title;
+        group.append(legend);
+        for (const role of safeRoles) {
+          const label = document.createElement('label');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = workspaceFields[field].value.split(',').map(value=>value.trim()).includes(role.id);
+          checkbox.addEventListener('change',() => {
+            const selected = new Set(workspaceFields[field].value.split(',').map(value=>value.trim()).filter(Boolean));
+            if (checkbox.checked) selected.add(role.id); else selected.delete(role.id);
+            workspaceFields[field].value = [...selected].join(', ');
+            invalidateWorkspaceCheck();
+          });
+          label.append(checkbox,document.createTextNode(' '+role.name));
+          group.append(label);
+        }
+        roleDiscovery.append(group);
+      }
+    }
+    for (const [key,field] of Object.entries(workspaceFields)) field.addEventListener('input',() => {
+      invalidateWorkspaceCheck();
+      if (key === 'server') renderDiscoveredRoles([]);
+    });
+    workspaceForm.append(workspaceActions,roleDiscovery,approval,workspaceMessage);
     const editWorkspace = document.createElement('button');
     editWorkspace.type = 'button';
     editWorkspace.className = 'button secondary';
@@ -275,6 +316,8 @@ export async function mountPilotSetup(options) {
       }
       discordAccessReady = result.ready === true;
       saveWorkspace.disabled = !discordAccessReady;
+      if (typeof result.serverName === 'string' && result.serverName.trim()) workspaceStatus.textContent = `Connected to ${result.serverName.trim()}.`;
+      renderDiscoveredRoles(result.roles);
       workspaceMessage.textContent = discordAccessReady
         ? 'Discord access is ready. Save the workspace to make it the default for new tournaments.'
         : 'Discord access is not ready. Check the bot permissions and try again.';
@@ -417,6 +460,7 @@ export async function mountPilotSetup(options) {
       try {
         preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:publicationDefault.checked,reader:readerDefault.checked,startWithWindows:startupDefault.checked,revision:preferences.revision})});
         message.textContent = 'Application defaults saved for new tournaments.';
+        save.disabled = false;
         await refreshReadiness();
       } catch (error) {
         if (error.message === 'application_preferences_changed') {
