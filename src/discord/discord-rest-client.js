@@ -5,6 +5,7 @@ import { observeDiscordTime } from '../context/tournament-clock.js';
 import { PARTICIPANT_SCHEDULE_PAGE_SIZE, PARTICIPANT_STANDINGS_PAGE_SIZE, PARTICIPANT_VIEW_MAX_PAGE } from './participant-view-limits.js';
 
 const API_ROOT = 'https://discord.com/api/v10';
+const POSTING_CHECK_TTL_MS = 10_000;
 
 function retryAfterMilliseconds(response, result) {
   const header = response.headers.get('retry-after');
@@ -31,6 +32,7 @@ function safeRouteLabel(pathname) {
 
 export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3, maxTransientRetries = 2, logger = () => {} } = {}) {
   let postingCache;
+  const recentPostingDenials = new Map();
   let protectedBotToken = botToken;
   if (typeof protectedBotToken !== 'string' || protectedBotToken.length < 40 || /[\r\n]/.test(protectedBotToken)) throw new Error('A protected Discord bot token is required.');
   if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5 ||
@@ -38,6 +40,8 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       throw new Error('Discord REST transport settings are invalid.');
   }
   async function request(method, pathname, body, maximumResponseBytes = 64 * 1024) {
+    const postingChannel = ['POST', 'PATCH'].includes(method)
+      ? /^\/channels\/(\d{17,24})\/messages(?:\/\d{17,24})?$/.exec(pathname)?.[1] : null;
     let rateLimitRetries = 0;
     let transientRetries = 0;
     const transientRetrySafe = canRetryTransientRequest(method, pathname, body);
@@ -73,6 +77,11 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       };
       if (!response.ok) {
         if (response.status === 403) postingCache = undefined;
+        if (postingChannel && response.status === 403 && result?.code === 50013) {
+          recentPostingDenials.delete(postingChannel);
+          recentPostingDenials.set(postingChannel, performance.now() + POSTING_CHECK_TTL_MS);
+          if (recentPostingDenials.size > 64) recentPostingDenials.delete(recentPostingDenials.keys().next().value);
+        }
         const retryable = response.status === 429 || response.status >= 500;
         const retryAfterMs = retryAfterMilliseconds(response, result);
         report('discord_rest_response', { ...telemetry, retryAfterMs });
@@ -92,6 +101,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
           code: `discord_http_${response.status}`, status: response.status, retryable, retryAfterMs,
         });
       }
+      if (postingChannel && recentPostingDenials.delete(postingChannel)) postingCache = undefined;
       if (parseError) {
         report('discord_rest_invalid_response', { ...telemetry, errorCode: parseError.code || 'discord_invalid_response' });
         throw parseError;
@@ -244,14 +254,21 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
         /^\d{17,24}$/.test(role.id||'') && role.id!==guildId && role.managed!==true && typeof role.name==='string')
         .slice(0,250).map(role=>({id:role.id,name:role.name.slice(0,100)})) };
   }
-  function checkPostingPermissions(guildId, channelIds) {
+  async function checkPostingPermissions(guildId, channelIds) {
     const ids = [...new Set(channelIds)].sort();
     if (![guildId, ...ids].every(id => /^\d{17,24}$/.test(id)) || !ids.length || ids.length > 32) {
       throw new Error('Invalid Discord posting destinations.');
     }
     const key = [guildId, ...ids].join(':');
+    const missing = await readPostingPermissions(guildId, ids, key);
+    const now = performance.now();
+    return [...missing, ...ids.filter(id => (recentPostingDenials.get(id) ?? 0) > now &&
+      !missing.some(item => item.channelId === id))
+      .map(channelId => ({ channelId, missing: ['Posting access (Discord rejected a recent message)'] }))];
+  }
+  function readPostingPermissions(guildId, ids, key) {
     if (postingCache?.key === key && postingCache.until > performance.now()) return postingCache.result;
-    const entry = { key, until: performance.now() + 10_000 };
+    const entry = { key, until: performance.now() + POSTING_CHECK_TTL_MS };
     postingCache = entry;
     entry.result = (async () => {
       const bot = await getCurrentUser();

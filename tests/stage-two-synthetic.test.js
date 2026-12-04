@@ -225,8 +225,10 @@ test('interrupted Discord outbox recovers an accepted post after nonce deduplica
 test('403 invalidates simulated posting authorization and restoration is observed', async () => {
   const guildId = '10000000000000001', userId = '10000000000000002', channelId = '10000000000000003';
   let denied = false;
-  const client = createDiscordRestClient({ botToken: 's'.repeat(50), fetchImpl: async url => {
+  let messageDenied = false;
+  const client = createDiscordRestClient({ botToken: 's'.repeat(50), fetchImpl: async (url, options) => {
     const route = new URL(url).pathname;
+    if (route.endsWith('/messages') && options.method === 'POST' && !messageDenied) return Response.json({ id: userId });
     if (route.endsWith('/users/@me')) return Response.json({ id: userId, bot: true, username: 'synthetic' });
     if (route.endsWith('/members/' + userId)) return Response.json({ roles: [] });
     if (route.endsWith('/guilds/' + guildId)) return Response.json({ roles: [{ id: guildId, permissions: '52224' }] });
@@ -250,6 +252,13 @@ test('403 invalidates simulated posting authorization and restoration is observe
       .checks.find(check => check.id === 'discord-workspace');
   }
   assert.deepEqual(await client.checkPostingPermissions(guildId, [channelId]), []);
+  assert.equal((await workspaceStatus()).status, 'ready');
+  const publish = () => client.publishMessage({ channelId, content: 'Synthetic notice', idempotencyKey: '403-readiness' });
+  messageDenied = true;
+  await assert.rejects(publish(), { status: 403 });
+  assert.match((await workspaceStatus()).detail, /Discord rejected a recent message/);
+  messageDenied = false;
+  await publish();
   assert.equal((await workspaceStatus()).status, 'ready');
   denied = true;
   await assert.rejects(client.getChannel({ channelId }), { status: 403 });
