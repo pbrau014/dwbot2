@@ -80,8 +80,8 @@ export function paintPilotProgress(root, { issues, accepted, workspaceReady, app
 export async function mountPilotSetup(options) {
   const {root,request,initialState}=options;
   const preferencesPath = '/api/setup/application-preferences';
-  async function showApplicationSettings(returnToOrganizer = choose, draftDefaults = null) {
-    const returningToOrganizer = returnToOrganizer !== choose;
+  async function showApplicationSettings(returnToOrganizer = null, draftDefaults = null) {
+    const returningToOrganizer = typeof returnToOrganizer === 'function' && returnToOrganizer !== choose;
     let preferences = await request(preferencesPath);
     const heading = document.createElement('h1');
     heading.textContent = 'DWBOT application settings';
@@ -151,7 +151,9 @@ export async function mountPilotSetup(options) {
       returnButton.type = 'button';
       returnButton.className = 'button secondary';
       returnButton.textContent = 'Return to tournament setup';
+      returnButton.disabled = true;
       returnButton.onclick = () => {
+        if (returnButton.disabled) return;
         stopApprovalAutoCheck();
         returnToOrganizer().catch(() => { message.textContent = 'Could not reopen tournament setup. Try again.'; });
       };
