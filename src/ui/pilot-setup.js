@@ -14,7 +14,7 @@ export function createPilotRuntimeNotice() {
 
 const setupPhases = [
   ['configuration', 'Tournament settings', 'name'],
-  ['discord', 'Discord connection', 'token'],
+  ['discord', 'Tournament communication', 'publish'],
   ['review', 'Review and acceptance', 'review'],
   ['activation', 'Activation', 'start'],
 ];
@@ -43,13 +43,13 @@ export function createPilotProgress(parent, openField) {
   parent.append(progress, status);
 }
 
-export function paintPilotProgress(root, { issues, accepted, workspaceReady, backupReady, busy, saveError }) {
+export function paintPilotProgress(root, { issues, accepted, workspaceReady, applicationReady, backupReady, busy, saveError }) {
   const issuePhase = (field) => root.querySelector(`#pilot-${CSS.escape(field)}`)?.closest('[data-workflow-phase]')?.dataset.workflowPhase || 'configuration';
   const settingsIssue = issues.find(({ field }) => issuePhase(field) === 'configuration');
   const discordIssue = issues.find(({ field }) => issuePhase(field) === 'discord');
   const reviewIssue = issues.find(({ field }) => issuePhase(field) === 'review');
   const configState = !accepted && settingsIssue ? 'Needs attention' : 'Ready';
-  const discordState = accepted ? (workspaceReady ? 'Ready' : 'Pending') : discordIssue ? 'Needs attention' : 'Access confirmed';
+  const discordState = accepted ? (workspaceReady ? 'Ready' : 'Pending') : discordIssue ? 'Needs attention' : applicationReady ? 'Ready' : 'Pending';
   const reviewState = accepted ? 'Accepted' : settingsIssue || discordIssue || saveError ? 'Pending' : reviewIssue ? 'Needs attention' : 'Ready to review';
   const activationState = !backupReady ? 'Local backup pending' : accepted && workspaceReady ? 'Ready to retry' : 'Pending';
   const next = accepted && !backupReady ? ['Check local backup', 'backup', 'activation']
@@ -80,7 +80,7 @@ export function paintPilotProgress(root, { issues, accepted, workspaceReady, bac
 export async function mountPilotSetup(options) {
   const {root,request,initialState}=options;
   const preferencesPath = '/api/setup/application-preferences';
-  async function showApplicationSettings(returnToOrganizer = choose) {
+  async function showApplicationSettings(returnToOrganizer = choose, draftDefaults = null) {
     const returningToOrganizer = returnToOrganizer !== choose;
     let preferences = await request(preferencesPath);
     const heading = document.createElement('h1');
@@ -119,7 +119,7 @@ export async function mountPilotSetup(options) {
     startupLabel.append(startupDefault,document.createTextNode(' Start DWBOT automatically when I sign in to Windows'));
     const save = document.createElement('button');
     save.className = 'button primary';
-    save.textContent = 'Save time zone';
+    save.textContent = 'Save application defaults';
     const message = document.createElement('p');
     message.setAttribute('role','status');
     form.append(label,publicationLabel,readerLabel,startupLabel,save,message);
@@ -128,9 +128,10 @@ export async function mountPilotSetup(options) {
       returnButton.type = 'button';
       returnButton.className = 'button secondary';
       returnButton.textContent = 'Return to tournament setup';
-      returnButton.onclick = () => returnToOrganizer().catch(() => {
-        message.textContent = 'Could not reopen tournament setup. Try again.';
-      });
+      returnButton.onclick = () => {
+        stopApprovalAutoCheck();
+        returnToOrganizer().catch(() => { message.textContent = 'Could not reopen tournament setup. Try again.'; });
+      };
       form.append(returnButton);
     } else {
       const proceed = document.createElement('button');
@@ -141,6 +142,7 @@ export async function mountPilotSetup(options) {
       proceed.disabled = true;
       proceed.onclick = () => {
         if (proceed.disabled) return;
+        stopApprovalAutoCheck();
         choose().catch(() => { message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
       };
       form.append(proceed);
@@ -193,10 +195,12 @@ export async function mountPilotSetup(options) {
     checkWorkspace.type = 'button';
     checkWorkspace.className = 'button secondary';
     checkWorkspace.textContent = 'Check Discord access';
+    checkWorkspace.disabled = true;
     const prepareWorkspace = document.createElement('button');
     prepareWorkspace.type = 'button';
     prepareWorkspace.className = 'button secondary';
     prepareWorkspace.textContent = 'Prepare Discord approval';
+    prepareWorkspace.disabled = true;
     const saveWorkspace = document.createElement('button');
     saveWorkspace.type = 'submit';
     saveWorkspace.className = 'button primary';
@@ -216,6 +220,13 @@ export async function mountPilotSetup(options) {
     editWorkspace.textContent = 'Configure or replace workspace';
     let workspaceList = [];
     let discordAccessReady = false;
+    let workspaceCheckInFlight = false;
+    let verifiedDiscordCredential = false;
+    let approvalAutoCheck = null;
+    function stopApprovalAutoCheck() {
+      if (approvalAutoCheck) document.removeEventListener('visibilitychange',approvalAutoCheck);
+      approvalAutoCheck = null;
+    }
     async function refreshWorkspace() {
       const result = await request('/api/setup/discord-workspace');
       workspaceList = Array.isArray(result.workspaces) ? result.workspaces : [];
@@ -230,6 +241,12 @@ export async function mountPilotSetup(options) {
         workspaceForm.hidden = true;
         editWorkspace.hidden = false;
       } else {
+        const prior = draftDefaults?.discord || {};
+        if (!workspaceFields.server.value) workspaceFields.server.value = prior.server || '';
+        if (!workspaceFields.owner.value) workspaceFields.owner.value = prior.owner || '';
+        if (!workspaceFields.category.value) workspaceFields.category.value = prior.category || 'DWBOT Tournament';
+        if (!workspaceFields.adminRoles.value) workspaceFields.adminRoles.value = prior.adminRoles || '';
+        if (!workspaceFields.playerRoles.value) workspaceFields.playerRoles.value = prior.playerRoles || '';
         workspaceStatus.textContent = workspaceList.length > 1
           ? 'More than one workspace is saved. Configure a single default workspace before creating tournaments.'
           : 'Set up the Discord workspace once. New tournaments will inherit it.';
@@ -246,7 +263,14 @@ export async function mountPilotSetup(options) {
         approval.href = result.url;
         approval.textContent = 'Open Discord approval';
         approval.hidden = false;
-        workspaceMessage.textContent = 'Approve the requested DWBOT server access, then return here and check access again.';
+        workspaceMessage.textContent = 'Approve the requested DWBOT server access. DWBOT checks it automatically when you return.';
+        stopApprovalAutoCheck();
+        approvalAutoCheck = () => {
+          if (document.visibilityState !== 'visible') return;
+          stopApprovalAutoCheck();
+          if (verifiedDiscordCredential && !workspaceForm.hidden) void runWorkspaceCheck();
+        };
+        document.addEventListener('visibilitychange',approvalAutoCheck);
         return;
       }
       discordAccessReady = result.ready === true;
@@ -255,12 +279,15 @@ export async function mountPilotSetup(options) {
         ? 'Discord access is ready. Save the workspace to make it the default for new tournaments.'
         : 'Discord access is not ready. Check the bot permissions and try again.';
     }
-    checkWorkspace.onclick = async () => {
+    async function runWorkspaceCheck() {
+      if (!verifiedDiscordCredential || workspaceCheckInFlight) return;
+      workspaceCheckInFlight = true;
       checkWorkspace.disabled = true;
       try { await checkDiscordWorkspace('check'); }
       catch { discordAccessReady = false; saveWorkspace.disabled = true; workspaceMessage.textContent = 'Discord access could not be checked. Verify the server name and bot token, then retry.'; }
-      finally { checkWorkspace.disabled = false; }
-    };
+      finally { workspaceCheckInFlight = false; checkWorkspace.disabled = !verifiedDiscordCredential; }
+    }
+    checkWorkspace.onclick = () => runWorkspaceCheck();
     prepareWorkspace.onclick = async () => {
       prepareWorkspace.disabled = true;
       try { await checkDiscordWorkspace('prepare'); }
@@ -357,11 +384,12 @@ export async function mountPilotSetup(options) {
     async function refreshDiscordStatus() {
       const result = await request('/api/setup/credentials');
       const credential = result.credentials?.find(item => item.name === 'discord-bot-token');
-      discordStatus.textContent = credential?.status === 'verified' ? 'Discord bot identity verified.'
+      verifiedDiscordCredential = credential?.status === 'verified';
+      discordStatus.textContent = verifiedDiscordCredential ? 'Discord bot identity verified.'
         : 'Verify a bot token to prepare Discord operations.';
       credentialForm.hidden = credential?.status === 'verified';
-      checkWorkspace.disabled = credential?.status !== 'verified';
-      prepareWorkspace.disabled = credential?.status !== 'verified';
+      checkWorkspace.disabled = !verifiedDiscordCredential;
+      prepareWorkspace.disabled = !verifiedDiscordCredential;
     }
     await refreshDiscordStatus().catch(() => {
       discordStatus.textContent = 'Could not read Discord credential status. Reopen application settings to retry.';
@@ -418,7 +446,7 @@ export async function mountPilotSetup(options) {
     const module=format===FOUR_NIGHT_BETA_FORMAT
       ? await import('./four-night-organizer.js') : await import('./single-night-organizer.js');
     await module.mountOrganizer({...options,initialState:state,chooseFormat:choose,
-      openApplicationSettings:()=>showApplicationSettings(async()=>open(await request('/api/setup/pilot'),format)),
+      openApplicationSettings:(draftDefaults)=>showApplicationSettings(async()=>open(await request('/api/setup/pilot'),format),draftDefaults),
       createNext:async()=>{
         const next=await request('/api/setup/pilot/new',{method:'POST',body:'{}'});
         await choose(next);
@@ -426,6 +454,10 @@ export async function mountPilotSetup(options) {
   }
   async function choose(initial) {
     const state=initial ?? await request('/api/setup/pilot');
+    if (!state.applicationReady) {
+      await showApplicationSettings(async()=>choose(await request('/api/setup/pilot')));
+      return;
+    }
     history.replaceState(null,'','/');
     document.body.dataset.tournament='choose';
     const heading=document.createElement('h1');
@@ -443,7 +475,7 @@ export async function mountPilotSetup(options) {
     settings.type = 'button';
     settings.className = 'button secondary';
     settings.textContent = 'Application settings';
-    settings.onclick = () => showApplicationSettings().catch(() => { settings.textContent='Reload application settings'; });
+    settings.onclick = () => showApplicationSettings(choose,state.draft).catch(() => { settings.textContent='Reload application settings'; });
     root.append(settings);
     for(const [format,label] of [[SINGLE_NIGHT_PILOT_FORMAT,'One night'],[FOUR_NIGHT_BETA_FORMAT,'Four nights']]) {
       const row=document.createElement('label');
@@ -462,7 +494,8 @@ export async function mountPilotSetup(options) {
       next.disabled=true;choices.disabled=true;
       try {
         const saved=await request('/api/setup/pilot',{method:'POST',body:JSON.stringify({revision:state.revision,draft:{...state.draft,format}})});
-        await open(saved,format);
+        if (!saved.applicationReady) await showApplicationSettings(async()=>choose(await request('/api/setup/pilot')),saved.draft);
+        else await open(saved,format);
       } catch {
         const status=document.createElement('p');
         status.setAttribute('role','alert');
@@ -476,11 +509,11 @@ export async function mountPilotSetup(options) {
     };
   }
   const state=initialState ?? await request('/api/setup/pilot');
-  const applicationReady = (await request('/api/setup/application-readiness').catch(()=>({ready:false}))).ready === true;
+  const applicationReady = state.applicationReady === true;
   if(state.event || state.accepted)
     await open(state,state.draft?.format || SINGLE_NIGHT_PILOT_FORMAT);
   else if (state.draft?.format && !applicationReady) {
-    await showApplicationSettings(async()=>open(await request('/api/setup/pilot'),state.draft.format));
+    await showApplicationSettings(async()=>open(await request('/api/setup/pilot'),state.draft.format),state.draft);
   }
   else if (state.draft?.format)
     await open(state,state.draft.format);

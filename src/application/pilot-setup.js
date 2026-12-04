@@ -12,8 +12,9 @@ const reason = 'Organizer accepted the saved Pilot setup.';
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 
-export function createPilotSetupService({ opened, setup, readiness, provisionWorkspace, checkAccess, getSigningKey,
+export function createPilotSetupService({ opened, setup, readiness, applicationReadiness, provisionWorkspace, checkAccess, getSigningKey,
   now = () => new Date().toISOString() }) {
+  if (typeof applicationReadiness?.getStatus !== 'function') throw new Error('Pilot setup requires canonical application readiness.');
   const { db, repositories: repos } = opened;
   const row = () => db.prepare('SELECT * FROM pilot_setup ORDER BY id DESC LIMIT 1').get();
   let pending = Promise.resolve();
@@ -25,6 +26,18 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
   };
   const participantOptions = () => db.prepare("SELECT participant_id AS id, display_name AS name, discord_user_id AS discordId FROM participants WHERE deletion_state='active' ORDER BY display_name LIMIT 500").all()
     .map(({id,name,discordId}) => ({id,name,linked:/^\d{17,24}$/.test(discordId)}));
+  function applyDefaultWorkspace(draft) {
+    const workspaces = repos.discordWorkspaces.listWorkspaces();
+    if (workspaces.length !== 1) return draft;
+    const workspace = workspaces[0];
+    draft.discord ||= {};
+    if (!draft.discord.server) draft.discord.server = workspace.guildId;
+    if (!draft.discord.owner) draft.discord.owner = workspace.ownerDiscordUserId;
+    if (!draft.discord.category) draft.discord.category = workspace.categoryName;
+    if (!draft.discord.adminRoles) draft.discord.adminRoles = workspace.roles.filter(role=>role.kind==='administrator').map(role=>role.roleId).join(', ');
+    if (!draft.discord.playerRoles) draft.discord.playerRoles = workspace.roles.filter(role=>role.kind==='participant').map(role=>role.roleId).join(', ');
+    return draft;
+  }
   function describe(record) {
     const result = repos.events.getEventDetails({eventId:record.event_id});
     if (!result) return null;
@@ -64,7 +77,7 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
       issues.push({field:'roster',label:'Replace unavailable roster entries'});
     const projected = projectPilotSetup(draft,catalog,record.updated_at);
     let artifacts = null;
-    if (projected.evaluation.status==='complete_for_host_review' && !issues.some(issue=>issue.field!=='server' && issue.field!=='owner' && issue.field!=='category' && issue.field!=='legacy')) {
+    if (projected.evaluation.status==='complete_for_host_review' && !issues.some(issue=>issue.field!=='legacy')) {
       artifacts = buildQuestionnaireDerivedArtifacts({answers:projected.answers,catalog,
         eventConfigVersion:setupId(record)+'.r1',generatedAt:record.updated_at});
     }
@@ -112,7 +125,7 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
       db.prepare('INSERT OR IGNORE INTO pilot_setup(id,revision,draft_json,updated_at) VALUES (1,1,?,?)').run(JSON.stringify(initial),time);
       current=row();
     }
-    const draft=JSON.parse(current.draft_json);
+    const draft=applyDefaultWorkspace(JSON.parse(current.draft_json));
     if (draft.inheritApplicationTimezone && !draft.format && !current.accepted_json) {
       const timezone = repos.applicationPreferences.read().timezone;
       const localStart = localDateTime(draft.preparedStart, timezone);
@@ -124,6 +137,7 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
       issues:preview.issues,nights:preview.nights,artifacts:preview.artifacts,startsAt:preview.startsAt,endsAt:preview.endsAt,gameStart:preview.gameStart,
       accepted:Boolean(accepted), event:current.event_id?describe(current):null, complete:Boolean(current.completed_at),
       workspaceReady:Boolean(current.workspace_applied_at),
+      applicationReady:(await applicationReadiness.getStatus({actor}).catch(()=>null))?.ready===true,
       canRevise:Boolean(accepted && !current.completed_at && !repos.events.getEventDetails({eventId:current.event_id})),
       backup:(await readiness.getStatus({actor}).catch(()=>null))?.checks.find(c=>c.id==='backup-schedule')?.status || 'pending',
       participants:participantOptions()};
@@ -241,11 +255,13 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
     return get(actor);
   }
   async function start(actor,{revision,reviewKey,retry=false}) {
+    const applicationStatus=await applicationReadiness.getStatus({actor});
+    if(!applicationStatus.ready) fail('pilot_activation_pending');
     let current=row();
     if(!current||current.revision!==revision) fail('pilot_revision_changed');
     if(current.completed_at) return get(actor);
     if(current.accepted_json && !retry) fail('pilot_revision_changed');
-    const draft=JSON.parse(current.draft_json);
+    const draft=applyDefaultWorkspace(JSON.parse(current.draft_json));
     let accepted=current.accepted_json&&JSON.parse(current.accepted_json);
     if (!accepted) {
       if(retry) fail('pilot_revision_changed');
@@ -287,12 +303,15 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
         registryVersion:catalog.registryVersion,sourceRuleCatalogVersion:rules.reviewState.sourceRuleCatalogVersion,
         artifactSha256:rules.reviewState.artifactSha256,decision:'approved_for_prerequisites',acknowledgeReview:true,actor});
     }
-    let workspace=current.workspace_applied_at && repos.discordWorkspaces.getForGuild({guildId:accepted.guildId});
+    let workspace=repos.discordWorkspaces.getForGuild({guildId:accepted.guildId});
     if(!workspace) {
       try {
         workspace=await provisionWorkspace(accepted.target,actor);
-        db.prepare('UPDATE pilot_setup SET workspace_applied_at=? WHERE id=(SELECT MAX(id) FROM pilot_setup)').run(now());
       }catch{fail('pilot_workspace_pending');}
+    }
+    if(!current.workspace_applied_at) {
+      db.prepare('UPDATE pilot_setup SET workspace_applied_at=? WHERE id=(SELECT MAX(id) FROM pilot_setup)').run(now());
+      current=row();
     }
     if (current.workspace_applied_at && retry) {
       const access = await checkAccess({ guildId: accepted.guildId,

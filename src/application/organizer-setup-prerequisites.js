@@ -86,10 +86,10 @@ export function createOrganizerSetupPrerequisitesProvider({
     const workspace = Array.isArray(workspaces) && workspaces.length === 1 ? workspaces[0] : null;
     const workspaceReady = workspaceIsReady(workspace);
     const workspaceDetail = !Array.isArray(workspaces) ? 'The saved Discord workspace could not be read.' :
-      workspaces.length === 0 ? 'Choose a Discord guild, set the event roles, and configure the public information/chat/help and private admin-operations channels.' :
-        workspaces.length > 1 ? 'More than one Discord workspace is saved; select the event workspace before setup can continue.' :
-          workspaceReady ? 'The selected guild, complete public/private channel bundle, command enablement, and participant/administrator role mappings are saved.' :
-            'The saved Discord workspace is missing a required channel, visibility, command enablement, or role mapping.';
+      workspaces.length === 0 ? 'Choose a Discord server and configure the public tournament channels and private administrator channels.' :
+        workspaces.length > 1 ? 'Several Discord workspaces are saved. Keep one default workspace before creating tournaments.' :
+          workspaceReady ? 'The selected server, required public and private channels, and slash commands are ready.' :
+            'The saved workspace is missing a required channel or command setting. Review the workspace in application settings.';
     checks.push(check('discord-workspace', 'Discord tournament workspace configured', workspaceReady ? 'ready' : 'pending', true, workspaceDetail));
     const commandGatewayState = publication?.discordGatewayStatus?.state || 'configuration_required';
     const commandStatus = !workspace ? 'pending' : workspace.participantCommandsEnabled !== true ? 'blocked' :

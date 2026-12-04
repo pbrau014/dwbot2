@@ -132,11 +132,6 @@ export function getPilotIssues(d, now) {
   need(['damage','kills'].includes(d.metric),'metric','Choose a scoring metric');
   need(bounded(d.pool,1,1000000),'pool','Set calculation pool');
   need([d.multiplier,d.tierPower,...d.weights].every(x=>typeof x==='number' && Number.isFinite(x)&&x>=0.1&&x<=5),'multiplier','Set scoring coefficients');
-  need(text(d.discord.server,100),'server','Choose Discord server');
-  need(id.test(d.discord.owner.trim())||/^@?[a-z0-9_.]{2,32}$/i.test(d.discord.owner.trim()) && !d.discord.owner.includes('..'),'owner','Identify the organizer');
-  need(text(d.discord.category,100),'category','Name the Discord category');
-  const target=discordTarget(d);
-  need(target.administratorRoleIds.length<=40&&target.participantRoleIds.length<=40&&[...target.administratorRoleIds,...target.participantRoleIds].every(v=>id.test(v)&&v!==target.guildId),'adminRoles','Check Discord role IDs');
   // The final setup acceptance includes earlier saved choices.
   return issues;
 }

@@ -869,7 +869,7 @@ export async function startLocalServer(options = {}) {
     await publicationRuntime.start();
   }
   const pilotSetup = createPilotSetupService({ opened, setup: apiServices.organizerSetup,
-    readiness: apiServices.organizerSetupReadiness, now: options.now,
+    readiness: apiServices.organizerSetupReadiness, applicationReadiness:apiServices.applicationReadiness, now: options.now,
     getSigningKey: () => participantSnapshotSigner?.getPublicKey(),
     checkAccess: async target => (options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions)(target),
     provisionWorkspace: async (target, actor) => (await savePilotWorkspace(target, actor)).saved,

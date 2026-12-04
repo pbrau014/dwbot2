@@ -1,12 +1,12 @@
 import { createFourNightSchedule } from '../domain/four-night-beta.js';
-import { CHANNELS, EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
-  pilotDetailDefault, utcFromLocal, discordTarget, getPilotIssues, localDateTime, pilotOptionAvailable, resolveFourNightSetup, starterRoster } from '../domain/pilot-setup.js';
+import { EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
+  pilotDetailDefault, utcFromLocal, getPilotIssues, localDateTime, pilotOptionAvailable, resolveFourNightSetup, starterRoster } from '../domain/pilot-setup.js';
 import { readOrganizerPanelState, writeOrganizerPanelState } from './organizer-panel-state.js';
 import { createPilotRuntimeNotice } from './pilot-setup.js';
 import { createPilotProgress, paintPilotProgress } from './pilot-setup.js';
 
 const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
-  scoring:'Scoring',evidence:'Evidence and appeals',discord:'Discord and participant information',review:'Review and start'};
+  scoring:'Scoring',evidence:'Evidence and appeals',discord:'Tournament communication',review:'Review and start'};
 const labels = {registration_method:'Registration',ban_categories:'Ship bans',ship_eligibility:'Eligible ships',allowed_mods:'Mod rules',
   lineup_visibility:'Lineup timing',optional_manual_screenshot_metrics:'Manual metrics',required_score_fields:'Additional score fields',
   evidence_appeal_window:'Appeal deadline',participant_python_log_retention:'Score evidence retention',no_show_restart_faults:'Restart instructions',
@@ -17,7 +17,7 @@ const errorCopy = {
   pilot_discord_access:'Check GhostFace’s access to the selected server.',
   pilot_discord_workspace_conflict:'This installation has a workspace in another server. Select the existing server.',
   pilot_workspace_pending:'Discord setup is pending. Check the organizer, roles, and category, then retry.',
-  pilot_activation_pending:'Tournament activation is pending. Check the connection and local backup, then retry.',
+  pilot_activation_pending:'Application readiness or the local backup needs attention. Open application settings, resolve the listed requirement, then retry.',
   pilot_incomplete:'Complete the highlighted choices before starting.',
   discord_server_name_ambiguous:'More than one server has that name. Enter the server ID.',
   discord_server_name_not_found:'GhostFace cannot find that server. Enter its ID or connect it in Discord.',
@@ -40,19 +40,13 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let draft=state.draft;
 
   let expanded=readOrganizerPanelState('dwbot-four-night-organizer-sections',Object.keys(captions));
-  let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false, accessReady=false;
-  let connection='', grantUrl='', startError='', credentialStatus='', serverName='', serverRoles=[];
+  let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false;
+  let startError='';
   function confirmPendingSave(event) {
     if (!dirty && !saving && !saveError) return;
     event.preventDefault();
     event.returnValue = '';
   }
-  async function credentials() {
-    const result=await request('/api/setup/credentials').catch(()=>null);
-    credentialStatus=result?.credentials?.find(c=>c.name==='discord-bot-token')?.status||'unavailable';
-  }
-  await credentials();
-
   function openField(id) {
     const target=root.querySelector('#pilot-'+CSS.escape(id));
     const field=target && !target.disabled ? target : root.querySelector('#pilot-review');
@@ -313,7 +307,8 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const summaryValues={schedule:draft.date+' '+draft.time,teams:'Blue '+draft.teamSize+' · Gold '+draft.teamSize+' · '+draft.roster.filter(p=>p.sample).length+' sample slots',
       battle:draft.training?(draft.room||'Training Room'):'Standard game setup',scoring:'Damage · Kills · Race · Grand YOLO',
       evidence:({required:'Local log required',optional:'Local log optional',not_collected:'Local log not collected'})[draft.evidence.python_log],
-      discord:(serverName||draft.discord.server||'Choose a server')+(accessReady?' · Access confirmed':'')};
+      discord:(draft.applicationDefaults?.workspaceGuildId?'Default workspace '+draft.applicationDefaults.workspaceGuildId:'Application workspace')+
+        (state.applicationReady?' · Ready':' · Needs attention')};
     for(const [id,value] of Object.entries(summaryValues)) {
       const s=root.querySelector('[data-section="'+id+'"] > summary');
       if(s)s.textContent=captions[id]+' · '+value;
@@ -323,10 +318,8 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const schedule=resolveFourNightSetup(draft,currentTime);
     const locally=[...getPilotIssues(draft,currentTime),...schedule.issues];
     const issues=[...(dirty||saving?locally:state.issues||locally)];
-    if(!state.accepted && credentialStatus!=='verified') issues.unshift({field:'token',label:'Verify the Discord bot token'});
-    else if(!state.accepted && draft.discord.server && !accessReady) issues.push({field:'access',label:'Check Discord access'});
     paintPilotProgress(root,{issues,accepted:state.accepted,workspaceReady:state.workspaceReady,
-      backupReady:state.backup==='ready',busy,saveError});
+      applicationReady:state.applicationReady,backupReady:state.backup==='ready',busy,saveError});
     if(!list)return;
     list.replaceChildren();
     list.hidden=issues.length===0;
@@ -340,17 +333,6 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(newTime) newTime.hidden=!locally.some(i=>i.field==='time');
     const timeHelp=root.querySelector('#pilot-time-help');
     if(timeHelp)timeHelp.textContent=locally.find(i=>i.field==='time')?.label||'';
-    const accessActions=root.querySelector('#pilot-discord-actions');
-    accessActions.hidden=credentialStatus!=='verified'||!draft.discord.server.trim()||state.accepted;
-    const access=root.querySelector('#pilot-access');
-    access.className=accessReady?'button secondary':'button primary';
-    access.disabled=busy;
-    const approval=root.querySelector('#pilot-approval');
-    if(approval) approval.hidden=!grantUrl||accessReady;
-    const connect=root.querySelector('#pilot-connect');
-    if(connect) connect.hidden=accessReady||Boolean(grantUrl);
-    const discoveredRoles=root.querySelector('#pilot-discovered-roles');
-    if(discoveredRoles) discoveredRoles.hidden=!accessReady;
     const preview=root.querySelector('#pilot-review-summary');
     if(preview)preview.textContent=draft.name+' · '+draft.date+' '+draft.time+' '+draft.timezone+' · '+gameSummary()+
       (!dirty&&!saving&&state.gameStart?' · Match at '+localTime(state.gameStart,draft.timezone):'');
@@ -367,7 +349,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       node('li','Race and finale: organizer confirms elapsed seconds. Tied awards use original registration order.',reviewNights);
     }
     const start=root.querySelector('#pilot-start');
-    if(start)start.disabled=busy||!state.accepted&&(issues.length>0||saveError||foreignRevision||!accessReady);
+    if(start)start.disabled=busy||!state.accepted&&(issues.length>0||saveError||foreignRevision||!state.applicationReady);
     const retry=root.querySelector('#pilot-save-retry');if(retry)retry.hidden=!saveError;
     const editions=root.querySelector('#pilot-rules');
     if(editions&&!dirty) {
@@ -384,28 +366,12 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       }
     }
   }
-  async function liveAccess(action) {
-    if(busy||credentialStatus!=='verified'||!draft.discord.server.trim())return;
-    busy=true;connection=action==='prepare'?'Preparing Discord connection…':'Checking Discord access…';render();
-    try {
-      await flush();
-      const target=discordTarget(draft);
-      const result=await post('/api/setup/discord-authorization',{action,guildId:target.guildId,guildName:target.guildName,existingChannelId:'',includeDetails:action==='check'});
-      if(action==='prepare') {grantUrl=result.url;connection='Open Discord, approve access, then return here.';}
-      else {
-        accessReady=result.ready===true;
-        serverName=result.serverName||''; serverRoles=Array.isArray(result.roles)?result.roles:[];
-        connection=accessReady?'Server access confirmed.': 'Connect GhostFace in Discord, then check again.';
-      }
-    } catch(error) { accessReady=false;connection=errorCopy[error.message]||'Discord access could not be checked. Verify the token and server.';}
-    finally {busy=false;render();}
-  }
   async function start() {
     if(busy)return;
     busy=true;startError='';render();
     try {
       await flush();
-      if(!state.accepted && (state.issues.length||!accessReady)) return;
+      if(!state.accepted && (state.issues.length||!state.applicationReady)) return;
       const applied=await post('/api/setup/pilot/start',{revision:state.revision,reviewKey:state.reviewKey,retry:state.accepted});
       state=applied;draft=state.draft;
     } catch(error) {
@@ -433,13 +399,11 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(!state.accepted) button(head,'Change format',async()=>{
       try { await flush(); await chooseFormat(); }
       catch { status('Could not change format. Check the connection and retry.'); return; }
-      document.removeEventListener('visibilitychange',refreshAccess);
       window.removeEventListener('beforeunload',confirmPendingSave);
     });
     const goToApplicationSettings=async()=>{
-      try { await flush(); await openApplicationSettings(); }
+      try { await flush(); await openApplicationSettings(draft); }
       catch { status('Could not open application settings. Check the connection and retry.'); return; }
-      document.removeEventListener('visibilitychange',refreshAccess);
       window.removeEventListener('beforeunload',confirmPendingSave);
     };
     if(openApplicationSettings) button(head,'Application settings',goToApplicationSettings);
@@ -540,46 +504,6 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     }
     const discord=detail(form,'discord');
     if(draft.applicationDefaults?.workspaceGuildId) node('p','Default Discord workspace: '+draft.applicationDefaults.workspaceGuildId+'. New tournaments inherit this saved server; publication settings below remain tournament-specific.',discord).className='help';
-    if(credentialStatus!=='verified'&&!state.accepted && openApplicationSettings) {
-      const verify=button(discord,'Verify Discord bot in application settings',goToApplicationSettings);
-      verify.id='pilot-token';
-    }
-    const requiredFields=[['server','Server name or ID'],['owner','Organizer username or ID'],['category','Channel category']];
-    for(const [key,label] of requiredFields)
-      control(discord,key,label,draft.discord[key],v=>{
-        draft.discord[key]=v;
-        if(key==='server'){accessReady=false;grantUrl='';connection='';serverName='';serverRoles=[];}
-        mark();
-      },{maxLength:100,required:true});
-    const roles=detail(discord,'role-ids','Optional Discord role IDs');
-    for(const [key,label] of [['adminRoles','Administrator role IDs'],['playerRoles','Participant role IDs']])
-      control(roles,key,label,draft.discord[key],v=>{draft.discord[key]=v;mark();},{maxLength:1200});
-    if(serverRoles.length) {
-      const rolePanel=detail(discord,'roles','Choose Discord roles by name');
-      rolePanel.parentElement.id='pilot-discovered-roles';
-      for(const [field,title] of [['adminRoles','Administrator roles'],['playerRoles','Participant roles']]) {
-        const section=node('fieldset','',rolePanel);node('legend',title,section);
-        for(const role of serverRoles) {
-          const selected=draft.discord[field].split(',').map(x=>x.trim()).includes(role.id);
-          control(section,null,role.name,selected,enabled=>{
-            const values=new Set(draft.discord[field].split(',').map(x=>x.trim()).filter(Boolean));
-            if(enabled)values.add(role.id);else values.delete(role.id);
-            draft.discord[field]=[...values].join(', ');
-            mark(true);
-          },{type:'checkbox'});
-        }
-      }
-    }
-    const accessActions=node('div','',discord);accessActions.id='pilot-discord-actions';accessActions.className='action-row';
-    button(accessActions,'Check Discord access',()=>liveAccess('check')).id='pilot-access';
-    button(accessActions,'Prepare Discord approval',()=>liveAccess('prepare')).id='pilot-connect';
-    if(grantUrl) {
-      const link=node('a','Open Discord approval',accessActions);link.id='pilot-approval';
-      link.href=grantUrl;link.target='_blank';link.rel='noopener noreferrer';
-    }
-    const connectionStatus=node('p',connection,discord);connectionStatus.id='pilot-connection-status';connectionStatus.setAttribute('role','status');
-    const channelDetails=node('details','',discord);node('summary','Discord channels and commands',channelDetails);
-    node('p','DWBOT creates or reuses '+CHANNELS.map(c=>c==='admin-operations'||c==='replay-intake'?'private #'+c:'#'+c).join(', ')+' and registers participant commands.',channelDetails);
     field(discord,'publish','Enable Discord publication',{type:'checkbox',structural:true});
     if(draft.publish)node('p','Preview and send approved updates in Administration.',discord);
     field(discord,'reader','Include signed participant viewer',{type:'checkbox',structural:true});
@@ -598,12 +522,12 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const review=node('section','',form);review.id='pilot-review';review.tabIndex=-1;review.dataset.workflowPhase='review';node('h2','Review and start',review);
     const preview=node('p','',review);preview.id='pilot-review-summary';
     node('ol','',review).id='pilot-review-nights';
-    node('p','Discord: '+(serverName||draft.discord.server||'Choose a server')+' · '+draft.discord.category,review);
+    node('p','Default Discord workspace: '+(draft.applicationDefaults?.workspaceGuildId||'configured in application settings')+'.',review);
     node('p','Starting accepts these settings and opens tournament operations after setup checks pass.',review);
     const rules=state.generalRuleSet;
     if (rules) node('p','General Tournament Rule Set · '+rules.title+' '+rules.version,review);
     if(draft.training)node('p',draft.room+' · '+draft.roomInstructions,review);
-    for(const [label,target] of [['Edit schedule','map'],['Edit roster','roster'],['Edit Discord','server']])button(review,label,()=>openField(target));
+    for(const [label,target] of [['Edit schedule','map'],['Edit roster','roster'],['Edit communication','publish']])button(review,label,()=>openField(target));
     if(state.canRevise) button(review,'Revise setup',async()=>{
       if(busy)return;
       busy=true;render();
@@ -625,12 +549,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     paintSummary();
     if(focus)root.querySelector('#'+CSS.escape(focus))?.focus({preventScroll:true});
   }
-  function refreshAccess(){
-    if(document.visibilityState==='visible' && grantUrl && !accessReady && !state.accepted) void liveAccess('check');
-  }
-  document.addEventListener('visibilitychange',refreshAccess);
   window.addEventListener('beforeunload',confirmPendingSave);
   render();
-  if(draft?.discord.server && credentialStatus==='verified' && !state.accepted) void liveAccess('check');
 }
 
