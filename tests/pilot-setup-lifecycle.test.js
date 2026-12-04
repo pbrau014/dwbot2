@@ -92,7 +92,8 @@ for (const edited of [false,true]) test('single-page Pilot reaches archive with 
   let ready=false, allowed=false;
   const readiness=createOrganizerSetupReadinessService({setupDraftService:setup,repository:opened.repositories.organizerSetupReadiness,authorize:()=>true,now,
     prerequisitesProvider:()=>({checks:[{id:'discord-workspace',label:'Synthetic Discord',required:true,status:ready?'ready':'pending'}]})});
-  const pilot=createPilotSetupService({opened,setup,readiness,now,checkAccess:async()=>({ready:allowed,guildId:'11111111111111111'}),
+  let applicationReady=true;
+  const pilot=createPilotSetupService({opened,setup,readiness,applicationReadiness:{getStatus:async()=>({ready:applicationReady})},now,checkAccess:async()=>({ready:allowed,guildId:'11111111111111111'}),
     provisionWorkspace:async()=>({channels:{'tournament-information':{channelId:'22222222222222222'}}})});
   try {
     let state=await pilot.get(actor);
@@ -110,6 +111,9 @@ for (const edited of [false,true]) test('single-page Pilot reaches archive with 
     await assert.rejects(pilot.start(actor,{...launch,reviewKey:'invalid'}),/pilot_revision_changed/);
     await assert.rejects(pilot.start(actor,launch),/pilot_discord_access/);
     allowed=true;
+    applicationReady=false;
+    await assert.rejects(pilot.start(actor,launch),/pilot_activation_pending/);
+    applicationReady=true;
     await assert.rejects(pilot.start(actor,launch),/pilot_activation_pending/);
     ready=true;
     state=await pilot.start(actor,{...launch,retry:true});

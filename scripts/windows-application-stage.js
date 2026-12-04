@@ -41,6 +41,8 @@ async function copyRegularTree(source, destination, relative = '') {
       if (entry.isDirectory() && /^(?:tests?|fixtures?|__tests__)$/i.test(entry.name)) continue;
       if (entry.name === '.bin' || entry.name === '.cache' || entry.name === '__pycache__') continue;
       const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
+      if (['src/ocr', 'src/application/ocr-orchestrator.js', 'src/application/local-map-mode-verification.js',
+        'src/runtime/local-reader-cli.js', 'src/runtime/local-map-mode-cli.js'].includes(childRelative)) continue;
       await copyRegularTree(path.join(source, entry.name), path.join(destination, entry.name), childRelative);
     }
     return;
@@ -182,10 +184,15 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
   let moved = false;
   try {
     await mkdir(temporary);
-    await copyRegularTree(path.join(project, 'src'), path.join(temporary, 'src'));
+    await copyRegularTree(path.join(project, 'src'), path.join(temporary, 'src'), 'src');
     const productionBuildGuards = await applyProductionRuntimeGuards(temporary);
     await copyRuntimeDependencies(path.join(project, 'node_modules'), path.join(temporary, 'node_modules'));
-    for (const relative of ['LICENSE', 'PRIVACY.md', 'RELEASE_NOTES.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json', 'scripts/launch-location.ps1']) await copyFile(project, temporary, relative);
+    for (const relative of ['LICENSE', 'PRIVACY.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json', 'scripts/launch-location.ps1']) await copyFile(project, temporary, relative);
+    const releaseNotes = await lstat(path.join(project, 'RELEASE_NOTES.md')).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (releaseNotes) await copyFile(project, temporary, 'RELEASE_NOTES.md');
     // The installed organizer exports signed participant packages locally.
     // Include only these public build tools, never development/live helper scripts.
     for (const relative of ['scripts/build-participant-viewer-package.ps1', 'scripts/participant-viewer-package.js',

@@ -350,6 +350,10 @@ export async function createPublicationCredentialRuntime({ store = createWindows
       const applicationId = await discordClient.getCurrentApplicationId();
       return buildDiscordBotAuthorization({ applicationId, guildId: resolvedGuildId });
     },
+    checkPostingPermissions(guildId, channelIds) {
+      if (!discordClient) throw new Error('Discord bot is unavailable.');
+      return discordClient.checkPostingPermissions(guildId, channelIds);
+    },
     async checkDiscordBotGuildPermissions(input) {
       if (!discordClient) throw Object.assign(new Error('A protected Discord bot credential is required before checking guild permissions.'), { code: 'discord_bot_credentials_required' });
       const resolvedGuildId = await resolveDiscordGuildId(input);

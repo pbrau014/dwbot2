@@ -1195,6 +1195,14 @@ async function refreshAdminBackgroundData() {
   adminBackgroundRefreshInFlight = true;
   try {
     await refreshStatus();
+    if (!byId('administrator-view').hidden) {
+      const warning = byId('admin-discord-readiness');
+      const readiness = await requestJson('/api/setup/application-readiness').catch(() => null);
+      const workspace = readiness?.checks?.find(check => check.id === 'discord-workspace');
+      warning.textContent = workspace?.status === 'blocked' ? workspace.detail :
+        readiness ? '' : 'Discord readiness could not be checked. Open application settings to retry.';
+      warning.hidden = !warning.textContent;
+    }
     await loadEvents({ quiet: true });
     if (byId('admin-ops-refresh').getClientRects().length && !byId('admin-repair-run').disabled) await showOperationalHealth(false);
   } catch {
@@ -2906,7 +2914,7 @@ byId('admin-ocr-form').addEventListener('submit', async (event) => {
     populateMapModeReplayRuns(evidence);
     populateAdminCorrectionTargets(evidence);
     await loadAdminReaderInputPreviews(evidence);
-    statusText('admin-ocr-status', 'Loaded ' + rows + ' bounded evidence entries. General screenshot OCR remains held; only the separate Map/Mode action below can run local corroboration.');
+    statusText('admin-ocr-status', 'Loaded ' + rows + ' historical evidence entries. New screenshot recognition is unavailable.');
   } catch {
     statusText('admin-ocr-status', 'Evidence is unavailable to this local role or service.');
   }
@@ -3042,7 +3050,7 @@ byId('admin-map-mode-form').addEventListener('submit', async (event) => {
   const submissionId = byId('admin-submission-id').value.trim();
   const replayRunId = byId('admin-map-mode-replay-run').value;
   const image = byId('admin-map-mode-image').files?.[0];
-  if (!submissionId || !replayRunId || !image || !sessionToken) return;
+  if (!submissionId || !replayRunId || !image || !sessionToken || health?.localMapModeCorroboration !== 'ready_local_only') return;
   byId('admin-map-mode-run').disabled = true;
   statusText('admin-map-mode-status', 'Running the pinned local Map/Mode verifier and saving only candidate evidence…');
   try {

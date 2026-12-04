@@ -26,6 +26,7 @@ function addChoiceQuestion(fieldset, question, catalog, answer) {
   if (!['choice', 'multi'].includes(question.answerType)) return;
   const isMulti = question.answerType === 'multi';
   for (const option of question.options) {
+    if (option.availability === 'unavailable' || option.status === 'not_available_in_current_build') continue;
     if (option.hiddenByPolicy) continue;
     const row = document.createElement('div');
     row.className = 'setup-option';

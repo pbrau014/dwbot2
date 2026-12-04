@@ -30,6 +30,7 @@ function safeRouteLabel(pathname) {
 }
 
 export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch, sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRateLimitRetries = 3, maxTransientRetries = 2, logger = () => {} } = {}) {
+  let postingCache;
   let protectedBotToken = botToken;
   if (typeof protectedBotToken !== 'string' || protectedBotToken.length < 40 || /[\r\n]/.test(protectedBotToken)) throw new Error('A protected Discord bot token is required.');
   if (typeof fetchImpl !== 'function' || typeof sleepImpl !== 'function' || !Number.isSafeInteger(maxRateLimitRetries) || maxRateLimitRetries < 0 || maxRateLimitRetries > 5 ||
@@ -71,6 +72,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
         retryCount: rateLimitRetries + transientRetries, rateLimitRemaining,
       };
       if (!response.ok) {
+        if (response.status === 403) postingCache = undefined;
         const retryable = response.status === 429 || response.status >= 500;
         const retryAfterMs = retryAfterMilliseconds(response, result);
         report('discord_rest_response', { ...telemetry, retryAfterMs });
@@ -113,6 +115,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       let result = null;
       try { result = await responseJson(response); }
       catch (error) { if (response.ok) throw error; }
+      if (response.status === 403) postingCache = undefined;
       const retryAfterMs = retryAfterMilliseconds(response, result);
       const rateLimitWaitMs = retryAfterMs > 0 ? retryAfterMs : 1_000;
       if (response.status === 429 && rateLimitRetries < maxRateLimitRetries &&
@@ -222,6 +225,51 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
       roles:(Array.isArray(guild.roles)?guild.roles:[]).filter(role=>
         /^\d{17,24}$/.test(role.id||'') && role.id!==guildId && role.managed!==true && typeof role.name==='string')
         .slice(0,250).map(role=>({id:role.id,name:role.name.slice(0,100)})) };
+  }
+  function checkPostingPermissions(guildId, channelIds) {
+    const ids = [...new Set(channelIds)].sort();
+    if (![guildId, ...ids].every(id => /^\d{17,24}$/.test(id)) || !ids.length || ids.length > 32) {
+      throw new Error('Invalid Discord posting destinations.');
+    }
+    const key = [guildId, ...ids].join(':');
+    if (postingCache?.key === key && postingCache.until > performance.now()) return postingCache.result;
+    const entry = { key, until: performance.now() + 10_000 };
+    postingCache = entry;
+    entry.result = (async () => {
+      const bot = await getCurrentUser();
+      const [guild, member, channels] = await Promise.all([
+        request('GET', '/guilds/' + guildId),
+        request('GET', '/guilds/' + guildId + '/members/' + bot.id),
+        listGuildChannels({ guildId }),
+      ]);
+      if (!Array.isArray(member.roles) || !Array.isArray(guild.roles)) throw new Error('Invalid Discord role response.');
+      const roles = new Set(member.roles);
+      const base = guild.roles.filter(role => role.id === guildId || roles.has(role.id))
+        .reduce((bits, role) => bits | BigInt(role.permissions), 0n);
+      const required = [['View Channel', 10n], ['Send Messages', 11n], ['Embed Links', 14n], ['Attach Files', 15n]];
+      return ids.flatMap(channelId => {
+        const channel = channels.find(item => item.id === channelId && [0, 5].includes(item.type));
+        if (!channel || !Array.isArray(channel.permission_overwrites)) return [{ channelId, missing: ['Access to the configured text channel'] }];
+        if (guild.owner_id === bot.id || (base & 8n)) return [];
+        let bits = base;
+        const apply = overwrites => {
+          let allow = 0n;
+          let deny = 0n;
+          for (const overwrite of overwrites) {
+            allow |= BigInt(overwrite.allow);
+            deny |= BigInt(overwrite.deny);
+          }
+          bits = (bits & ~deny) | allow;
+        };
+        const overwrites = channel.permission_overwrites;
+        apply(overwrites.filter(item => item.type === 0 && item.id === guildId));
+        apply(overwrites.filter(item => item.type === 0 && item.id !== guildId && roles.has(item.id)));
+        apply(overwrites.filter(item => item.type === 1 && item.id === bot.id));
+        const missing = required.filter(([, bit]) => !(bits & (1n << bit))).map(([name]) => name);
+        return missing.length ? [{ channelId, missing }] : [];
+      });
+    })();
+    return entry.result;
   }
   async function getGuildMemberPermissions({ guildId, userId, channelId } = {}) {
     if (!/^\d{17,24}$/.test(guildId || '') || !/^\d{17,24}$/.test(userId || '')) {
@@ -472,7 +520,7 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     }
     return result;
   }
-  return Object.freeze({ publishMessage, openDirectChannel, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
+  return Object.freeze({ publishMessage, openDirectChannel, getCurrentUser, getCurrentApplicationId, listGuildCommands, listGuildChannels, getChannel, listChannelMessages, searchGuildMembers, getGuildDetails, getGuildMemberPermissions, checkPostingPermissions, createGuildChannel, listChannelWebhooks, createIncomingWebhook,
     registerAdminHealthCommand, registerParticipantViewerCommand, registerParticipantScoreCommand, registerParticipantStatusCommand, registerParticipantReceiptCommand,
     registerParticipantSubmissionsCommand, registerParticipantAppealsCommand, registerParticipantEventsCommand,
     registerParticipantReportValuesCommand, registerParticipantCorrectionCommand, registerParticipantSupportCommand, registerParticipantStandingsCommand,

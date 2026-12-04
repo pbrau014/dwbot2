@@ -65,8 +65,7 @@ import { createLocalNetworkPreflight } from './local-network-preflight.js';
 import { buildDirectPortForwardGuidance } from '../application/direct-port-forward-guidance.js';
 import { createParticipantViewerUpdateExportService } from '../application/participant-viewer-update-export.js';
 import { createOrganizerSetupDraftService } from '../application/organizer-setup-drafts.js';
-import { archiveCompletedRounds } from '../persistence/round-archives.js';
-import { createAdministrativeOperations } from '../persistence/administrative-operations.js';
+import { createRuntimeStore } from '../persistence/runtime-store.js';
 import { createTournamentGovernance } from '../application/tournament-governance.js';
 import { createPublishedFixtureService } from '../application/published-fixture-service.js';
 import { createTournamentCompletion } from '../application/tournament-completion.js';
@@ -81,10 +80,7 @@ import { createDiscordBotTokenValidator } from './discord-bot-token-validator.js
 import { QUESTIONNAIRE_CATALOG, evaluateQuestionnaireAnswers } from '../setup/tournament-questionnaire.js';
 import { createLocalOwnerActorResolver, createAcceptedPilotAccessCheck } from './first-run-local-actor.js';
 import { IMAGE_PROCESSING_HOLD, LOCAL_MAP_MODE_OCR_ENABLED } from '../config/runtime-feature-state.js';
-import { createTesseractJsReader } from '../ocr/adapters/tesseract-js.js';
-import { createLocalMapModeVerifier } from '../ocr/map-mode-verifier.js';
 import { createLocalMapModeCorroborationService } from '../application/local-map-mode-corroboration.js';
-import { readLocalMapModeConfiguration } from './local-map-mode-cli.js';
 import { createSupportBundleService } from './support-bundle.js';
 import { readRecentLogEvents } from './recent-log-events.js';
 import { readParticipantDiagnosticHistory, resolveParticipantDiagnosticsLogDirectory } from '../participant-viewer/diagnostics-log.js';
@@ -452,7 +448,8 @@ export async function startLocalServer(options = {}) {
 
   const ownsPersistence = !options.opened;
   const opened = options.opened || openDatabase({ dataDir: options.dataDir, env: options.env });
-  const administrativeOperations = createAdministrativeOperations(opened.db);
+  const runtimeStore = createRuntimeStore(opened);
+  const administrativeOperations = runtimeStore.administrativeOperations;
   const governance = createTournamentGovernance(opened);
   const fixtures = createPublishedFixtureService(opened);
   const completion = createTournamentCompletion(opened);
@@ -568,7 +565,7 @@ export async function startLocalServer(options = {}) {
     systemRoot: options.systemRoot,
   });
   const participantSnapshotSigner = options.participantSnapshotSigner || (options.credentialStore
-    ? createParticipantSnapshotSigningService({ store: options.credentialStore, db: opened.db, writeQueue: opened.writeQueue }) : null);
+    ? createParticipantSnapshotSigningService({ store: options.credentialStore, ...runtimeStore.signingPersistence }) : null);
   const authorizeLocalEvidenceRead = async (actor, { submissionId }) => {
     if (!actor || typeof submissionId !== 'string') return false;
     const row = opened.repositories.submissionEvidence.findSubmissionOwner({ submissionId });
@@ -594,6 +591,9 @@ export async function startLocalServer(options = {}) {
   if (!apiServices.pythonLogCandidateReconciliation) apiServices.pythonLogCandidateReconciliation = createPythonLogCandidateReconciliationService({ opened, authorizeLocalAdministrator });
   let localMapModeOcrReadiness = IMAGE_PROCESSING_HOLD ? 'on_hold' : 'unavailable';
   if (!IMAGE_PROCESSING_HOLD && !apiServices.localMapModeCorroboration && LOCAL_MAP_MODE_OCR_ENABLED && consentNoticeVersion) {
+    const { createTesseractJsReader } = await import('../ocr/adapters/tesseract-js.js');
+    const { createLocalMapModeVerifier } = await import('../ocr/map-mode-verifier.js');
+    const { readLocalMapModeConfiguration } = await import('./local-map-mode-cli.js');
     try {
       const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
       const config = await readLocalMapModeConfiguration(path.join(projectRoot, 'config', 'map-mode-ocr.example.json'));
@@ -730,7 +730,7 @@ export async function startLocalServer(options = {}) {
     : null;
   let historyScan;
   async function readManagedDiscordHistory(eventId, profile) {
-    const publications = opened.db.prepare("SELECT channel_id FROM discord_publications WHERE event_id=? AND purpose='participant_hub' AND visibility='public' AND enabled=1").all(eventId);
+    const publications = runtimeStore.publicHubChannels(eventId);
     const targets = opened.repositories.discordWorkspaces.listWorkspaces().map(workspace =>
       ({ guildId: workspace.guildId, channel: workspace.channels?.['tournament-information'] }))
       .filter(({channel}) => channel?.visibility === 'public' && (!publications.length || publications.some(p => p.channel_id === channel.channelId)));
@@ -897,15 +897,7 @@ export async function startLocalServer(options = {}) {
   }
 
   try {
-    opened.db.exec('BEGIN IMMEDIATE');
-    try {
-      lock = acquireInstanceLock(opened.dataDir);
-      administrativeOperations.recover();
-      opened.db.exec('COMMIT');
-    } catch (error) {
-      opened.db.exec('ROLLBACK');
-      throw error;
-    }
+    runtimeStore.recover(() => { lock = acquireInstanceLock(opened.dataDir); });
     if (options.trackSessionLifecycle === true) {
       const markerPath = path.join(opened.dataDir, 'owner-session.json');
       let prior;
@@ -959,7 +951,7 @@ export async function startLocalServer(options = {}) {
       intervalMs: 6 * 60 * 60 * 1000,
       keepMostRecent,
       syncSecondary: simulationMode ? undefined : () => backupControls.syncSecondary(),
-      prepareArchive: (timestamp, keep) => opened.writeQueue.run(() => archiveCompletedRounds(opened.db, timestamp, keep)),
+      prepareArchive: (timestamp, keep) => runtimeStore.archiveRounds(timestamp, keep),
     });
     await backupScheduler.start();
     apiServices.supportBundle ||= createSupportBundleService({
@@ -1096,21 +1088,9 @@ export async function startLocalServer(options = {}) {
           if (request.method === 'POST') {
             const body = await readJsonBody(request, 256);
             if (!['stable','beta'].includes(body?.channel)) { sendJson(response, 400, { error: 'invalid_release_channel' }); return; }
-            await opened.writeQueue.run(() => {
-              opened.db.exec('BEGIN IMMEDIATE');
-              try {
-                const before = opened.db.prepare('SELECT channel FROM release_preferences WHERE singleton=1').get();
-                if (before.channel !== body.channel) {
-                  opened.db.prepare('UPDATE release_preferences SET channel=? WHERE singleton=1').run(body.channel);
-                  opened.repositories.adminAudit.insertInTransaction({ actor: access.actor, action: 'updates.channel.change',
-                    targetType: 'release_preferences', targetId: 'owner', occurredAt: new Date().toISOString(),
-                    before: { channel: before.channel }, after: { channel: body.channel } });
-                }
-                opened.db.exec('COMMIT');
-              } catch (error) { opened.db.exec('ROLLBACK'); throw error; }
-            });
+            await runtimeStore.saveReleaseChannel(body.channel, access.actor);
           }
-          const { channel } = opened.db.prepare('SELECT channel FROM release_preferences WHERE singleton=1').get();
+          const channel = runtimeStore.releaseChannel();
           const service = channel === 'beta' ? apiServices.betaUpdateCheck : apiServices.updateCheck;
           sendJson(response, 200, { ...await service.check(), channel }, { 'cache-control': 'no-store' });
         } catch { sendJson(response, 503, { error: 'update_check_unavailable' }, { 'cache-control': 'no-store' }); }
@@ -2037,7 +2017,7 @@ export async function startLocalServer(options = {}) {
         if (access.error) { sendJson(response, access.status, { error: access.error }); return; }
         try {
           if (request.method === 'GET') {
-            const rows = opened.db.prepare('SELECT panel, expanded FROM admin_interface_preferences WHERE actor_identity = ?').all(access.actor.identity);
+            const rows = runtimeStore.readPanels(access.actor.identity);
             sendJson(response, 200, { panels: Object.fromEntries(rows.map(row => [row.panel, Boolean(row.expanded)])) });
             return;
           }
@@ -2049,9 +2029,7 @@ export async function startLocalServer(options = {}) {
               !['health', 'governance', 'submission-quarantine'].includes(body.panel) || typeof body.expanded !== 'boolean') {
             sendJson(response, 400, { error: 'invalid_interface_preferences' }); return;
           }
-          await opened.writeQueue.run(() => opened.db.prepare(`INSERT INTO admin_interface_preferences (actor_identity, panel, expanded)
-            VALUES (?, ?, ?) ON CONFLICT (actor_identity, panel) DO UPDATE SET expanded = excluded.expanded`)
-            .run(access.actor.identity, body.panel, Number(body.expanded)));
+          await runtimeStore.savePanel(access.actor.identity, body.panel, body.expanded);
           sendJson(response, 200, { panel: body.panel, expanded: body.expanded });
         } catch (error) {
           sendJson(response, [400, 413].includes(error?.status) ? error.status : 503, { error: 'interface_preferences_unavailable' });
@@ -2640,20 +2618,7 @@ if (publicationTargetMatch && request.method === 'GET') {
               sendJson(response, 400, { error: 'invalid_repair_target' }); return;
             }
             if (body.target === 'local') {
-              await opened.writeQueue.run(() => {
-                verifyDatabaseIntegrity(opened);
-                opened.db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();
-                // A new projection supersedes permanently failed deliveries without altering scores or replaying an old message.
-                const now = new Date().toISOString();
-                opened.db.exec('BEGIN IMMEDIATE');
-                try {
-                  const repaired = opened.db.prepare(`UPDATE events SET updated_at=? WHERE status!='archived' AND event_id IN
-                    (SELECT event_id FROM discord_publications WHERE enabled=1 AND status='failed')`).run(now);
-                  opened.repositories.adminAudit.insertInTransaction({ actor: access.actor, action: 'runtime.repair', targetType: 'runtime',
-                    targetId: 'local', occurredAt: now, after: { refreshedEvents: Number(repaired.changes) } });
-                  opened.db.exec('COMMIT');
-                } catch (error) { opened.db.exec('ROLLBACK'); throw error; }
-              });
+              await runtimeStore.repairLocal(access.actor);
               if (!backupScheduler.getStatus().backupExists) await backupScheduler.runNow();
             } else {
               if (simulationMode) { sendJson(response, 409, { error: 'disabled_in_simulation' }); return; }
@@ -2663,8 +2628,7 @@ if (publicationTargetMatch && request.method === 'GET') {
               await repairWorkspace(w, access.actor);
             }
           }
-          const queue = opened.db.prepare(`SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM discord_publication_outbox
-            WHERE state IN ('queued','retry','processing')`).get();
+          const queue = runtimeStore.publicationQueueHealth();
           sendJson(response, 200, { uptimeSeconds: Math.floor(process.uptime()), pending: queue.count,
             oldestPendingSeconds: queue.oldest ? Math.max(0, Math.floor((Date.now()-Date.parse(queue.oldest))/1000)) : 0,
             lastBackup: backupScheduler.getStatus().lastSuccessAt, connection: publicationRuntime?.discordGatewayStatus?.state || 'offline',
@@ -3016,7 +2980,7 @@ if (publicationTargetMatch && request.method === 'GET') {
           if(!hasOnlyKeys(body,['nextStatus','reason'])){sendJson(response,400,{error:'invalid_event_status_request'});return;}
           if (body.nextStatus === 'active') {
             const check = options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions;
-            const channels = opened.db.prepare('SELECT DISTINCT channel_id FROM discord_publications WHERE event_id=? AND enabled=1').all(eventId);
+            const channels = runtimeStore.enabledPublicationChannels(eventId);
             for (const channel of channels) {
               const result = await check?.({ existingChannelId: channel.channel_id });
               if (!result?.ready) { sendJson(response,409,{error:'discord_publication_channel_unavailable'}); return; }

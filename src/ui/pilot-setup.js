@@ -395,12 +395,17 @@ export async function mountPilotSetup(options) {
     retryBackup.className = 'button secondary';
     retryBackup.hidden = true;
     storage.append(storageHeading,backupStatus,retryBackup);
-    root.replaceChildren(heading,readiness,discord,storage,form);
+    const usage = createPilotRuntimeNotice();
+    const windowsHelp = document.createElement('p');
+    windowsHelp.textContent = 'When AutoStart is off, open DWBOT after signing in. To uninstall an installed copy, use Windows Settings > Apps > Installed apps and choose whether to keep tournament data.';
+    usage.append(windowsHelp);
+    root.replaceChildren(heading,readiness,discord,storage,form,usage);
     let readinessState = {ready:false,checks:[]};
     let readinessPolls = 0;
     let readinessTimer;
     async function refreshReadiness() {
       clearTimeout(readinessTimer);
+      readinessTimer = undefined;
       const result = await request('/api/setup/application-readiness');
       readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
       readinessChecks.replaceChildren();
@@ -421,6 +426,15 @@ export async function mountPilotSetup(options) {
       else if (readinessPolls < 5 && readinessState.checks.some(check=>check.id==='discord-participant-commands'&&check.status==='pending')) {
         readinessPolls++;
         readinessTimer=setTimeout(()=>{void refreshReadiness().catch(()=>{});},1500);
+      }
+      if (form.isConnected && readinessState.checks.some(check => check.id === 'discord-bot-token' && check.status === 'ready') && !readinessTimer) {
+        readinessTimer = setTimeout(() => {
+          readinessTimer = undefined;
+          if (form.isConnected && !document.hidden) void refreshReadiness().catch(() => {});
+          else if (form.isConnected) document.addEventListener('visibilitychange', () => {
+            if (form.isConnected) void refreshReadiness().catch(() => {});
+          }, { once: true });
+        }, 10_000);
       }
       return readinessState;
     }

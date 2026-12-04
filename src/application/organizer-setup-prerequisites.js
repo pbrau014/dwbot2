@@ -84,13 +84,32 @@ export function createOrganizerSetupPrerequisitesProvider({
       if (typeof discordWorkspacesRepository?.listWorkspaces === 'function') workspaces = discordWorkspacesRepository.listWorkspaces();
     } catch { workspaces = null; }
     const workspace = Array.isArray(workspaces) && workspaces.length === 1 ? workspaces[0] : null;
-    const workspaceReady = workspaceIsReady(workspace);
-    const workspaceDetail = !Array.isArray(workspaces) ? 'The saved Discord workspace could not be read.' :
+    let workspaceReady = workspaceIsReady(workspace);
+    let postingCheckFailed = false;
+    let workspaceDetail = !Array.isArray(workspaces) ? 'The saved Discord workspace could not be read.' :
       workspaces.length === 0 ? 'Choose a Discord server and configure the public tournament channels and private administrator channels.' :
         workspaces.length > 1 ? 'Several Discord workspaces are saved. Keep one default workspace before creating tournaments.' :
           workspaceReady ? 'The selected server, required public and private channels, and slash commands are ready.' :
             'The saved workspace is missing a required channel or command setting. Review the workspace in application settings.';
-    checks.push(check('discord-workspace', 'Discord tournament workspace configured', workspaceReady ? 'ready' : 'pending', true, workspaceDetail));
+    if (workspaceReady && typeof publication?.checkPostingPermissions === 'function') {
+      try {
+        const destinations = [...PUBLIC_CHANNELS, PRIVATE_ADMIN_CHANNEL, 'replay-intake'];
+        const missing = await publication.checkPostingPermissions(workspace.guildId,
+          destinations.map(purpose => workspace.channels[purpose].channelId));
+        if (missing.length) {
+          workspaceReady = false;
+          postingCheckFailed = true;
+          workspaceDetail = 'In Discord, restore the bot permissions for these channels: ' +
+            missing.map(({ channelId, missing }) => channelId + ' (' + missing.join(', ') + ')').join('; ') + '. Then refresh readiness.';
+        }
+      } catch {
+        workspaceReady = false;
+        postingCheckFailed = true;
+        workspaceDetail = 'DWBOT could not verify channel permissions. Check that the bot is still in the server and can access the configured channels, then refresh readiness.';
+      }
+    }
+    checks.push(check('discord-workspace', 'Discord tournament workspace configured',
+      workspaceReady ? 'ready' : postingCheckFailed ? 'blocked' : 'pending', true, workspaceDetail));
     const commandGatewayState = publication?.discordGatewayStatus?.state || 'configuration_required';
     const commandStatus = !workspace ? 'pending' : workspace.participantCommandsEnabled !== true ? 'blocked' :
       commandGatewayState === 'connected' ? 'ready' : commandGatewayState === 'unavailable' ? 'blocked' : 'pending';

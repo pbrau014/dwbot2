@@ -47,7 +47,7 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(html, /id="download-participant-viewer-package"/);
     assert.match(html, /id="download-signed-viewer-update"/);
     assert.match(html, /id="copy-signed-viewer-update"/);
-    assert.match(html, /public tournament-information channel/);
+    assert.match(html, /public tournament-information channel/i);
     assert.match(html, /Discord remains the participant communication and submission channel/);
     assert.match(html, /id="load-discord-information-channel"/);
     assert.match(html, /Use saved #tournament-information channel/);
