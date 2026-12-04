@@ -34,7 +34,7 @@ function button(parent,label,action) {
   return el;
 }
 
-export async function mountOrganizer({ root, request, openAdministration, initialState, chooseFormat, createNext }) {
+export async function mountOrganizer({ root, request, openAdministration, initialState, chooseFormat, createNext, openApplicationSettings }) {
   const post=(url,body)=>request(url,{method:'POST',body:JSON.stringify(body)});
   let state=initialState;
   let draft=state.draft;
@@ -426,13 +426,21 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       document.removeEventListener('visibilitychange',refreshAccess);
       window.removeEventListener('beforeunload',confirmPendingSave);
     });
+    const goToApplicationSettings=async()=>{
+      try { await flush(); await openApplicationSettings(); }
+      catch { status('Could not open application settings. Check the connection and retry.'); return; }
+      document.removeEventListener('visibilitychange',refreshAccess);
+      window.removeEventListener('beforeunload',confirmPendingSave);
+    };
+    if(openApplicationSettings) button(head,'Application settings',goToApplicationSettings);
     createPilotProgress(root,openField);
     const form=node('div','',root);
     const attention=node('aside','',form);attention.id='pilot-attention';
     const top=node('div','',form);top.className='pilot-grid';
     field(top,'name','Tournament name',{maxLength:160,required:true});field(top,'date','Date',{type:'date',required:true});
     field(top,'time','Start time',{type:'time',required:true});
-    control(top,'timezone','Time zone',draft.timezone,v=>{draft.timezone=v;mark();},{options:Intl.supportedValuesOf('timeZone'),required:true});
+    const timezones = [...new Set(['UTC', draft.timezone, ...Intl.supportedValuesOf('timeZone')])].filter(Boolean);
+    control(top,'timezone','Time zone',draft.timezone,v=>{draft.timezone=v;mark();},{options:timezones,required:true});
 
     const timeHelp=node('p','',form);timeHelp.id='pilot-time-help';
     button(form,'Use current time',()=>{try {const t=localDateTime(new Date().toISOString(),draft.timezone);[draft.date,draft.time]=t.split('T');mark(true);}catch{openField('timezone');}}).id='pilot-start-now';
@@ -516,29 +524,14 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
       {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
     EXTRA_QUESTIONS.evidence.forEach(k=>extra(evidence,k));
-    node('p',state.backup==='ready'?'Local backup ready.':'Local backup needs attention.',evidence);
-    if(state.backup!=='ready') {const backup=node('details','',evidence);backup.id='pilot-backup';node('summary','Resolve local backup',backup);
-      node('p','Check that the DWBOT backup folder is writable, then reopen DWBOT and retry.',backup);
-      button(backup,'Retry backup',async()=>{
-        try {const result=await post('/api/setup/pilot/backup',{}); state.backup=result.ready?'ready':'pending';} catch {state.backup='pending';}
-        render();
-      });}
+    if(state.backup!=='ready' && openApplicationSettings) {
+      const backup=button(evidence,'Resolve backup in application settings',goToApplicationSettings);
+      backup.id='pilot-backup';
+    }
     const discord=detail(form,'discord');
-    if(credentialStatus!=='verified'&&!state.accepted) {
-      const token=control(discord,'token','Discord bot token','',null,{type:'password',maxLength:1200,required:true});
-      token.autocomplete='off';
-      const verify=button(discord,'Verify token',async()=>{
-        if(!token.reportValidity()||verify.disabled)return;
-        verify.disabled=true;
-        const value=token.value;token.value='';
-        try {
-          await post('/api/setup/credentials',{action:'verify-discord',secret:value});
-          await credentials();
-          connection=credentialStatus==='verified'?'Bot identity verified.':'Check the saved bot token and retry.';
-        } catch {connection='Check the bot token and try again.';}
-        render();
-        openField(credentialStatus==='verified'?'server':'token');
-      });
+    if(credentialStatus!=='verified'&&!state.accepted && openApplicationSettings) {
+      const verify=button(discord,'Verify Discord bot in application settings',goToApplicationSettings);
+      verify.id='pilot-token';
     }
     const requiredFields=[['server','Server name or ID'],['owner','Organizer username or ID'],['category','Channel category']];
     for(const [key,label] of requiredFields)

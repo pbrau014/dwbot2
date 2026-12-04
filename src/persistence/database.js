@@ -42,6 +42,7 @@ import { createParticipantAppealCasesRepository } from './participant-appeal-cas
 import { createPythonLogCandidatesRepository } from './python-log-candidates-repository.js';
 import { createEventScoringCoefficientsRepository } from './event-scoring-coefficients-repository.js';
 import { createEventSideAwardsRepository } from './event-side-awards-repository.js';
+import { createApplicationPreferencesRepository } from './application-preferences.js';
 
 export const MIGRATION_TOOL_VERSION = '0.1.0';
 export const SQLITE_BUSY_TIMEOUT_MS = 5000;
@@ -210,6 +211,7 @@ export function openDatabase(options = {}) {
     const replayArtifacts = createReplayArtifactsRepository({ db, eventGames, adminAudit });
     const corrections = createCorrectionsRepository({ db });
     const repositories = Object.freeze({
+      applicationPreferences: createApplicationPreferencesRepository({ db }),
       submissionSearch: createSubmissionSearchRepository({ db }),
       submissions: createSubmissionsRepository({ db, discordGatewayOutages }),
       adminAudit,

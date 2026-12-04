@@ -61,7 +61,7 @@ export function starterRoster(size = 4) {
   return ['Blue','Gold'].flatMap(team => Array.from({length:size}, (_,i) =>
     ({ slot: team+'-'+(i+1), name: 'Sample '+team+' '+String(i+1).padStart(2,'0'), team, captain:i===0, participantId:'', sample:true })));
 }
-export function createPilotSetup(now, workspace, older, priorDraftEvent) {
+export function createPilotSetup(now, workspace, older, priorDraftEvent, defaultTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', applicationDefaults = {}) {
   const times = getPilotStarterEventTimes(new Date(now));
   const old = older?.answers || {};
   const priorMetric=['damage','kills'].includes(old.metric_collection_policy?.defaultPrimaryMetric)?old.metric_collection_policy.defaultPrimaryMetric:'damage';
@@ -71,7 +71,7 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent) {
     tierPower:typeof old['score_'+metric+'_tierPower']==='number'?old['score_'+metric+'_tierPower']:1,
   }]));
   const entries = Object.fromEntries(Object.entries(old).filter(([key]) => PILOT_EXTRA_IDS.has(key)));
-  const timezone = typeof old.timezone === 'string' && utcFromLocal(times.start,old.timezone) ? old.timezone : 'America/New_York';
+  const timezone = typeof old.timezone === 'string' && utcFromLocal(times.start,old.timezone) ? old.timezone : defaultTimezone;
   const priorStart=Date.parse(priorDraftEvent?.startsAt);
   const start=priorStart > Date.parse(now) ? priorDraftEvent.startsAt : times.startsAt;
   const displayTime=localDateTime(start,timezone);
@@ -85,7 +85,8 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent) {
     metric:priorMetric, ...priorScoring[priorMetric], weights:['Destroyer','Cruiser','Battleship'].map(c=>old['score_class_'+c]??1),
     metricSettings:priorScoring,
     evidence:Object.fromEntries(EVIDENCE.map(([key])=>[key,old['evidence_requirement_'+key]?.choiceId??(key==='python_log'?'required':'optional')])),
-    gameEvidence:{}, reader:old.wants_participant_viewer?.choiceId !== 'no', publish:true,
+    gameEvidence:{}, reader:typeof applicationDefaults.reader==='boolean'?applicationDefaults.reader:old.wants_participant_viewer?.choiceId !== 'no',
+    publish:typeof applicationDefaults.publish==='boolean'?applicationDefaults.publish:true,
     discord:{ server:workspace?.guildId || '', owner:workspace?.ownerDiscordUserId || '', category:workspace?.categoryName || 'DWBOT Tournament',
       adminRoles:workspace?.roles?.filter(r=>r.kind==='administrator').map(r=>r.roleId).join(', ') || '',
       playerRoles:workspace?.roles?.filter(r=>r.kind==='participant').map(r=>r.roleId).join(', ') || '' },

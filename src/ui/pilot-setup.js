@@ -8,13 +8,7 @@ export function createPilotRuntimeNotice() {
   usageHeading.textContent='Keep DWBOT running throughout the event';
   const usageCopy=document.createElement('p');
   usageCopy.textContent='Leave DWBOT open so participants can use all live features.';
-  const settings=document.createElement('details');
-  const summary=document.createElement('summary');
-  summary.textContent='Startup and uninstall';
-  const instructions=document.createElement('p');
-  instructions.textContent='AutoStart is off by default. Enable it during installation or open DWBOT after signing in. To uninstall, open Settings > Apps > Installed apps and choose whether to keep tournament data.';
-  settings.append(summary,instructions);
-  usageNote.append(usageHeading,usageCopy,settings);
+  usageNote.append(usageHeading,usageCopy);
   return usageNote;
 }
 
@@ -85,6 +79,330 @@ export function paintPilotProgress(root, { issues, accepted, workspaceReady, bac
 
 export async function mountPilotSetup(options) {
   const {root,request,initialState}=options;
+  const preferencesPath = '/api/setup/application-preferences';
+  async function showApplicationSettings(returnToOrganizer = choose) {
+    const returningToOrganizer = returnToOrganizer !== choose;
+    let preferences = await request(preferencesPath);
+    const heading = document.createElement('h1');
+    heading.textContent = 'DWBOT application settings';
+    const readiness = document.createElement('section');
+    readiness.className = 'setup-final-readiness';
+    readiness.setAttribute('aria-label','Application readiness');
+    const readinessHeading = document.createElement('h2');
+    readinessHeading.textContent = 'Application readiness';
+    const readinessChecks = document.createElement('ul');
+    readinessChecks.setAttribute('aria-live','polite');
+    readiness.append(readinessHeading,readinessChecks);
+    const form = document.createElement('form');
+    let returnButton = null;
+    const label = document.createElement('label');
+    label.textContent = 'Default time zone for new tournaments';
+    const zone = document.createElement('input');
+    zone.value = preferences.timezone;
+    zone.required = true;
+    zone.maxLength = 100;
+    label.append(zone);
+    const publicationLabel = document.createElement('label');
+    const publicationDefault = document.createElement('input');
+    publicationDefault.type = 'checkbox';
+    publicationDefault.checked = preferences.publish === true;
+    publicationLabel.append(publicationDefault,document.createTextNode(' Publish approved tournament updates to Discord by default'));
+    const readerLabel = document.createElement('label');
+    const readerDefault = document.createElement('input');
+    readerDefault.type = 'checkbox';
+    readerDefault.checked = preferences.reader === true;
+    readerLabel.append(readerDefault,document.createTextNode(' Include the Participant Reader by default'));
+    const startupLabel = document.createElement('label');
+    const startupDefault = document.createElement('input');
+    startupDefault.type = 'checkbox';
+    startupDefault.checked = preferences.startWithWindows === true;
+    startupLabel.append(startupDefault,document.createTextNode(' Start DWBOT automatically when I sign in to Windows'));
+    const save = document.createElement('button');
+    save.className = 'button primary';
+    save.textContent = 'Save time zone';
+    const message = document.createElement('p');
+    message.setAttribute('role','status');
+    form.append(label,publicationLabel,readerLabel,startupLabel,save,message);
+    if (returningToOrganizer) {
+      returnButton = document.createElement('button');
+      returnButton.type = 'button';
+      returnButton.className = 'button secondary';
+      returnButton.textContent = 'Return to tournament setup';
+      returnButton.onclick = () => returnToOrganizer().catch(() => {
+        message.textContent = 'Could not reopen tournament setup. Try again.';
+      });
+      form.append(returnButton);
+    } else {
+      const proceed = document.createElement('button');
+      proceed.type = 'button';
+      proceed.className = 'button primary';
+      proceed.textContent = 'Continue to tournament selection';
+      proceed.dataset.applicationContinue = 'true';
+      proceed.disabled = true;
+      proceed.onclick = () => {
+        if (proceed.disabled) return;
+        choose().catch(() => { message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
+      };
+      form.append(proceed);
+      readiness.dataset.continueButton = 'true';
+    }
+    const discord = document.createElement('section');
+    const discordHeading = document.createElement('h2');
+    discordHeading.textContent = 'Discord bot connection';
+    const discordStatus = document.createElement('p');
+    discordStatus.setAttribute('role','status');
+    const credentialForm = document.createElement('form');
+    const credentialLabel = document.createElement('label');
+    credentialLabel.textContent = 'Discord bot token';
+    const token = document.createElement('input');
+    token.type = 'password';
+    token.autocomplete = 'new-password';
+    token.required = true;
+    credentialLabel.append(token);
+    const verify = document.createElement('button');
+    verify.className = 'button secondary';
+    verify.textContent = 'Verify and save token';
+    credentialForm.append(credentialLabel,verify);
+    credentialForm.hidden = true;
+    discord.append(discordHeading,discordStatus,credentialForm);
+    const workspaceHeading = document.createElement('h3');
+    workspaceHeading.textContent = 'Default Discord workspace';
+    const workspaceStatus = document.createElement('p');
+    workspaceStatus.setAttribute('role','status');
+    const workspaceForm = document.createElement('form');
+    const workspaceFields = {};
+    for (const [key,labelText,placeholder] of [
+      ['server','Discord server name or ID',''],['owner','Organizer Discord name or ID',''],
+      ['category','Channel category','DWBOT Tournament'],['adminRoles','Administrator role IDs','Optional, comma separated'],
+      ['playerRoles','Participant role IDs','Optional, comma separated'],
+    ]) {
+      const label = document.createElement('label');
+      label.textContent = labelText;
+      const input = document.createElement('input');
+      input.name = key;
+      input.maxLength = key.endsWith('Roles') ? 1200 : 100;
+      input.placeholder = placeholder;
+      if (['server','owner','category'].includes(key)) input.required = true;
+      label.append(input);
+      workspaceForm.append(label);
+      workspaceFields[key] = input;
+    }
+    const workspaceActions = document.createElement('div');
+    workspaceActions.className = 'action-row';
+    const checkWorkspace = document.createElement('button');
+    checkWorkspace.type = 'button';
+    checkWorkspace.className = 'button secondary';
+    checkWorkspace.textContent = 'Check Discord access';
+    const prepareWorkspace = document.createElement('button');
+    prepareWorkspace.type = 'button';
+    prepareWorkspace.className = 'button secondary';
+    prepareWorkspace.textContent = 'Prepare Discord approval';
+    const saveWorkspace = document.createElement('button');
+    saveWorkspace.type = 'submit';
+    saveWorkspace.className = 'button primary';
+    saveWorkspace.textContent = 'Save default workspace';
+    saveWorkspace.disabled = true;
+    workspaceActions.append(checkWorkspace,prepareWorkspace,saveWorkspace);
+    const approval = document.createElement('a');
+    approval.hidden = true;
+    approval.target = '_blank';
+    approval.rel = 'noopener noreferrer';
+    const workspaceMessage = document.createElement('p');
+    workspaceMessage.setAttribute('role','status');
+    workspaceForm.append(workspaceActions,approval,workspaceMessage);
+    const editWorkspace = document.createElement('button');
+    editWorkspace.type = 'button';
+    editWorkspace.className = 'button secondary';
+    editWorkspace.textContent = 'Configure or replace workspace';
+    let workspaceList = [];
+    let discordAccessReady = false;
+    async function refreshWorkspace() {
+      const result = await request('/api/setup/discord-workspace');
+      workspaceList = Array.isArray(result.workspaces) ? result.workspaces : [];
+      if (workspaceList.length === 1) {
+        const workspace = workspaceList[0];
+        workspaceStatus.textContent = `Saved default server ${workspace.guildId}; category ${workspace.categoryName}. New tournaments inherit this workspace.`;
+        if (!workspaceFields.server.value) workspaceFields.server.value = workspace.guildId;
+        if (!workspaceFields.owner.value) workspaceFields.owner.value = workspace.ownerDiscordUserId || '';
+        if (!workspaceFields.category.value) workspaceFields.category.value = workspace.categoryName || 'DWBOT Tournament';
+        if (!workspaceFields.adminRoles.value) workspaceFields.adminRoles.value = (workspace.roles || []).filter(role=>role.kind==='administrator').map(role=>role.roleId).join(', ');
+        if (!workspaceFields.playerRoles.value) workspaceFields.playerRoles.value = (workspace.roles || []).filter(role=>role.kind==='participant').map(role=>role.roleId).join(', ');
+        workspaceForm.hidden = true;
+        editWorkspace.hidden = false;
+      } else {
+        workspaceStatus.textContent = workspaceList.length > 1
+          ? 'More than one workspace is saved. Configure a single default workspace before creating tournaments.'
+          : 'Set up the Discord workspace once. New tournaments will inherit it.';
+        workspaceForm.hidden = false;
+        editWorkspace.hidden = true;
+      }
+    }
+    editWorkspace.onclick = () => { workspaceForm.hidden = !workspaceForm.hidden; };
+    async function checkDiscordWorkspace(action) {
+      const server = workspaceFields.server.value.trim();
+      const target = /^\d{17,24}$/.test(server) ? {guildId:server,guildName:''} : {guildId:'',guildName:server};
+      const result = await request('/api/setup/discord-authorization',{method:'POST',body:JSON.stringify({action,...target,existingChannelId:'',includeDetails:true})});
+      if (action === 'prepare') {
+        approval.href = result.url;
+        approval.textContent = 'Open Discord approval';
+        approval.hidden = false;
+        workspaceMessage.textContent = 'Approve the requested DWBOT server access, then return here and check access again.';
+        return;
+      }
+      discordAccessReady = result.ready === true;
+      saveWorkspace.disabled = !discordAccessReady;
+      workspaceMessage.textContent = discordAccessReady
+        ? 'Discord access is ready. Save the workspace to make it the default for new tournaments.'
+        : 'Discord access is not ready. Check the bot permissions and try again.';
+    }
+    checkWorkspace.onclick = async () => {
+      checkWorkspace.disabled = true;
+      try { await checkDiscordWorkspace('check'); }
+      catch { discordAccessReady = false; saveWorkspace.disabled = true; workspaceMessage.textContent = 'Discord access could not be checked. Verify the server name and bot token, then retry.'; }
+      finally { checkWorkspace.disabled = false; }
+    };
+    prepareWorkspace.onclick = async () => {
+      prepareWorkspace.disabled = true;
+      try { await checkDiscordWorkspace('prepare'); }
+      catch { workspaceMessage.textContent = 'Discord approval could not be prepared. Verify the server and retry.'; }
+      finally { prepareWorkspace.disabled = false; }
+    };
+    workspaceForm.onsubmit = async event => {
+      event.preventDefault();
+      if (!discordAccessReady || saveWorkspace.disabled) return;
+      saveWorkspace.disabled = true;
+      const server = workspaceFields.server.value.trim();
+      const ids = key => workspaceFields[key].value.split(',').map(value=>value.trim()).filter(Boolean);
+      try {
+        await request('/api/setup/discord-workspace',{method:'POST',body:JSON.stringify({
+          guildId:/^\d{17,24}$/.test(server)?server:'',guildName:/^\d{17,24}$/.test(server)?'':server,
+          existingChannelId:'',ownerUserId:workspaceFields.owner.value.trim(),categoryName:workspaceFields.category.value.trim(),
+          administratorRoleIds:ids('adminRoles'),participantRoleIds:ids('playerRoles'),includeReplayIntake:true,
+          enableReplayRelay:false,enableParticipantCommands:true,confirmCreate:true,
+        })});
+        discordAccessReady = false;
+        workspaceMessage.textContent = 'Default Discord workspace saved.';
+        await refreshWorkspace();
+        await refreshReadiness();
+      } catch {
+        workspaceMessage.textContent = 'The workspace could not be saved. Check Discord permissions and role IDs, then retry.';
+        saveWorkspace.disabled = false;
+      }
+    };
+    discord.append(workspaceHeading,workspaceStatus,editWorkspace,workspaceForm);
+    void refreshWorkspace().catch(()=>{workspaceStatus.textContent='Could not load the saved Discord workspace. Refresh application settings to retry.';});
+    const storage = document.createElement('section');
+    const storageHeading = document.createElement('h2');
+    storageHeading.textContent = 'Local storage and backup';
+    const backupStatus = document.createElement('p');
+    backupStatus.setAttribute('role','status');
+    const retryBackup = document.createElement('button');
+    retryBackup.type = 'button';
+    retryBackup.textContent = 'Retry local backup';
+    retryBackup.className = 'button secondary';
+    retryBackup.hidden = true;
+    storage.append(storageHeading,backupStatus,retryBackup);
+    root.replaceChildren(heading,readiness,discord,storage,form);
+    let readinessState = {ready:false,checks:[]};
+    async function refreshReadiness() {
+      const result = await request('/api/setup/application-readiness');
+      readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
+      readinessChecks.replaceChildren();
+      for (const check of readinessState.checks) {
+        const item = document.createElement('li');
+        item.textContent = `${check.label}: ${check.status === 'ready' ? 'Ready' : check.status === 'blocked' ? 'Needs attention' : 'Pending'}`;
+        if (check.detail) {
+          const detail = document.createElement('p');
+          detail.textContent = check.detail;
+          item.append(detail);
+        }
+        readinessChecks.append(item);
+      }
+      const proceed = form.querySelector('[data-application-continue]');
+      if (proceed) proceed.disabled = !readinessState.ready || preferences.revision === 0;
+      if (returnButton) returnButton.disabled = !readinessState.ready;
+      return readinessState;
+    }
+    void refreshReadiness().catch(() => {
+      readinessChecks.textContent = 'Could not check application readiness. Refresh this screen to retry.';
+    });
+    function displayBackup(ready) {
+      backupStatus.textContent = ready ? 'Local backup is ready.' : 'Local backup is pending. If it stays pending, check available disk space and retry.';
+      retryBackup.hidden = ready;
+    }
+    backupStatus.textContent = 'Checking local backup…';
+    void request('/api/admin/backups').then(({primary}) => {
+      displayBackup(primary?.backupExists === true && primary.state === 'scheduled');
+    }).catch(() => displayBackup(false));
+    retryBackup.onclick = async () => {
+      retryBackup.disabled = true;
+      try {
+        const result = await request('/api/setup/pilot/backup',{method:'POST',body:'{}'});
+        displayBackup(result.ready === true);
+      } catch {
+        displayBackup(false);
+      } finally {
+        retryBackup.disabled = false;
+        await refreshReadiness().catch(() => {});
+      }
+    };
+    async function refreshDiscordStatus() {
+      const result = await request('/api/setup/credentials');
+      const credential = result.credentials?.find(item => item.name === 'discord-bot-token');
+      discordStatus.textContent = credential?.status === 'verified' ? 'Discord bot identity verified.'
+        : 'Verify a bot token to prepare Discord operations.';
+      credentialForm.hidden = credential?.status === 'verified';
+      checkWorkspace.disabled = credential?.status !== 'verified';
+      prepareWorkspace.disabled = credential?.status !== 'verified';
+    }
+    await refreshDiscordStatus().catch(() => {
+      discordStatus.textContent = 'Could not read Discord credential status. Reopen application settings to retry.';
+      checkWorkspace.disabled = true;
+      prepareWorkspace.disabled = true;
+    });
+    credentialForm.onsubmit = async event => {
+      event.preventDefault();
+      verify.disabled = true;
+      const secret = token.value.trim();
+      token.value = '';
+      try {
+        await request('/api/setup/credentials',{method:'POST',body:JSON.stringify({action:'verify-discord',secret})});
+        await refreshDiscordStatus();
+        await refreshReadiness();
+      } catch {
+        discordStatus.textContent = 'Could not verify and save the token. Check the token and connection, then retry.';
+      } finally {
+        verify.disabled = false;
+      }
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      save.disabled = true;
+      try {
+        preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:publicationDefault.checked,reader:readerDefault.checked,startWithWindows:startupDefault.checked,revision:preferences.revision})});
+        message.textContent = 'Application defaults saved for new tournaments.';
+        await refreshReadiness();
+      } catch (error) {
+        if (error.message === 'application_preferences_changed') {
+          const current = await request(preferencesPath).catch(() => null);
+          if (current) {
+            preferences = current;
+            zone.value = current.timezone;
+            publicationDefault.checked = current.publish === true;
+            readerDefault.checked = current.reader === true;
+            startupDefault.checked = current.startWithWindows === true;
+          }
+          message.textContent = current ? 'Settings changed in another window. Review the current time zone before saving again.'
+            : 'Settings changed in another window. Reopen application settings to load the latest version.';
+        } else {
+          message.textContent = error.message === 'windows_startup_unavailable'
+            ? 'Windows could not update sign-in startup. Turn that option off or check your Windows account permissions, then retry.'
+            : 'Could not save application settings. Check the connection and try again.';
+        }
+        save.disabled = false;
+      }
+    };
+  }
   async function open(state,format) {
     const path=format===FOUR_NIGHT_BETA_FORMAT?'four-night':'one-night';
     history.replaceState(null,'','/organizer/'+path);
@@ -92,6 +410,7 @@ export async function mountPilotSetup(options) {
     const module=format===FOUR_NIGHT_BETA_FORMAT
       ? await import('./four-night-organizer.js') : await import('./single-night-organizer.js');
     await module.mountOrganizer({...options,initialState:state,chooseFormat:choose,
+      openApplicationSettings:()=>showApplicationSettings(async()=>open(await request('/api/setup/pilot'),format)),
       createNext:async()=>{
         const next=await request('/api/setup/pilot/new',{method:'POST',body:'{}'});
         await choose(next);
@@ -112,6 +431,12 @@ export async function mountPilotSetup(options) {
     form.append(choices);
     root.append(form);
     root.append(usageNote);
+    const settings = document.createElement('button');
+    settings.type = 'button';
+    settings.className = 'button secondary';
+    settings.textContent = 'Application settings';
+    settings.onclick = () => showApplicationSettings().catch(() => { settings.textContent='Reload application settings'; });
+    root.append(settings);
     for(const [format,label] of [[SINGLE_NIGHT_PILOT_FORMAT,'One night'],[FOUR_NIGHT_BETA_FORMAT,'Four nights']]) {
       const row=document.createElement('label');
       row.className='pilot-check';
@@ -143,7 +468,14 @@ export async function mountPilotSetup(options) {
     };
   }
   const state=initialState ?? await request('/api/setup/pilot');
-  if(state.event || state.accepted || state.draft?.format)
+  const applicationReady = (await request('/api/setup/application-readiness').catch(()=>({ready:false}))).ready === true;
+  if(state.event || state.accepted)
     await open(state,state.draft?.format || SINGLE_NIGHT_PILOT_FORMAT);
+  else if (state.draft?.format && !applicationReady) {
+    await showApplicationSettings(async()=>open(await request('/api/setup/pilot'),state.draft.format));
+  }
+  else if (state.draft?.format)
+    await open(state,state.draft.format);
+  else if (!applicationReady || (await request(preferencesPath)).revision === 0) await showApplicationSettings();
   else await choose(state);
 }

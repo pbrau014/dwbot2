@@ -72,7 +72,7 @@ import { createPublishedFixtureService } from '../application/published-fixture-
 import { createTournamentCompletion } from '../application/tournament-completion.js';
 import { createPilotStarterPreparation } from '../application/pilot-starter-preparation.js';
 import { createOrganizerSetupReadinessService } from '../application/organizer-setup-readiness.js';
-import { createOrganizerSetupPrerequisitesProvider } from '../application/organizer-setup-prerequisites.js';
+import { createOrganizerSetupPrerequisitesProvider, workspaceIsReady } from '../application/organizer-setup-prerequisites.js';
 import { createParticipantActionHistoryService } from '../application/participant-action-history.js';
 import { createCredentialSetupService } from '../application/credential-setup.js';
 import { createAdminAuditService } from '../application/admin-audit.js';
@@ -92,6 +92,7 @@ import { createUpdateCheckService } from './update-check.js';
 import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { createParticipantRosterExportService } from '../application/participant-roster-export.js';
 import { createActiveSessionSleepGuard } from './active-session-sleep-guard.js';
+import { createWindowsStartupPreference } from './windows-startup-preference.js';
 
 const MAX_SESSION_BODY_BYTES = 1024;
 const SESSION_COOKIE_NAME = 'dwbot_session';
@@ -421,6 +422,7 @@ function parseMultipart(contentType, bytes, {
 
 export async function startLocalServer(options = {}) {
   options = { ...options };
+  const windowsStartupPreference = options.windowsStartupPreference || createWindowsStartupPreference();
   const runtimeEnv = options.env || process.env;
   const simulationMode = runtimeEnv.DWBOT_SIMULATION_MODE === '1';
   if (simulationMode) {
@@ -1474,6 +1476,86 @@ export async function startLocalServer(options = {}) {
       const pythonLogCandidateReconcileMatch = /^\/api\/python-log-candidates\/([A-Za-z0-9_-]{1,100})\/reconcile$/.exec(url.pathname);
       const participantRewardClaimQueueMatch = url.pathname === '/api/participant-reward-claims' && request.method === 'GET';
       const artifactContentMatch = /^\/api\/artifacts\/([A-Fa-f0-9-]{36})\/content$/.exec(url.pathname);
+      if (url.pathname === '/api/setup/application-preferences' && ['GET','POST'].includes(request.method)) {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-organizer-setup', details: {} });
+        if (access.error || access.actor?.role !== 'administrator') {
+          sendJson(response, access.status || 403, {error: access.error || 'not_authorized'});
+          return;
+        }
+        const preferences = opened.repositories.applicationPreferences;
+        try {
+          if (request.method === 'GET') sendJson(response, 200, preferences.read());
+          else {
+            const input = await readJsonBody(request, 1024);
+            if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','revision'], ['timezone','publish','reader','startWithWindows','revision']) ||
+                !Number.isSafeInteger(input.revision) || typeof input.publish !== 'boolean' || typeof input.reader !== 'boolean' || typeof input.startWithWindows !== 'boolean') {
+              sendJson(response, 400, {error:'invalid_application_preferences'});
+              return;
+            }
+            const saved = await opened.writeQueue.run(() => {
+              const before = preferences.read();
+              if (before.revision !== input.revision) return preferences.save(input, input.revision);
+              if (before.startWithWindows !== input.startWithWindows) windowsStartupPreference.setEnabled(input.startWithWindows);
+              try { return preferences.save(input, input.revision); }
+              catch (error) {
+                if (before.startWithWindows !== input.startWithWindows) {
+                  try { windowsStartupPreference.setEnabled(before.startWithWindows); } catch {}
+                }
+                throw error;
+              }
+            });
+            sendJson(response, 200, saved);
+          }
+        } catch (error) {
+          const status = error.status || (error instanceof RangeError || error instanceof SyntaxError ? 400 : 500);
+          sendJson(response, status, {error:status === 409 ? 'application_preferences_changed' : error.code === 'windows_startup_unavailable' ? 'windows_startup_unavailable' : 'application_preferences_unavailable'});
+        }
+        return;
+      }
+      if (url.pathname === '/api/setup/application-readiness' && request.method === 'GET') {
+        const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
+          operation: 'manage-organizer-setup', details: {} });
+        if (access.error || access.actor?.role !== 'administrator') {
+          sendJson(response, access.status || 403, {error: access.error || 'not_authorized'});
+          return;
+        }
+        try {
+          const checks = [];
+          const databaseReady = opened.connection.journalMode === 'wal' && /^\d{4}$/.test(String(opened.schemaVersion));
+          checks.push({id:'local-database',label:'Local database and schema',status:databaseReady?'ready':'blocked',required:true,
+            detail:databaseReady?'The local database is initialized with WAL journaling and current schema migrations.':'The local database is not ready. Restart DWBOT and review its local health status.'});
+          const backup = backupScheduler.getStatus();
+          const backupReady = backup.backupExists === true && ['scheduled','running'].includes(backup.state);
+          checks.push({id:'local-backup',label:'Local backup',status:backupReady?'ready':backup.state==='error'?'blocked':'pending',required:true,
+            detail:backupReady?'A verified local backup is available.':backup.state==='error'?'DWBOT could not verify the local backup. Check the local storage location and retry.':'DWBOT is creating its first verified local backup.'});
+          let credential = null;
+          try {
+            const status = await apiServices.credentialSetup?.getStatus({actor:access.actor});
+            credential = status?.credentials?.find(item=>item.name==='discord-bot-token') || null;
+          } catch {}
+          const discordReady = credential?.status === 'verified';
+          checks.push({id:'discord-credential',label:'Discord bot identity',status:discordReady?'ready':credential?.status==='unavailable'?'blocked':'pending',required:true,
+            detail:discordReady?'The protected Discord bot token is verified.':credential?.status==='unavailable'?'Windows Credential Manager is unavailable. Restart DWBOT and check the Windows account.':'Verify and save a Discord bot token to enable tournament operations.'});
+          let workspaces = [];
+          try { workspaces = opened.repositories.discordWorkspaces.listWorkspaces(); } catch {}
+          const workspaceReady = Array.isArray(workspaces) && workspaces.length === 1 && workspaceIsReady(workspaces[0]);
+          checks.push({id:'discord-workspace',label:'Default Discord workspace',status:workspaceReady?'ready':Array.isArray(workspaces)&&workspaces.length>1?'blocked':'pending',required:true,
+            detail:workspaceReady?'The saved server, organizer, roles, channels, and participant commands are ready for new tournaments.':Array.isArray(workspaces)&&workspaces.length>1?'More than one Discord workspace is saved. Keep one default workspace before creating tournaments.':'Configure and verify the default Discord server, organizer, roles, and managed channels.'});
+          let permissionCheck = null;
+          if (discordReady && workspaceReady) {
+            const checkAccess = options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions;
+            try { permissionCheck = typeof checkAccess === 'function' ? await checkAccess({guildId:workspaces[0].guildId}) : null; } catch {}
+          }
+          const permissionsReady = permissionCheck?.ready === true;
+          checks.push({id:'discord-permissions',label:'Discord server access and permissions',status:permissionsReady?'ready':discordReady&&workspaceReady?'pending':'pending',required:true,
+            detail:permissionsReady?'DWBOT can access the saved server and manage its configured channels.':'Could not confirm current server access. Reconnect DWBOT or check the bot permissions, then refresh this screen.'});
+          sendJson(response,200,{ready:checks.every(check=>!check.required||check.status==='ready'),checks});
+        } catch {
+          sendJson(response,503,{error:'application_readiness_unavailable'});
+        }
+        return;
+      }
       if (url.pathname === '/api/setup/pilot/backup' && request.method === 'POST') {
         const access = await resolveApiActor({ options, request, expectedOrigin, sessionEstablished, sessionToken,
           operation: 'manage-organizer-setup', details: {} });

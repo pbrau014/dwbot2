@@ -1,7 +1,7 @@
 import { FOUR_NIGHT_BETA_FORMAT, SINGLE_NIGHT_PILOT_FORMAT } from '../domain/four-night-beta.js';
 import { createPilotStarterAnswers } from '../domain/pilot-starter-defaults.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { createPilotSetup, PILOT_EXTRA_IDS, discordTarget, getPilotIssues, projectPilotSetup, resolveFourNightSetup } from '../domain/pilot-setup.js';
+import { createPilotSetup, PILOT_EXTRA_IDS, discordTarget, getPilotIssues, localDateTime, projectPilotSetup, resolveFourNightSetup } from '../domain/pilot-setup.js';
 import { buildQuestionnaireDerivedArtifacts } from '../domain/questionnaire-derived-artifacts.js';
 import { TOURNAMENT_RULE_CATALOG } from '../setup/tournament-rule-catalog.js';
 import { QUESTIONNAIRE_CATALOG as catalog } from '../setup/tournament-questionnaire.js';
@@ -106,11 +106,18 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
       const time=now();
       const priorStarter=db.prepare('SELECT event_id FROM pilot_starter_preparations WHERE started_at IS NULL').get();
       const priorDraftEvent=priorStarter ? repos.events.getEventDetails({eventId:priorStarter.event_id})?.event : null;
-      const initial=createPilotSetup(time,workspaces.length===1?workspaces[0]:null,older?.draft,priorDraftEvent);
+      const preferences=repos.applicationPreferences.read();
+      const initial=createPilotSetup(time,workspaces.length===1?workspaces[0]:null,older?.draft,priorDraftEvent,preferences.timezone,preferences);
+      if (!older?.draft && !priorDraftEvent) initial.inheritApplicationTimezone = true;
       db.prepare('INSERT OR IGNORE INTO pilot_setup(id,revision,draft_json,updated_at) VALUES (1,1,?,?)').run(JSON.stringify(initial),time);
       current=row();
     }
     const draft=JSON.parse(current.draft_json);
+    if (draft.inheritApplicationTimezone && !draft.format && !current.accepted_json) {
+      const timezone = repos.applicationPreferences.read().timezone;
+      const localStart = localDateTime(draft.preparedStart, timezone);
+      Object.assign(draft, { timezone, date: localStart.slice(0,10), time: localStart.slice(11) });
+    }
     const preview=snapshot(current,draft);
     const accepted=current.accepted_json ? JSON.parse(current.accepted_json) : null;
     return {catalog,draft,generalRuleSet:TOURNAMENT_RULE_CATALOG.generalRuleSet,controls:createPilotStarterAnswers(new Date(current.updated_at)),revision:current.revision,reviewKey:fingerprint({revision:current.revision,draft,artifacts:preview.artifacts}),
@@ -370,7 +377,8 @@ export function createPilotSetupService({ opened, setup, readiness, provisionWor
     if(current && !current.completed_at) return get(actor);
     const workspaces=repos.discordWorkspaces.listWorkspaces();
     const time=now();
-    const draft=createPilotSetup(time,workspaces.length===1?workspaces[0]:null);
+    const preferences=repos.applicationPreferences.read();
+    const draft=createPilotSetup(time,workspaces.length===1?workspaces[0]:null,undefined,undefined,preferences.timezone,preferences);
     db.prepare('INSERT INTO pilot_setup(revision,draft_json,updated_at) VALUES (?,?,?)')
       .run((current?.revision ?? 0)+1,JSON.stringify(draft),time);
     return get(actor);
