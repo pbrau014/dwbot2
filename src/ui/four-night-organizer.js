@@ -177,6 +177,17 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       return;
     }
     const group=node('fieldset','',parent);group.id='pilot-'+key;node('legend',labels[key],group);
+    const isApplicationDefault=key==='signed_update_formats'||key==='signed_update_publish_location';
+    if(isApplicationDefault) {
+      const overridden=draft.applicationDefaultOverrides?.[key]===true;
+      node('p',overridden?'Tournament-specific choice. Application defaults apply to future tournaments.':'Using the saved application default. This tournament can use its own choice.',group).className='help';
+      if(overridden) button(group,'Use application default',()=>{
+        draft.extra[key]=key==='signed_update_formats'
+          ?draft.applicationDefaults.signedUpdateFormats.map(choiceId=>({choiceId}))
+          :{choiceId:draft.applicationDefaults.signedUpdatePublishLocation};
+        draft.applicationDefaultOverrides[key]=false;mark(true);
+      });
+    }
     const selected=q.answerType==='multi'?(raw||[]):raw?[raw]:[];
     const options=q.options.filter(o=>pilotOptionAvailable(key,o) &&
       (key!=='ban_categories'||o.id!=='no_additional_bans') && (key!=='required_score_fields'||!['damage','kills'].includes(o.id)));
@@ -187,7 +198,11 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       node('span',option.label,wrap);
       el.addEventListener('change',()=>{
         const value={choiceId:option.id,...(option.requiresDetail?{detail:pilotDetailDefault(key,option.id)}:{})};
-        draft.extra[key]=q.answerType==='multi'?(el.checked?[...selected,value]:selected.filter(v=>v.choiceId!==option.id)):value;
+        const current=Object.hasOwn(draft.extra,key)?draft.extra[key]:raw;
+        draft.extra[key]=q.answerType==='multi'?(el.checked?[...current.filter(v=>v.choiceId!==option.id),value]:current.filter(v=>v.choiceId!==option.id)):value;
+        if(isApplicationDefault) draft.applicationDefaultOverrides[key]=key==='signed_update_formats'
+          ?JSON.stringify(draft.extra[key].map(item=>item.choiceId).sort())!==JSON.stringify([...draft.applicationDefaults.signedUpdateFormats].sort())
+          :draft.extra[key].choiceId!==draft.applicationDefaults.signedUpdatePublishLocation;
         mark(true);
       });
       if(active && option.requiresDetail)control(group,null,'Details',active.detail??pilotDetailDefault(key,option.id),v=>{

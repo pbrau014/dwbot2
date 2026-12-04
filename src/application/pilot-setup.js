@@ -38,6 +38,28 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     if (!draft.discord.playerRoles) draft.discord.playerRoles = workspace.roles.filter(role=>role.kind==='participant').map(role=>role.roleId).join(', ');
     return draft;
   }
+  function applyMissingSignedUpdateDefaults(draft, record) {
+    if(record.accepted_json) return draft;
+    const preferences=repos.applicationPreferences.read();
+    draft.applicationDefaults ||= {};
+    if(!Array.isArray(draft.applicationDefaults.signedUpdateFormats))
+      draft.applicationDefaults.signedUpdateFormats=[...preferences.signedUpdateFormats];
+    if(typeof draft.applicationDefaults.signedUpdatePublishLocation!=='string')
+      draft.applicationDefaults.signedUpdatePublishLocation=preferences.signedUpdatePublishLocation;
+    draft.extra ||= {};
+    if(!Object.hasOwn(draft.extra,'signed_update_formats'))
+      draft.extra.signed_update_formats=draft.applicationDefaults.signedUpdateFormats.map(choiceId=>({choiceId}));
+    if(!Object.hasOwn(draft.extra,'signed_update_publish_location'))
+      draft.extra.signed_update_publish_location={choiceId:draft.applicationDefaults.signedUpdatePublishLocation};
+    draft.applicationDefaultOverrides ||= {};
+    if(typeof draft.applicationDefaultOverrides.signed_update_formats!=='boolean') {
+      const selected=draft.extra.signed_update_formats.map(item=>item.choiceId).sort();
+      draft.applicationDefaultOverrides.signed_update_formats=JSON.stringify(selected)!==JSON.stringify([...draft.applicationDefaults.signedUpdateFormats].sort());
+    }
+    if(typeof draft.applicationDefaultOverrides.signed_update_publish_location!=='boolean')
+      draft.applicationDefaultOverrides.signed_update_publish_location=draft.extra.signed_update_publish_location.choiceId!==draft.applicationDefaults.signedUpdatePublishLocation;
+    return draft;
+  }
   function describe(record) {
     const result = repos.events.getEventDetails({eventId:record.event_id});
     if (!result) return null;
@@ -125,7 +147,7 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
       db.prepare('INSERT OR IGNORE INTO pilot_setup(id,revision,draft_json,updated_at) VALUES (1,1,?,?)').run(JSON.stringify(initial),time);
       current=row();
     }
-    const draft=applyDefaultWorkspace(JSON.parse(current.draft_json));
+    const draft=applyMissingSignedUpdateDefaults(applyDefaultWorkspace(JSON.parse(current.draft_json)),current);
     if (draft.inheritApplicationTimezone && !draft.format && !current.accepted_json) {
       const timezone = repos.applicationPreferences.read().timezone;
       const localStart = localDateTime(draft.preparedStart, timezone);
@@ -146,8 +168,16 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     if(!input||typeof input!=='object'||Array.isArray(input)) fail('pilot_invalid_draft');
     const prior=JSON.parse(current.draft_json);
     const d={};
-    d.applicationDefaults=prior.applicationDefaults&&typeof prior.applicationDefaults==='object'&&!Array.isArray(prior.applicationDefaults)
-      ? structuredClone(prior.applicationDefaults) : null;
+    const savedDefaults=prior.applicationDefaults&&typeof prior.applicationDefaults==='object'&&!Array.isArray(prior.applicationDefaults)
+      ? structuredClone(prior.applicationDefaults) : {};
+    const applicationDefaults=repos.applicationPreferences.read();
+    d.applicationDefaults={...savedDefaults,
+      signedUpdateFormats:Array.isArray(savedDefaults.signedUpdateFormats)?savedDefaults.signedUpdateFormats:[...applicationDefaults.signedUpdateFormats],
+      signedUpdatePublishLocation:typeof savedDefaults.signedUpdatePublishLocation==='string'
+        ? savedDefaults.signedUpdatePublishLocation : applicationDefaults.signedUpdatePublishLocation};
+    d.applicationDefaultOverrides={
+      signed_update_formats:prior.applicationDefaultOverrides?.signed_update_formats===true,
+      signed_update_publish_location:prior.applicationDefaultOverrides?.signed_update_publish_location===true};
     for(const key of ['name','date','time','timezone','map','mode','room','roomInstructions','metric']) {
       if(typeof input[key]!=='string'||input[key].length>1000) fail('pilot_invalid_draft');
       d[key]=input[key];
@@ -195,8 +225,22 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     d.extra={};
     d.preparedStart=prior.preparedStart;
     for(const question of catalog.screens.flatMap(screen=>screen.questions)) {
-      if(!PILOT_EXTRA_IDS.has(question.id)||!Object.hasOwn(input.extra||{},question.id)) continue;
-      const value=input.extra[question.id];
+      if(!PILOT_EXTRA_IDS.has(question.id)) continue;
+      const hasInput=Object.hasOwn(input.extra||{},question.id);
+      const hasSaved=Object.hasOwn(prior.extra||{},question.id);
+      let value=hasInput?input.extra[question.id]:hasSaved?prior.extra[question.id]:undefined;
+      if(value===undefined && question.id==='signed_update_formats')
+        value=d.applicationDefaults.signedUpdateFormats.map(choiceId=>({choiceId}));
+      if(value===undefined && question.id==='signed_update_publish_location')
+        value={choiceId:d.applicationDefaults.signedUpdatePublishLocation};
+      if(value===undefined) continue;
+      if(question.id==='signed_update_formats' && hasInput) {
+        const selected=value.map(item=>item?.choiceId).sort();
+        const inherited=[...d.applicationDefaults.signedUpdateFormats].sort();
+        d.applicationDefaultOverrides.signed_update_formats=JSON.stringify(selected)!==JSON.stringify(inherited);
+      }
+      if(question.id==='signed_update_publish_location' && hasInput)
+        d.applicationDefaultOverrides.signed_update_publish_location=value?.choiceId!==d.applicationDefaults.signedUpdatePublishLocation;
       function cleanChoice(item) {
         if(!item || typeof item.choiceId!=='string'||!question.options.some(o=>o.id===item.choiceId)) fail('pilot_invalid_draft');
         if(item.detail!==undefined && (typeof item.detail!=='string'||item.detail.length>4000)) fail('pilot_invalid_draft');
@@ -261,7 +305,7 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     if(current.accepted_json && !retry) fail('pilot_revision_changed');
     const applicationStatus=await applicationReadiness.getStatus({actor});
     if(!applicationStatus.ready) fail('pilot_activation_pending');
-    const draft=applyDefaultWorkspace(JSON.parse(current.draft_json));
+    const draft=applyMissingSignedUpdateDefaults(applyDefaultWorkspace(JSON.parse(current.draft_json)),current);
     let accepted=current.accepted_json&&JSON.parse(current.accepted_json);
     if (!accepted) {
       if(retry) fail('pilot_revision_changed');

@@ -71,6 +71,16 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent, default
     tierPower:typeof old['score_'+metric+'_tierPower']==='number'?old['score_'+metric+'_tierPower']:1,
   }]));
   const entries = Object.fromEntries(Object.entries(old).filter(([key]) => PILOT_EXTRA_IDS.has(key)));
+  const signedUpdateFormats=Array.isArray(applicationDefaults.signedUpdateFormats)&&applicationDefaults.signedUpdateFormats.length
+    ? [...applicationDefaults.signedUpdateFormats] : ['signed_file','signed_text'];
+  const savedFormats=(entries.signed_update_formats||[]).map(item=>item?.choiceId).filter(Boolean);
+  const signedUpdateFormatsOverridden=Object.hasOwn(entries,'signed_update_formats') &&
+    JSON.stringify([...savedFormats].sort())!==JSON.stringify([...signedUpdateFormats].sort());
+  const signedUpdateLocationOverridden=Object.hasOwn(entries,'signed_update_publish_location') &&
+    entries.signed_update_publish_location?.choiceId!==(applicationDefaults.signedUpdatePublishLocation||'public_information_channel');
+  if(!Object.hasOwn(entries,'signed_update_formats')) entries.signed_update_formats=signedUpdateFormats.map(choiceId=>({choiceId}));
+  if(!Object.hasOwn(entries,'signed_update_publish_location')) entries.signed_update_publish_location={
+    choiceId:applicationDefaults.signedUpdatePublishLocation||'public_information_channel'};
   const timezone = typeof old.timezone === 'string' && utcFromLocal(times.start,old.timezone) ? old.timezone : defaultTimezone;
   const priorStart=Date.parse(priorDraftEvent?.startsAt);
   const start=priorStart > Date.parse(now) ? priorDraftEvent.startsAt : times.startsAt;
@@ -89,7 +99,10 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent, default
     publish:typeof applicationDefaults.publish==='boolean'?applicationDefaults.publish:true,
     applicationDefaults:{timezone,publish:typeof applicationDefaults.publish==='boolean'?applicationDefaults.publish:true,
       reader:typeof applicationDefaults.reader==='boolean'?applicationDefaults.reader:old.wants_participant_viewer?.choiceId !== 'no',
+      signedUpdateFormats,signedUpdatePublishLocation:applicationDefaults.signedUpdatePublishLocation||'public_information_channel',
       workspaceGuildId:workspace?.guildId||null},
+    applicationDefaultOverrides:{signed_update_formats:signedUpdateFormatsOverridden,
+      signed_update_publish_location:signedUpdateLocationOverridden},
     discord:{ server:workspace?.guildId || '', owner:workspace?.ownerDiscordUserId || '', category:workspace?.categoryName || 'DWBOT Tournament',
       adminRoles:workspace?.roles?.filter(r=>r.kind==='administrator').map(r=>r.roleId).join(', ') || '',
       playerRoles:workspace?.roles?.filter(r=>r.kind==='participant').map(r=>r.roleId).join(', ') || '' },

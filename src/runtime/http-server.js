@@ -1490,8 +1490,10 @@ export async function startLocalServer(options = {}) {
           if (request.method === 'GET') sendJson(response, 200, preferences.read());
           else {
             const input = await readJsonBody(request, 1024);
-            if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','revision'], ['timezone','publish','reader','startWithWindows','revision']) ||
-                !Number.isSafeInteger(input.revision) || typeof input.publish !== 'boolean' || typeof input.reader !== 'boolean' || typeof input.startWithWindows !== 'boolean') {
+            if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision'],
+                ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision']) ||
+                !Number.isSafeInteger(input.revision) || typeof input.publish !== 'boolean' || typeof input.reader !== 'boolean' || typeof input.startWithWindows !== 'boolean' ||
+                !Array.isArray(input.signedUpdateFormats) || typeof input.signedUpdatePublishLocation!=='string') {
               sendJson(response, 400, {error:'invalid_application_preferences'});
               return;
             }

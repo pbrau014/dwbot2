@@ -112,6 +112,29 @@ export async function mountPilotSetup(options) {
     readerDefault.type = 'checkbox';
     readerDefault.checked = preferences.reader === true;
     readerLabel.append(readerDefault,document.createTextNode(' Include the Participant Reader by default'));
+    const signedFormatFieldset=document.createElement('fieldset');
+    const signedFormatLegend=document.createElement('legend');
+    signedFormatLegend.textContent='Signed update formats for new tournaments';
+    signedFormatFieldset.append(signedFormatLegend);
+    const signedFileLabel=document.createElement('label');
+    const signedFileDefault=document.createElement('input');
+    signedFileDefault.type='checkbox';
+    signedFileDefault.checked=preferences.signedUpdateFormats.includes('signed_file');
+    signedFileLabel.append(signedFileDefault,document.createTextNode(' Downloadable signed update file'));
+    const signedTextLabel=document.createElement('label');
+    const signedTextDefault=document.createElement('input');
+    signedTextDefault.type='checkbox';
+    signedTextDefault.checked=preferences.signedUpdateFormats.includes('signed_text');
+    signedTextLabel.append(signedTextDefault,document.createTextNode(' Copyable signed update text'));
+    signedFormatFieldset.append(signedFileLabel,signedTextLabel);
+    const signedLocationLabel=document.createElement('label');
+    signedLocationLabel.textContent='Default signed update sharing location';
+    const signedLocationDefault=document.createElement('select');
+    for(const [value,title] of [['public_information_channel','Public tournament-information Discord channel'],['admin_download_manual_share','Download or copy from DWBOT and share in an organizer-selected channel']]) {
+      const option=document.createElement('option');option.value=value;option.textContent=title;signedLocationDefault.append(option);
+    }
+    signedLocationDefault.value=preferences.signedUpdatePublishLocation;
+    signedLocationLabel.append(signedLocationDefault);
     const startupLabel = document.createElement('label');
     const startupDefault = document.createElement('input');
     startupDefault.type = 'checkbox';
@@ -122,7 +145,7 @@ export async function mountPilotSetup(options) {
     save.textContent = 'Save application defaults';
     const message = document.createElement('p');
     message.setAttribute('role','status');
-    form.append(label,publicationLabel,readerLabel,startupLabel,save,message);
+    form.append(label,publicationLabel,readerLabel,signedFormatFieldset,signedLocationLabel,startupLabel,save,message);
     if (returningToOrganizer) {
       returnButton = document.createElement('button');
       returnButton.type = 'button';
@@ -456,9 +479,15 @@ export async function mountPilotSetup(options) {
     };
     form.onsubmit = async event => {
       event.preventDefault();
+      const signedUpdateFormats=[...(signedFileDefault.checked?['signed_file']:[]),...(signedTextDefault.checked?['signed_text']:[])];
+      if(!signedUpdateFormats.length) {
+        message.textContent='Choose at least one signed update format for new tournaments.';
+        return;
+      }
       save.disabled = true;
       try {
-        preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:publicationDefault.checked,reader:readerDefault.checked,startWithWindows:startupDefault.checked,revision:preferences.revision})});
+        preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:publicationDefault.checked,
+          reader:readerDefault.checked,startWithWindows:startupDefault.checked,signedUpdateFormats,signedUpdatePublishLocation:signedLocationDefault.value,revision:preferences.revision})});
         message.textContent = 'Application defaults saved for new tournaments.';
         save.disabled = false;
         await refreshReadiness();
@@ -471,6 +500,9 @@ export async function mountPilotSetup(options) {
             publicationDefault.checked = current.publish === true;
             readerDefault.checked = current.reader === true;
             startupDefault.checked = current.startWithWindows === true;
+            signedFileDefault.checked=current.signedUpdateFormats.includes('signed_file');
+            signedTextDefault.checked=current.signedUpdateFormats.includes('signed_text');
+            signedLocationDefault.value=current.signedUpdatePublishLocation;
           }
           message.textContent = current ? 'Settings changed in another window. Review the current time zone before saving again.'
             : 'Settings changed in another window. Reopen application settings to load the latest version.';
