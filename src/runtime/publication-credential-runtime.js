@@ -213,7 +213,7 @@ export async function createPublicationCredentialRuntime({ store = createWindows
       botToken: discordToken, applicationId: env.DWBOT_DISCORD_APPLICATION_ID, guildId: env.DWBOT_DISCORD_GUILD_ID,
       opened, feedClient: viewerFeedClient, restClient: discordClient,
       replayIntakeHandler, participantStatusService, participantReaderUpdateService, scoreCollectionHandler, screenshotEvidenceHandler,
-      registerCommand: env.DWBOT_REGISTER_VIEWER_COMMAND === '1', fetchImpl, logger,
+      registerCommand: env.DWBOT_REGISTER_VIEWER_COMMAND === '1', fetchImpl, WebSocketImpl, logger,
     });
   }
   async function enableDiscordParticipantView({ guildId } = {}) {

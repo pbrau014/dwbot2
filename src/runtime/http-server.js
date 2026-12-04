@@ -864,6 +864,7 @@ export async function startLocalServer(options = {}) {
     await previous?.close();
     publicationRuntime = await createPublicationCredentialRuntime({
       store: options.publicationCredentialStore, env: options.env || process.env, opened,
+      fetchImpl: options.fetchImpl, WebSocketImpl: options.discordWebSocketImpl,
       participantSnapshotSigner, publicTournamentProjection: apiServices.publicTournamentProjection,
     });
     await publicationRuntime.start();
@@ -977,6 +978,7 @@ export async function startLocalServer(options = {}) {
     if (options.publicationCredentialStore) {
       publicationRuntime = await createPublicationCredentialRuntime({
         store: options.publicationCredentialStore, env: options.env || process.env, opened,
+        fetchImpl: options.fetchImpl, WebSocketImpl: options.discordWebSocketImpl,
         participantSnapshotSigner, publicTournamentProjection: apiServices.publicTournamentProjection,
       });
       await publicationRuntime.start();
