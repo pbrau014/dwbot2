@@ -41,7 +41,7 @@ async function fixture() {
   }));
   await put('src/runtime/start.js', [
     "const syntheticMode = process.env.DWBOT_TEST_MODE === '1';",
-    "if (syntheticMode) console.log('Synthetic test mode: Windows Credential Manager is not read; credentials exist only in process memory.');",
+    "if (syntheticMode) console.log('Synthetic test mode: Windows Credential Manager is not read.');",
     'process.exit(0);',
     '',
   ].join('\n'));
@@ -126,7 +126,7 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
     assert.match(launchScript, /ZIP preview[\s\S]+DWBOT runtime files are missing\. Extract the complete ZIP or reinstall DWBOT/);
     assert.doesNotMatch(launchScript, /Unblock-File|Zone\.Identifier/);
     assert.equal(paths.has('src/runtime/memory-credential-store.js'), false);
-    assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/start.js'), 'utf8'), /DWBOT_TEST_MODE|Synthetic test mode/);
+    assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/start.js'), 'utf8'), /DWBOT_TEST_MODE|Synthetic test mode|\bsyntheticMode\b/);
     assert.doesNotMatch(await readFile(path.join(f.output, 'src/runtime/runtime-credential-store.js'), 'utf8'), /DWBOT_TEST_MODE|createMemoryCredentialStore/);
     assert.equal(paths.has('config/map-mode-ocr.example.json'), false);
     assert.equal(paths.has('config/local-readers.example.json'), false);

@@ -62,7 +62,8 @@ async function applyProductionRuntimeGuards(stageRoot) {
     const before = source;
     source = source
       .replace(/^\s*const syntheticMode = process\.env\.DWBOT_TEST_MODE === '1';\r?\n/m, '')
-      .replace(/^\s*if \(syntheticMode\) console\.log\('Synthetic test mode: Windows Credential Manager is not read; credentials exist only in process memory\.'\);\r?\n/m, '');
+      .replace(/^\s*if \(syntheticMode\) console\.log\('Synthetic test mode: Windows Credential Manager is not read(?:; credentials exist only in process memory)?\.'\);\r?\n/m, '');
+    if (/\bsyntheticMode\b/.test(source)) throw new Error('The packaged owner entry point still references synthetic test mode.');
     if (source !== before) {
       await writeFile(startPath, source, 'utf8');
       removed.push('src/runtime/start.js:DWBOT_TEST_MODE status/log branch');
