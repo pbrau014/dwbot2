@@ -229,7 +229,7 @@ export function createPublicationOutboxRepository({ db } = {}) {
     const at = timestamp(now, 'Claim time');
     db.exec('BEGIN IMMEDIATE');
     try {
-      const row = db.prepare(`SELECT o.outbox_id,o.publication_id,o.event_id,o.source_version,o.attempt_count,o.created_at,
+      const row = db.prepare(`SELECT o.outbox_id,o.publication_id,o.event_id,o.source_version,o.attempt_count,o.created_at,o.redacted_error_code,
         (SELECT trace_id FROM publication_traces WHERE destination='discord' AND job_id=o.outbox_id) AS trace_id,
         p.channel_id,p.message_id,p.purpose,p.visibility FROM discord_publication_outbox o
         JOIN discord_publications p ON p.publication_id=o.publication_id WHERE o.state IN ('queued','retry') AND o.next_attempt_at<=? AND p.enabled=1
@@ -239,7 +239,8 @@ export function createPublicationOutboxRepository({ db } = {}) {
       db.exec('COMMIT');
       return Object.freeze({ outboxId: row.outbox_id, traceId: row.trace_id || row.outbox_id, publicationId: row.publication_id, eventId: row.event_id, sourceVersion: row.source_version,
         attemptCount: row.attempt_count+1, createdAt: row.created_at, channelId: row.channel_id, messageId: row.message_id,
-        purpose: row.purpose, visibility: row.visibility });
+        purpose: row.purpose, visibility: row.visibility, interrupted: row.redacted_error_code === 'process_interrupted' ||
+          row.redacted_error_code === 'discord_publication_reconciliation_unavailable' });
     } catch (error) { db.exec('ROLLBACK'); throw error; }
   }
   function finishDiscordPublication({ outboxId, status, messageId = null, sha256 = null, errorCode = null, now = new Date().toISOString() } = {}) {

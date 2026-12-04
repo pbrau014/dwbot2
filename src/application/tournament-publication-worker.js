@@ -31,11 +31,13 @@ export function createTournamentPublicationWorker({ opened, projectionService, f
       const snapshot = projectionService.buildSnapshot({ eventCode, sourceVersion: job.sourceVersion, publishedAt: job.createdAt });
       const formatted = formatPublicTournamentMessage(snapshot);
       const result = await runWithTraceId(job.traceId || createTraceId(), () => discordClient.publishMessage({
-        channelId: job.channelId, messageId: job.messageId, content: formatted.content, idempotencyKey: job.publicationId + ':' + job.sourceVersion }));
+        channelId: job.channelId, messageId: job.messageId, content: formatted.content, idempotencyKey: job.publicationId + ':' + job.sourceVersion,
+        durableReceipt: true, recoverReceipt: job.interrupted }));
       repository.finishDiscordPublication({ outboxId: job.outboxId, status: 'sent', messageId: result.messageId, sha256: formatted.contentSha256, now: utc(clock()) });
     } catch (error) {
       const status = error.retryable === false ? 'failed' : error.status === 409 || error.code === 'stale_projection_version' ? 'stale' : 'retry';
-      repository.finishDiscordPublication({ outboxId: job.outboxId, status, errorCode: error.code || 'discord_unavailable', now: utc(clock()) });
+      const errorCode = job.interrupted && status === 'retry' ? 'discord_publication_reconciliation_unavailable' : error.code || 'discord_unavailable';
+      repository.finishDiscordPublication({ outboxId: job.outboxId, status, errorCode, now: utc(clock()) });
     }
     return true;
   }

@@ -142,18 +142,36 @@ export function createDiscordRestClient({ botToken, fetchImpl = globalThis.fetch
     if (!/^\d{17,24}$/.test(channel.id || '')) throw new Error('Discord direct channel ID is invalid.');
     return channel.id;
   }
-  async function publishMessage({ channelId, messageId = null, content, idempotencyKey } = {}) {
+  async function publishMessage({ channelId, messageId = null, content, idempotencyKey, durableReceipt = false, recoverReceipt = false } = {}) {
     if (!/^\d{17,24}$/.test(channelId || '') || (messageId !== null && !/^\d{17,24}$/.test(messageId))) throw new Error('Discord channel or message ID is invalid.');
     if (typeof content !== 'string' || content.length < 1 || content.length > 2000) throw new Error('Discord message content is invalid.');
     if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 120) throw new Error('Discord publication idempotency key is invalid.');
-    const body = { content, allowed_mentions: { parse: [], users: [], roles: [], replied_user: false } };
+    const nonce = createHash('sha256').update(idempotencyKey, 'utf8').digest('hex').slice(0, 24);
+    const marker = 'DWBOT publication ' + nonce;
+    const body = { content, allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      ...(durableReceipt ? { embeds: [{ footer: { text: marker } }] } : {}) };
+    if (durableReceipt && recoverReceipt) {
+      const bot = await getCurrentUser();
+      let before = null;
+      for (let page = 0; page < 5; page++) {
+        const messages = await listChannelMessages({ channelId, before, limit: 50 });
+        const match = messages.find(message => message.author?.id === bot.id &&
+          message.embeds?.some(embed => embed.footer?.text === marker));
+        if (match) return Object.freeze({ messageId: match.id, created: false });
+        if (messages.length < 50) break;
+        before = messages.reduce((oldest, message) => BigInt(message.id) < BigInt(oldest) ? message.id : oldest, messages[0].id);
+      }
+    }
     if (messageId) {
       try {
         const updated = await request('PATCH', `/channels/${channelId}/messages/${messageId}`, body);
         return Object.freeze({ messageId: updated.id, created: false });
       } catch (error) { if (error.status !== 404) throw error; }
     }
-    const nonce = createHash('sha256').update(idempotencyKey, 'utf8').digest('hex').slice(0, 24);
+    if (durableReceipt && recoverReceipt) {
+      throw Object.assign(new Error('Discord could not confirm the prior post. Check the channel before refreshing publication.'),
+        { code: 'discord_publication_receipt_unconfirmed', retryable: false });
+    }
     const created = await request('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true });
     if (!/^\d{17,24}$/.test(created.id || '')) throw Object.assign(new Error('Discord did not return a valid message ID.'), { code: 'discord_invalid_response', retryable: false });
     return Object.freeze({ messageId: created.id, created: true });

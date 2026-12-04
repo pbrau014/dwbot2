@@ -167,17 +167,21 @@ test('abrupt owner exit rolls back an open WAL write and preserves an acknowledg
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('interrupted Discord outbox reuses the nonce of an accepted synthetic post', async () => {
+test('interrupted Discord outbox recovers an accepted post after nonce deduplication expires', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-outbox-'));
   const channelId = '10000000000000003';
   const messageId = '10000000000000004';
   const now = '2026-11-01T06:30:00.000Z';
-  const remotePosts = new Set();
+  const remotePosts = [];
+  const botId = '10000000000000005';
   const client = createDiscordRestClient({ botToken: 's'.repeat(50), fetchImpl: async (url, options) => {
-    assert.ok(url.endsWith('/channels/' + channelId + '/messages'));
+    const route = new URL(url);
+    if (route.pathname.endsWith('/users/@me')) return Response.json({ id: botId, bot: true, username: 'synthetic' });
+    assert.ok(route.pathname.endsWith('/channels/' + channelId + '/messages'));
+    if (options.method === 'GET') return Response.json(remotePosts);
     const body = JSON.parse(options.body);
     assert.equal(body.enforce_nonce, true);
-    remotePosts.add(body.nonce);
+    remotePosts.push({ id: messageId, channel_id: channelId, author: { id: botId }, embeds: body.embeds });
     return Response.json({ id: messageId });
   } });
   let opened;
@@ -190,7 +194,7 @@ test('interrupted Discord outbox reuses the nonce of an accepted synthetic post'
     const job = repository.claimNextDiscordPublication({ now });
     assert.ok(job);
     const send = item => client.publishMessage({ channelId, content: 'Synthetic round is open',
-      idempotencyKey: item.publicationId + ':' + item.sourceVersion });
+      idempotencyKey: item.publicationId + ':' + item.sourceVersion, durableReceipt: true, recoverReceipt: item.interrupted });
     await send(job);
     opened.close();
     opened = null;
@@ -201,7 +205,11 @@ test('interrupted Discord outbox reuses the nonce of an accepted synthetic post'
     const retry = restarted.claimNextDiscordPublication({ now });
     assert.equal(retry.outboxId, job.outboxId);
     const result = await send(retry);
-    assert.equal(remotePosts.size, 1);
+    assert.equal(result.created, false);
+    assert.equal(remotePosts.length, 1);
+    await assert.rejects(client.publishMessage({ channelId, content: 'Unknown prior post', idempotencyKey: 'absent',
+      durableReceipt: true, recoverReceipt: true }), { code: 'discord_publication_receipt_unconfirmed' });
+    assert.equal(remotePosts.length, 1);
     restarted.finishDiscordPublication({ outboxId: retry.outboxId, status: 'sent', messageId: result.messageId,
       sha256: createHash('sha256').update('Synthetic round is open').digest('hex'), now });
     assert.equal(restarted.claimNextDiscordPublication({ now }), null);
