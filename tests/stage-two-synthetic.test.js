@@ -324,7 +324,7 @@ test('four-night organizer preserves accepted dates and scores all four nights f
     const initial = await service.get(actor);
     const draft = initial.draft;
     assert.equal(draft.timezone, 'America/Chicago');
-    Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2,
+    Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2, checkIn: 25,
       evidence: Object.fromEntries(Object.keys(draft.evidence).map(key => [key, 'optional'])) });
     const names = ['海風 ⚓', 'Zoë', '한별', 'Łukasz'];
     draft.roster = draft.roster.filter(row => /[12]$/.test(row.slot)).map((row, index) => ({ ...row, name: names[index], sample: false }));
@@ -337,11 +337,17 @@ test('four-night organizer preserves accepted dates and scores all four nights f
     const started = await service.start(actor, approval);
     assert.equal(started.event.status, 'active');
     const row = opened.db.prepare('SELECT event_id, accepted_json FROM pilot_setup').get();
+    assert.match(JSON.parse(row.accepted_json).answers.registration_checkin, /opens 25 minutes before start/);
     const games = repositories.eventGames.list({ eventId: row.event_id });
     assert.deepEqual(games.map(game => game.score_kind), ['damage', 'kills', 'race', 'grand']);
     assert.deepEqual(games.map(game => localDateTime(game.starts_at, 'America/Chicago').slice(11)), Array(4).fill('19:00'));
+    assert.equal(Date.parse(games[1].starts_at) - Date.parse(games[0].starts_at), 25 * 60 * 60_000);
+    for (const game of games) {
+      assert.equal(Date.parse(game.ends_at) - Date.parse(game.starts_at), draft.duration * 60_000);
+    }
     const roster = repositories.events.getEventDetails({ eventId: row.event_id }).participants;
     assert.deepEqual(roster.map(person => person.displayName).sort(), names.sort());
+    assert.deepEqual(roster.filter(person => person.eventRole === 'captain').map(person => person.teamAssignment).sort(), ['Blue', 'Gold']);
     const preferences = repositories.applicationPreferences.read();
     repositories.applicationPreferences.save({ ...preferences, timezone: 'UTC' }, preferences.revision);
     const returning = await service.get(actor);
