@@ -1,0 +1,494 @@
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import sharp from 'sharp';
+import { syntheticPng } from './helpers/synthetic-images.js';
+import { IMAGE_PROCESSING_HOLD, REPLAY_SCORE_EXTRACTION_ENABLED } from '../src/config/runtime-feature-state.js';
+import { createDiscordRestClient } from '../src/discord/discord-rest-client.js';
+import { publishedFixturePolicy, initialSeeds, recordFixtureOutcome, advanceFixtureStage } from '../src/domain/published-fixtures.js';
+import { fixtureStandings } from '../src/domain/fixture-standings.js';
+import { createFourNightSchedule } from '../src/domain/four-night-beta.js';
+import { createPilotSetup, localDateTime, utcFromLocal } from '../src/domain/pilot-setup.js';
+import { encodeScreenshotEvidencePackage, decodeScreenshotEvidencePackage } from '../src/domain/screenshot-evidence-package.js';
+import { startLocalServer } from '../src/runtime/http-server.js';
+import { openDatabase } from '../src/persistence/database.js';
+import { createApplicationReadinessService } from '../src/application/application-readiness.js';
+import { createOrganizerSetupPrerequisitesProvider } from '../src/application/organizer-setup-prerequisites.js';
+import { createTournamentCompletion } from '../src/application/tournament-completion.js';
+import { createTournamentGovernance } from '../src/application/tournament-governance.js';
+import { createDiscordParticipantStatusService } from '../src/application/discord-participant-status.js';
+import { createParticipantScreenshotEvidenceService } from '../src/application/participant-screenshot-evidence.js';
+import { storeReplayArtifact } from '../src/replay/replay-artifact-storage.js';
+import { validateReplayUpload } from '../src/domain/replay-contract.js';
+import { createPublicTournamentProjectionService } from '../src/application/public-tournament-projection.js';
+import { createSignedPublicSnapshot, createSignedSnapshotTransfer, expandSignedSnapshotTransfer,
+  encodeCompactPublicSnapshot, decodeCompactPublicSnapshot, verifySignedPublicSnapshot } from '../src/feed/signed-public-snapshot.js';
+import { createPilotSetupService } from '../src/application/pilot-setup.js';
+import { createOrganizerSetupDraftService } from '../src/application/organizer-setup-drafts.js';
+import { createOrganizerSetupReadinessService } from '../src/application/organizer-setup-readiness.js';
+import { encodeReplaySubmissionPackage, decodeReplaySubmissionPackage, validateParticipantBattleLog } from '../src/domain/replay-submission-package.js';
+
+test('synthetic owner session starts and returns through isolated persisted application settings', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-'));
+  const dataDir = path.join(root, 'simulation');
+  let server;
+  try {
+    await mkdir(dataDir);
+    const env = { ...process.env, LOCALAPPDATA: path.join(root, 'profile'), DWBOT_DATA_DIR: dataDir,
+      DWBOT_TEST_MODE: '1', DWBOT_SIMULATION_MODE: '1' };
+    async function connect() {
+      server = await startLocalServer({ env, dataDir, port: 0, trackSessionLifecycle: true });
+      const session = await fetch(server.origin + '/api/session', {
+        method: 'POST', headers: { origin: server.origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ launchToken: server.launchToken }),
+      });
+      assert.equal(session.status, 201);
+      const cookie = session.headers.get('set-cookie').split(';')[0];
+      return async (url, input) => {
+        const result = await fetch(server.origin + url, { method: input ? 'POST' : 'GET',
+          headers: { cookie, origin: server.origin, 'content-type': 'application/json' },
+          body: input ? JSON.stringify(input) : undefined });
+        assert.equal(result.status, 200, url);
+        return result.json();
+      };
+    }
+    let request = await connect();
+    const preferencesPath = '/api/setup/application-preferences';
+    const first = await request(preferencesPath);
+    const readiness = await request('/api/setup/application-readiness');
+    assert.equal(readiness.ready, false);
+    assert.ok(readiness.checks.some(check => check.id === 'discord-bot-token' && check.status !== 'ready'));
+    const saved = await request(preferencesPath, { ...first, timezone: 'America/Chicago',
+      signedUpdateFormats: ['signed_text'], signedUpdatePublishLocation: 'admin_download_manual_share' });
+    assert.equal(saved.revision, first.revision + 1);
+    await server.close();
+    server = null;
+    request = await connect();
+    assert.deepEqual(await request(preferencesPath), saved);
+  } finally {
+    try { await server?.close(); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  }
+});
+
+test('synthetic bracket progression covers reset, repeat-free pairings, and multistage qualification', () => {
+  const entrants = ['海風 ⚓', 'Zoë', '한별', 'Łukasz'].map((id, registration) => ({ id, registration }));
+  function run(stages, lateEntrant = null) {
+    const policy = publishedFixturePolicy({ stages, seeding: 'registration', placement: 'folded', reseed: false,
+      separate: false, resetFinal: true, lateEntry: Boolean(lateEntrant), scoring: 'points', win: 3, draw: 1, loss: 0, byePoints: 3,
+      bestN: null, tiebreaks: ['head_to_head', 'buchholz', 'omw', 'differential'], drawSeed: 'stage-two' });
+    let state = { policy, entrants, rounds: [], stageIndex: 0, stageSeeds: initialSeeds(entrants, policy), withdrawn: [], completed: [] };
+    for (let count = 0; count < 20; count++) {
+      state = advanceFixtureStage(state);
+      if (state.finished) return state.completed;
+      for (const [index, match] of (state.rounds.at(-1) ?? []).entries()) {
+        if (match.outcome) continue;
+        const outcome = match.lane === 'final' ? 'b' : match.b === null ||
+          entrants.findIndex(e => e.id === match.a) < entrants.findIndex(e => e.id === match.b) ? 'a' : 'b';
+        state = recordFixtureOutcome(state, { index, outcome, pointsA: outcome === 'a' ? 12 : 0,
+          pointsB: match.b === null ? null : outcome === 'b' ? 12 : 0, forfeit: false });
+      }
+      if (count === 0 && lateEntrant) state = { ...state, entrants: [...state.entrants, lateEntrant],
+        stageSeeds: [...state.stageSeeds, lateEntrant.id] };
+    }
+    assert.fail('Synthetic bracket did not finish within its draw limit');
+  }
+  assert.equal(run([{ format: 'single_elimination' }])[0].champion, entrants[0].id);
+  assert.equal(run([{ format: 'double_elimination' }])[0].rounds.at(-1)[0].lane, 'reset');
+  for (const format of ['swiss', 'round_robin']) {
+    const matches = run([{ format, rounds: 3 }])[0].rounds.flat();
+    assert.equal(matches.length, 6);
+    assert.equal(new Set(matches.map(m => JSON.stringify([m.a, m.b].sort()))).size, 6);
+  }
+  assert.equal(run([{ format: 'cumulative', rounds: 3 }])[0].rounds.length, 3);
+  assert.equal(run([{ format: 'round_robin', advance: 2 }, { format: 'single_elimination' }])[1].champion, entrants[0].id);
+  const lateMatches = run([{ format: 'round_robin' }], { id: '新 🐋', registration: 4 })[0].rounds.flat().filter(m => m.b !== null);
+  assert.equal(lateMatches.length, 10);
+  assert.equal(new Set(lateMatches.map(m => JSON.stringify([m.a, m.b].sort()))).size, 10);
+});
+
+test('synthetic score screenshots validate integrity and limits with recognition parked', async () => {
+  assert.equal(IMAGE_PROCESSING_HOLD, true);
+  assert.equal(REPLAY_SCORE_EXTRACTION_ENABLED, false);
+  const png = syntheticPng();
+  const jpeg = await sharp(png).jpeg().toBuffer();
+  for (const [extension, declaredMediaType, bytes] of [['png', 'image/png', png], ['jpg', 'image/jpeg', jpeg]]) {
+    const input = { filename: 'score.' + extension, bytes, declaredMediaType,
+      screenshotKind: 'team_score', privacyAcknowledged: true };
+    const packet = encodeScreenshotEvidencePackage(input);
+    assert.equal(decodeScreenshotEvidencePackage({ bytes: packet }).sha256, createHash('sha256').update(bytes).digest('hex'));
+    const changed = Buffer.from(packet);
+    changed[changed.length - 1] ^= 1;
+    assert.throws(() => decodeScreenshotEvidencePackage({ bytes: changed }), /hash or size/);
+    assert.throws(() => encodeScreenshotEvidencePackage({ ...input, maxBytes: bytes.length - 1 }));
+    assert.throws(() => encodeScreenshotEvidencePackage({ ...input, bytes: Buffer.from('not an image') }), /unsupported/);
+  }
+  const log = Buffer.from('Synthetic battle log evidence\n', 'utf8');
+  assert.equal(validateParticipantBattleLog({ bytes: log, filename: 'python.log' }).sha256,
+    createHash('sha256').update(log).digest('hex'));
+  assert.throws(() => encodeReplaySubmissionPackage({ battleLog: { bytes: log, filename: 'python.log' } }), /Full battle logs/);
+  const replay = { filename: '試合.wowsreplay', bytes: Buffer.from([0x12, 0x32, 0x34, 0x11, 1, 2, 3]) };
+  const packet = encodeReplaySubmissionPackage({ replay, gameId: 'night-one' });
+  assert.equal(decodeReplaySubmissionPackage({ bytes: packet }).replay.sha256,
+    createHash('sha256').update(replay.bytes).digest('hex'));
+  assert.throws(() => encodeReplaySubmissionPackage({ replay: { ...replay, filename: 'score.exe' } }), /filename or extension/);
+});
+
+test('abrupt owner exit rolls back an open WAL write and preserves an acknowledged commit', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-crash-'));
+  const moduleUrl = new URL('../src/persistence/database.js', import.meta.url).href;
+  try {
+    for (const phase of ['before', 'during', 'after']) {
+      const dataDir = path.join(root, phase);
+      const code = `
+        import { openDatabase } from ${JSON.stringify(moduleUrl)};
+        const { db } = openDatabase({ dataDir: process.argv[1] });
+        if (process.argv[2] !== 'before') {
+          db.exec('BEGIN IMMEDIATE');
+          db.exec("UPDATE release_preferences SET channel = 'beta' WHERE singleton=1");
+          if (process.argv[2] === 'after') db.exec('COMMIT');
+        }
+        process.exit(23);
+      `;
+      assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', code, dataDir, phase],
+        { windowsHide: true, stdio: 'pipe' }), error => error.status === 23);
+      const opened = openDatabase({ dataDir });
+      try {
+        assert.equal(opened.connection.journalMode, 'wal');
+        assert.equal(opened.db.prepare('SELECT channel FROM release_preferences').get().channel, phase === 'after' ? 'beta' : 'stable');
+        assert.equal(opened.db.prepare('PRAGMA quick_check').get().quick_check, 'ok');
+      } finally { opened.close(); }
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('interrupted Discord outbox reuses the nonce of an accepted synthetic post', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-outbox-'));
+  const channelId = '10000000000000003';
+  const messageId = '10000000000000004';
+  const now = '2026-11-01T06:30:00.000Z';
+  const remotePosts = new Set();
+  const client = createDiscordRestClient({ botToken: 's'.repeat(50), fetchImpl: async (url, options) => {
+    assert.ok(url.endsWith('/channels/' + channelId + '/messages'));
+    const body = JSON.parse(options.body);
+    assert.equal(body.enforce_nonce, true);
+    remotePosts.add(body.nonce);
+    return Response.json({ id: messageId });
+  } });
+  let opened;
+  try {
+    opened = openDatabase({ dataDir: root });
+    opened.db.prepare(`INSERT INTO events (event_id,event_code,name,format,timezone,status,rules_version,created_at,updated_at)
+      VALUES ('night','SYN_NIGHT','Synthetic night','pilot','America/Chicago','active','rules',?,?)`).run(now, now);
+    const repository = opened.repositories.publicationOutbox;
+    repository.configureDiscordPublication({ publicationId: 'post', eventId: 'night', channelId, now });
+    const job = repository.claimNextDiscordPublication({ now });
+    assert.ok(job);
+    const send = item => client.publishMessage({ channelId, content: 'Synthetic round is open',
+      idempotencyKey: item.publicationId + ':' + item.sourceVersion });
+    await send(job);
+    opened.close();
+    opened = null;
+
+    opened = openDatabase({ dataDir: root });
+    const restarted = opened.repositories.publicationOutbox;
+    assert.deepEqual(restarted.recoverInterrupted({ now }), { feed: 0, discord: 1 });
+    const retry = restarted.claimNextDiscordPublication({ now });
+    assert.equal(retry.outboxId, job.outboxId);
+    const result = await send(retry);
+    assert.equal(remotePosts.size, 1);
+    restarted.finishDiscordPublication({ outboxId: retry.outboxId, status: 'sent', messageId: result.messageId,
+      sha256: createHash('sha256').update('Synthetic round is open').digest('hex'), now });
+    assert.equal(restarted.claimNextDiscordPublication({ now }), null);
+  } finally {
+    try { opened?.close(); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  }
+});
+
+test('403 invalidates simulated posting authorization and restoration is observed', async () => {
+  const guildId = '10000000000000001', userId = '10000000000000002', channelId = '10000000000000003';
+  let denied = false;
+  const client = createDiscordRestClient({ botToken: 's'.repeat(50), fetchImpl: async url => {
+    const route = new URL(url).pathname;
+    if (route.endsWith('/users/@me')) return Response.json({ id: userId, bot: true, username: 'synthetic' });
+    if (route.endsWith('/members/' + userId)) return Response.json({ roles: [] });
+    if (route.endsWith('/guilds/' + guildId)) return Response.json({ roles: [{ id: guildId, permissions: '52224' }] });
+    if (route.endsWith('/guilds/' + guildId + '/channels')) return Response.json([{ id: channelId, type: 0,
+      permission_overwrites: denied ? [{ id: guildId, type: 0, allow: '0', deny: '2048' }] : [] }]);
+    return Response.json({ code: 50013 }, { status: 403 });
+  } });
+  const channels = Object.fromEntries(['tournament-information', 'tournament-chat', 'tournament-help',
+    'admin-operations', 'replay-intake'].map((name, index) => [name, { channelId, visibility: index < 3 ? 'public' : 'private' }]));
+  const prerequisitesProvider = createOrganizerSetupPrerequisitesProvider({
+    env: {},
+    credentialSetup: { getStatus: async () => ({ credentials: [{ name: 'discord-bot-token', status: 'verified' }] }) },
+    discordWorkspacesRepository: { listWorkspaces: () => [{ guildId, ownerDiscordUserId: userId,
+      channels, roles: [], participantCommandsEnabled: true }] },
+    getPublicationRuntime: () => ({ discordPublishingAvailable: true, checkPostingPermissions: client.checkPostingPermissions }),
+  });
+  const readiness = createApplicationReadinessService({ prerequisitesProvider,
+    database: { schemaVersion: '0089', connection: { journalMode: 'wal' } } });
+  async function workspaceStatus() {
+    return (await readiness.getStatus({ actor: { role: 'administrator', identity: 'synthetic-owner' } }))
+      .checks.find(check => check.id === 'discord-workspace');
+  }
+  assert.deepEqual(await client.checkPostingPermissions(guildId, [channelId]), []);
+  assert.equal((await workspaceStatus()).status, 'ready');
+  denied = true;
+  await assert.rejects(client.getChannel({ channelId }), { status: 403 });
+  assert.deepEqual(await client.checkPostingPermissions(guildId, [channelId]), [{ channelId, missing: ['Send Messages'] }]);
+  const blocked = await workspaceStatus();
+  assert.equal(blocked.status, 'blocked');
+  assert.match(blocked.detail, /restore the bot permissions.*Send Messages/);
+  denied = false;
+  await assert.rejects(client.getChannel({ channelId }), { status: 403 });
+  assert.deepEqual(await client.checkPostingPermissions(guildId, [channelId]), []);
+  assert.equal((await workspaceStatus()).status, 'ready');
+});
+
+test('four Chicago nights preserve midnight deadlines across spring and autumn DST', () => {
+  const zone = 'America/Chicago';
+  for (const [date, offsets] of [['2026-03-07', ['06', '06', '05', '05']], ['2026-10-31', ['05', '05', '06', '06']]]) {
+    const nights = createFourNightSchedule({ date, time: '00:00' });
+    assert.deepEqual(nights.map(n => n.scoreKind), ['damage', 'kills', 'race', 'grand']);
+    for (const [index, night] of nights.entries()) {
+      const wallTime = night.date + 'T' + night.time;
+      const utc = utcFromLocal(wallTime, zone);
+      assert.equal(utc, night.date + 'T' + offsets[index] + ':00:00.000Z');
+      assert.equal(localDateTime(utc, zone), wallTime);
+    }
+  }
+  assert.equal(utcFromLocal('2026-03-08T02:30', zone), null);
+  assert.equal(utcFromLocal('2026-11-01T01:30', zone), '2026-11-01T06:30:00.000Z');
+});
+
+test('saved tournament values outrank application preferences and per-night settings outrank tournament values', () => {
+  const now = '2026-11-01T06:30:00.000Z';
+  const builtIn = createPilotSetup(now, null, null, null, 'UTC');
+  assert.equal(builtIn.reader, true);
+  assert.deepEqual(builtIn.extra.signed_update_formats.map(item => item.choiceId), ['signed_file', 'signed_text']);
+  const defaults = { reader: false, signedUpdateFormats: ['signed_text'] };
+  const inherited = createPilotSetup(now, null, null, null, 'America/Chicago', defaults);
+  assert.equal(inherited.timezone, 'America/Chicago');
+  assert.equal(inherited.reader, false);
+  const saved = { revision: 1, answers: { timezone: 'UTC', signed_update_formats: [{ choiceId: 'signed_file' }],
+    evidence_requirement_team_score: { choiceId: 'required' } } };
+  const draft = createPilotSetup(now, null, saved, null, 'America/Chicago', defaults);
+  assert.equal(draft.timezone, 'UTC');
+  assert.deepEqual(draft.extra.signed_update_formats, [{ choiceId: 'signed_file' }]);
+  assert.equal(draft.applicationDefaultOverrides.signed_update_formats, true);
+  const nights = createFourNightSchedule(draft, [{ evidence: { team_score: 'optional' }, pool: 1200 }]);
+  assert.equal(nights[0].evidence.team_score, 'optional');
+  assert.equal(nights[0].pool, 1200);
+  assert.equal(nights[1].evidence.team_score, 'required');
+  assert.equal(nights[1].pool, draft.pool);
+});
+
+test('four-night organizer activates a Unicode roster and keeps the accepted dates after a default change', async () => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-four-night-'));
+  let opened;
+  try {
+    opened = openDatabase({ dataDir });
+    const actor = { identity: 'synthetic-owner', role: 'administrator' };
+    const now = () => '2026-10-30T16:00:00.000Z';
+    const { repositories, writeQueue } = opened;
+    const first = repositories.applicationPreferences.read();
+    repositories.applicationPreferences.save({ ...first, timezone: 'America/Chicago' }, first.revision);
+    const setup = createOrganizerSetupDraftService({ repository: repositories.organizerSetupDrafts, writeQueue,
+      authorize: () => true, now });
+    const readiness = createOrganizerSetupReadinessService({ setupDraftService: setup, repository: repositories.organizerSetupReadiness,
+      authorize: () => true, now, prerequisitesProvider: () => ({ checks: [
+        { id: 'discord-workspace', label: 'Synthetic workspace', status: 'ready', required: true },
+      ] }) });
+    let appReady = false;
+    const service = createPilotSetupService({ opened, setup, readiness, now,
+      applicationReadiness: { getStatus: async () => ({ ready: appReady }) },
+      checkAccess: async () => ({ ready: true, guildId: '11111111111111111' }),
+      provisionWorkspace: async () => ({ channels: { 'tournament-information': { channelId: '22222222222222222' } } }) });
+    const initial = await service.get(actor);
+    const draft = initial.draft;
+    assert.equal(draft.timezone, 'America/Chicago');
+    Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2 });
+    const names = ['海風 ⚓', 'Zoë', '한별', 'Łukasz'];
+    draft.roster = draft.roster.filter(row => /[12]$/.test(row.slot)).map((row, index) => ({ ...row, name: names[index], sample: false }));
+    Object.assign(draft.discord, { server: '11111111111111111', owner: '33333333333333333' });
+    const saved = await service.save(actor, { revision: initial.revision, draft });
+    assert.deepEqual(saved.issues.map(issue => issue.field), []);
+    const approval = { revision: saved.revision, reviewKey: saved.reviewKey };
+    await assert.rejects(service.start(actor, approval), /pilot_activation_pending/);
+    appReady = true;
+    const started = await service.start(actor, approval);
+    assert.equal(started.event.status, 'active');
+    const row = opened.db.prepare('SELECT event_id, accepted_json FROM pilot_setup').get();
+    const games = repositories.eventGames.list({ eventId: row.event_id });
+    assert.deepEqual(games.map(game => game.score_kind), ['damage', 'kills', 'race', 'grand']);
+    assert.deepEqual(games.map(game => localDateTime(game.starts_at, 'America/Chicago').slice(11)), Array(4).fill('19:00'));
+    const roster = repositories.events.getEventDetails({ eventId: row.event_id }).participants;
+    assert.deepEqual(roster.map(person => person.displayName).sort(), names.sort());
+    const preferences = repositories.applicationPreferences.read();
+    repositories.applicationPreferences.save({ ...preferences, timezone: 'UTC' }, preferences.revision);
+    const returning = await service.get(actor);
+    assert.equal(returning.event.status, 'active');
+    assert.equal(returning.draft.timezone, 'America/Chicago');
+    assert.equal(opened.db.prepare('SELECT accepted_json FROM pilot_setup').get().accepted_json, row.accepted_json);
+    assert.deepEqual(repositories.eventGames.list({ eventId: row.event_id }), games);
+  } finally {
+    try { opened?.close(); }
+    finally { await rm(dataDir, { recursive: true, force: true }); }
+  }
+});
+
+test('Best-N standings expose dropped values and carry exact opponent and head-to-head tiebreaks', () => {
+  const rounds = [
+    [{ a: 'a', b: 'b', pointsA: 10, pointsB: 2, outcome: 'a' }],
+    [{ a: 'a', b: 'c', pointsA: 1, pointsB: 9, outcome: 'b' }],
+    [{ a: 'b', b: 'c', pointsA: 10, pointsB: 9, outcome: 'a' }],
+  ];
+  const policy = { scoring: 'points', bestN: 1, win: 3, draw: 1, loss: 0, tiebreaks: ['head_to_head', 'buchholz', 'omw'] };
+  const ranked = fixtureStandings(['a', 'b', 'c'], rounds, policy);
+  assert.deepEqual(ranked.map(row => [row.id, row.points]), [['a', 10], ['b', 10], ['c', 9]]);
+  assert.equal(ranked[0].components[1].counted, false);
+  assert.equal(ranked[0].tiebreaks[0].rule, 'head_to_head');
+  const opponents = fixtureStandings(['a', 'b', 'c'], rounds, { ...policy, tiebreaks: ['buchholz', 'omw'] });
+  for (const row of opponents.filter(item => item.points === 10)) {
+    assert.deepEqual(row.tiebreaks.map(item => [item.rule, item.applicable, item.value]),
+      [['buchholz', true, 19], ['omw', true, 0.5]]);
+  }
+});
+
+test('championship archive uses a stable game snapshot and serves four export formats', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-archive-'));
+  let opened;
+  try {
+    opened = openDatabase({ dataDir: root });
+    const now = '2026-11-01T06:30:00.000Z';
+    const name = '海風 ⚓ & Friends';
+    const { db } = opened;
+    db.prepare(`INSERT INTO events (event_id,event_code,name,format,timezone,status,rules_version,created_at,updated_at)
+      VALUES ('archive','SYN_FINAL',?,'pilot','America/Chicago','active','rules',?,?)`).run(name, now, now);
+    const artifacts = { participantViewManifest: { enabled: true, pageIds: ['standings'],
+      publicFieldIds: ['overall_standing', 'player_display_name', 'total_score'] }, rulePackage: { evidenceCollectionPolicy: {
+      scope: 'tournament_wide', items: ['personal_score', 'team_score', 'detailed_report', 'credits_xp', 'replay', 'python_log']
+        .map(id => ({ id, status: 'optional' })),
+    } } };
+    const hash = createHash('sha256').update(JSON.stringify(artifacts)).digest('hex');
+    db.prepare(`INSERT INTO organizer_setup_drafts (setup_draft_id,registry_version,answers_json,status,revision,
+      created_by,updated_by,created_at,updated_at,completed_for_review_at)
+      VALUES ('draft','legacy-test','{}','complete_for_host_review',1,'owner','owner',?,?,?)`).run(now, now, now);
+    db.prepare(`INSERT INTO organizer_setup_reviews (review_id,setup_draft_id,draft_revision,registry_version,
+      source_rule_catalog_version,artifact_sha256,decision,reviewer_identity,reviewed_at)
+      VALUES ('review','draft',1,'legacy-test','rules',?,'approved_for_prerequisites','owner',?)`).run(hash, now);
+    db.prepare(`INSERT INTO organizer_setup_readiness_confirmations (confirmation_id,setup_draft_id,draft_revision,registry_version,
+      source_rule_catalog_version,artifact_sha256,review_id,readiness_fingerprint,confirmed_by,confirmed_at)
+      VALUES ('confirmation','draft',1,'legacy-test','rules',?,'review',?,'owner',?)`).run(hash, 'e'.repeat(64), now);
+    const actor = { identity: 'owner', role: 'administrator' };
+    opened.repositories.eventConfigurations.activate({ eventId: 'archive', confirmationId: 'confirmation', artifacts,
+      actor, reason: 'Synthetic tournament rules', activatedAt: now });
+    db.prepare(`INSERT INTO participants (participant_id,discord_user_id,display_name,created_at,updated_at,deletion_state)
+      VALUES ('captain','11111111111111111','海風 ⚓',?,?,'active'),('rival','22222222222222222','한별',?,?,'active')`).run(now, now, now, now);
+    db.prepare(`INSERT INTO event_participants (event_id,participant_id,team_assignment,event_role,joined_at)
+      VALUES ('archive','captain','Blue','captain',?),('archive','rival','Gold','participant',?)`).run(now, now);
+    db.prepare(`INSERT INTO submissions (submission_id,event_id,participant_id,idempotency_key,status,received_at,event_metadata_json)
+      VALUES ('submission','archive','captain','synthetic-score','completed',?,'{}')`).run(now);
+    const replay = validateReplayUpload({ filename: 'shared.wowsreplay', bytes: Buffer.from([0x12, 0x32, 0x34, 0x11, 42]) });
+    const { submissions, replayArtifacts, events, participantAppealCases } = opened.repositories;
+    submissions.createReceived({ eventId: 'archive', participantId: 'rival', submissionId: 'other-submission',
+      idempotencyKey: 'synthetic-rival-replay', receivedAt: now, eventMetadata: {} });
+    assert.throws(() => submissions.createReceived({ eventId: 'archive', participantId: 'rival', submissionId: 'duplicate',
+      idempotencyKey: 'synthetic-rival-replay', receivedAt: now, eventMetadata: {} }), /UNIQUE/);
+    const firstReplay = await storeReplayArtifact({ opened, submissionId: 'submission', replay });
+    const secondReplay = await storeReplayArtifact({ opened, submissionId: 'other-submission', replay });
+    const review = replayArtifacts.flagCrossParticipantDuplicate({ replayArtifactId: secondReplay.replayArtifactId, detectedAt: now });
+    assert.equal(review.status, 'needs_review');
+    assert.deepEqual(review.relatedSubmissionIds, ['submission']);
+    const metadata = id => JSON.parse(db.prepare('SELECT event_metadata_json FROM submissions WHERE submission_id=?').get(id).event_metadata_json);
+    assert.equal(metadata('submission').cross_participant_duplicate_review.status, 'needs_review');
+    assert.equal(db.prepare("SELECT status FROM submissions WHERE submission_id='submission'").get().status, 'completed');
+    replayArtifacts.flagCrossParticipantDuplicate({ replayArtifactId: firstReplay.replayArtifactId, detectedAt: now });
+    db.prepare(`INSERT INTO participants (participant_id,discord_user_id,display_name,created_at,updated_at,deletion_state)
+      VALUES ('reserve','33333333333333333','Reserve 🌊',?,?,'active')`).run(now, now);
+    db.prepare(`INSERT INTO event_participants (event_id,participant_id,team_assignment,event_role,roster_assignment,joined_at)
+      VALUES ('archive','reserve','Gold','participant','Reserve',?)`).run(now);
+    submissions.createReceived({ eventId: 'archive', participantId: 'reserve', submissionId: 'reserve-submission',
+      idempotencyKey: 'synthetic-reserve-replay', receivedAt: now, eventMetadata: {} });
+    const reserveReplay = await storeReplayArtifact({ opened, submissionId: 'reserve-submission', replay });
+    replayArtifacts.flagCrossParticipantDuplicate({ replayArtifactId: reserveReplay.replayArtifactId, detectedAt: now });
+    assert.equal(submissions.updateStatus({ submissionId: 'reserve-submission', expectedStatus: 'received', nextStatus: 'cancelled' }), true);
+    replayArtifacts.flagCrossParticipantDuplicate({ replayArtifactId: secondReplay.replayArtifactId, detectedAt: now });
+    // A later scan considers only active matches. It must retain the earlier review relationship.
+    assert.ok(metadata('other-submission').cross_participant_duplicate_review.related_submissions
+      .some(item => item.submissionId === 'reserve-submission'));
+    const statusService = createDiscordParticipantStatusService({ eventsRepository: events, submissionsRepository: submissions });
+    const receipt = statusService.getMyLatestSubmissionReceipt({ discordUserId: '22222222222222222' });
+    assert.equal(receipt.submissionId, 'other-submission');
+    assert.deepEqual(receipt.fileHashes, [{ label: 'Replay', sha256: replay.sha256 }]);
+    const screenshots = createParticipantScreenshotEvidenceService({ opened, now: () => new Date('2026-11-01T06:31:00.000Z') });
+    const input = { eventCode: 'SYN_FINAL', participantId: 'captain', uploadId: 'synthetic-score-screenshot',
+      screenshotKind: 'team_score', bytes: syntheticPng(), filename: 'score.png', declaredMediaType: 'image/png', privacyAcknowledged: true };
+    const beforeUploads = db.prepare('SELECT count(*) AS count FROM submissions').get().count;
+    await assert.rejects(screenshots.submit({ ...input, uploadId: 'short' }), { code: 'screenshot_submission_invalid' });
+    assert.equal(db.prepare('SELECT count(*) AS count FROM submissions').get().count, beforeUploads);
+    const screenshot = await screenshots.submit(input);
+    assert.equal(screenshot.status, 'review_required');
+    assert.equal((await screenshots.submit(input)).submissionId, screenshot.submissionId);
+    await assert.rejects(screenshots.submit({ ...input, screenshotKind: 'personal_score' }), { code: 'screenshot_idempotency_conflict' });
+    assert.deepEqual(statusService.getMyLatestSubmissionReceipt({ discordUserId: '11111111111111111' }).fileHashes,
+      [{ label: 'Original file', sha256: createHash('sha256').update(input.bytes).digest('hex') }]);
+    const appeal = participantAppealCases.create({ eventId: 'archive', participantId: 'rival', submissionId: 'other-submission',
+      idempotencyKey: 'synthetic-rival-appeal', requestHash: 'a'.repeat(64), reference: 'Shared replay review',
+      details: 'Synthetic competitor requests a review.', resultPostedAt: now, receivedAt: now,
+      deadlineAt: '2026-11-02T06:30:00.000Z' });
+    assert.equal(appeal.status, 'received');
+    assert.equal(participantAppealCases.transition({ appealId: appeal.appealId, nextStatus: 'denied',
+      actorType: 'administrator', actorReference: 'independent-judge', reason: 'Synthetic ruling',
+      at: now, impartialityConfirmed: true }).status, 'denied');
+    db.prepare(`INSERT INTO reconciled_records (record_id,submission_id,record_schema_version,status,selected_at,reconciliation_method,reconciliation_version)
+      VALUES ('record','submission','1','complete',?,'synthetic','1')`).run(now);
+    const ruleSet = db.prepare("SELECT scoring_rule_set_id FROM events WHERE event_id='archive'").get().scoring_rule_set_id;
+    db.prepare(`INSERT INTO score_results (score_result_id,event_id,submission_id,record_id,rule_set_id,calculation_version,
+      inputs_sha256,structured_result_json,score_total_microunits,calculated_at)
+      VALUES ('score','archive','submission','record',?,'v1',?,'{}',1000000,?)`).run(ruleSet, 'b'.repeat(64), now);
+    const governance = createTournamentGovernance(opened);
+    const projection = createPublicTournamentProjectionService({ repository: opened.repositories.publicTournamentProjection });
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const keyId = 'synthetic-stage-two';
+    const base = createSignedPublicSnapshot(projection.buildPreview({ eventId: 'archive' }), { privateKey, keyId, updateSequence: 1 });
+    const adjustment = { kind: 'override', subject: 'score', enabled: true, score: 2000000,
+      expectedRevision: 0, reason: 'Synthetic judge review', publicNote: 'Reviewed correction' };
+    const preview = governance.apply('archive', adjustment, actor, true);
+    assert.deepEqual(preview.changes.map(change => [change.beforeScore, change.afterScore]), [[1000000, 2000000]]);
+    assert.equal(governance.read('archive').revision, 0);
+    governance.apply('archive', { ...adjustment, previewDigest: preview.previewDigest }, actor);
+    const target = createSignedPublicSnapshot(projection.buildPreview({ eventId: 'archive' }), { privateKey, keyId, updateSequence: 2 });
+    const transfer = createSignedSnapshotTransfer(base, target);
+    assert.equal(transfer.schemaVersion, 3);
+    const decoded = decodeCompactPublicSnapshot(encodeCompactPublicSnapshot(transfer));
+    assert.throws(() => expandSignedSnapshotTransfer(decoded, target), /full_snapshot_required/);
+    const expanded = expandSignedSnapshotTransfer(decoded, base);
+    const synchronized = verifySignedPublicSnapshot(expanded, { publicKey, expectedKeyId: keyId, expectedEventCode: 'SYN_FINAL' });
+    assert.equal(synchronized.standings.find(row => row.displayName === '海風 ⚓').scoreTotalMicrounits, 2000000);
+    assert.equal(db.prepare("SELECT score_total_microunits AS score FROM score_results WHERE score_result_id='score'").get().score, 1000000);
+    governance.apply('archive', { kind: 'disqualify', subject: 'rival', enabled: true, expectedRevision: 1,
+      reason: 'Synthetic eligibility decision', publicNote: '' }, actor);
+    assert.ok(governance.read('archive').decisions.some(decision => decision.kind === 'disqualify' && decision.subject === 'rival'));
+    db.prepare("UPDATE events SET status='archived',archived_at=? WHERE event_id='archive'").run(now);
+    const completion = createTournamentCompletion(opened);
+    const json = JSON.parse(completion.read('archive', true, 'json').content);
+    assert.equal(json.event.name, name);
+    assert.equal(json.archivedAt, now);
+    assert.equal(json.standings.find(row => row.name === '海風 ⚓').scoreMicrounits, 2000000);
+    assert.ok(json.standings.every(row => row.name !== '한별'));
+    assert.match(completion.read('archive', true, 'html').content, /海風 ⚓ &amp; Friends/);
+    assert.match(completion.read('archive', true, 'markdown').content, /^# 海風 ⚓ & Friends standings/);
+    assert.equal(completion.read('archive', true, 'csv').content.codePointAt(0), 0xfeff);
+    assert.equal(opened.db.prepare('SELECT count(*) AS n FROM championship_archives').get().n, 1);
+  } finally {
+    try { opened?.close(); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  }
+});

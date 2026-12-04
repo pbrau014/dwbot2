@@ -41,7 +41,8 @@ export function createParticipantScreenshotEvidenceService({ opened, maxBytes = 
   }
 
   async function submit({ eventCode, participantId, uploadId, screenshotKind, filename, bytes, declaredMediaType, privacyAcknowledged, gameId = null, relatedSubmissionId } = {}) {
-    if (!EVENT_CODE.test(eventCode || '') || !ID.test(participantId || '') || !ID.test(uploadId || '') || !KINDS.has(screenshotKind)) {
+    if (!EVENT_CODE.test(eventCode || '') || !ID.test(participantId || '') || typeof uploadId !== 'string' ||
+        uploadId.length < 16 || !ID.test(uploadId) || !KINDS.has(screenshotKind)) {
       throw Object.assign(new Error('Screenshot evidence submission metadata is invalid.'), { code: 'screenshot_submission_invalid' });
     }
     if (privacyAcknowledged !== true) throw Object.assign(new Error('The participant must acknowledge private evidence handling.'), { code: 'screenshot_notice_required' });

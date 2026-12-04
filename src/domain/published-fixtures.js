@@ -82,18 +82,18 @@ export function nextFixtureRound(state) {
   if(eligible.length<2)return [];
   if(stage.format==='round_robin'){
     const ring=[...stageSeeds];if(ring.length%2)ring.push(null);
-    const start=(previous[0]?.scheduleIndex??-1)+1;
+    // A late entrant changes the rotation. Preserve recorded pairs and draw only opponents who have not met.
+    const playedPairs=new Set(played.filter(m=>m.b!==null).map(m=>JSON.stringify([m.a,m.b].sort())));
+    const byeRecipients=new Set(played.filter(m=>m.bye).map(m=>m.a));
     for(let index=0;index<ring.length-1;index++){
-      if(index>=start){
-        const matches=[];
-        for(let i=0;i<ring.length/2;i++){
-          const a=ring[i], b=ring[ring.length-i-1];
-          if(eligible.includes(a)&&eligible.includes(b))matches.push(fixture(a,b,'round_robin'));
-          else if(a===null&&eligible.includes(b)) matches.push(fixture(b,null,'round_robin'));
-          else if(b===null&&eligible.includes(a)) matches.push(fixture(a,null,'round_robin'));
-        }
-        if(matches.length)return matches.map(match=>({...match,scheduleIndex:index}));
+      const matches=[];
+      for(let i=0;i<ring.length/2;i++){
+        const a=ring[i], b=ring[ring.length-i-1];
+        if(eligible.includes(a)&&eligible.includes(b)&&!playedPairs.has(JSON.stringify([a,b].sort())))matches.push(fixture(a,b,'round_robin'));
+        else if(a===null&&eligible.includes(b)&&!byeRecipients.has(b)) matches.push(fixture(b,null,'round_robin'));
+        else if(b===null&&eligible.includes(a)&&!byeRecipients.has(a)) matches.push(fixture(a,null,'round_robin'));
       }
+      if(matches.length)return matches.map(match=>({...match,scheduleIndex:index}));
       ring.splice(1,0,ring.pop());
     }
     return [];

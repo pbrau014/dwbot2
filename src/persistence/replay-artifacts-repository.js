@@ -90,7 +90,8 @@ export function createReplayArtifactsRepository(opened) {
       if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('Shared replay submission metadata is invalid.');
       const previous = metadata.cross_participant_duplicate_review;
       const relatedSubmissions = new Map();
-      for (const item of Array.isArray(previous?.relatedSubmissions) ? previous.relatedSubmissions : []) {
+      const priorRelated = previous?.related_submissions ?? previous?.relatedSubmissions;
+      for (const item of Array.isArray(priorRelated) ? priorRelated : []) {
         if (typeof item?.submissionId === 'string' && typeof item?.participantId === 'string') {
           relatedSubmissions.set(item.submissionId, { submissionId: item.submissionId, participantId: item.participantId });
         }
