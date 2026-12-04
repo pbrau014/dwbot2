@@ -176,6 +176,8 @@ test('a second launch reopens the running owner interface without exposing its l
   let listener;
   try {
     listener = await activation.startOwnerInterfaceActivation({ dataDir, lock, openInterface: async () => { opened++; } });
+    assert.deepEqual(await activation.requestOwnerInterfaceActivation({ dataDir, ownerBuild: 'different' }), { state: 'incompatible_build' });
+    assert.equal(opened, 0);
     const result = await activation.requestOwnerInterfaceActivation({ dataDir });
     assert.deepEqual(result, { state: 'requested' });
     assert.equal(opened, 1);
@@ -191,7 +193,8 @@ test('the real startup entry reopens an existing local service and exits without
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dwbot-entry-reactivate-'));
   let browserRequests = 0;
   let requestedLaunchUrl = null;
-  const app = await startLocalServer({ dataDir, openOwnerInterface: async url => { requestedLaunchUrl = url; browserRequests++; } });
+  const app = await startLocalServer({ dataDir, ownerBuild: await activation.getOwnerBuild(),
+    openOwnerInterface: async url => { requestedLaunchUrl = url; browserRequests++; } });
   try {
     const child = spawn(process.execPath, ['src/runtime/start.js'], {
       cwd: fileURLToPath(new URL('../', import.meta.url)),

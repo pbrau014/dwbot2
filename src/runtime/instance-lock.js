@@ -43,13 +43,13 @@ export function isInstanceProcessRunning(record, { platform = process.platform, 
   return true;
 }
 
-export function acquireInstanceLock(dataDir) {
+export function acquireInstanceLock(dataDir, { ownerBuild } = {}) {
   const runDirectory = path.join(dataDir, 'run');
   fs.mkdirSync(runDirectory, { recursive: true, mode: 0o700 });
   const lockPath = path.join(runDirectory, 'dwbot-instance.json');
   const instanceId = randomUUID();
   const activationSecret = randomBytes(32).toString('hex');
-  const record = JSON.stringify({ pid: process.pid, executablePath: process.execPath, instanceId, activationSecret, startedAt: new Date().toISOString() });
+  const record = JSON.stringify({ pid: process.pid, executablePath: process.execPath, instanceId, activationSecret, ownerBuild, startedAt: new Date().toISOString() });
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {

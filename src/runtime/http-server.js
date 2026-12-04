@@ -898,7 +898,7 @@ export async function startLocalServer(options = {}) {
   }
 
   try {
-    runtimeStore.recover(() => { lock = acquireInstanceLock(opened.dataDir); });
+    runtimeStore.recover(() => { lock = acquireInstanceLock(opened.dataDir, { ownerBuild: options.ownerBuild }); });
     if (options.trackSessionLifecycle === true) {
       const markerPath = path.join(opened.dataDir, 'owner-session.json');
       let prior;

@@ -9,6 +9,14 @@ const MAX_MESSAGE_BYTES = 256;
 const SECRET = /^[a-f0-9]{64}$/;
 const INSTANCE = /^[a-f0-9-]{36}$/;
 
+export async function getOwnerBuild() {
+  const inputs = await Promise.all(['./http-server.js', '../ui/app.js', '../ui/index.html'].map(file =>
+    fs.readFile(new URL(file, import.meta.url))));
+  const hash = createHash('sha256');
+  for (const input of inputs) hash.update(createHash('sha256').update(input).digest());
+  return hash.digest('hex');
+}
+
 export function ownerActivationEndpoint(dataDir, instanceId) {
   if (!INSTANCE.test(instanceId || '')) throw new Error('Invalid owner activation instance.');
   const identity = path.resolve(dataDir);
@@ -79,15 +87,15 @@ export async function startOwnerInterfaceActivation({ dataDir, lock, openInterfa
   return { async close() { for (const socket of sockets) socket.destroy(); await new Promise(resolve => server.close(resolve)); } };
 }
 
-export async function requestOwnerInterfaceActivation({ dataDir }) {
-  return requestOwnerInstanceAction({ dataDir, action: 'open-owner-interface' });
+export async function requestOwnerInterfaceActivation({ dataDir, ownerBuild }) {
+  return requestOwnerInstanceAction({ dataDir, ownerBuild, action: 'open-owner-interface' });
 }
 
 export async function requestOwnerInstanceStop({ dataDir }) {
   return requestOwnerInstanceAction({ dataDir, action: 'stop-owner-instance' });
 }
 
-async function requestOwnerInstanceAction({ dataDir, action }) {
+async function requestOwnerInstanceAction({ dataDir, action, ownerBuild }) {
   if (!['open-owner-interface', 'stop-owner-instance'].includes(action)) return { state: 'unavailable' };
   let record;
   try {
@@ -96,6 +104,7 @@ async function requestOwnerInstanceAction({ dataDir, action }) {
     record = JSON.parse(await fs.readFile(lockPath, 'utf8'));
   } catch (error) { return { state: error.code === 'ENOENT' ? 'not_running' : 'unavailable' }; }
   if (!isInstanceProcessRunning(record)) return { state: 'not_running' };
+  if (ownerBuild && record.ownerBuild !== ownerBuild) return { state: 'incompatible_build' };
   if (!SECRET.test(record.activationSecret || '') || !INSTANCE.test(record.instanceId || '')) return { state: 'legacy_running' };
   // The running instance may still be creating its listener after acquiring the lock.
   for (let attempt = 0; attempt < 6; attempt++) {

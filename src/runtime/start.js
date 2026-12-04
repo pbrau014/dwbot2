@@ -3,7 +3,7 @@ import { startLocalServer } from './http-server.js';
 import { checkWindowsLaunchLocation, openDefaultBrowser, startDWBOTWithBrowser } from './launcher.js';
 import { createRuntimeCredentialStore } from './runtime-credential-store.js';
 import { resolveDataDirectory } from '../persistence/database.js';
-import { requestOwnerInterfaceActivation } from './owner-interface-activation.js';
+import { getOwnerBuild, requestOwnerInterfaceActivation } from './owner-interface-activation.js';
 import { setupRotatingConsoleLogs } from './console-log-setup.js';
 import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { superviseOwner } from './owner-watchdog.js';
@@ -26,7 +26,7 @@ async function closeRotatingConsoleLogs() {
   process.stderr.write = originalStderrWrite;
 }
 
-async function startNewOwnerInstance() {
+async function startNewOwnerInstance(ownerBuild) {
   const syntheticMode = process.env.DWBOT_TEST_MODE === '1';
   const simulationMode = process.env.DWBOT_SIMULATION_MODE === '1';
   const credentialStore = simulationMode ? null : createRuntimeCredentialStore({ env: process.env });
@@ -60,14 +60,25 @@ async function startNewOwnerInstance() {
   }
 
   app = await startDWBOTWithBrowser({
-    startServer: () => startLocalServer({
-      trackSessionLifecycle: true,
-      onPublicationStall: () => { if (process.connected) process.send('worker-stalled', () => {}); },
-      publicationCredentialStore: credentialStore,
-      credentialStore,
-      openOwnerInterface: (url) => openDefaultBrowser(url),
-      requestOwnerShutdown: () => { setImmediate(() => { void stop(); }); },
-    }),
+    startServer: async () => {
+      const local = await startLocalServer({
+        ownerBuild,
+        trackSessionLifecycle: true,
+        onPublicationStall: () => { if (process.connected) process.send('worker-stalled', () => {}); },
+        publicationCredentialStore: credentialStore,
+        credentialStore,
+        openOwnerInterface: (url) => openDefaultBrowser(url),
+        requestOwnerShutdown: () => { setImmediate(() => { void stop(); }); },
+      });
+      try {
+        const response = await fetch(local.origin + '/api/health', { signal: AbortSignal.timeout(15000) });
+        if (!response.ok || (await response.json()).state !== 'ready') throw new Error('Invalid local health response.');
+        return local;
+      } catch (error) {
+        await local.close();
+        throw new Error('DWBOT could not verify its local connection. Reopen DWBOT and check startup.log if it still fails.', { cause: error });
+      }
+    },
     openBrowser: (url) => openDefaultBrowser(url),
   });
 
@@ -88,15 +99,18 @@ async function startNewOwnerInstance() {
 
 async function launchOwner() {
   await enableRotatingConsoleLogs();
-  const activation = await requestOwnerInterfaceActivation({ dataDir: resolveDataDirectory() });
+  const ownerBuild = await getOwnerBuild();
+  const activation = await requestOwnerInterfaceActivation({ dataDir: resolveDataDirectory(), ownerBuild });
   if (activation.state === 'not_running') {
-    await startNewOwnerInstance();
+    await startNewOwnerInstance(ownerBuild);
   } else if (activation.state === 'requested') {
     const message = 'DWBOT is already running. Requested that it reopen the owner interface in your default browser.';
     console.log(message);
     if (runtimeConsoleLogs?.enabled) originalStdoutWrite(message + '\n');
   } else {
-    console.error(activation.state === 'legacy_running'
+    console.error(activation.state === 'incompatible_build'
+      ? 'A different DWBOT build is already running. Use its Stop DWBOT shortcut or close its console, then reopen this copy.'
+      : activation.state === 'legacy_running'
       ? 'An older DWBOT process is already running and cannot reopen its browser automatically. Stop that copy before updating or restarting DWBOT.'
       : activation.state === 'browser_unavailable'
         ? 'DWBOT is running, but Windows could not open its browser. Check your default browser and try the DWBOT shortcut again.'
