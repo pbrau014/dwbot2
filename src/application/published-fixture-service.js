@@ -49,17 +49,18 @@ export function createPublishedFixtureService({db}) {
           stageIndex:0,stageSeeds:initialSeeds(entrants,policy),withdrawn:[],rounds:[],completed:[],finished:false};
       } else {
         if(!prior || prior.finished)reject('Choose an unfinished tournament with published fixtures.');
+        const previousRoundCount = prior.completed.reduce((count, stage) => count + stage.rounds.length, 0);
         if(input.action==='advance')state=advanceFixtureStage(prior);
         else if(input.action==='result')state=recordFixtureOutcome(prior,input);
         else if(input.action==='seed' && !prior.rounds.length && prior.stageIndex===0 && Array.isArray(input.seeds) &&
           input.seeds.length===prior.stageSeeds.length && new Set(input.seeds).size===input.seeds.length &&
           input.seeds.every(id=>prior.stageSeeds.includes(id)))state={...prior,stageSeeds:input.seeds};
         else if(input.action==='withdraw' && prior.stageSeeds.includes(input.entrant) && !prior.withdrawn.includes(input.entrant)) {
-          const activeRound=prior.rounds.length+1;
-          const members=db.prepare('SELECT participant_id FROM event_participants WHERE event_id=? AND (participant_id=? OR team_assignment=?)').all(eventId,input.entrant,input.entrant);
-          if(!members.length)reject('The selected entrant is not on the event roster.');
-          db.prepare('UPDATE event_participants SET withdrawn_from_round=? WHERE event_id=? AND (participant_id=? OR team_assignment=?) AND withdrawn_from_round IS NULL')
-            .run(activeRound,eventId,input.entrant,input.entrant);
+          const activeRound=previousRoundCount+prior.rounds.length+1;
+          const rosterColumn = prior.rosterMode === 'team' ? 'team_assignment' : 'participant_id';
+          const changed = db.prepare(`UPDATE event_participants SET withdrawn_from_round=?
+            WHERE event_id=? AND ${rosterColumn}=? AND withdrawn_from_round IS NULL`).run(activeRound,eventId,input.entrant);
+          if(!changed.changes)reject('The selected entrant is not on the active event roster.');
           state={...prior,withdrawn:[...prior.withdrawn,input.entrant]};
         } else if(input.action==='late_entry' && prior.policy.lateEntry===true &&
           !prior.policy.stages[prior.stageIndex].format.endsWith('_elimination') &&
@@ -74,7 +75,7 @@ export function createPublishedFixtureService({db}) {
             group:typeof input.group==='string'?input.group.slice(0,120):null};
           state={...prior,entrants:[...prior.entrants,entrant],stageSeeds:[...prior.stageSeeds,entrantId]};
           db.prepare('UPDATE event_participants SET first_eligible_round=? WHERE event_id=? AND participant_id=?')
-            .run(prior.rounds.length+1,eventId,row.participant_id);
+            .run(previousRoundCount+prior.rounds.length+1,eventId,row.participant_id);
         }
         else reject('Select an available fixture action.');
       }

@@ -21,6 +21,7 @@ import { createOrganizerSetupPrerequisitesProvider } from '../src/application/or
 import { createTournamentCompletion } from '../src/application/tournament-completion.js';
 import { createTournamentGovernance } from '../src/application/tournament-governance.js';
 import { createRoundCalculationService } from '../src/application/round-calculation.js';
+import { createPublishedFixtureService } from '../src/application/published-fixture-service.js';
 import { createDiscordParticipantStatusService } from '../src/application/discord-participant-status.js';
 import { createParticipantScreenshotEvidenceService } from '../src/application/participant-screenshot-evidence.js';
 import { storeReplayArtifact } from '../src/replay/replay-artifact-storage.js';
@@ -421,6 +422,44 @@ test('a withdrawal changes later fixture eligibility without changing completed 
   assert.equal(finished.finished, true);
   assert.deepEqual(finished.completed[0], before[0]);
   assert.equal(finished.completed[1].standings.some(row => row.id === ids[0]), false);
+});
+
+test('persisted multistage withdrawals and late entries use the tournament round and roster type', async () => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'dwbot-stage-two-roster-'));
+  let opened;
+  try {
+    opened = openDatabase({ dataDir });
+    const { db } = opened;
+    const now = '2026-11-01T06:30:00.000Z';
+    db.prepare(`INSERT INTO events(event_id,event_code,name,format,timezone,status,rules_version,created_at,updated_at)
+      VALUES ('roster','SYN_ROSTER','Synthetic roster','pilot','UTC','active','rules',?,?)`).run(now, now);
+    for (const [index, id, team] of [[1, 'blue', 'gold'], [2, 'captain', 'blue'], [3, 'late', 'green']]) {
+      db.prepare('INSERT INTO participants(participant_id,discord_user_id,display_name,created_at,updated_at) VALUES (?,?,?,?,?)')
+        .run(id, String(10000000000000000n + BigInt(index)), id, now, now);
+      db.prepare(`INSERT INTO event_participants(event_id,participant_id,team_assignment,event_role,joined_at)
+        VALUES ('roster',?,?,'participant',?)`).run(id, team, now);
+    }
+    const policy = publishedFixturePolicy({ stages: [{ format: 'cumulative', rounds: 2, advance: 2 }, { format: 'round_robin' }],
+      seeding: 'registration', placement: 'adjacent', reseed: false, separate: false, resetFinal: false, lateEntry: true,
+      scoring: 'points', win: 3, draw: 1, loss: 0, byePoints: 0, bestN: null, tiebreaks: [], drawSeed: 'roster' });
+    const completed = [{ stageIndex: 0, rounds: [[], []], standings: [{ id: 'blue', rank: 1 }, { id: 'gold', rank: 2 }] }];
+    const state = { policy, completed, rosterMode: 'team', stageIndex: 1, stageSeeds: ['blue', 'gold'],
+      entrants: [{ id: 'blue', registration: 0 }, { id: 'gold', registration: 1 }], rounds: [], withdrawn: [] };
+    db.prepare('INSERT INTO published_fixture_revisions VALUES (?,?,?)').run('roster', 1, JSON.stringify(state));
+    const fixtures = createPublishedFixtureService(opened);
+    const actor = { role: 'administrator', identity: 'synthetic-owner' };
+    fixtures.change('roster', { action: 'withdraw', revision: 1, entrant: 'blue', reason: 'Synthetic team withdrawal' }, actor);
+    const updated = fixtures.change('roster', { action: 'late_entry', revision: 2, participantId: 'late', reason: 'Permitted replacement entrant' }, actor);
+    const eligibility = db.prepare('SELECT first_eligible_round,withdrawn_from_round FROM event_participants WHERE participant_id=?');
+    assert.equal(eligibility.get('captain').withdrawn_from_round, 3);
+    assert.equal(eligibility.get('blue').withdrawn_from_round, null, 'A participant ID must not match a different team');
+    assert.equal(eligibility.get('late').first_eligible_round, 3);
+    assert.deepEqual(updated.state.completed, completed);
+    assert.ok(updated.state.stageSeeds.includes('green'));
+  } finally {
+    try { opened?.close(); }
+    finally { await rm(dataDir, { recursive: true, force: true }); }
+  }
 });
 
 test('championship archive uses a stable game snapshot and serves four export formats', async () => {
