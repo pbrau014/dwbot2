@@ -24,6 +24,7 @@ import { createRoundCalculationService } from '../src/application/round-calculat
 import { createPublishedFixtureService } from '../src/application/published-fixture-service.js';
 import { createDiscordParticipantStatusService } from '../src/application/discord-participant-status.js';
 import { createParticipantScreenshotEvidenceService } from '../src/application/participant-screenshot-evidence.js';
+import { createParticipantManualRewardClaimReviewService } from '../src/application/participant-manual-reward-claim-review.js';
 import { storeReplayArtifact } from '../src/replay/replay-artifact-storage.js';
 import { validateReplayUpload } from '../src/domain/replay-contract.js';
 import { createPublicTournamentProjectionService } from '../src/application/public-tournament-projection.js';
@@ -475,8 +476,8 @@ test('championship archive uses a stable game snapshot and serves four export fo
     const artifacts = { participantViewManifest: { enabled: true, pageIds: ['standings'],
       publicFieldIds: ['overall_standing', 'player_display_name', 'total_score'] }, rulePackage: { evidenceCollectionPolicy: {
       scope: 'tournament_wide', items: ['personal_score', 'team_score', 'detailed_report', 'credits_xp', 'replay', 'python_log']
-        .map(id => ({ id, status: 'optional' })),
-    } } };
+        .map(id => ({ id, status: id === 'detailed_report' ? 'required' : 'optional' })),
+    }, manualMetricPolicy: { schemaVersion: 1, items: [{ id: 'spotting_damage', status: 'optional' }] } } };
     const hash = createHash('sha256').update(JSON.stringify(artifacts)).digest('hex');
     db.prepare(`INSERT INTO organizer_setup_drafts (setup_draft_id,registry_version,answers_json,status,revision,
       created_by,updated_by,created_at,updated_at,completed_for_review_at)
@@ -540,6 +541,28 @@ test('championship archive uses a stable game snapshot and serves four export fo
     await assert.rejects(screenshots.submit({ ...input, screenshotKind: 'personal_score' }), { code: 'screenshot_idempotency_conflict' });
     assert.deepEqual(statusService.getMyLatestSubmissionReceipt({ discordUserId: '11111111111111111' }).fileHashes,
       [{ label: 'Original file', sha256: createHash('sha256').update(input.bytes).digest('hex') }]);
+    const manual = opened.repositories.participantManualMetricClaims;
+    const claimInput = { eventId: 'archive', participantId: 'captain', submissionId: 'submission',
+      values: { spotting_damage: 1250 }, reason: 'Manually read the synthetic Detailed Report',
+      actorIdentity: '11111111111111111', requestId: 'act_' + 'a'.repeat(32), idempotencyKey: 'synthetic-spotting-damage',
+      requestHash: 'b'.repeat(64), enteredAt: now, allowedMetrics: ['spotting_damage'], requiredMetrics: [],
+      screenshotRequiredByMetric: { spotting_damage: true } };
+    assert.equal(manual.recordClaims(claimInput).duplicate, false);
+    assert.equal(manual.recordClaims(claimInput).duplicate, true);
+    const claim = manual.listReviewQueue({ eventId: 'archive' }).find(item => item.metricCode === 'spotting_damage');
+    const reviewService = createParticipantManualRewardClaimReviewService({ opened, now: () => new Date('2026-11-01T06:32:00.000Z') });
+    db.prepare(`INSERT INTO participants (participant_id,discord_user_id,display_name,created_at,updated_at,deletion_state)
+      VALUES ('reviewer','44444444444444444','Synthetic reviewer',?,?,'active')`).run(now, now);
+    db.prepare(`INSERT INTO event_participants (event_id,participant_id,event_role,joined_at)
+      VALUES ('archive','reviewer','administrator',?)`).run(now);
+    const decision = { actor: { role: 'administrator', identity: '44444444444444444', participantId: 'reviewer' },
+      claimId: claim.claimId, decision: 'accepted_supplemental', reason: 'Verified manual claim from its screenshot' };
+    await assert.rejects(reviewService.review(decision), { code: 'required_screenshot_not_accepted' });
+    const reportUpload = { ...input, uploadId: 'synthetic-detailed-report', screenshotKind: 'detailed_report', relatedSubmissionId: 'submission' };
+    await screenshots.submit(reportUpload);
+    await screenshots.review({ actor, uploadId: reportUpload.uploadId, decision: 'accepted', reason: 'Verified evidence attachment' });
+    await assert.rejects(reviewService.review({ ...decision, decision: 'accepted_for_score' }), { code: 'claim_not_selected_primary_metric' });
+    assert.equal((await reviewService.review(decision)).reviewState, 'accepted_supplemental');
     const appeal = participantAppealCases.create({ eventId: 'archive', participantId: 'rival', submissionId: 'other-submission',
       idempotencyKey: 'synthetic-rival-appeal', requestHash: 'a'.repeat(64), reference: 'Shared replay review',
       details: 'Synthetic competitor requests a review.', resultPostedAt: now, receivedAt: now,
