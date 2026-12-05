@@ -2994,7 +2994,7 @@ if (publicationTargetMatch && request.method === 'GET') {
               if (!result?.ready) { sendJson(response,409,{error:'discord_publication_channel_unavailable'}); return; }
             }
           }
-          const result=await opened.writeQueue.run(()=>opened.repositories.events.transitionStatus({...body,eventId,actor:access.actor}));
+          const result=await opened.writeQueue.run(()=>opened.repositories.events.transitionStatus({...body,eventId,actor:access.actor},{simulationMode}));
           sendJson(response,200,result);
         }catch(error){
           const message=String(error?.message||'');
