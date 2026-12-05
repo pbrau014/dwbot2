@@ -19,7 +19,8 @@ try {
   $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($archiveHash -ne [string]$lock.runtime.archiveSha256FromOfficialSignedShasums) { throw 'Node.js archive hash does not match runtime-lock.json.' }
   $nodeExtract = Join-Path $work 'node-extracted'
-  Expand-Archive -LiteralPath $archive -DestinationPath $nodeExtract
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($archive,$nodeExtract)
   $nodeDirectories = @(Get-ChildItem -LiteralPath $nodeExtract -Directory)
   if ($nodeDirectories.Count -ne 1) { throw 'Node.js archive did not contain exactly one runtime folder.' }
   $nodeDirectory = $nodeDirectories[0]

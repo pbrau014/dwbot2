@@ -339,7 +339,7 @@ test('Windows installer installs and reinstalls an isolated profile without losi
   const localAppData = path.join(root, 'local-app-data');
   const appData = path.join(root, 'app-data');
   const desktop = path.join(root, 'desktop');
-  const temp = path.join(root, 'temp');
+  const temp = path.join(root, 'deep-temp-'.repeat(10));
   const installRoot = path.join(localAppData, 'Programs', 'DWBOT');
   await Promise.all([mkdir(setupDirectory, { recursive: true }), mkdir(stage, { recursive: true }), mkdir(appData, { recursive: true }), mkdir(desktop, { recursive: true }), mkdir(temp, { recursive: true })]);
   const entries = [];
@@ -350,6 +350,9 @@ test('Windows installer installs and reinstalls an isolated profile without losi
     'node/node.exe': 'synthetic node runtime',
     'python/python.exe': 'synthetic python runtime',
   };
+  const nested = 'src/participant-viewer/resources/' + 'long-resource-name-'.repeat(3) + 'guide.html';
+  stagedFiles[nested] = 'deep path regression';
+  assert.ok(path.join(temp, 'DWBOT-setup-' + '0'.repeat(32), 'app', nested).length >= 260);
   for (const [relative, contents] of Object.entries(stagedFiles)) {
     const file = path.join(stage, relative);
     await mkdir(path.dirname(file), { recursive: true });

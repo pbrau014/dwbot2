@@ -229,9 +229,9 @@ internal static class DWBOTBootstrapper {
     if (args.Length == 1 && String.Equals(args[0], "--verify-package", StringComparison.Ordinal)) {
       try { return Verify(); } catch (Exception error) { Console.Error.WriteLine("Package verification failed: " + error.Message); return 2; }
     }
-    string temp = Path.Combine(Path.GetTempPath(), "DWBOT-setup-" + Guid.NewGuid().ToString("N"));
     string localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
     if (String.IsNullOrWhiteSpace(localData)) localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    string temp = Path.Combine(localData, "DWBOT-setup-" + Guid.NewGuid().ToString("N"));
     string logPath = Path.Combine(localData, "DWBOT", "logs", "installer.log");
     string testRegistryRoot = Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_REGISTRY_ROOT");
     try {
@@ -296,7 +296,7 @@ internal static class DWBOTBootstrapper {
       return 1;
     } finally {
       try { if (Directory.Exists(temp) && Path.GetFileName(temp).StartsWith("DWBOT-setup-", StringComparison.Ordinal)) Directory.Delete(temp, true); }
-      catch { Console.Error.WriteLine("Temporary setup files could not be removed. Remove the DWBOT-setup-* folder from your temp directory after closing setup."); }
+      catch { Console.Error.WriteLine("Temporary setup files could not be removed. Remove the DWBOT-setup-* folder from your Local AppData directory after closing setup."); }
     }
   }
 }

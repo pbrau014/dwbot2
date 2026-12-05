@@ -61,7 +61,8 @@ try {
 
   $stageRuntime = Join-Path $workPath 'python'
   New-Item -ItemType Directory -Path $stageRuntime | Out-Null
-  Expand-Archive -LiteralPath $zipPath -DestinationPath $stageRuntime
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($zipPath,$stageRuntime)
   $pthFile = Join-Path $stageRuntime 'python315._pth'
   if (-not (Test-Path -LiteralPath $pthFile -PathType Leaf)) { throw 'Expected Python 3.15 isolated path file is missing.' }
   $pthText = [IO.File]::ReadAllText($pthFile)

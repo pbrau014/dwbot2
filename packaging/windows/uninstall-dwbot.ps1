@@ -53,6 +53,11 @@ $choice=if($TestChoice -eq 'KeepData'){[Windows.Forms.DialogResult]::No}elseif($
 if($choice -eq [Windows.Forms.DialogResult]::Cancel){ exit 0 }
 $removeData=($choice -eq [Windows.Forms.DialogResult]::Yes)
 if($backupsRoot -ne [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\backups'))){ throw 'Refusing to inspect an unexpected backup path.' }
+# Older shortcuts start PowerShell inside the directory being removed.
+$parent=Split-Path -Parent $programRoot
+Set-Location -LiteralPath $parent
+[Environment]::CurrentDirectory=$parent
+if(Test-Path -LiteralPath $programRoot){ Remove-Item -LiteralPath $programRoot -Recurse -Force }
 $menu=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\DWBOT'
 $runCommand=Join-Path $programRoot 'run-dwbot.cmd'
 $stopCommand=Join-Path $programRoot 'stop-dwbot.cmd'
@@ -71,7 +76,7 @@ function Remove-OwnedShortcut([string]$shortcutPath,[string]$expectedTarget,[str
 }
 Remove-OwnedShortcut (Join-Path $menu 'DWBOT.lnk') $runCommand
 Remove-OwnedShortcut (Join-Path $menu 'Stop DWBOT.lnk') $stopCommand
-Remove-OwnedShortcut (Join-Path $menu 'Uninstall DWBOT.lnk') (Join-Path $PSHOME 'powershell.exe') ('-NoProfile -ExecutionPolicy Bypass -File "'+$uninstallerPath+'"')
+Remove-OwnedShortcut (Join-Path $menu 'Uninstall DWBOT.lnk') (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') ('-NoProfile -ExecutionPolicy Bypass -File "'+$uninstallerPath+'"')
 $desktopDirectory=if($TestDesktopPath){[IO.Path]::GetFullPath($TestDesktopPath)}else{[Environment]::GetFolderPath('Desktop')}
 Remove-OwnedShortcut (Join-Path $desktopDirectory 'DWBOT.lnk') $runCommand
 Remove-OwnedShortcut (Join-Path $desktopDirectory 'Stop DWBOT.lnk') $stopCommand
@@ -86,7 +91,7 @@ if(Test-Path -LiteralPath $runKey){
   }
 }
 Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue
-if(Test-Path -LiteralPath $programRoot){ Remove-Item -LiteralPath $programRoot -Recurse -Force }
+
 if($removeData){
   if($dataRoot -ne [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DWBOT\data'))){ throw 'Refusing to remove an unexpected data path.' }
   if(Test-Path -LiteralPath $dataRoot){ Remove-Item -LiteralPath $dataRoot -Recurse -Force }

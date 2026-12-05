@@ -35,9 +35,10 @@ if($TestRegistrySoftwareRoot){
   Fail 'The AutoStart test choice requires a dedicated DWBOT test registry root.'
 }
 $desktopPath=if($TestDesktopPath){ [IO.Path]::GetFullPath($TestDesktopPath) }else{ [Environment]::GetFolderPath('Desktop') }
-$temp=Join-Path $env:TEMP ('DWBOT-setup-'+[guid]::NewGuid().ToString('N'))
 $parent=Split-Path -Parent $InstallRoot
-$staged=Join-Path $parent ('.DWBOT-new-'+[guid]::NewGuid().ToString('N'))
+# Keep staging paths the same length as the final DWBOT paths.
+$staged=Join-Path $parent ('~'+[IO.Path]::GetRandomFileName().Substring(0,4))
+$stageCreated=$false
 $previous=$null
 $committed=$false
 $installSucceeded=$false
@@ -105,9 +106,12 @@ try {
   }
   if(-not (Test-Path -LiteralPath $uninstallerSource -PathType Leaf)){ Fail 'The setup package is missing uninstall-dwbot.ps1.' }
   Set-SetupPhase 'extract-and-validate-package'
-  New-Item -ItemType Directory -Path $temp,(Join-Path $temp 'app'),$staged -Force | Out-Null
-  Expand-Archive -LiteralPath $PayloadArchive -DestinationPath (Join-Path $temp 'app') -Force
-  $manifestPath=Join-Path $temp 'app\application-stage-manifest.json'
+  New-Item -ItemType Directory -Path $parent -Force | Out-Null
+  New-Item -ItemType Directory -Path $staged -ErrorAction Stop | Out-Null
+  $stageCreated=$true
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($PayloadArchive,$staged)
+  $manifestPath=Join-Path $staged 'application-stage-manifest.json'
   if(-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)){ Fail 'The package has no application-stage manifest.' }
   $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
   if($manifest.packageKind -ne 'windows-application-stage' -or $manifest.files.Count -lt 1){ Fail 'The application-stage manifest is invalid.' }
@@ -118,22 +122,19 @@ try {
   }
   $payloadBytes=(Get-Item -LiteralPath $PayloadArchive).Length
   $requiredBytes += $payloadBytes + [Math]::Max(67108864L,[long]($requiredBytes * 0.15))
-  foreach($checkPath in @((Split-Path -Parent $temp),(Split-Path -Parent $InstallRoot)) | Select-Object -Unique){
-    $driveRoot=[IO.Path]::GetPathRoot([IO.Path]::GetFullPath($checkPath))
-    $available=([IO.DriveInfo]::new($driveRoot)).AvailableFreeSpace
-    if($available -lt $requiredBytes){ Fail ('Not enough free space to update safely. Required about '+[Math]::Ceiling($requiredBytes/1MB)+' MiB; available '+[Math]::Floor($available/1MB)+' MiB on '+$driveRoot+'. Free disk space and retry.') }
-  }
+  $driveRoot=[IO.Path]::GetPathRoot([IO.Path]::GetFullPath($parent))
+  $available=([IO.DriveInfo]::new($driveRoot)).AvailableFreeSpace
+  if($available -lt $requiredBytes){ Fail ('Not enough free space to update safely. Required about '+[Math]::Ceiling($requiredBytes/1MB)+' MiB; available '+[Math]::Floor($available/1MB)+' MiB on '+$driveRoot+'. Free disk space and retry.') }
   Write-SetupLog ('Package manifest accepted; required temporary space estimate is '+[Math]::Ceiling($requiredBytes/1MB)+' MiB.')
   foreach($entry in $manifest.files){
     $relative=([string]$entry.path).Replace('/','\')
     if([IO.Path]::IsPathRooted($relative) -or $relative.Split('\') -contains '..'){ Fail 'The package manifest contains an unsafe path.' }
-    $file=Join-Path (Join-Path $temp 'app') $relative
-    Assert-Contained (Join-Path $temp 'app') $file
+    $file=Join-Path $staged $relative
+    Assert-Contained $staged $file
     if(-not (Test-Path -LiteralPath $file -PathType Leaf)){ Fail ('A packaged file is missing: '+$relative) }
     $actual=Get-FileSha256 $file
     if($actual -ne ([string]$entry.sha256).ToLowerInvariant()){ Fail ('A packaged file failed its hash check: '+$relative) }
   }
-  Get-ChildItem -LiteralPath (Join-Path $temp 'app') -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $staged -Recurse -Force }
   foreach($required in @('run-dwbot.cmd','src\runtime\start.js','node\node.exe','python\python.exe')){
     if(-not (Test-Path -LiteralPath (Join-Path $staged $required) -PathType Leaf)){ Fail ('Required application file is missing: '+$required) }
   }
@@ -234,7 +235,7 @@ try {
   $stopShortcut=$shell.CreateShortcut((Join-Path $menu 'Stop DWBOT.lnk'))
   $stopShortcut.TargetPath=$stopLauncher; $stopShortcut.WorkingDirectory=$InstallRoot; $stopShortcut.Save()
   $unShortcut=$shell.CreateShortcut((Join-Path $menu 'Uninstall DWBOT.lnk'))
-  $unShortcut.TargetPath='powershell.exe'; $unShortcut.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$uninstaller+'"'; $unShortcut.WorkingDirectory=$InstallRoot; $unShortcut.Save()
+  $unShortcut.TargetPath='powershell.exe'; $unShortcut.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$uninstaller+'"'; $unShortcut.WorkingDirectory=$parent; $unShortcut.Save()
   if($desktopPath -and -not (Test-Path -LiteralPath $desktopPath -PathType Container)){ New-Item -ItemType Directory -Path $desktopPath -Force | Out-Null }
   $desktop=$shell.CreateShortcut((Join-Path $desktopPath 'DWBOT.lnk'))
   $desktop.TargetPath=Join-Path $InstallRoot 'run-dwbot.cmd'; $desktop.WorkingDirectory=$InstallRoot; $desktop.Save()
@@ -308,7 +309,7 @@ try {
   $resultCode=0
   Write-SetupLog 'Installer completed successfully; first-launch outcome is recorded separately.'
 } catch {
-  if(-not $committed -and (Test-Path -LiteralPath $staged)){
+  if($stageCreated -and -not $committed -and (Test-Path -LiteralPath $staged)){
     $safeTemp=Join-Path $parent ([IO.Path]::GetFileName($staged))
     if([IO.Path]::GetFullPath($staged) -eq [IO.Path]::GetFullPath($safeTemp)){ Remove-Item -LiteralPath $staged -Recurse -Force }
   }
@@ -317,8 +318,5 @@ try {
   Write-Host ('Setup details: '+$LogPath)
 } finally {
   if($transcriptStarted){ try { Stop-Transcript | Out-Null } catch { } }
-  $tempRoot=[IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')+'\'
-  $tempFull=[IO.Path]::GetFullPath($temp)
-  if($tempFull.StartsWith($tempRoot,[StringComparison]::OrdinalIgnoreCase) -and [IO.Path]::GetFileName($tempFull).StartsWith('DWBOT-setup-')){ if(Test-Path -LiteralPath $tempFull){ try { Remove-Item -LiteralPath $tempFull -Recurse -Force; Write-SetupLog 'Temporary setup files removed.' } catch { Write-SetupLog ('Temporary setup cleanup failed: '+$_.Exception.Message) } } }
 }
 exit $resultCode
