@@ -564,8 +564,13 @@ export async function startLocalServer(options = {}) {
     execFileImpl: options.execFileImpl,
     systemRoot: options.systemRoot,
   });
-  const participantSnapshotSigner = options.participantSnapshotSigner || (options.credentialStore
-    ? createParticipantSnapshotSigningService({ store: options.credentialStore, ...runtimeStore.signingPersistence }) : null);
+  const simulationSigningValues = simulationMode ? new Map() : null;
+  const signingStore = simulationMode ? {
+    get: async name => simulationSigningValues.get(name),
+    set: async (name, value) => { simulationSigningValues.set(name, value); },
+  } : options.credentialStore;
+  const participantSnapshotSigner = options.participantSnapshotSigner || (signingStore
+    ? createParticipantSnapshotSigningService({ store: signingStore, ...runtimeStore.signingPersistence }) : null);
   const authorizeLocalEvidenceRead = async (actor, { submissionId }) => {
     if (!actor || typeof submissionId !== 'string') return false;
     const row = opened.repositories.submissionEvidence.findSubmissionOwner({ submissionId });
@@ -793,6 +798,7 @@ export async function startLocalServer(options = {}) {
   }
   const prerequisitesProvider = options.organizerSetupPrerequisitesProvider || createOrganizerSetupPrerequisitesProvider({
       credentialSetup: apiServices.credentialSetup,
+      simulationMode,
       getBackupSchedulerStatus: () => backupScheduler?.getStatus?.() || null,
       getEvidenceRetentionStatus: () => apiServices.evidenceRetention.getStatus(),
       discordWorkspacesRepository: opened.repositories.discordWorkspaces,
@@ -869,7 +875,7 @@ export async function startLocalServer(options = {}) {
     });
     await publicationRuntime.start();
   }
-  const pilotSetup = createPilotSetupService({ opened, setup: apiServices.organizerSetup,
+  const pilotSetup = createPilotSetupService({ opened, simulationMode, setup: apiServices.organizerSetup,
     readiness: apiServices.organizerSetupReadiness, applicationReadiness:apiServices.applicationReadiness, now: options.now,
     getSigningKey: () => participantSnapshotSigner?.getPublicKey(),
     checkAccess: async target => (options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions)(target),

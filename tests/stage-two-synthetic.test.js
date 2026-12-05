@@ -67,8 +67,10 @@ test('synthetic owner session starts and returns through isolated persisted appl
     const first = await request(preferencesPath);
     assert.equal(first.timezone, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     const readiness = await request('/api/setup/application-readiness');
-    assert.equal(readiness.ready, false);
-    assert.ok(readiness.checks.some(check => check.id === 'discord-bot-token' && check.status !== 'ready'));
+    assert.equal(readiness.ready, true);
+    for (const id of ['discord-bot-token', 'discord-workspace', 'discord-participant-commands']) {
+      assert.equal(readiness.checks.find(check => check.id === id)?.status, 'not_applicable');
+    }
     const saved = await request(preferencesPath, { ...first, timezone: 'America/Chicago',
       signedUpdateFormats: ['signed_text'], signedUpdatePublishLocation: 'admin_download_manual_share' });
     assert.equal(saved.revision, first.revision + 1);

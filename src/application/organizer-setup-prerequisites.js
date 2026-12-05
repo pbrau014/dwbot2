@@ -45,6 +45,7 @@ export function createOrganizerSetupPrerequisitesProvider({
   getEvidenceRetentionStatus = () => ({state:'unavailable'}),
   interfaceOperationParityStatus = 'incomplete',
   env = process.env,
+  simulationMode = false,
 } = {}) {
   if (credentialSetup && typeof credentialSetup.getStatus !== 'function') throw new Error('Credential setup status is required.');
   if (typeof getBackupSchedulerStatus !== 'function' || typeof getPublicationRuntime !== 'function' ||
@@ -147,7 +148,7 @@ export function createOrganizerSetupPrerequisitesProvider({
       routeMigrationRequired
         ? 'This saved revision contains a retired participant route. Use the explicit route-migration control to save a supported gateway or signed-update route in a new revision before approval.'
         : draft ? 'The active setup revision contains supported participant update choices.' : 'Complete the organizer questionnaire to select the participant update route.'));
-    const replayRelaySelected = workspace?.replayRelayEnabled === true;
+    const replayRelaySelected = !simulationMode && workspace?.replayRelayEnabled === true;
     if (!viewerSelected) {
       checks.push(check('participant-read-only-gateway', 'Owner-local participant gateway', 'not_applicable', true,
         'The host selected Discord as the participant view.'));
@@ -222,6 +223,9 @@ export function createOrganizerSetupPrerequisitesProvider({
         'The saved workspace does not select participant replay forwarding through the hosted transport relay.'));
     }
 
-    return Object.freeze({ checks: Object.freeze(checks) });
+    const discordChecks = new Set(['discord-bot-token', 'discord-workspace', 'discord-participant-commands']);
+    return Object.freeze({ checks: Object.freeze(simulationMode ? checks.map(item => discordChecks.has(item.id)
+      ? check(item.id, item.label, 'not_applicable', item.required, 'Live Discord is disabled in Simulation Mode.')
+      : item) : checks) });
   };
 }
