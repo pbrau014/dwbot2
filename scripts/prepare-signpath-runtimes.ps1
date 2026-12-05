@@ -32,6 +32,8 @@ try {
   $manifest = [ordered]@{
     runtime = [ordered]@{
       version = [string]$lock.runtime.version
+      platform = [string]$lock.runtime.platform
+      architecture = [string]$lock.runtime.architecture
       sha256 = [string]$lock.runtime.archiveSha256FromOfficialSignedShasums
       nodeExeSha256 = $nodeHash
       officialShasumsSignatureIndependentlyVerified = [bool]$lock.runtime.officialShasumsSignatureIndependentlyVerified
