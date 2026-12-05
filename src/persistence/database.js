@@ -37,6 +37,7 @@ import { createDiscordWorkspacesRepository } from './discord-workspaces-reposito
 import { createParticipantActionReceiptsRepository } from './participant-action-receipts-repository.js';
 import { createPublicTournamentProjectionRepository } from './public-tournament-projection-repository.js';
 import { createParticipantManualRewardClaimsRepository } from './participant-manual-reward-claims-repository.js';
+import { assertSyntheticTestDataDirectory } from '../runtime/synthetic-test-mode.js';
 import { createParticipantManualMetricClaimsRepository } from './participant-manual-metric-claims-repository.js';
 import { createParticipantAppealCasesRepository } from './participant-appeal-cases-repository.js';
 import { createPythonLogCandidatesRepository } from './python-log-candidates-repository.js';
@@ -184,6 +185,9 @@ export function verifyDatabaseIntegrity({ db }) {
 
 export function openDatabase(options = {}) {
   const dataDir = resolveDataDirectory(options);
+  const env = options.env || process.env;
+  const simulationMode = env.DWBOT_SIMULATION_MODE === '1';
+  if (simulationMode) assertSyntheticTestDataDirectory({ env, dataDirectory: dataDir });
   const databaseDirectory = path.join(dataDir, 'db');
   const artifactsPath = path.join(dataDir, 'artifacts');
   fs.mkdirSync(databaseDirectory, { recursive: true, mode: 0o700 });
@@ -242,7 +246,7 @@ evidenceRetention: createEvidenceRetentionRepository({ db, adminAudit }),
       discordWorkspaces: createDiscordWorkspacesRepository({ db, adminAudit }),
       participantActionReceipts: createParticipantActionReceiptsRepository({ db }),
       participantManualRewardClaims: createParticipantManualRewardClaimsRepository({ db, corrections, adminAudit }),
-      participantManualMetricClaims: createParticipantManualMetricClaimsRepository({ db, adminAudit }),
+      participantManualMetricClaims: createParticipantManualMetricClaimsRepository({ db, adminAudit, simulationMode }),
       participantAppealCases: createParticipantAppealCasesRepository({ db }),
       pythonLogCandidates: createPythonLogCandidatesRepository({ db }),
       publicTournamentProjection: createPublicTournamentProjectionRepository({ db }),

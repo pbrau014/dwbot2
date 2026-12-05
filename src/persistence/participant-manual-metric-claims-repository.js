@@ -19,9 +19,9 @@ function checkedTime(value, label) {
   return value;
 }
 
-export function createParticipantManualMetricClaimsRepository({ db, adminAudit = null } = {}) {
+export function createParticipantManualMetricClaimsRepository({ db, adminAudit = null, simulationMode = false } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.exec !== 'function') throw new Error('An open DWBOT manual-metric database is required.');
-  const ownership = db.prepare("SELECT s.submission_id FROM submissions s JOIN event_participants ep ON ep.event_id=s.event_id AND ep.participant_id=s.participant_id JOIN participants p ON p.participant_id=s.participant_id WHERE s.submission_id=? AND s.event_id=? AND s.participant_id=? AND p.deletion_state='active'");
+  const ownership = db.prepare("SELECT s.submission_id, p.discord_user_id FROM submissions s JOIN event_participants ep ON ep.event_id=s.event_id AND ep.participant_id=s.participant_id JOIN participants p ON p.participant_id=s.participant_id WHERE s.submission_id=? AND s.event_id=? AND s.participant_id=? AND p.deletion_state='active'");
   const byIdempotency = db.prepare('SELECT metric_code,value_json,request_hash FROM participant_manual_metric_claims WHERE event_id=? AND participant_id=? AND submission_id=? AND idempotency_key=? ORDER BY metric_code');
   const insert = db.prepare("INSERT INTO participant_manual_metric_claims (claim_id,event_id,participant_id,submission_id,metric_code,value_json,unit,source_kind,evidence_state,actor_identity,reason,request_id,idempotency_key,request_hash,entered_at,source_review_acknowledged) VALUES (?,?,?,?,?,?,?,'participant_entered_claim',?,?,?,?,?,?,?,?)");
 
@@ -32,7 +32,12 @@ export function createParticipantManualMetricClaimsRepository({ db, adminAudit =
     const requestId = checkedText(input.requestId, ACTION_ID, 'Participant operation ID');
     const idempotencyKey = checkedText(input.idempotencyKey, /^[A-Za-z0-9_-]{16,100}$/, 'Idempotency key');
     const requestHash = checkedText(input.requestHash, HASH, 'Request hash');
-    const actorIdentity = checkedText(input.actorIdentity, /^\d{17,24}$/, 'Participant identity');
+    const owner = ownership.get(submissionId, eventId, participantId);
+    const localPrefix = 'pilot:' + eventId + ':';
+    const localIdentity = simulationMode && input.actorIdentity === owner?.discord_user_id &&
+      typeof input.actorIdentity === 'string' && input.actorIdentity.startsWith(localPrefix) &&
+      ID.test(input.actorIdentity.slice(localPrefix.length)) && input.actorIdentity.length <= 120;
+    const actorIdentity = localIdentity ? input.actorIdentity : checkedText(input.actorIdentity, /^\d{17,24}$/, 'Participant identity');
     const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
     if (!reason || reason.length > 500 || /[\u0000-\u001f\u007f]/.test(reason)) throw new Error('A short claim statement is required.');
     const enteredAt = checkedTime(input.enteredAt, 'Manual metric claim time');
@@ -45,7 +50,7 @@ export function createParticipantManualMetricClaimsRepository({ db, adminAudit =
         !Array.isArray(requiredMetrics) || requiredMetrics.some((id) => !METRICS.includes(id))) throw new Error('Manual metric policy is invalid.');
     const normalized = normalizeManualMetricValues({ values, allowedMetrics, requiredMetrics });
     if (normalized.length === 0) throw new Error('At least one manual metric is required.');
-    if (!ownership.get(submissionId, eventId, participantId)) throw Object.assign(new Error('Submission is not owned by the active participant.'), { code: 'not_authorized' });
+    if (!owner) throw Object.assign(new Error('Submission is not owned by the active participant.'), { code: 'not_authorized' });
 
     const existing = byIdempotency.all(eventId, participantId, submissionId, idempotencyKey);
     if (existing.length) {
