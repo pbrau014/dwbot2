@@ -80,13 +80,21 @@ export function createParticipantManualRewardClaimReviewService({ opened, simula
       const screenshotRequired = items.find((item) => item?.id === screenshotKind)?.status === 'required';
       const acceptedScreenshot = screenshotKind && opened.db.prepare("SELECT 1 AS ok FROM participant_screenshot_evidence p WHERE p.related_submission_id=? AND p.screenshot_kind=? AND p.review_state='accepted' AND (? IS NULL OR EXISTS (SELECT 1 FROM evidence_occurrence_links l WHERE l.evidence_submission_id=p.submission_id AND l.game_id=?)) LIMIT 1").get(claim.submissionId, screenshotKind, expectedGameId, expectedGameId);
       const assignedGame = opened.db.prepare('SELECT g.primary_metric,g.score_kind,g.battle_mode FROM submission_game_assignments a JOIN event_games g ON g.game_id=a.game_id WHERE a.submission_id=? AND g.event_id=?').get(claim.submissionId,claim.eventId);
+      const simulationGame = simulationMode && actor.identity.startsWith('windows:') &&
+        opened.db.prepare(`SELECT g.primary_metric FROM submissions s
+          JOIN event_games g ON g.event_id=s.event_id AND g.game_id=json_extract(s.event_metadata_json,'$.occurrence_game_id')
+          JOIN participant_manual_metric_claims c ON c.submission_id=s.submission_id AND c.claim_id=?
+          WHERE s.submission_id=? AND s.status='review_required' AND g.status IN ('open','closed')
+            AND instr(c.actor_identity,'pilot:' || s.event_id || ':')=1
+            AND EXISTS (SELECT 1 FROM json_each(s.event_metadata_json,'$.source_types') WHERE value='participant_log_score')`)
+          .get(claim.claimId, claim.submissionId);
       const trainingRewardMustBeZero = TRAINING_ZERO_REWARD_METRICS.has(claim.metricCode) && /training/i.test(assignedGame?.battle_mode || '');
       const trainingRewardViolation = trainingRewardMustBeZero && claim.value !== 0;
       const { candidateId: _internalCandidateId, ...publicComparison } = compareSourceCandidate(claim);
       return Object.freeze({ ...claim, ...publicComparison, requiredScreenshotKind: screenshotKind || null, screenshotRequired, acceptedScreenshot: Boolean(acceptedScreenshot),
         trainingRewardMustBeZero, trainingRewardViolation,
         canAcceptForScore: !trainingRewardViolation && claim.scoreEligible !== false && claim.metricCode !== 'ship_xp' &&
-          (claim.metricCode === 'base_xp' || !isSupportedPrimaryMetric(claim.metricCode) || assignedGame?.primary_metric === claim.metricCode) &&
+          (claim.metricCode === 'base_xp' || !isSupportedPrimaryMetric(claim.metricCode) || (assignedGame || simulationGame)?.primary_metric === claim.metricCode) &&
           evidenceStatusAllowedForScoring(items, screenshotKind) && (!screenshotRequired || Boolean(acceptedScreenshot)) });
     }));
   }
