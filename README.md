@@ -1,16 +1,64 @@
 ***we all should be living into our hundreds with out the need of a doctor or prescription medicine***
 
-Source Code:
+-----------------------------------------------------------------------------
+##CURRENT RELEASE INFO:
 
-https://www.dropbox.com/scl/fo/58bs3pk8hfjxby8h8k273/AIxHhKauf05ZK3AhvD8DLlw?rlkey=y0k6ec9zqsy1fbfkg5c9677ss&st=6fibbd3m&dl=0
+v1.0.0 Release & Development Report
+1. Release Artifact & Build Metadata
+Item	Finding
+Branch / HEAD	dwbotV1 / 96864a92e48f68f05a33011161d7fce534551bb6
+Release tag	v1.0.0-release points to HEAD
+Application package version	0.1.12 — distinct from the Git release tag
+SQLite schema migration	0091
+Newest portable ZIP	C:\dwbot2\dist\DWBOT-Portable-0.1.12-local-self-signed-96864a92-20261205T011338Z.zip
+ZIP size / SHA-256	76,736,243 bytes / D3914D6B1EC5750CBB22ADAC0918A26E32929B359DB93D9235F5584444CF630F
+Contents	1,202 files; 178,174,942 uncompressed bytes. The application manifest lists 1,194 files; all 1,194 hashes matched.
+Workspace	Clean at inspection; no files were changed.
 
-https://drive.google.com/file/d/1LZAV8MrV3eRidhIzGtZJg4AzC5yh3RV_/view?usp=sharing
 
-https://www.dropbox.com/scl/fi/xjungcqsnkniu0md2rz4e/DWBOT-SOURCE-CODE.7z?rlkey=l7o5mvl4wwp6m3o3juoexqozo&st=wvh3n7cn&dl=0
+The ZIP includes bundled Node 26.13.1 and Python 3.15.2. Its manifest identifies the same HEAD commit and a clean source worktree. The package is locally self-signed for development, with productionQualified: false and no trusted timestamp. It is not a production-qualified signed release.
+2. What Is Green & Ready for Live Production
+The source contains the core administration, tournament, Discord, and Reader workflows. Prior checkpoints in this thread reported first-run/returning-admin, isolated synthetic Admin-to-Reader, live test-guild Discord, and portable startup verification. This read-only audit did not rerun those workflows against the newest ZIP.
+- Installation and administration: Screen 1 setup and readiness gates, Windows Credential Manager integration, and layered organizer/tournament/application defaults are implemented. Current UI identifies the build as beta. See [organizer setup](C:/dwbot2/src/ui/organizer-setup-view.js) and [Windows credential storage](C:/dwbot2/src/runtime/windows-credential-store.js).
+- Tournament operations: One-Night pilot and Four-Night beta workflows are represented in the application. Manual score claims can be reviewed and approved, with game assignment and scoring handled through the Admin workflow. Format availability is gated by the UI; don’t assume every bracket or pairing engine is enabled for organizers. See [event availability](C:/dwbot2/src/ui/admin-event-availability.js) and [manual claim review](C:/dwbot2/src/application/participant-manual-reward-claim-review.js).
+- Discord: Source includes /status, screenshot submission and /receipt flows, permission checks, posting-denial readiness reporting, and publication outbox/recovery logic. Earlier live test-guild verification was reported in this thread; it was not repeated against this exact package. See [Discord REST client](C:/dwbot2/src/discord/discord-rest-client.js), [workspace permissions](C:/dwbot2/src/discord/workspace-permissions.js), and [publication outbox](C:/dwbot2/src/persistence/publication-outbox-repository.js).
+- Participant Reader and archives: Loopback-only gateway, signed updates, snapshot/delta handling, browser recovery, and CSV/HTML/Markdown/JSON archive code are present. Earlier isolated Admin/Reader checks were reported as passing. See [Reader server](C:/dwbot2/src/participant-viewer/server.js) and [championship archive](C:/dwbot2/src/persistence/championship-archive.js).
+Release decision: The package footprint and embedded manifest integrity checks pass. However, the beta UI status and development-only signing mean this inspection does not support a production-release sign-off for live hosting.
+3. What Is Intentionally On Hold / Disabled
+Feature	Gate or status	Package/UI finding
+OCR and image recognition	IMAGE_PROCESSING_HOLD=true	OCR source and model assets are absent from the ZIP; Tesseract packages were not found in its entries. Screenshots remain evidence attachments.
+OCR.space provider	OCR_SPACE_ENABLED=false	Disabled.
+Local map-mode OCR	LOCAL_MAP_MODE_OCR_ENABLED=false	Disabled.
+Automatic replay score extraction	REPLAY_SCORE_EXTRACTION_ENABLED=false	Disabled. This does not disable evidence intake or the separately permitted python.log candidate path.
+Router-assist mapping	supported_router_assist — not_available_in_current_build	Organizer UI omits unavailable options.
+Existing public IPv6 route	existing_public_ipv6 — not_available_in_current_build	Organizer UI omits unavailable options.
+Future reference rules	admiralty-future, tier-x-cb-strategy-future	Marked as future reference material, not active tournament rules.
 
-https://1drv.ms/u/c/58db44e0683a2545/IQD-1BIYqw8XS6OBQjIOSZloAQ-owHwvKbo86SLwNCO6hjI?e=ZW9jvn
 
-# DWBOT
+The ZIP contains none of src/ocr/, eng.traineddata, models/, .venv-replay/, secrets/, .log, or Tesseract entries.
+4. Verification & Quality Evidence Summary
+- Read-only package verification: SHA-256 recorded above; all 1,194 application-manifest file hashes matched; no held assets, secrets, or log files were found in the ZIP. Repository status was clean.
+- Tests: This audit did not run npm test, to keep the repository untouched. The current tree contains 268 *.test.js files and 1,257 statically counted test()/`it()` declarations. Earlier conversation checkpoints reported 1,271 regression tests passing; that count was not independently reproduced here.
+- Synthetic and browser checks: Earlier checkpoints reported isolated synthetic tournament runs, Admin claim review/scoring, and Participant Reader standings refresh. They do not establish a fresh full-suite run at this audit.
+- Live Discord: A prior test-guild verification was reported, but no live Discord calls were made for this report.
+- Fresh-machine startup: Earlier package verification reported a successful extracted-package startup with bundled runtimes. This audit verified the runtimes are included, but did not repeat startup.
+5. Known Operational Constraints & Deployment Notes
+- DWBOT’s live databases, logs, and runtime state belong under %LOCALAPPDATA%\DWBOT, not a synced project folder. Bot credentials are stored in Windows Credential Manager.
+- Simulation Mode supports isolated local tournament work without live Discord. Live Mode continues to require live Discord readiness and permissions.
+- The Participant Reader is loopback-only by default. Remote participant access requires a separately configured and verified route; optional managed tunnel setups include Tailscale Funnel or Cloudflare Tunnel. DWBOT’s admin interface should remain private.
+- The portable ZIP bundles its Node and Python runtimes; its footprint does not depend on global Node/Python installations.
+- The artifact is self-signed development software, and the application identifies itself as beta. Windows trust prompts and lack of production qualification remain release constraints.
+6. Ready-to-Use Release Notes Snippet
+DWBOT v1.0.0
+- Adds the Admin, Discord, tournament scoring, and Participant Reader workflows in a portable Windows package.
+- Includes bundled Node and Python runtimes and SQLite schema migration 0091.
+- Supports evidence attachments and manual score review; OCR and automatic replay score extraction remain disabled.
+- Stores live application data locally under %LOCALAPPDATA%\DWBOT and uses Windows Credential Manager for credentials.
+- This package is locally self-signed development software, not a production-qualified release.
+
+-----------------------------------------------------------------------------
+
+# DWBOT TOURNAMENT DETAILS
 
 **Tournament Event Management Application**
 
@@ -145,9 +193,11 @@ This README is a user-oriented overview based on the functionality descriptions 
 
 For definitive instructions, consult the corresponding application manual and verify feature availability in the installed version.
 
----
+-------------------------------------------------------------------------------------
 
-**DWBOT — Administrator and Participant Documentation**
+##*DWBOT — Administrator and Participant Documentation
+
+**PLEASE READ ALL SEVEN NOVELLAS TO UNDERSTAND MORE!**
 
 Welcome to DWBOT beta testing, and welcome to YOLO Pilot!
 
