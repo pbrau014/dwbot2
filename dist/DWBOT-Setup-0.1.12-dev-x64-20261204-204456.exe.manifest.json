@@ -1,0 +1,43 @@
+﻿{
+    "schemaVersion":  1,
+    "packageKind":  "unsigned-development-installer",
+    "builtAt":  "2026-12-05T01:44:57.6057183Z",
+    "installer":  "DWBOT-Setup-0.1.12-dev-x64-20261204-204456.exe",
+    "installerBytes":  74738176,
+    "installerSha256":  "3d016724ca187886482d049b183e76b40c0bc9560850d61a267aa32081348b61",
+    "signed":  false,
+    "productionRelease":  false,
+    "bootstrapper":  "DWBOT .NET Framework self-extractor",
+    "bootstrapperTarget":  "Windows x64; built-in .NET Framework 4.x",
+    "sourceStage":  "application-stage-0.1.12-96864a9-upload",
+    "sourceStageManifestSha256":  "24ac01a3ab8886199122b7c82da2c798447133011c5160303437e15ce9f2a8f8",
+    "sourceRevision":  {
+                           "commitId":  "96864a92e48f68f05a33011161d7fce534551bb6",
+                           "worktreeDirty":  false,
+                           "sourceKind":  "local-git-worktree"
+                       },
+    "databaseSchemaMigrationVersion":  "0091",
+    "scoring":  {
+                    "formulaVersion":  "dwbot-three-family-neutral-coefficients-2026-11-12.v2",
+                    "governanceVersion":  "dwbot-nightly-metric-and-final-grand-2026-11-12.v1",
+                    "policySha256":  "335e6ba8f9b6991544f17cb717f96104c724929eb51a65d93447885c6e9cb31b"
+                },
+    "dependencies":  {
+                         "packageLockSha256":  "0a7c5299b9769804440334d6c979ad0342bc7b22a6d7582847365da0107109cc",
+                         "runtimeLockSha256":  "280cd0e46992e17159eb4e31c8b65ed9fee8ef09b6241524df573d8fb9ae5a6a"
+                     },
+    "payloadZipSha256":  "f1382c3f828b06715590eda31a0920667148c37e3ce53c5614204a806b2a18c3",
+    "payloadZipBytes":  74689106,
+    "installScriptSha256":  "f536c29fe89dee3ee09701ba31ea4d815137534d5e874b20d7ea9e917cd72872",
+    "uninstallScriptSha256":  "80ef234083fdd2273cf18361b2a85707da2f7d63093f604472708d6e9395a2e2",
+    "signature":  null,
+    "nodeVersion":  "v26.13.1",
+    "pythonVersion":  "3.15.2",
+    "shipCatalogState":  "local_game_data_required",
+    "limitations":  [
+                        "Unsigned; not a production release.",
+                        "A successful package build does not establish installation or first-run behavior; consult dated installation evidence for this exact package.",
+                        "Clean-machine install, upgrade, restore, and full uninstall verification remain required.",
+                        "Ship mapping remains unavailable until an authorized exact-build local catalog is configured."
+                    ]
+}
