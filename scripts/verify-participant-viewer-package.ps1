@@ -58,11 +58,11 @@ foreach ($relative in $expected.Keys) {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($archive)
 try {
-  $archiveFiles = @($zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') })
+  $archiveFiles = @($zip.Entries | Where-Object { -not $_.FullName.Replace('\', '/').EndsWith('/') })
   if ($archiveFiles.Count -ne ($expected.Count + 1)) { throw 'Archive file set does not match the package manifest.' }
   $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
   foreach ($entry in $archiveFiles) {
-    $relative = $entry.FullName
+    $relative = $entry.FullName.Replace('\', '/')
     if ($relative.Contains('\\') -or $relative.StartsWith('/') -or @($relative.Split('/')) -contains '..' -or -not $seen.Add($relative)) {
       throw 'Archive contains an unsafe or duplicate path.'
     }
