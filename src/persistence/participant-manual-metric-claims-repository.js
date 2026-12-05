@@ -110,17 +110,19 @@ export function createParticipantManualMetricClaimsRepository({ db, adminAudit =
   }
 
   function reviewClaim({ claimId, decision, actor, reason, reviewedAt, sourceComparisonReviewed = false } = {}) {
-    if (!adminAudit || actor?.role !== 'administrator' || typeof actor.identity !== 'string' || !/^\d{17,24}$/.test(actor.identity) ||
-        !ID.test(actor.participantId || '') || !ID.test(claimId || '') || !['accepted_for_score','accepted_supplemental','rejected'].includes(decision) ||
+    const localReview = simulationMode && /^windows:[^\u0000-\u001f\u007f]{1,90}$/.test(actor?.identity || '');
+    if (!adminAudit || actor?.role !== 'administrator' || (!localReview && !/^\d{17,24}$/.test(actor.identity || '')) ||
+        (!localReview && !ID.test(actor.participantId || '')) || !ID.test(claimId || '') || !['accepted_for_score','accepted_supplemental','rejected'].includes(decision) ||
         typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500 || typeof sourceComparisonReviewed !== 'boolean') throw new Error('Manual metric review request is invalid or unauthorized.');
     checkedTime(reviewedAt, 'Manual metric review time');
-    const claim = db.prepare('SELECT c.*,s.event_id AS submission_event_id,s.participant_id AS submission_participant_id FROM participant_manual_metric_claims c JOIN submissions s ON s.submission_id=c.submission_id WHERE c.claim_id=?').get(claimId);
+    const claim = db.prepare('SELECT c.*,s.event_id AS submission_event_id,s.participant_id AS submission_participant_id,s.status AS submission_status,s.event_metadata_json FROM participant_manual_metric_claims c JOIN submissions s ON s.submission_id=c.submission_id WHERE c.claim_id=?').get(claimId);
     if (!claim) return null;
     if (decision === 'accepted_for_score' && !isSupportedPrimaryMetric(claim.metric_code)) throw new Error('This manual metric is not an approved primary scoring input.');
     if (claim.event_id !== claim.submission_event_id || claim.participant_id !== claim.submission_participant_id) throw new Error('Manual metric claim ownership does not match its submission.');
-    const role = db.prepare('SELECT event_role FROM event_participants WHERE event_id=? AND participant_id=?').get(claim.event_id, actor.participantId);
-    const admin = db.prepare("SELECT discord_user_id FROM participants WHERE participant_id=? AND deletion_state='active'").get(actor.participantId);
-    if (role?.event_role !== 'administrator' || admin?.discord_user_id !== actor.identity) throw Object.assign(new Error('A verified event administrator is required.'), { code: 'not_authorized' });
+    if (localReview && !claim.actor_identity.startsWith('pilot:' + claim.event_id + ':')) throw new Error('Only local pilot claims can be reviewed in Simulation Mode.');
+    const role = db.prepare('SELECT event_role FROM event_participants WHERE event_id=? AND participant_id=?').get(claim.event_id, actor.participantId ?? null);
+    const admin = db.prepare("SELECT discord_user_id FROM participants WHERE participant_id=? AND deletion_state='active'").get(actor.participantId ?? null);
+    if (!localReview && (role?.event_role !== 'administrator' || admin?.discord_user_id !== actor.identity)) throw Object.assign(new Error('A verified event administrator is required.'), { code: 'not_authorized' });
     db.exec('BEGIN IMMEDIATE');
     try {
       const prior = db.prepare('SELECT review_state,reviewer_identity,reviewed_at,reason FROM participant_manual_metric_claim_reviews WHERE claim_id=?').get(claimId);
@@ -131,6 +133,22 @@ export function createParticipantManualMetricClaimsRepository({ db, adminAudit =
       }
       db.prepare('INSERT INTO participant_manual_metric_claim_reviews (claim_id,review_state,reviewer_identity,reason,reviewed_at,source_comparison_reviewed) VALUES (?,?,?,?,?,?)')
         .run(claimId,decision,actor.identity,reason.trim(),reviewedAt,sourceComparisonReviewed ? 1 : 0);
+      if (localReview && decision === 'accepted_for_score') {
+        const metadata = JSON.parse(claim.event_metadata_json);
+        const game = db.prepare("SELECT game_id FROM event_games WHERE game_id=? AND event_id=? AND primary_metric=? AND status IN ('open','closed')")
+          .get(metadata.occurrence_game_id ?? null, claim.event_id, claim.metric_code);
+        if (claim.submission_status !== 'review_required' || !metadata.source_types?.includes('participant_log_score') || !game) {
+          throw new Error('Select a pending simulation score for an available game.');
+        }
+        const recordId = randomUUID();
+        db.prepare("INSERT INTO reconciled_records(record_id,submission_id,record_schema_version,status,selected_at,reconciliation_method,reconciliation_version) VALUES (?,?,'v1','complete',?,'simulation-manual-review','v1')")
+          .run(recordId, claim.submission_id, reviewedAt);
+        db.prepare("INSERT INTO reconciled_fields(record_id,field_name,selected_value_json,review_state) VALUES (?,?,?,'human_reviewed')")
+          .run(recordId, claim.metric_code, claim.value_json);
+        db.prepare("UPDATE submissions SET status='completed' WHERE submission_id=? AND status='review_required'").run(claim.submission_id);
+        db.prepare("INSERT INTO submission_game_assignments (submission_id,game_id,assignment_method,assigned_by,assigned_at,evidence_reference) VALUES (?,?,'administrator_assignment',?,?,?)")
+          .run(claim.submission_id, game.game_id, actor.identity, reviewedAt, reason.trim());
+      }
       adminAudit.insertInTransaction({ actor,action:'participant.manual_metric_claim.review',targetType:'participant_manual_metric_claim',targetId:claimId,
         occurredAt:reviewedAt,before:{reviewState:'pending_review',metricCode:claim.metric_code,evidenceState:claim.evidence_state},
         after:{reviewState:decision,scoreEligible:decision==='accepted_for_score',sourceComparisonReviewed,reason:reason.trim()} });

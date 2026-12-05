@@ -12,7 +12,7 @@ const SCREENSHOT_BY_METRIC = Object.freeze({ credits: 'credits_xp', ship_xp: 'cr
   battle_duration:'detailed_report',time_spent_in_battle:'detailed_report',distance_traveled:'detailed_report' });
 const TRAINING_ZERO_REWARD_METRICS = new Set(['credits','ship_xp','freeXp']);
 
-export function createParticipantManualRewardClaimReviewService({ opened, now = () => new Date() } = {}) {
+export function createParticipantManualRewardClaimReviewService({ opened, simulationMode = false, now = () => new Date() } = {}) {
   const claims = opened?.repositories?.participantManualRewardClaims;
   const metricClaims = opened?.repositories?.participantManualMetricClaims;
   const configurations = opened?.repositories?.eventConfigurations;
@@ -24,7 +24,7 @@ export function createParticipantManualRewardClaimReviewService({ opened, now = 
   }
   function validateActor(actor) {
     if (actor?.role !== 'administrator' || typeof actor.identity !== 'string' || !actor.identity.trim() ||
-        typeof actor.participantId !== 'string' || !IDS.test(actor.participantId)) throw Object.assign(new Error('A verified event administrator is required.'), { code: 'not_authorized' });
+        (!IDS.test(actor.participantId || '') && !(simulationMode && actor.identity.startsWith('windows:')))) throw Object.assign(new Error('A verified event administrator is required.'), { code: 'not_authorized' });
     return actor;
   }
   function compareSourceCandidate(claim) {
@@ -125,7 +125,7 @@ export function createParticipantManualRewardClaimReviewService({ opened, now = 
       if (!['required','optional','not_collected'].includes(evidenceStatus)) throw Object.assign(new Error('The active Credits and XP evidence choice is invalid.'), { code: 'claim_policy_unavailable' });
       if (isSupportedPrimaryMetric(claim.metricCode) && claim.sourceKind === 'participant_entered_claim') {
         if (evidenceStatus === 'not_collected') throw Object.assign(new Error('This metric is not collected for the active occurrence.'), { code: 'claim_metric_not_collected' });
-        if (decision === 'accepted_for_score') {
+        if (decision === 'accepted_for_score' && !(simulationMode && actor.identity.startsWith('windows:'))) {
           const assigned = opened.db.prepare('SELECT g.primary_metric FROM submission_game_assignments a JOIN event_games g ON g.game_id=a.game_id WHERE a.submission_id=? AND g.event_id=?').get(claim.submissionId,claim.eventId);
           if (!assigned || assigned.primary_metric !== claim.metricCode) throw Object.assign(new Error('This claim is not the selected primary metric for its scheduled occurrence.'), { code: 'claim_not_selected_primary_metric' });
         }

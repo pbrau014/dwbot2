@@ -585,7 +585,7 @@ export async function startLocalServer(options = {}) {
     apiServices.submissionArtifacts = createSubmissionArtifactService({ opened, authorizeRead: authorizeLocalEvidenceRead, maxBytes: 20 * 1024 * 1024 });
   }
   if (!apiServices.screenshotEvidence) apiServices.screenshotEvidence = createParticipantScreenshotEvidenceService({ opened, maxBytes: 20 * 1024 * 1024 });
-  if (!apiServices.participantManualRewardClaimReview) apiServices.participantManualRewardClaimReview = createParticipantManualRewardClaimReviewService({ opened });
+  if (!apiServices.participantManualRewardClaimReview) apiServices.participantManualRewardClaimReview = createParticipantManualRewardClaimReviewService({ opened, simulationMode });
   const authorizeLocalAdministrator = async actor => {
       const verified = await options.resolveLocalActor?.({ operation: 'reconcile-python-log-candidate' });
       return verified?.role === 'administrator' && !verified.authorizationScope &&
