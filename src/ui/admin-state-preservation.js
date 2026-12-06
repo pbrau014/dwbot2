@@ -1,5 +1,5 @@
 const trackedForms = '#event-form, #publication-form, #preserve-evidence-form, #admin-roster-link-form, ' +
-  '#governance-form, #admin-event-closeout-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form';
+  '#governance-form, #admin-event-closeout-form, #admin-event-progression-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form';
 const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
 
 export function mountAdminStatePreservation({ root, requestJson, confirm, setStatus }) {

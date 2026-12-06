@@ -40,6 +40,16 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     }
     assert.match(html, /id="admin-live-game-id"/);
     assert.match(html, /id="admin-live-choose-game"/);
+    assert.match(html, /id="application-maintenance-parking" hidden/);
+    assert.match(html, /id="application-maintenance-controls"/);
+    assert.match(html, /id="open-application-maintenance"/);
+    const progression = html.slice(html.indexOf('id="admin-event-progression-form"'), html.indexOf('id="admin-danger-title"'));
+    assert.match(progression, /value="scheduled"/);
+    assert.match(progression, /value="active"/);
+    assert.doesNotMatch(progression, /value="(?:paused|closed|archived)"/);
+    const danger = html.slice(html.indexOf('id="admin-event-closeout-form"'), html.indexOf('id="admin-panel-general"'));
+    assert.match(danger, /value="archived"/);
+    assert.doesNotMatch(danger, /value="(?:scheduled|active)"/);
     assert.match(html, /id="admin-repair-target-label" hidden/);
     assert.doesNotMatch(html, /id="release-channel"/);
     assert.match(html, /id="admin-live-tournament-id"/);

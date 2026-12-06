@@ -339,7 +339,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       catch { status('Could not open application settings. Check the connection and retry.'); return; }
       window.removeEventListener('beforeunload',confirmPendingSave);
     };
-    if(openApplicationSettings) button(head,'Application settings',goToApplicationSettings);
+    if(openApplicationSettings) button(head,'Application settings',goToApplicationSettings).id='application-settings-entry';
     createPilotProgress(root,openField);
     const form=node('div','',root);
     const attention=node('aside','',form);attention.id='pilot-attention';

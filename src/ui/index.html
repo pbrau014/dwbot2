@@ -412,16 +412,26 @@
                 <button type="submit" id="decision-save" disabled>Record decision</button>
               </form><p id="decision-status" role="status"></p><ul id="decision-list"></ul>
             </details>
+        <section class="card" aria-labelledby="admin-progression-title">
+          <h3 id="admin-progression-title">Tournament progression</h3>
+          <form id="admin-event-progression-form" class="form-stack">
+            <label for="admin-event-progression-status">Next status</label>
+            <select id="admin-event-progression-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Schedule / approve current event setup</option><option value="active">Start / resume event</option></select>
+            <label for="admin-event-progression-reason">Reason</label><textarea id="admin-event-progression-reason" maxlength="500" required disabled></textarea>
+            <button type="submit" class="button primary" id="admin-event-progression-submit" disabled>Apply event progression</button>
+            <p id="admin-event-progression-status-message" class="help" role="status" aria-live="polite">Scheduling requires approved rules, an event time window and at least one planned game. Starting is a separate action.</p>
+          </form>
+        </section>
         <footer class="card admin-danger-zone" aria-labelledby="admin-danger-title">
-          <h3 id="admin-danger-title">Event transitions &amp; Danger Zone</h3>
-          <p class="help">Schedule or open a prepared event here. Pausing, closing and archiving require explicit confirmation; the server still checks readiness and appeal protections.</p>
+          <h3 id="admin-danger-title">Danger Zone</h3>
+          <p class="help">Pause, close or archive the selected event. Each action requires confirmation and server-side readiness checks.</p>
             <form id="admin-event-closeout-form" class="form-stack">
               <h4>Change event status</h4>
               <label for="admin-event-closeout-status">Next status</label>
-              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Scheduled / approve current event setup</option><option value="active">Active / reopen event</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
+              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
               <label for="admin-event-closeout-reason">Reason</label><textarea id="admin-event-closeout-reason" maxlength="500" required disabled></textarea>
-              <button type="submit" class="button secondary" id="admin-event-closeout-submit" disabled>Save event status</button>
-              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
+              <button type="submit" class="button secondary danger-action" id="admin-event-closeout-submit" disabled>Apply guarded event action</button>
+              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">Closing requires completed or voided games, actual end times and a current official Discord publication. Archiving also requires resolved appeals.</p>
             </form>
         </footer>
       </section>
@@ -515,10 +525,16 @@
         <p id="support-bundle-status" class="help" role="status" aria-live="polite">The support bundle includes system health and a small, sanitized set of Participant Reader event types. It records whether Reader diagnostics were included, empty, or unavailable, and whether the previous DWBOT session ended cleanly, was interrupted, or could not be confirmed. It excludes participant records, tournament names, credentials, local paths, raw log contents, and user-supplied text.</p>
       </section>
       </details>
-          <section aria-labelledby="admin-maintenance-title">
-            <h3 id="admin-maintenance-title" tabindex="-1">Maintenance</h3>
-          <section class="status-box" aria-labelledby="evidence-retention-title">
-          <h3 id="evidence-retention-title">Evidence retention and preservation <span class="beta-availability">Beta · Available</span></h3>
+          <section class="card" aria-labelledby="admin-maintenance-title">
+            <h3 id="admin-maintenance-title" tabindex="-1">Application data settings</h3>
+            <p class="help">Manage retention, evidence, backup, recovery and repair in Application settings.</p>
+            <button type="button" id="open-application-maintenance" class="button secondary" disabled>Open application data settings</button>
+          </section>
+          <div id="application-maintenance-parking" hidden>
+          <section id="application-maintenance-controls" aria-label="Backup, recovery and evidence maintenance">
+          <details class="status-box"><summary>Evidence retention and preservation</summary>
+          <section aria-labelledby="evidence-retention-title">
+          <h3 id="evidence-retention-title">Review and protect retained evidence</h3>
             <p>Evidence is retained until the event is archived and its selected retention period has passed. Open appeals, unresolved reviews and preservation holds prevent cleanup. After confirmation, files enter a five-minute quarantine window; use Undo or Ctrl+Z to restore a file during that window. A fresh review is required before permanent removal.</p>
             <button type="button" class="button secondary" id="preview-evidence-retention" disabled>Review evidence retention</button>
             <ul id="evidence-retention-results"></ul>
@@ -533,6 +549,7 @@
             </form>
             <p id="evidence-retention-status" role="status">No cleanup preview loaded. Nothing is removed automatically.</p>
           </section>
+          </details>
           <details class="status-box">
             <summary>Backups and recovery</summary>
             <p>DWBOT creates readable, unencrypted backup bundles every six hours and keeps up to five verified managed copies. Keep copies private.</p>
@@ -546,10 +563,10 @@
           </details>
           <details class="status-box">
             <summary>Diagnostics and repair</summary>
-            <button type="button" id="admin-ops-refresh">Refresh metrics</button>
+            <button type="button" id="admin-ops-refresh" disabled>Refresh metrics</button>
             <p class="help">Repair local database and publications, or choose a saved Discord workspace when available. Repair preserves existing approved bindings.</p>
             <label id="admin-repair-target-label" hidden>Recovery target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
-            <button type="button" id="admin-repair-run">Run repair</button>
+            <button type="button" id="admin-repair-run" disabled>Run repair</button>
             <p id="admin-repair-status" role="status" aria-live="polite"></p>
             <h3 id="admin-recent-logs-title">Recent diagnostics</h3>
             <p class="help">Local, redacted event types help diagnose startup, backup, and connection problems. This view does not show raw log lines, participant names, file paths, or credentials.</p>
@@ -558,6 +575,9 @@
             <p id="admin-recent-logs-status" class="help" role="status" aria-live="polite">Choose Refresh to load recent diagnostic events.</p>
             <ul id="admin-recent-logs-results" class="event-list"></ul>
           </details>
+          </section>
+          </div>
+          <section>
           <div class="status-box held-route-controls" hidden>
             <h3 id="admin-operation-health-title">Participant relay health</h3>
             <p class="help">This update method is on hold. Participants use Discord for actions; signed updates are shared separately.</p>

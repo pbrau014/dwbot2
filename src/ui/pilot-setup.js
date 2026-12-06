@@ -86,6 +86,7 @@ export async function mountPilotSetup(options) {
     let preferences = await request(preferencesPath);
     const heading = document.createElement('h1');
     heading.textContent = 'DWBOT application settings';
+    heading.tabIndex = -1;
     const readiness = document.createElement('section');
     readiness.className = 'setup-final-readiness';
     readiness.setAttribute('aria-label','Application readiness');
@@ -95,6 +96,7 @@ export async function mountPilotSetup(options) {
     readinessChecks.setAttribute('aria-live','polite');
     readiness.append(readinessHeading,readinessChecks);
     const form = document.createElement('form');
+    form.id = 'application-defaults-form';
     let returnButton = null;
     const label = document.createElement('label');
     label.textContent = 'Default time zone for new tournaments';
@@ -106,6 +108,8 @@ export async function mountPilotSetup(options) {
     const retentionLabel = document.createElement('label');
     retentionLabel.textContent = 'How long do you want to hold tournament data for?';
     const retention = document.createElement('select');
+    retention.id = 'application-retention-period';
+    retention.setAttribute('form', form.id);
     for (const [value, title] of [['48_hours_after_resolution','48 hours'],['7_days_after_resolution','7 days'],['30_days_after_resolution','30 days'],['90_days_after_resolution','90 days']]) {
       const option = document.createElement('option');
       option.value = value; option.textContent = title; retention.append(option);
@@ -115,6 +119,7 @@ export async function mountPilotSetup(options) {
     policy.className = 'help';
     policy.textContent = 'This setting applies to eligible evidence after event archival and resolution, not permanent scores or audit records. Open reviews, appeals and preservation holds prevent cleanup. Automatic local backup: every six hours, up to five verified managed copies.';
     const evidenceGroup = document.createElement('fieldset');
+    evidenceGroup.id = 'application-evidence-options';
     const legend = document.createElement('legend');
     legend.textContent = 'What evidence would you like to collect?';
     const evidenceHelp = document.createElement('p');
@@ -124,7 +129,8 @@ export async function mountPilotSetup(options) {
     for (const [key, name] of EVIDENCE) {
       const label = document.createElement('label');
       const input = document.createElement('input'); input.type = 'checkbox'; input.name = key;
-      label.append(input,document.createTextNode(key === 'python_log' ? 'python.log report · required for log-derived scoring' : 'Screenshot attachment · ' + name));
+      input.setAttribute('form', form.id);
+      label.append(input,document.createTextNode(key === 'python_log' ? 'python.log report · used for log-derived scoring' : 'Screenshot attachment · ' + name));
       evidenceGroup.append(label); evidenceInputs.set(key,input);
     }
     function paintDataPreferences() {
@@ -142,7 +148,17 @@ export async function mountPilotSetup(options) {
     save.textContent = 'Save application defaults';
     const message = document.createElement('p');
     message.setAttribute('role','status');
-    form.append(retentionLabel,policy,evidenceGroup,label,startupLabel,save,message);
+    form.append(label,startupLabel,save,message);
+    const defaultsFingerprint = () => JSON.stringify([zone.value,retention.value,startupDefault.checked,[...evidenceInputs].map(([key,input])=>[key,input.checked])]);
+    let savedDefaultsFingerprint = defaultsFingerprint();
+    const defaultsChanged = () => defaultsFingerprint() !== savedDefaultsFingerprint;
+    const warnUnsavedDefaults = event => {
+      if (form.isConnected && (defaultsChanged() || save.disabled)) { event.preventDefault(); event.returnValue = ''; }
+    };
+    const mayLeaveDefaults = () => {
+      if (save.disabled) { message.textContent = 'Finish saving application defaults first.'; return false; }
+      return !defaultsChanged() || globalThis.window?.confirm?.('Leave application settings without saving your changes to the defaults?') === true;
+    };
     if (returningToOrganizer) {
       returnButton = document.createElement('button');
       returnButton.type = 'button';
@@ -150,9 +166,10 @@ export async function mountPilotSetup(options) {
       returnButton.textContent = 'Return to tournament setup';
       returnButton.disabled = true;
       returnButton.onclick = () => {
-        if (returnButton.disabled) return;
+        if (returnButton.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        returnToOrganizer().catch(() => { message.textContent = 'Could not reopen tournament setup. Try again.'; });
+        globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
+        returnToOrganizer().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
       };
       form.append(returnButton);
     } else {
@@ -163,9 +180,10 @@ export async function mountPilotSetup(options) {
       proceed.dataset.applicationContinue = 'true';
       proceed.disabled = true;
       proceed.onclick = () => {
-        if (proceed.disabled) return;
+        if (proceed.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        choose().catch(() => { message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
+        globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
+        choose().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
       };
       form.append(proceed);
       readiness.dataset.continueButton = 'true';
@@ -406,7 +424,23 @@ export async function mountPilotSetup(options) {
     const windowsHelp = document.createElement('p');
     windowsHelp.textContent = 'When AutoStart is off, open DWBOT after signing in. To uninstall an installed copy, use Windows Settings > Apps > Installed apps and choose whether to keep tournament data.';
     usage.append(windowsHelp);
-    root.replaceChildren(heading,readiness,discord,storage,form,usage);
+    const dataSettings = document.createElement('section');
+    dataSettings.id = 'application-data-settings';
+    dataSettings.setAttribute('aria-label','Tournament data and evidence defaults');
+    const retentionSettings = document.createElement('section');
+    retentionSettings.className = 'application-data-question';
+    retentionSettings.append(retentionLabel,policy,storage);
+    const maintenance = document.createElement('details');
+    maintenance.id = 'application-maintenance-details';
+    const maintenanceSummary = document.createElement('summary');
+    maintenanceSummary.textContent = 'Backups, recovery and maintenance';
+    maintenance.append(maintenanceSummary);
+    if (typeof options.attachMaintenance === 'function') retentionSettings.append(maintenance);
+    dataSettings.append(retentionSettings,evidenceGroup);
+    options.parkMaintenance?.();
+    root.replaceChildren(heading,readiness,discord,dataSettings,form,usage);
+    options.attachMaintenance?.(maintenance);
+    if (typeof options.attachMaintenance === 'function') { heading.focus(); globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); }
     if (typeof options.updateReleasePreference === 'function') {
       const release = document.createElement('section'); release.className = 'setup-release-preferences';
       const title = document.createElement('h2'); title.textContent = 'Release notifications';
@@ -417,7 +451,7 @@ export async function mountPilotSetup(options) {
       }
       label.append(select);
       const status = document.createElement('p'); status.id = 'release-preference-status'; status.className = 'help'; status.setAttribute('role','status'); status.textContent = 'Checking saved preference…';
-      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'button secondary'; retry.textContent = 'Retry release check';
+      const retry = document.createElement('button'); retry.id = 'release-preference-retry'; retry.type = 'button'; retry.className = 'button secondary'; retry.textContent = 'Retry release check';
       retry.onclick = () => { void options.updateReleasePreference(); };
       select.onchange = () => { void options.updateReleasePreference(select.value); };
       release.append(title,label,status,retry); root.append(release);
@@ -516,7 +550,12 @@ export async function mountPilotSetup(options) {
     };
     form.onsubmit = async event => {
       event.preventDefault();
-      const evidence = Object.fromEntries([...evidenceInputs].map(([key,input]) => [key,input.checked ? (preferences.evidence?.[key] === 'required' || key === 'python_log' ? 'required' : 'optional') : 'not_collected']));
+      if (save.disabled) return;
+      const submittedFingerprint = defaultsFingerprint();
+      const evidence = Object.fromEntries([...evidenceInputs].map(([key,input]) => {
+        const prior = preferences.evidence?.[key];
+        return [key, input.checked ? (['required','optional'].includes(prior) ? prior : key === 'python_log' ? 'required' : 'optional') : 'not_collected'];
+      }));
       if (!Object.values(evidence).some(value => value !== 'not_collected')) {
         message.textContent = 'Select at least one evidence type.'; evidenceInputs.values().next().value.focus(); return;
       }
@@ -525,7 +564,8 @@ export async function mountPilotSetup(options) {
         preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:preferences.publish,
           reader:preferences.reader,startWithWindows:startupDefault.checked,signedUpdateFormats:preferences.signedUpdateFormats,signedUpdatePublishLocation:preferences.signedUpdatePublishLocation,
           retention:retention.value,evidence,revision:preferences.revision})});
-        message.textContent = 'Application defaults saved for new tournaments.';
+        savedDefaultsFingerprint = submittedFingerprint;
+        message.textContent = defaultsChanged() ? 'Earlier defaults saved. Save your latest edits before continuing.' : 'Application defaults saved for new tournaments.';
         save.disabled = false;
         await refreshReadiness();
       } catch (error) {
@@ -536,6 +576,7 @@ export async function mountPilotSetup(options) {
             zone.value = current.timezone;
             startupDefault.checked = current.startWithWindows === true;
             paintDataPreferences();
+            savedDefaultsFingerprint = defaultsFingerprint();
           }
           message.textContent = current ? 'Settings changed in another window. Review the current defaults before saving again.'
             : 'Settings changed in another window. Reopen application settings to load the latest version.';
@@ -549,6 +590,7 @@ export async function mountPilotSetup(options) {
     };
   }
   async function open(state,format) {
+    options.parkMaintenance?.();
     const path=format===FOUR_NIGHT_BETA_FORMAT?'four-night':'one-night';
     history.replaceState(null,'','/organizer/'+path);
     document.body.dataset.tournament=path;
@@ -567,6 +609,7 @@ export async function mountPilotSetup(options) {
       await showApplicationSettings(async()=>choose(await request('/api/setup/pilot')));
       return;
     }
+    options.parkMaintenance?.();
     history.replaceState(null,'','/');
     document.body.dataset.tournament='choose';
     const heading=document.createElement('h1');
@@ -582,6 +625,7 @@ export async function mountPilotSetup(options) {
     root.append(usageNote);
     const settings = document.createElement('button');
     settings.type = 'button';
+    settings.id = 'application-settings-entry';
     settings.className = 'button secondary';
     settings.textContent = 'Application settings';
     settings.onclick = () => showApplicationSettings(choose,state.draft).catch(() => { settings.textContent='Reload application settings'; });
@@ -617,6 +661,11 @@ export async function mountPilotSetup(options) {
       }
     };
   }
+  options.registerApplicationSettings?.(async () => {
+    const state = await request('/api/setup/pilot');
+    if (state.draft?.format) return showApplicationSettings(async () => open(await request('/api/setup/pilot'), state.draft.format), state.draft);
+    return showApplicationSettings(choose, state.draft);
+  });
   const state=initialState ?? await request('/api/setup/pilot');
   const applicationReady = state.applicationReady === true;
   if(state.event || state.accepted)
