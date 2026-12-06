@@ -157,7 +157,7 @@ export async function mountPilotSetup(options) {
     };
     const mayLeaveDefaults = () => {
       if (save.disabled) { message.textContent = 'Finish saving application defaults first.'; return false; }
-      return !defaultsChanged() || window.confirm('Leave application settings without saving your changes to the defaults?');
+      return !defaultsChanged() || globalThis.window?.confirm?.('Leave application settings without saving your changes to the defaults?') === true;
     };
     if (returningToOrganizer) {
       returnButton = document.createElement('button');
@@ -168,8 +168,8 @@ export async function mountPilotSetup(options) {
       returnButton.onclick = () => {
         if (returnButton.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        window.removeEventListener('beforeunload',warnUnsavedDefaults);
-        returnToOrganizer().catch(() => { window.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
+        globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
+        returnToOrganizer().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
       };
       form.append(returnButton);
     } else {
@@ -182,8 +182,8 @@ export async function mountPilotSetup(options) {
       proceed.onclick = () => {
         if (proceed.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        window.removeEventListener('beforeunload',warnUnsavedDefaults);
-        choose().catch(() => { window.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
+        globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
+        choose().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
       };
       form.append(proceed);
       readiness.dataset.continueButton = 'true';
@@ -440,7 +440,7 @@ export async function mountPilotSetup(options) {
     options.parkMaintenance?.();
     root.replaceChildren(heading,readiness,discord,dataSettings,form,usage);
     options.attachMaintenance?.(maintenance);
-    if (typeof options.attachMaintenance === 'function') { heading.focus(); window.addEventListener('beforeunload',warnUnsavedDefaults); }
+    if (typeof options.attachMaintenance === 'function') { heading.focus(); globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); }
     if (typeof options.updateReleasePreference === 'function') {
       const release = document.createElement('section'); release.className = 'setup-release-preferences';
       const title = document.createElement('h2'); title.textContent = 'Release notifications';

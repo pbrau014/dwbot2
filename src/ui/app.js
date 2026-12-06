@@ -201,6 +201,8 @@ async function requestJson(url, options = {}) {
 let releaseCheckSequence = 0;
 async function maybeCheckForUpdates(channel, { force = false } = {}) {
   if (!sessionToken || health?.simulationMode) {
+    updateCheckStarted = false;
+    releaseCheckSequence++;
     const selector = byId('release-channel');
     const retry = byId('release-preference-retry');
     if (selector) selector.disabled = true;
@@ -333,8 +335,8 @@ function setEnabled(enabled) {
     byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
   }
   for (const id of ['save-backup-copy', 'restore-backup-copy', 'admin-recent-logs-refresh', 'open-application-maintenance']) byId(id).disabled = !enabled;
-  if (!operationalHealthBusy) for (const id of ['admin-ops-refresh','admin-repair-run']) byId(id).disabled = !enabled;
-  for (const field of byId('preserve-evidence-form').elements) field.disabled = !enabled;
+  if (!operationalHealthBusy) for (const id of ['admin-ops-refresh','admin-repair-run','admin-repair-target']) byId(id).disabled = !enabled;
+  for (const field of byId('preserve-evidence-form').elements) field.disabled = !enabled || preservationBusy;
   syncEventTransitionControls(enabled);
   updateLocalMapModeControls();
   byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
@@ -3553,6 +3555,7 @@ byId('queue-publication-refresh').addEventListener('click', async () => {
 bootstrap()
   .catch((error) => {
     setEnabled(false);
+    parkApplicationMaintenance();
     byId('pilot-setup-view').textContent = 'DWBOT could not finish opening. Reload the page or reopen DWBOT.';
     statusText('connection-status', 'Local session setup is not available.', 'error');
     statusText('setup-state', 'Protected local session required', 'error');
@@ -3780,9 +3783,10 @@ byId('apply-evidence-retention').addEventListener('click',async()=>{
   try {const result=await requestJson('/api/admin/evidence-retention',{method:'POST',body:JSON.stringify({previewFingerprint:retentionPreviewFingerprint,acknowledgeDeletion:byId('confirm-evidence-retention').checked})});await previewEvidenceRetention();byId('evidence-retention-status').textContent=result.needsNewPreview?'Replay retention entries were indexed. Review the new list and confirm again; no evidence was removed.':result.quarantined?.length?`${result.quarantined.length} evidence file(s) moved to quarantine. Undo remains available for five minutes; review again before permanent removal.`:`${result.completed.length} expired evidence file(s) permanently removed after the undo window; managed backup copies were already expired.`;}
   catch {retentionPreviewFingerprint=null;byId('evidence-retention-status').textContent='Cleanup did not finish. Review the current list; staged evidence remains protected until recovery completes.';}
 });
+let preservationBusy = false;
 byId('preserve-evidence-form').addEventListener('submit',async event=>{
   event.preventDefault();
-  if (!sessionToken) return;
+  if (!sessionToken || preservationBusy) return;
   const action = event.submitter?.value || 'preserve';
   const field = byId('preserve-evidence-reason');
   const reason = field.value.trim();
@@ -3791,14 +3795,21 @@ byId('preserve-evidence-form').addEventListener('submit',async event=>{
     field.focus();
     return;
   }
+  if (action === 'release' && !window.confirm('Release this evidence preservation hold? Retention rules may make it eligible for reviewed cleanup.')) return;
+  preservationBusy = true;
+  const preservationForm = byId('preserve-evidence-form');
+  for (const control of preservationForm.elements) control.disabled = true;
   try {
     await requestJson('/api/admin/evidence-retention', { method: 'POST', body: JSON.stringify({ action, evidenceId: byId('preserve-evidence-id').value.trim(), reason }) });
   } catch (error) {
     statusText('evidence-retention-status', userFacingError(error.message,
       'Choose Review evidence retention to check the evidence ID and its current hold before retrying.'), 'error');
     return;
+  } finally {
+    preservationBusy = false;
+    for (const control of preservationForm.elements) control.disabled = !sessionToken;
   }
-  byId('preserve-evidence-form').reset();
+  preservationForm.reset();
   const message = action === 'release' ? 'Preservation hold released.' : 'Preservation hold saved.';
   try { await previewEvidenceRetention(); statusText('evidence-retention-status', message, 'success'); }
   catch { statusText('evidence-retention-status', message + ' Choose Review evidence retention to reload the list.', 'warning'); }
@@ -3816,6 +3827,7 @@ async function showOperationalHealth(repair) {
   operationalHealthBusy = true;
   byId('admin-repair-run').disabled = true;
   byId('admin-ops-refresh').disabled = true;
+  select.disabled = true;
   try {
     const result = await requestJson('/api/admin/repair', repair ? { method: 'POST', body: JSON.stringify({ target }) } : {});
     select.replaceChildren(new Option('Local database and publications', 'local'),
@@ -3826,7 +3838,7 @@ async function showOperationalHealth(repair) {
       ' seconds. Pending deliveries ' + result.pending + '. Oldest pending ' + result.oldestPendingSeconds +
       ' seconds. Discord ' + result.connection + '. Last backup ' + (result.lastBackup || 'unavailable') + '.');
   } catch { statusText('admin-repair-status', 'Operation failed. Check the Admin session, storage and Discord connection.', 'error'); }
-  finally { operationalHealthBusy = false; byId('admin-repair-run').disabled = !sessionToken; byId('admin-ops-refresh').disabled = !sessionToken; }
+  finally { operationalHealthBusy = false; byId('admin-repair-run').disabled = !sessionToken; byId('admin-ops-refresh').disabled = !sessionToken; select.disabled = !sessionToken; }
 }
 byId('admin-ops-refresh').addEventListener('click', () => void showOperationalHealth(false));
 byId('admin-repair-run').addEventListener('click', () => void showOperationalHealth(true));
