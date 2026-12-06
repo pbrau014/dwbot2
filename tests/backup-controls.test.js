@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -91,12 +91,12 @@ test('restore rejects a destination redirected into the active data folder', asy
   } finally { await fs.rm(item.root, { recursive: true, force: true }); }
 });
 
-test('Admin backup controls load their saved settings and invoke all backup actions', async () => {
+test('Admin backup controls load their saved settings and invoke manual backup actions', async () => {
   const source = await fs.readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8');
-  assert.match(source, /error\.status = response\.status/);
-  assert.match(source, /error\?\.status === 404[\s\S]*?out of sync/);
-  assert.match(source, /void loadBackupControlStatus\(\);/);
   assert.match(source, /byId\('save-backup-copy'\)\.addEventListener\('click',[\s\S]*?saveManualBackupCopy/);
   assert.match(source, /byId\('restore-backup-copy'\)\.addEventListener\('click',[\s\S]*?restoreBackupCopy/);
-  assert.match(source, /byId\('save-backup-secondary'\)\.addEventListener\('click',[\s\S]*?saveSecondaryBackupSetting/);
+  assert.doesNotMatch(source, /byId\('save-backup-secondary'\)/);
 });
+
+
+

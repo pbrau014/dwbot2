@@ -238,7 +238,8 @@ export function createDiscordParticipantStatusService({ eventsRepository, submis
       timezone: typeof item.timezone === 'string' ? item.timezone.slice(0, 80) : null,
       status: typeof item.status === 'string' ? item.status.slice(0, 40) : null,
     }));
-    const rawOccurrences = snapshot.view?.evidenceRequirements?.occurrences;
+    const policy = snapshot.view?.evidenceRequirements;
+    const rawOccurrences = policy?.occurrences ?? policy?.scoreGames;
     const occurrences = Array.isArray(rawOccurrences) ? rawOccurrences.slice(0, 100).flatMap((item) => {
       if (!item || !IDENTIFIER.test(item.gameId || '') || !Number.isSafeInteger(item.roundNumber) || item.roundNumber < 1 ||
           !Number.isSafeInteger(item.gameNumber) || item.gameNumber < 1) return [];

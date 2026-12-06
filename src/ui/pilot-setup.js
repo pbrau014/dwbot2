@@ -1,3 +1,4 @@
+import { EVIDENCE } from '../domain/pilot-setup.js';
 import { FOUR_NIGHT_BETA_FORMAT, SINGLE_NIGHT_PILOT_FORMAT } from '../domain/four-night-beta.js';
 
 export function createPilotRuntimeNotice() {
@@ -102,39 +103,35 @@ export async function mountPilotSetup(options) {
     zone.required = true;
     zone.maxLength = 100;
     label.append(zone);
-    const publicationLabel = document.createElement('label');
-    const publicationDefault = document.createElement('input');
-    publicationDefault.type = 'checkbox';
-    publicationDefault.checked = preferences.publish === true;
-    publicationLabel.append(publicationDefault,document.createTextNode(' Publish approved tournament updates to Discord by default'));
-    const readerLabel = document.createElement('label');
-    const readerDefault = document.createElement('input');
-    readerDefault.type = 'checkbox';
-    readerDefault.checked = preferences.reader === true;
-    readerLabel.append(readerDefault,document.createTextNode(' Include the Participant Reader by default'));
-    const signedFormatFieldset=document.createElement('fieldset');
-    const signedFormatLegend=document.createElement('legend');
-    signedFormatLegend.textContent='Signed update formats for new tournaments';
-    signedFormatFieldset.append(signedFormatLegend);
-    const signedFileLabel=document.createElement('label');
-    const signedFileDefault=document.createElement('input');
-    signedFileDefault.type='checkbox';
-    signedFileDefault.checked=preferences.signedUpdateFormats.includes('signed_file');
-    signedFileLabel.append(signedFileDefault,document.createTextNode(' Downloadable signed update file'));
-    const signedTextLabel=document.createElement('label');
-    const signedTextDefault=document.createElement('input');
-    signedTextDefault.type='checkbox';
-    signedTextDefault.checked=preferences.signedUpdateFormats.includes('signed_text');
-    signedTextLabel.append(signedTextDefault,document.createTextNode(' Copyable signed update text'));
-    signedFormatFieldset.append(signedFileLabel,signedTextLabel);
-    const signedLocationLabel=document.createElement('label');
-    signedLocationLabel.textContent='Default signed update sharing location';
-    const signedLocationDefault=document.createElement('select');
-    for(const [value,title] of [['public_information_channel','Public tournament-information Discord channel'],['admin_download_manual_share','Download or copy from DWBOT and share in an organizer-selected channel']]) {
-      const option=document.createElement('option');option.value=value;option.textContent=title;signedLocationDefault.append(option);
+    const retentionLabel = document.createElement('label');
+    retentionLabel.textContent = 'How long do you want to hold tournament data for?';
+    const retention = document.createElement('select');
+    for (const [value, title] of [['48_hours_after_resolution','48 hours'],['7_days_after_resolution','7 days'],['30_days_after_resolution','30 days'],['90_days_after_resolution','90 days']]) {
+      const option = document.createElement('option');
+      option.value = value; option.textContent = title; retention.append(option);
     }
-    signedLocationDefault.value=preferences.signedUpdatePublishLocation;
-    signedLocationLabel.append(signedLocationDefault);
+    retentionLabel.append(retention);
+    const policy = document.createElement('p');
+    policy.className = 'help';
+    policy.textContent = 'This period applies to eligible tournament evidence after resolution. Open reviews, appeals and preservation holds protect evidence. DWBOT verifies a local backup every six hours and retains up to five managed copies.';
+    const evidenceGroup = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = 'What evidence would you like to collect?';
+    const evidenceHelp = document.createElement('p');
+    evidenceHelp.textContent = 'Choose at least one type. Scores derived from battle logs require local log evidence. Screenshot evidence supports organizer review.';
+    evidenceGroup.append(legend, evidenceHelp);
+    const evidenceInputs = new Map();
+    for (const [key, name] of EVIDENCE) {
+      const label = document.createElement('label');
+      const input = document.createElement('input'); input.type = 'checkbox'; input.name = key;
+      label.append(input,document.createTextNode(key === 'python_log' ? 'Local battle log · required for log-derived scoring' : 'Image upload · ' + name));
+      evidenceGroup.append(label); evidenceInputs.set(key,input);
+    }
+    function paintDataPreferences() {
+      retention.value = preferences.retention || '48_hours_after_resolution';
+      for (const [key,input] of evidenceInputs) input.checked = ['required','optional'].includes(preferences.evidence?.[key] ?? (key === 'python_log' ? 'required' : 'optional'));
+    }
+    paintDataPreferences();
     const startupLabel = document.createElement('label');
     const startupDefault = document.createElement('input');
     startupDefault.type = 'checkbox';
@@ -145,7 +142,7 @@ export async function mountPilotSetup(options) {
     save.textContent = 'Save application defaults';
     const message = document.createElement('p');
     message.setAttribute('role','status');
-    form.append(label,publicationLabel,readerLabel,signedFormatFieldset,signedLocationLabel,startupLabel,save,message);
+    form.append(retentionLabel,policy,evidenceGroup,label,startupLabel,save,message);
     if (returningToOrganizer) {
       returnButton = document.createElement('button');
       returnButton.type = 'button';
@@ -200,7 +197,7 @@ export async function mountPilotSetup(options) {
     const workspaceFields = {};
     for (const [key,labelText,placeholder] of [
       ['server','Discord server name or ID',''],['owner','Organizer Discord name or ID',''],
-      ['category','Channel category','DWBOT Tournament'],['adminRoles','Administrator role IDs','Optional, comma separated'],
+      ['adminRoles','Administrator role IDs','Optional, comma separated'],
       ['playerRoles','Participant role IDs','Optional, comma separated'],
     ]) {
       const label = document.createElement('label');
@@ -209,7 +206,7 @@ export async function mountPilotSetup(options) {
       input.name = key;
       input.maxLength = key.endsWith('Roles') ? 1200 : 100;
       input.placeholder = placeholder;
-      if (['server','owner','category'].includes(key)) input.required = true;
+      if (['server','owner'].includes(key)) input.required = true;
       label.append(input);
       workspaceForm.append(label);
       workspaceFields[key] = input;
@@ -279,6 +276,14 @@ export async function mountPilotSetup(options) {
       invalidateWorkspaceCheck();
       if (key === 'server') renderDiscoveredRoles([]);
     });
+    const channels = document.createElement('p');
+    channels.textContent = 'DWBOT Tournament: #tournament-information for approved updates, #tournament-chat for conversation, #tournament-help for support, private #admin-operations, and private #replay-intake (reserved). Existing tournaments retain their saved channel bindings.';
+
+    const approvalLabel = document.createElement('label');
+    const consent = document.createElement('input');
+    consent.type = 'checkbox'; consent.required = true;
+    approvalLabel.append(consent,document.createTextNode('I authorize DWBOT to create the listed channels and register participant commands in this server.'));
+    workspaceForm.append(approvalLabel);
     workspaceForm.append(workspaceActions,roleDiscovery,approval,workspaceMessage);
     const editWorkspace = document.createElement('button');
     editWorkspace.type = 'button';
@@ -301,7 +306,6 @@ export async function mountPilotSetup(options) {
         workspaceStatus.textContent = `Saved default server ${workspace.guildId}; category ${workspace.categoryName}. New tournaments inherit this workspace.`;
         if (!workspaceFields.server.value) workspaceFields.server.value = workspace.guildId;
         if (!workspaceFields.owner.value) workspaceFields.owner.value = workspace.ownerDiscordUserId || '';
-        if (!workspaceFields.category.value) workspaceFields.category.value = workspace.categoryName || 'DWBOT Tournament';
         if (!workspaceFields.adminRoles.value) workspaceFields.adminRoles.value = (workspace.roles || []).filter(role=>role.kind==='administrator').map(role=>role.roleId).join(', ');
         if (!workspaceFields.playerRoles.value) workspaceFields.playerRoles.value = (workspace.roles || []).filter(role=>role.kind==='participant').map(role=>role.roleId).join(', ');
         workspaceForm.hidden = true;
@@ -310,7 +314,6 @@ export async function mountPilotSetup(options) {
         const prior = draftDefaults?.discord || {};
         if (!workspaceFields.server.value) workspaceFields.server.value = prior.server || '';
         if (!workspaceFields.owner.value) workspaceFields.owner.value = prior.owner || '';
-        if (!workspaceFields.category.value) workspaceFields.category.value = prior.category || 'DWBOT Tournament';
         if (!workspaceFields.adminRoles.value) workspaceFields.adminRoles.value = prior.adminRoles || '';
         if (!workspaceFields.playerRoles.value) workspaceFields.playerRoles.value = prior.playerRoles || '';
         workspaceStatus.textContent = workspaceList.length > 1
@@ -364,14 +367,14 @@ export async function mountPilotSetup(options) {
     };
     workspaceForm.onsubmit = async event => {
       event.preventDefault();
-      if (!discordAccessReady || saveWorkspace.disabled) return;
+      if (!discordAccessReady || !consent.checked || saveWorkspace.disabled) return;
       saveWorkspace.disabled = true;
       const server = workspaceFields.server.value.trim();
       const ids = key => workspaceFields[key].value.split(',').map(value=>value.trim()).filter(Boolean);
       try {
         await request('/api/setup/discord-workspace',{method:'POST',body:JSON.stringify({
           guildId:/^\d{17,24}$/.test(server)?server:'',guildName:/^\d{17,24}$/.test(server)?'':server,
-          existingChannelId:'',ownerUserId:workspaceFields.owner.value.trim(),categoryName:workspaceFields.category.value.trim(),
+          existingChannelId:'',ownerUserId:workspaceFields.owner.value.trim(),categoryName:'DWBOT Tournament',
           administratorRoleIds:ids('adminRoles'),participantRoleIds:ids('playerRoles'),includeReplayIntake:true,
           enableReplayRelay:false,enableParticipantCommands:true,confirmCreate:true,
         })});
@@ -384,7 +387,7 @@ export async function mountPilotSetup(options) {
         saveWorkspace.disabled = false;
       }
     };
-    discord.append(workspaceHeading,workspaceStatus,editWorkspace,workspaceForm);
+    discord.append(workspaceHeading,workspaceStatus,channels,editWorkspace,workspaceForm);
     void refreshWorkspace().catch(()=>{workspaceStatus.textContent='Could not load the saved Discord workspace. Refresh application settings to retry.';});
     const storage = document.createElement('section');
     const storageHeading = document.createElement('h2');
@@ -495,15 +498,15 @@ export async function mountPilotSetup(options) {
     };
     form.onsubmit = async event => {
       event.preventDefault();
-      const signedUpdateFormats=[...(signedFileDefault.checked?['signed_file']:[]),...(signedTextDefault.checked?['signed_text']:[])];
-      if(!signedUpdateFormats.length) {
-        message.textContent='Choose at least one signed update format for new tournaments.';
-        return;
+      const evidence = Object.fromEntries([...evidenceInputs].map(([key,input]) => [key,input.checked ? (preferences.evidence?.[key] === 'required' || key === 'python_log' ? 'required' : 'optional') : 'not_collected']));
+      if (!Object.values(evidence).some(value => value !== 'not_collected')) {
+        message.textContent = 'Select at least one evidence type.'; evidenceInputs.values().next().value.focus(); return;
       }
       save.disabled = true;
       try {
-        preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:publicationDefault.checked,
-          reader:readerDefault.checked,startWithWindows:startupDefault.checked,signedUpdateFormats,signedUpdatePublishLocation:signedLocationDefault.value,revision:preferences.revision})});
+        preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:preferences.publish,
+          reader:preferences.reader,startWithWindows:startupDefault.checked,signedUpdateFormats:preferences.signedUpdateFormats,signedUpdatePublishLocation:preferences.signedUpdatePublishLocation,
+          retention:retention.value,evidence,revision:preferences.revision})});
         message.textContent = 'Application defaults saved for new tournaments.';
         save.disabled = false;
         await refreshReadiness();
@@ -513,14 +516,10 @@ export async function mountPilotSetup(options) {
           if (current) {
             preferences = current;
             zone.value = current.timezone;
-            publicationDefault.checked = current.publish === true;
-            readerDefault.checked = current.reader === true;
             startupDefault.checked = current.startWithWindows === true;
-            signedFileDefault.checked=current.signedUpdateFormats.includes('signed_file');
-            signedTextDefault.checked=current.signedUpdateFormats.includes('signed_text');
-            signedLocationDefault.value=current.signedUpdatePublishLocation;
+            paintDataPreferences();
           }
-          message.textContent = current ? 'Settings changed in another window. Review the current time zone before saving again.'
+          message.textContent = current ? 'Settings changed in another window. Review the current defaults before saving again.'
             : 'Settings changed in another window. Reopen application settings to load the latest version.';
         } else {
           message.textContent = error.message === 'windows_startup_unavailable'

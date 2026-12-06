@@ -138,7 +138,6 @@ let activeRosterLoadSequence = 0;
 let activeUpload = null;
 let currentEvidenceReport = '';
 let currentEvidenceSubmissionId = '';
-let publicationChannelLoadBusy = false;
 let savedOriginalPreviewUrl = null;
 let adminInputPreviewUrls = [];
 let questionnaireCatalog = null;
@@ -245,34 +244,6 @@ async function downloadSupportBundle() {
   } finally { button.disabled = !sessionToken; }
 }
 
-let backupSettingsDirty = false;
-async function loadBackupControlStatus() {
-  if (!sessionToken) return;
-  if (backupSettingsDirty) {
-    statusText('backup-secondary-status', 'Your second-folder setting has unsaved changes. Save it before reloading backup status.');
-    return;
-  }
-  try {
-    const result = await requestJson('/api/admin/backups', { timeoutMs: 10000 });
-    byId('backup-secondary-enabled').checked = result.settings?.enabled === true;
-    byId('backup-secondary-directory').value = result.settings?.destinationDirectory || '';
-    const secondary = result.secondary || {};
-    statusText('backup-secondary-status', result.settings?.enabled !== true
-      ? 'Automatic second-folder copying is off.'
-      : secondary.state === 'warning'
-        ? 'The second-folder copy needs attention. Local backups continue. Reconnect the drive or choose another folder, then save the setting.'
-        : secondary.state === 'synced'
-          ? 'The latest scheduled backup was copied to the second folder. Up to five verified copies are kept there.'
-          : 'Second-folder copying is enabled. It will run after the next scheduled local backup.',
-    secondary.state === 'warning' ? 'error' : '');
-  } catch (error) {
-    const message = error?.status === 404
-      ? 'This DWBOT screen and local service are out of sync. No backup settings changed. Update or restart DWBOT when safe, then reopen Administration.'
-      : 'Backup settings could not be loaded. No backup settings changed. Check the DWBOT data folder and available disk space, then reopen Administration.';
-    statusText('backup-secondary-status', message, 'error');
-  }
-}
-
 async function saveManualBackupCopy() {
   const button = byId('save-backup-copy');
   if (!sessionToken || button.disabled) return;
@@ -306,32 +277,6 @@ async function restoreBackupCopy() {
     statusText('backup-restore-status', error.message === 'backup_folder_unavailable'
       ? 'The backup folder is unavailable or cannot be read. Reconnect its drive and try again.'
       : 'The backup could not be verified or restored. Check that you selected the complete folder and try again.', 'error');
-  } finally { button.disabled = !sessionToken; }
-}
-
-async function saveSecondaryBackupSetting() {
-  const button = byId('save-backup-secondary');
-  if (!sessionToken || button.disabled) return;
-  const enabled = byId('backup-secondary-enabled').checked;
-  const destinationDirectory = enabled ? byId('backup-secondary-directory').value.trim() : null;
-  if (enabled && !destinationDirectory) {
-    const directory = byId('backup-secondary-directory');
-    adminFormState.showFieldError(directory, 'Enter the path to an existing folder on a separate drive.');
-    directory.focus();
-    return;
-  }
-  button.disabled = true;
-  statusText('backup-secondary-status', 'Saving the second-folder copy setting…');
-  try {
-    await requestJson('/api/admin/backups/secondary', { method: 'POST', body: JSON.stringify({ enabled, destinationDirectory }) });
-    backupSettingsDirty = false;
-    statusText('backup-secondary-status', enabled
-      ? 'Second-folder copying is on. The next scheduled local backup will also be copied there.'
-      : 'Second-folder copying is off. Existing copies are left in place.', 'success');
-  } catch (error) {
-    statusText('backup-secondary-status', error.message === 'backup_folder_unavailable'
-      ? 'Connect the second drive and choose an existing folder before enabling copying.'
-      : 'The setting was not saved. Choose an existing separate folder and try again.', 'error');
   } finally { button.disabled = !sessionToken; }
 }
 
@@ -369,10 +314,10 @@ function setEnabled(enabled) {
   submissionQuarantine.setEnabled(enabled);
   const imageHeld = health?.imageProcessingHold !== false;
   byId('image-intake').hidden = imageHeld;
-  for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'load-discord-information-channel', 'refresh-publication-targets', 'publication-feed-endpoint', 'publication-discord-channel', 'publication-discord-purpose', 'publication-discord-visibility', 'publication-reason', 'publication-enabled', 'save-publication', 'cancel-publication-edit', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
+  for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'refresh-publication-targets', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
     byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
   }
-  for (const id of ['save-backup-copy', 'restore-backup-copy', 'save-backup-secondary', 'admin-recent-logs-refresh']) byId(id).disabled = !enabled;
+  for (const id of ['save-backup-copy', 'restore-backup-copy', 'admin-recent-logs-refresh']) byId(id).disabled = !enabled;
   updateLocalMapModeControls();
   byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
   byId('export-participant-roster').disabled = !enabled || !activeRosterLoaded;
@@ -381,11 +326,6 @@ function setEnabled(enabled) {
   updateSubmitState();
   updatePublicationRefreshControls();
   updateParticipantPackageControls();
-  updatePublicationChannelControl();
-}
-function updatePublicationChannelControl() {
-  byId('load-discord-information-channel').disabled = !sessionToken || !byId('publication-event').value ||
-    publicationChannelLoadBusy || Boolean(byId('publication-target-key').value);
 }
 function updateParticipantPackageControls() {
   const button = byId('download-participant-viewer-package');
@@ -569,48 +509,6 @@ async function loadPublicationTargets() {
   } finally {
     byId('refresh-publication-targets').disabled = !sessionToken;
   }
-}
-async function loadSavedDiscordInformationChannel() {
-  const eventId = byId('publication-event').value;
-  if (!eventId) { statusText('publication-status', 'Choose an event before selecting its Discord information channel.', 'error'); return; }
-  if (byId('publication-target-key').value) { statusText('publication-status', 'Cancel the current destination edit before adding the saved information channel.', 'error'); return; }
-  publicationChannelLoadBusy = true;
-  updatePublicationChannelControl();
-  statusText('publication-status', 'Loading the saved public tournament-information channel from local DWBOT settings…');
-  try {
-    const payload = await requestJson('/api/setup/discord-information-channel');
-    const channel = payload?.channel;
-    if (payload?.configured !== true || channel?.purpose !== 'tournament-information' || channel.visibility !== 'public' ||
-        typeof channel.name !== 'string' || channel.name !== 'tournament-information' || !/^\d{17,24}$/.test(channel.channelId || '')) {
-      throw new Error('discord_information_channel_unavailable');
-    }
-    byId('publication-discord-channel').value = channel.channelId;
-    byId('publication-discord-purpose').value = 'participant_hub';
-    byId('publication-discord-visibility').value = 'public';
-    byId('publication-enabled').checked = false;
-    clearPublicationPreview();
-    statusText('publication-status', 'Selected #tournament-information for this event. Review the event, choose Enable outbound publication, enter a reason, and save. No Discord message is sent by this selection. Preview and queue an update separately.', 'success');
-    byId('publication-enabled').focus();
-  } catch (error) {
-    statusText('publication-status', userFacingError(error.message), 'error');
-  } finally {
-    publicationChannelLoadBusy = false;
-    updatePublicationChannelControl();
-  }
-}
-function clearPublicationTargetEdit() {
-  byId('publication-target-key').value = '';
-  byId('publication-feed-endpoint').value = '';
-  byId('publication-discord-channel').value = '';
-  byId('publication-discord-purpose').value = 'participant_hub';
-  byId('publication-discord-visibility').value = 'public';
-  byId('publication-enabled').checked = false;
-  byId('publication-reason').value = '';
-  byId('save-publication').textContent = 'Add publication destination';
-  byId('cancel-publication-edit').hidden = true;
-  byId('cancel-publication-edit').disabled = true;
-  adminFormState.clean(byId('publication-form'));
-  updatePublicationChannelControl();
 }
 function updateSubmitState() {
   const hasEvidence = Boolean(selectedFile || selectedReplayFile);
@@ -842,11 +740,94 @@ async function chooseReplayFolder() {
 
 let organizerEventScope=null;
 let publicationEventScope = '';
+function setAdminPanel(name) {
+  const roster = name === 'roster';
+  byId('admin-workflow-nav').hidden = roster;
+  byId('admin-roster-screen').hidden = !roster;
+  for (const tab of byId('admin-workflow-nav').querySelectorAll('[role=tab]')) {
+    const selected = tab.id === 'admin-tab-' + name;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    byId(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('panel', name);
+  history.replaceState(null, '', url);
+}
+let adminGameEventId = null;
+let adminSelectedGameId = '';
+function updateAdminGameId() {
+  const value = byId('admin-game-choice').value;
+  byId('admin-public-game-id').textContent = value || 'Game ID not published';
+  byId('administrator-view').querySelector('[data-copy-admin-id="admin-public-game-id"]').disabled = !value;
+}
+byId('admin-game-choice').addEventListener('change', event => {
+  adminSelectedGameId = event.target.value;
+  updateAdminGameId();
+});
+for (const copy of document.querySelectorAll('[data-copy-admin-id]')) copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(byId(copy.dataset.copyAdminId).textContent); statusText('admin-copy-status','ID copied.'); }
+  catch { statusText('admin-copy-status','Select the ID and copy it manually.'); }
+});
+byId('open-admin-roster').addEventListener('click', () => {
+  const eventId = byId('admin-tournament-select').value;
+  if (!eventId || !sessionToken) return;
+  setAdminPanel('roster');
+  void showAdminRoster(eventId);
+  byId('roster-title').focus();
+});
+byId('close-admin-roster').addEventListener('click', () => { setAdminPanel('live'); byId('open-admin-roster').focus(); });
+byId('admin-tournament-select').addEventListener('change', e => {
+  if (adminFormState.isDirty() && !window.confirm('Discard unsaved edits and open the selected tournament?')) { e.target.value = eventRows[0]?.eventId || organizerEventScope || ''; return; }
+  const url = new URL(location.href);
+  url.searchParams.set('tournament',e.target.value);
+  location.assign(url);
+});
+const adminTabs = [...byId('admin-workflow-nav').querySelectorAll('[role=tab]')];
+for (const [index,tab] of adminTabs.entries()) {
+  tab.addEventListener('click', () => setAdminPanel(tab.id.slice('admin-tab-'.length)));
+  tab.addEventListener('keydown', event => {
+    const next = {ArrowRight:(index+1)%3,ArrowLeft:(index+2)%3,Home:0,End:2}[event.key];
+    if (next === undefined) return;
+    event.preventDefault(); adminTabs[next].focus(); adminTabs[next].click();
+  });
+}
+let gamesVersion = 0;
+function showAdminGameIds(event, games) {
+  const eventId = event?.eventId ?? null;
+  if (eventId !== adminGameEventId) {
+    adminGameEventId = eventId; adminSelectedGameId = '';
+    statusText('admin-copy-status', '');
+  }
+  const selectable = games.filter(game => typeof game.game_id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(game.game_id));
+  const current = selectable.filter(game => game.status === 'open');
+  const selector = byId('admin-game-choice');
+  selector.replaceChildren(new Option('Choose a scheduled game', ''));
+  for (const game of selectable) selector.add(new Option('Round ' + game.round_number + ' · Game ' + game.game_number + ' · ' + game.status, game.game_id));
+  if (!selectable.some(game => game.game_id === adminSelectedGameId)) adminSelectedGameId = '';
+  selector.value = adminSelectedGameId || (current.length === 1 ? current[0].game_id : selectable.length === 1 ? selectable[0].game_id : '');
+  byId('admin-game-choice-label').hidden = selectable.length === 0;
+  byId('admin-active-game').textContent = current.length ? current.map(game => 'Round ' + game.round_number + ' · Game ' + game.game_number).join(', ') : 'No open game.';
+  byId('admin-public-tournament-id').textContent = event?.eventCode || 'Tournament ID not published';
+  byId('administrator-view').querySelector('[data-copy-admin-id="admin-public-tournament-id"]').disabled = !event?.eventCode;
+  updateAdminGameId();
+}
+async function refreshAdminGames(event) {
+  const version = ++gamesVersion;
+  if (!event || event.eventId !== adminGameEventId) showAdminGameIds(event, []);
+  if (!event) return;
+  try {
+    const {games} = await requestJson('/api/events/' + encodeURIComponent(event.eventId) + '/games');
+    if (version === gamesVersion) showAdminGameIds(event, games);
+  } catch { if (version === gamesVersion) byId('admin-active-game').textContent = 'Game information could not refresh. Any displayed IDs are from the last successful load.'; }
+}
 async function loadEvents({ quiet = false, eventScope = organizerEventScope, requiredEventId = null } = {}) {
   const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
   const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
   if (!quiet) statusText('events-status', 'Loading events for the local role…');
   const payload = await requestJson('/api/events?limit=100');
+  const selector = byId('admin-tournament-select');
+  selector.replaceChildren(...(payload.events || []).filter(e => isBetaEventAvailable(e.format)).map(e => new Option(e.eventCode + ' · ' + e.name, e.eventId)));
   let nextEventRows = (Array.isArray(payload.events) ? payload.events : []).filter(event=>!eventScope || event.eventId===eventScope);
   if (requiredEventId && eventScope && eventScope !== requiredEventId) throw new Error('saved_tournament_unavailable');
   const selectedEventId = requiredEventId || eventScope;
@@ -861,8 +842,14 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
       throw error;
     }
   }
-  eventRows = nextEventRows;
-  const list = byId('event-list'); list.replaceChildren();
+  const chosen = nextEventRows.find(e => e.eventId === selectedEventId) || nextEventRows.find(e => isBetaEventAvailable(e.format));
+  if (chosen && ![...selector.options].some(o => o.value === chosen.eventId)) selector.add(new Option(chosen.eventCode + ' · ' + chosen.name, chosen.eventId));
+  selector.value = chosen?.eventId || '';
+  selector.disabled = !chosen;
+  byId('open-admin-roster').disabled = !chosen;
+  eventRows = chosen ? [chosen] : [];
+  void refreshAdminGames(chosen);
+  const list = byId('event-list'); list.replaceChildren(); byId('admin-event-configurations').replaceChildren();
   const eventSelect = byId('event-select'); eventSelect.replaceChildren(new Option('Choose an event', ''));
   const adminSearchEvent = byId('admin-search-event'); adminSearchEvent.replaceChildren(new Option('Choose an event', ''));
   const actionHistoryEvent = byId('admin-action-history-event'); actionHistoryEvent.replaceChildren(new Option('Choose an event', ''));
@@ -885,14 +872,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
     const strong = document.createElement('strong'); strong.textContent = `${event.eventCode} — ${event.name}`;
     const small = document.createElement('small'); small.textContent = `${event.format} · ${event.timezone} · ${event.status} · rules ${event.rulesVersion}`;
     const betaBadge = document.createElement('span'); betaBadge.className = `beta-availability${betaAvailable ? '' : ' beta-unavailable'}`; betaBadge.textContent = availabilityNote;
-    const rosterButton = document.createElement('button');
-    rosterButton.type = 'button';
-    rosterButton.className = 'button secondary';
-    rosterButton.textContent = 'View roster';
-    rosterButton.disabled = !betaAvailable;
-    rosterButton.setAttribute('aria-label', `View roster for ${event.eventCode}`);
-    rosterButton.dataset.rosterEvent = event.eventId;
-    li.append(strong, small, betaBadge, rosterButton);
+    li.append(strong, small, betaBadge);
     const configForm = document.createElement('form');
     configForm.dataset.activateEventConfiguration = event.eventId;
     const configLabel = document.createElement('label');
@@ -904,7 +884,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
     activate.disabled ||= !betaAvailable;
     const configStatus = document.createElement('p'); configStatus.setAttribute('role', 'status');
     configStatus.textContent = activate.disabled ? 'Complete setup confirmation, then refresh events to apply it.' : 'Applies the reviewed rules and reporting requirements to this event.';
-    configForm.append(configLabel, activate, configStatus); li.append(configForm);
+    configForm.append(configLabel, activate, configStatus); byId('admin-event-configurations').append(configForm);
     const loadGames=document.createElement('button');loadGames.type='button';loadGames.textContent=betaAvailable ? 'View rounds and games · Beta · Available' : 'View rounds and games · Not available in this beta';loadGames.disabled=!betaAvailable;loadGames.dataset.loadEventGames=event.eventId;
     const loadPools=document.createElement('button');loadPools.type='button';loadPools.textContent=betaAvailable ? 'View score-pool totals · Beta · Available' : 'View score-pool totals · Not available in this beta';loadPools.disabled=!betaAvailable;loadPools.dataset.loadTournamentScoringPools=event.eventId;
     const loadSideAwards=document.createElement('button');loadSideAwards.type='button';loadSideAwards.textContent='Manage side awards · Not available in this beta';loadSideAwards.disabled=true;loadSideAwards.dataset.loadEventSideAwards=event.eventId;
@@ -917,6 +897,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
     const previous = priorSelections.get(id);
     if (previous && [...select.options].some((option) => option.value === previous)) select.value = previous;
   }
+  for (const id of [...selectionIds,'fixture-event']) byId(id).value = chosen?.eventId || '';
   statusText('events-status', eventRows.length ? `${countLabel(eventRows.length, 'event')} available to this local role.` : 'No events are available to this local role yet.');
   byId('event-select').disabled = !sessionToken;
   adminSearchEvent.disabled = !sessionToken || eventRows.length === 0;
@@ -931,7 +912,6 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   byId('admin-operation-health-refresh').disabled = !sessionToken || eventRows.length === 0;
   publicationEvent.disabled = !sessionToken || eventRows.length === 0;
   publicationEventScope = publicationEvent.value;
-  updatePublicationChannelControl();
   updateSubmitState();
   return eventRows;
 }
@@ -1203,7 +1183,7 @@ async function refreshAdminBackgroundData() {
         readiness ? '' : 'Discord readiness could not be checked. Open application settings to retry.';
       warning.hidden = !warning.textContent;
     }
-    await loadEvents({ quiet: true });
+    if (!adminFormState.isDirty()) await loadEvents({ quiet: true });
     if (byId('admin-ops-refresh').getClientRects().length && !byId('admin-repair-run').disabled) await showOperationalHealth(false);
   } catch {
     // Preserve the last rendered rows, but tell the organizer that they may be stale.
@@ -2106,8 +2086,8 @@ async function loadSavedDiscordWorkspace() {
       return;
     }
     const workspace = workspaces[0];
-    for (const [id, value] of [['discord-workspace-guild', workspace.guildId], ['discord-workspace-owner', workspace.ownerDiscordUserId], ['discord-workspace-category', workspace.categoryName]]) {
-      if (!byId(id).value || id === 'discord-workspace-category') byId(id).value = value || '';
+    for (const [id, value] of [['discord-workspace-guild', workspace.guildId], ['discord-workspace-owner', workspace.ownerDiscordUserId]]) {
+      if (!byId(id).value) byId(id).value = value || '';
     }
     statusText('discord-workspace-state', 'Saved workspace loaded · live access not checked');
     byId('discord-workspace-replay-relay').checked = workspace.replayRelayEnabled === true;
@@ -2231,7 +2211,7 @@ async function createDiscordWorkspace() {
   const { guildId, guildName } = discordServerTarget();
   const existingChannelId = byId('discord-workspace-existing-channel').value.trim();
   const ownerUserId = byId('discord-workspace-owner').value.trim();
-  const categoryName = byId('discord-workspace-category').value.trim();
+  const categoryName = 'DWBOT Tournament';
   const validOwnerReference = /^\d{17,24}$/.test(ownerUserId) || /^@?[a-z0-9_.]{2,32}$/i.test(ownerUserId) && !ownerUserId.includes('..');
   if ((!/^\d{17,24}$/.test(guildId) && !/^\d{17,24}$/.test(existingChannelId) && !(guildName.length > 0 && guildName.length <= 100)) ||
       (guildId && !/^\d{17,24}$/.test(guildId)) || (existingChannelId && !/^\d{17,24}$/.test(existingChannelId)) ||
@@ -2285,8 +2265,11 @@ async function loadPilotSetupPage() {
       loadEvents: (requestedEventId) => loadEvents({ quiet: true, eventScope: requestedEventId, requiredEventId: requestedEventId }),
       commit: () => {
         organizerEventScope=eventId;
+        const url = new URL(location.href); url.searchParams.set('tournament',eventId); history.replaceState(null,'',url);
+        setAdminPanel('live');
+        void showAdminRoster(eventId);
         byId('administrator-title').textContent=title+' administration';
-        byId('event-form').hidden=true;
+        byId('event-form').hidden=false;
         document.querySelector('.view-tabs').hidden = false;
         root.hidden = true;
         document.querySelector('[data-view="administrator-view"]').click();
@@ -2338,6 +2321,14 @@ async function loadPilotSetupPage() {
   });
   saved.append(label, resume, status);
   saved.hidden = false;
+  const params = new URL(location.href).searchParams;
+  const prior = savedEvents.find(e => e.eventId === params.get('tournament'));
+  if (prior) {
+    await openAdministration(prior.eventId, prior.name);
+    const panel = params.get('panel');
+    if (panel === 'roster') await showAdminRoster(prior.eventId);
+    setAdminPanel(['roster','general','system'].includes(panel) ? panel : 'live');
+  }
 }
 async function bootstrap() {
   try {
@@ -2528,7 +2519,7 @@ for (const tab of document.querySelectorAll('[data-view]')) {
   tab.addEventListener('click', () => {
     const administration = byId('administrator-view');
     if (!administration.hidden && tab.dataset.view !== administration.id &&
-        (backupSettingsDirty || adminFormState.isDirty()) &&
+        (adminFormState.isDirty()) &&
         !window.confirm('Leave Administration with unsaved changes? You can return to this page to finish them.')) return;
     document.body.dataset.activeView = tab.dataset.view;
     for (const candidate of document.querySelectorAll('[data-view]')) {
@@ -2538,7 +2529,6 @@ for (const tab of document.querySelectorAll('[data-view]')) {
     }
     for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== tab.dataset.view;
     if (tab.dataset.view === administration.id) {
-      void loadBackupControlStatus();
       void adminFormState.loadPanels();
     }
   });
@@ -2887,18 +2877,52 @@ byId('copy-viewer-invite').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(message); statusText('viewer-invite-copy-status', 'Private invitation copied. Send it to the selected participant by private Discord message.'); }
   catch { statusText('viewer-invite-copy-status', 'Clipboard access is unavailable. Copy the event code and one-use code above, then send them privately.'); }
 });
-byId('event-list').addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-roster-event]');
-  if (button && (!(adminFormState.isDirty(byId('admin-roster-link-form')) || adminFormState.isDirty(byId('governance-form'))) ||
-      window.confirm('Discard unsaved roster or tournament decision changes and open this roster?'))) {
-    byId('governance-form').reset();
-    void showAdminRoster(button.dataset.rosterEvent);
+let submissionEvidenceLoadVersion = 0;
+let submissionHoldBusy = false;
+function renderSubmissionPreservation(evidence = null) {
+  const form = byId('admin-submission-hold-form');
+  form.reset();
+  const select = byId('admin-submission-hold-id');
+  select.replaceChildren(new Option('Choose retained evidence', ''));
+  for (const item of evidence?.evidence || []) {
+    if (typeof item.evidenceId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(item.evidenceId) || !item.storageKey || !['present','pending'].includes(item.retention?.state)) continue;
+    select.add(new Option((item.type || 'Evidence').replaceAll('_',' ') + ' · ' + item.evidenceId, item.evidenceId));
+  }
+  form.hidden = select.options.length <= 1;
+  statusText('admin-submission-hold-status', '');
+}
+byId('admin-submission-hold-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const evidenceId = byId('admin-submission-hold-id').value;
+  const reason = byId('admin-submission-hold-reason').value.trim();
+  const action = event.submitter?.value;
+  if (!sessionToken || submissionHoldBusy || form.hidden || !evidenceId || !reason || !['preserve','release'].includes(action)) return;
+  submissionHoldBusy = true;
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    await requestJson('/api/admin/evidence-retention', { method: 'POST', body: JSON.stringify({ action, evidenceId, reason }) });
+    retentionPreviewFingerprint = null;
+    byId('confirm-evidence-retention').checked = false;
+    byId('apply-evidence-retention').disabled = true;
+    statusText('evidence-retention-status', 'A preservation hold changed. Review evidence retention again before cleanup.');
+    byId('admin-submission-hold-reason').value = '';
+    adminFormState.clean(form);
+    statusText('admin-submission-hold-status', action === 'release' ? 'Administrator preservation hold released. Other review or appeal protections still apply.' : 'Evidence preservation hold saved.', 'success');
+  } catch (error) {
+    statusText('admin-submission-hold-status', userFacingError(error.message, 'The hold could not be changed. Reload the submission and retry.'), 'error');
+  } finally {
+    submissionHoldBusy = false;
+    buttons.forEach(button => { button.disabled = !sessionToken; });
   }
 });
 byId('admin-ocr-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const submissionId = byId('admin-submission-id').value.trim();
-  if (!submissionId || !adminFormState.confirmDiscard(byId('admin-correction-form'))) return;
+  if (!submissionId || submissionHoldBusy || !adminFormState.confirmDiscard(byId('admin-correction-form')) || !adminFormState.confirmDiscard(byId('admin-submission-hold-form'))) return;
+  const loadVersion = ++submissionEvidenceLoadVersion;
+  renderSubmissionPreservation();
   byId('admin-correction-form').reset();
   releaseAdminInputPreviews();
   statusText('admin-reader-input-preview-status', 'No submission selected.');
@@ -2908,7 +2932,9 @@ byId('admin-ocr-form').addEventListener('submit', async (event) => {
   statusText('admin-ocr-status', 'Loading evidence through the authorized local service…');
   try {
     const evidence = await requestJson('/api/submissions/' + encodeURIComponent(submissionId) + '/evidence');
+    if (loadVersion !== submissionEvidenceLoadVersion) return;
     const rows = renderAdminOcrEvidence(target, evidence);
+    renderSubmissionPreservation(evidence);
     renderPythonLogCandidateReconciliation(evidence);
     await renderAdminScreenshotReviewControls(evidence);
     populateMapModeReplayRuns(evidence);
@@ -2916,7 +2942,7 @@ byId('admin-ocr-form').addEventListener('submit', async (event) => {
     await loadAdminReaderInputPreviews(evidence);
     statusText('admin-ocr-status', 'Loaded ' + rows + ' historical evidence entries. New screenshot recognition is unavailable.');
   } catch {
-    statusText('admin-ocr-status', 'Evidence is unavailable to this local role or service.');
+    if (loadVersion === submissionEvidenceLoadVersion) statusText('admin-ocr-status', 'Evidence is unavailable to this local role or service.');
   }
 });
 
@@ -3315,13 +3341,11 @@ byId('publication-event').addEventListener('change', event => {
     return;
   }
   publicationEventScope = field.value;
-  clearPublicationTargetEdit();
   clearPublicationPreview();
   signedViewerCompactText = ''; byId('signed-viewer-update-text').value = '';
   statusText('signed-viewer-update-status', 'Select an active event to create a signed update.');
   void loadPublicationTargets();
   updateParticipantPackageControls();
-  updatePublicationChannelControl();
 });
 byId('download-participant-viewer-package').addEventListener('click', downloadParticipantViewerPackage);
 byId('export-participant-roster').addEventListener('click', () => { void saveParticipantRosterExport(); });
@@ -3347,61 +3371,7 @@ byId('download-reader-history')?.addEventListener('click', async () => {
   finally { signedViewerUpdateBusy = false; updateSignedViewerUpdateControls(); }
 });
 byId('copy-signed-viewer-update').addEventListener('click', copySignedViewerUpdate);
-byId('publication-discord-purpose').addEventListener('change', () => {
-  if (byId('publication-discord-purpose').value === 'admin_operations') {
-    byId('publication-discord-visibility').value = 'administrator';
-    statusText('publication-status', 'Administrator operations publications are restricted to the administrator audience.');
-  }
-});
 byId('refresh-publication-targets').addEventListener('click', loadPublicationTargets);
-byId('load-discord-information-channel').addEventListener('click', () => { void loadSavedDiscordInformationChannel(); });
-byId('cancel-publication-edit').addEventListener('click', () => {
-  if (adminFormState.confirmDiscard(byId('publication-form'))) clearPublicationTargetEdit();
-});
-byId('publication-target-list').addEventListener('click', async (event) => {
-  const button = event.target?.closest?.('button[data-target-key]');
-  if (!button) return;
-  const eventId = byId('publication-event').value;
-  const reason = byId('publication-reason').value.trim();
-  const targetKey = button.dataset.targetKey;
-  if (button.dataset.action === 'edit') {
-    if (!adminFormState.confirmDiscard(byId('publication-form'))) return;
-    clearPublicationTargetEdit();
-    byId('publication-target-key').value = targetKey;
-    byId('publication-enabled').checked = button.dataset.enabled === 'true';
-    if (button.dataset.destination === 'discord') {
-      byId('publication-discord-purpose').value = button.dataset.purpose;
-      byId('publication-discord-visibility').value = button.dataset.visibility;
-    }
-    byId('save-publication').textContent = 'Save destination changes';
-    byId('cancel-publication-edit').hidden = false;
-    byId('cancel-publication-edit').disabled = false;
-    updatePublicationChannelControl();
-    statusText('publication-status', 'Editing a destination. Its current channel ID or feed address stays hidden; leave that field blank to keep it, or enter a replacement.');
-    byId('publication-reason').focus();
-    return;
-  }
-  if (button.dataset.action !== 'toggle') return;
-  const enabled = button.dataset.enabled !== 'true';
-  if (!eventId || !reason) {
-    statusText('publication-targets-status', 'Enter a reason for this destination change first.', 'error');
-    byId('publication-reason').focus();
-    return;
-  }
-  button.disabled = true;
-  statusText('publication-targets-status', 'Saving the reasoned ' + (enabled ? 'enable' : 'disable') + ' change…');
-  try {
-    const result = await requestJson('/api/events/' + encodeURIComponent(eventId) + '/publication-targets/' + encodeURIComponent(targetKey), {
-      method: 'PATCH', body: JSON.stringify({ enabled, reason }),
-    });
-    clearPublicationPreview();
-    await loadPublicationTargets();
-    statusText('publication-targets-status', 'Destination is ' + (result.enabled ? 'enabled' : 'disabled') + '. Any message already being sent may still complete.', 'success');
-  } catch (error) {
-    statusText('publication-targets-status', userFacingError(error.message), 'error');
-    await loadPublicationTargets();
-  }
-});
 byId('publication-refresh-confirm').addEventListener('change', updatePublicationRefreshControls);
 byId('preview-publication-refresh').addEventListener('click', async () => {
   const eventId = byId('publication-event').value;
@@ -3448,56 +3418,6 @@ byId('queue-publication-refresh').addEventListener('click', async () => {
     publicationRefreshBusy = false;
     updatePublicationRefreshControls();
   }
-});
-byId('publication-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const eventId = byId('publication-event').value;
-  const targetKey = byId('publication-target-key').value;
-  const feedEndpoint = byId('publication-feed-endpoint').value.trim();
-  const discordChannelId = byId('publication-discord-channel').value.trim();
-  const reason = byId('publication-reason').value.trim();
-  let invalid;
-  if (!eventId) invalid = ['publication-event', 'Choose an event for this publication destination.'];
-  else if (!reason) invalid = ['publication-reason', 'Enter why this publication destination is changing.'];
-  else if ((!targetKey && Boolean(feedEndpoint) === Boolean(discordChannelId)) ||
-      (targetKey === 'feed' && discordChannelId) || (targetKey && targetKey !== 'feed' && feedEndpoint)) {
-    invalid = ['publication-discord-channel', 'Enter either a Discord channel or a feed address for this destination.'];
-  }
-  if (invalid) {
-    const field = byId(invalid[0]);
-    adminFormState.showFieldError(field, invalid[1]);
-    field.focus();
-    return;
-  }
-  statusText('publication-status', 'Saving the reasoned publication setting and audit record…');
-  byId('save-publication').disabled = true;
-  try {
-    const body = { enabled: byId('publication-enabled').checked, reason };
-    if (feedEndpoint) body.feedEndpoint = feedEndpoint;
-    else if (targetKey && targetKey !== 'feed') {
-      if (discordChannelId) body.discordChannelId = discordChannelId;
-      body.purpose = byId('publication-discord-purpose').value;
-      body.visibility = byId('publication-discord-visibility').value;
-    } else if (!targetKey) {
-      body.discordChannelId = discordChannelId;
-      body.purpose = byId('publication-discord-purpose').value;
-      body.visibility = byId('publication-discord-visibility').value;
-    }
-    const result = targetKey
-      ? await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-targets/${encodeURIComponent(targetKey)}`, { method: 'PATCH', body: JSON.stringify(body) })
-      : await requestJson(`/api/events/${encodeURIComponent(eventId)}/publication-targets`, { method: 'POST', body: JSON.stringify(body) });
-    clearPublicationPreview();
-    const saved = Boolean(result.configured || result.updated);
-    statusText('publication-status', saved
-      ? `The ${result.destination || 'publication'} destination was saved at projection version ${result.sourceVersion}. ${result.enabled ? 'Outbound publishing is enabled.' : 'Outbound publishing is disabled.'} The change reason was recorded.`
-      : 'Settings were not saved.', saved ? 'success' : 'error');
-    if (saved) {
-      clearPublicationTargetEdit();
-      await loadPublicationTargets();
-    }
-  } catch (error) {
-    statusText('publication-status', userFacingError(error.message), 'error');
-  } finally { byId('save-publication').disabled = !sessionToken; }
 });
 bootstrap()
   .catch((error) => {
@@ -3572,7 +3492,7 @@ byId('admin-roster')?.addEventListener('submit', async (event) => {
 
 
 
-byId('event-list').addEventListener('submit', async event => {
+byId('admin-event-configurations').addEventListener('submit', async event => {
  const form = event.target.closest('form[data-activate-event-configuration]');
  if (!form) return;
  event.preventDefault();
@@ -3657,6 +3577,8 @@ byId('event-list').addEventListener('submit',async event=>{
    try {
      const games = await requestJson('/api/events/' + encodeURIComponent(gameTransitionEvent) + '/games');
      renderAdminGames(transition.closest('[data-event-games-list]'), games, gameTransitionEvent);
+     const selected = eventRows.find(e => e.eventId === gameTransitionEvent);
+     if (selected && adminGameEventId === gameTransitionEvent) { ++gamesVersion; showAdminGameIds(selected, games.games); }
    } catch {
      // The transition was saved. Keep its control disabled until the list is refreshed.
    }
@@ -3751,7 +3673,6 @@ byId('preserve-evidence-form').addEventListener('submit',async event=>{
 byId('download-support-bundle').addEventListener('click', () => { void downloadSupportBundle(); });
 byId('save-backup-copy').addEventListener('click', () => { void saveManualBackupCopy(); });
 byId('restore-backup-copy').addEventListener('click', () => { void restoreBackupCopy(); });
-byId('save-backup-secondary').addEventListener('click', () => { void saveSecondaryBackupSetting(); });
 async function showOperationalHealth(repair) {
   const select = byId('admin-repair-target');
   const target = select.value;
@@ -3771,38 +3692,13 @@ async function showOperationalHealth(repair) {
 byId('admin-ops-refresh').addEventListener('click', () => void showOperationalHealth(false));
 byId('admin-repair-run').addEventListener('click', () => void showOperationalHealth(true));
 byId('admin-recent-logs-refresh').addEventListener('click', () => { void loadAdminRecentLogs(); });
-byId('backup-secondary-enabled').addEventListener('change', () => { backupSettingsDirty = true; });
-byId('backup-secondary-directory').addEventListener('input', () => { backupSettingsDirty = true; });
 window.addEventListener('beforeunload', (event) => {
-  if (backupSettingsDirty || adminFormState.isDirty() || activeUpload) { event.preventDefault(); event.returnValue = ''; }
+  if (adminFormState.isDirty() || activeUpload) { event.preventDefault(); event.returnValue = ''; }
 });
 
-function focusAdminWorkflowSection(link) {
-  const section = byId(link.hash.slice(1));
-  if (!section || section.closest('[hidden], [inert]')) return false;
-  for (let panel = section.closest('details'); panel; panel = panel.parentElement.closest('details')) panel.open = true;
-  section.focus({ preventScroll: true });
-  section.scrollIntoView({ block: 'start' });
-  for (const item of workflowLinks) {
-    if (item === link) item.setAttribute('aria-current', 'location');
-    else item.removeAttribute('aria-current');
-  }
-  return true;
-}
-const workflowLinks = [...document.querySelectorAll('#admin-workflow-nav a')];
-for (const [index, link] of workflowLinks.entries()) {
-  if (index < 7) link.setAttribute('aria-keyshortcuts', 'Alt+' + (index + 1));
-  link.addEventListener('click', event => {
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && focusAdminWorkflowSection(link)) event.preventDefault();
-  });
-}
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
-  if (!editingText && !event.repeat && event.altKey && !event.ctrlKey && !event.metaKey && /^[1-7]$/.test(event.key)) {
-    const link = workflowLinks[Number(event.key) - 1];
-    if (link?.getClientRects().length && focusAdminWorkflowSection(link)) { event.preventDefault(); return; }
-  }
   if (!editingText && !event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'z') {
     if (submissionQuarantine.undoAt(target)) { event.preventDefault(); return; }
     const undo = byId('undo-evidence-retention');

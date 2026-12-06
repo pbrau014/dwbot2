@@ -6,13 +6,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DWBOT Participant Reader</title>
   <meta name="description" content="DWBOT Participant Viewer for signed tournament updates, schedules, and results.">
-  <link rel="stylesheet" href="/viewer.css">
+  <link rel="stylesheet" href="/viewer.css?v=2">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <main id="main-content" class="shell" tabindex="-1">
     <header class="topbar">
-      <div><h1>DWBOT Participant Reader</h1><p class="hint">Tournament results are read-only. Open your tournament below. If it is missing, choose “Add a tournament profile” and select the file from your organizer. Then load the latest signed update from Discord.</p></div>
+      <div><h1>DWBOT Participant Reader</h1>
+        <div class="id-badges" aria-label="Tournament identifiers">
+          <div class="id-badge"><span>Tournament ID</span><code id="reader-tournament-id">No tournament open</code><button type="button" class="quiet" id="copy-tournament-id" aria-label="Copy Tournament ID" disabled>Copy</button></div>
+          <div class="id-badge"><span>Game ID</span><code id="reader-game-id">Game ID not published</code><span id="reader-game-label"></span><button type="button" class="quiet" id="copy-game-id" aria-label="Copy Game ID" disabled>Copy</button></div>
+        </div>
+        <label id="reader-game-picker" hidden>Round and game<select id="reader-game-choice"></select></label>
+        <p id="reader-copy-status" role="status" aria-live="polite"></p>
+        <p class="hint">Tournament results are read-only. Open your tournament below. If it is missing, choose “Add a tournament profile” and select the file from your organizer. Then load the latest signed update from Discord.</p></div>
     </header>
     <div class="actions reader-toolbar" role="group" aria-label="Tournament actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>
     <p id="temporary-address-notice" class="status" hidden>The Reader’s usual local address is busy. Saved drafts and uploads belong to the address where you created them. Reopen the Reader at that address to continue working with those files.</p>

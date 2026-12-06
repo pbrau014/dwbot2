@@ -296,6 +296,7 @@ async function loadEventProfiles(preferredCode = null) {
   try {
     const body = await api('/api/event-profiles');
     activeReaderProfile = body.activeEventCode;
+    if (!body.activeEventCode || renderedSnapshot?.eventCode !== body.activeEventCode) renderReaderIdentifiers(body.activeEventCode);
     const profiles = Array.isArray(body.profiles) ? body.profiles : [];
     eventProfileSelect.replaceChildren(new Option(profiles.length ? 'Choose a saved tournament' : 'No tournaments added yet', ''));
     for (const item of profiles) eventProfileSelect.add(new Option(`${item.displayName} · ${item.eventCode}${item.updateSequence ? ' · update ' + item.updateSequence : ''}`, item.eventCode));
@@ -486,6 +487,87 @@ const clearFirstScoreDraft = () => {
   firstScoreStatus.textContent = '';
 };
 firstScoreForm.addEventListener('input', clearFirstScoreDraft);
+const headerGame = document.querySelector('#reader-game-choice');
+const headerTournament = document.querySelector('#reader-tournament-id');
+const headerGameId = document.querySelector('#reader-game-id');
+const copyTournament = document.querySelector('#copy-tournament-id');
+const copyGame = document.querySelector('#copy-game-id');
+const copyStatus = document.querySelector('#reader-copy-status');
+let headerEventCode = '';
+let chosenHeaderGame = '';
+
+function displayHeaderGame() {
+  const option = headerGame.selectedOptions[0];
+  headerGameId.textContent = option?.value || (headerGame.options.length > 1 ? 'Choose a game' : 'Game ID not published');
+  document.querySelector('#reader-game-label').textContent = option?.value ? option.text : '';
+  copyGame.disabled = !option?.value;
+}
+
+function selectReaderGame(gameId, { remember = true } = {}) {
+  const selected = [...headerGame.options].some(option => option.value === gameId) ? gameId : '';
+  headerGame.value = selected;
+  if (remember) chosenHeaderGame = selected;
+  displayHeaderGame();
+  copyStatus.textContent = '';
+  const scoreGame = [...firstScoreGame.options].some(option => option.value === selected) ? selected : '';
+  if (firstScoreGame.value !== scoreGame) {
+    firstScoreGame.value = scoreGame;
+    if (firstScoreDraft) clearFirstScoreDraft();
+  }
+  if (currentEvidencePolicy?.scope === 'per_occurrence_override') {
+    const occurrence = [...evidenceOccurrence.options].some(option => option.value === selected) ? selected : '';
+    if (evidenceOccurrence.value !== occurrence) {
+      evidenceOccurrence.value = occurrence;
+      screenshotUploadId = null;
+      updateEvidencePolicyPresentation();
+    }
+  }
+}
+
+function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
+  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; }
+  headerEventCode = eventCode || '';
+  headerTournament.textContent = headerEventCode || 'No tournament open';
+  copyTournament.disabled = !headerEventCode;
+  const activeLabels = new Set(schedule.filter(item => item.status === 'active').map(item => item.title));
+  const activeIds = [];
+  headerGame.replaceChildren(new Option('Choose a game', ''));
+  for (const game of games) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(game.gameId)) continue;
+    const label = `Round ${game.roundNumber} · Game ${game.gameNumber}`;
+    headerGame.add(new Option(label, game.gameId));
+    if (activeLabels.has(label)) activeIds.push(game.gameId);
+  }
+  const published = [...headerGame.options].slice(1);
+  document.querySelector('#reader-game-picker').hidden = published.length < 2;
+  const retained = published.some(option => option.value === chosenHeaderGame) ? chosenHeaderGame : '';
+  const automatic = activeIds.length === 1 ? activeIds[0] : published.length === 1 ? published[0].value : '';
+  chosenHeaderGame = retained;
+  if (published.length) selectReaderGame(retained || automatic, { remember: false });
+  else {
+    displayHeaderGame();
+    copyStatus.textContent = '';
+  }
+}
+
+headerGame.addEventListener('change', () => selectReaderGame(headerGame.value));
+firstScoreGame.addEventListener('change', () => selectReaderGame(firstScoreGame.value));
+for (const [button, value, label] of [[copyTournament, headerTournament, 'Tournament ID'], [copyGame, headerGameId, 'Game ID']]) {
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(value.textContent);
+      copyStatus.textContent = label + ' copied.';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(value);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copyStatus.textContent = label + ' selected. Press Ctrl+C to copy.';
+    }
+  });
+}
+
 const availableScoreGames = () => currentEvidencePolicy?.scoreGames ||
   currentEvidencePolicy?.occurrences?.filter((game) => game.logScoreMetric && game.items?.some((item) =>
     item.id === 'python_log' && ['required', 'optional'].includes(item.status))) || [];
@@ -845,6 +927,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
     if (previousOccurrence && [...evidenceOccurrence.options].some(option => option.value === previousOccurrence)) evidenceOccurrence.value = previousOccurrence;
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
+  renderReaderIdentifiers(event.eventCode, evidence?.occurrences ?? evidence?.scoreGames ?? [], snapshot.schedule);
   updateEvidencePolicyPresentation();
   access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false;
   updateGatewaySessionControls(sessionActive);
@@ -1750,7 +1833,7 @@ async function restorePendingEvidence(eventCode, saved) {
     const serverRetryAt = performance.now() + (saved.retryNotBefore - Date.now());
     evidenceAutoRetryBackoff = { submissionId: saved.submissionId, delayMs: 1000, nextAttemptAt: serverRetryAt, serverRetryAt };
   }
-  if (saved.gameId && [...evidenceOccurrence.options].some((option) => option.value === saved.gameId)) evidenceOccurrence.value = saved.gameId;
+  if (saved.gameId && [...evidenceOccurrence.options].some((option) => option.value === saved.gameId)) selectReaderGame(saved.gameId);
   if (saveEvidenceForRecovery) saveEvidenceForRecovery.checked = true;
   showSavedEvidenceControls(true, { canRetry: saved.held !== true });
   if (participantDraftNotice) participantDraftNotice.textContent = saved.held === true
@@ -1929,7 +2012,11 @@ chooseReplayButton.addEventListener('click', async () => {
 });
 screenshotEvidenceFile.addEventListener('change', () => { screenshotUploadId = null; });
 screenshotEvidenceKind.addEventListener('change', () => { screenshotUploadId = null; });
-evidenceOccurrence.addEventListener('change', () => { screenshotUploadId = null; updateEvidencePolicyPresentation(); });
+evidenceOccurrence.addEventListener('change', () => {
+  screenshotUploadId = null;
+  if (currentEvidencePolicy?.scope === 'per_occurrence_override') selectReaderGame(evidenceOccurrence.value);
+  updateEvidencePolicyPresentation();
+});
 screenshotEvidenceForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const file = screenshotEvidenceFile.files?.[0];
@@ -2111,6 +2198,7 @@ window.addEventListener('offline', () => {
 function resetParticipantSession() {
   participantSessionGeneration++;
   renderedSnapshot = null;
+  renderReaderIdentifiers('');
   replayUploadAvailable = false;
   replayUploadCard.hidden = true;
   showConnection('');

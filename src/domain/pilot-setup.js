@@ -81,6 +81,7 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent, default
   if(!Object.hasOwn(entries,'signed_update_formats')) entries.signed_update_formats=signedUpdateFormats.map(choiceId=>({choiceId}));
   if(!Object.hasOwn(entries,'signed_update_publish_location')) entries.signed_update_publish_location={
     choiceId:applicationDefaults.signedUpdatePublishLocation||'public_information_channel'};
+  if (!Object.hasOwn(entries,'participant_python_log_retention') && applicationDefaults.retention) entries.participant_python_log_retention=choice(applicationDefaults.retention);
   const timezone = typeof old.timezone === 'string' && utcFromLocal(times.start,old.timezone) ? old.timezone : defaultTimezone;
   const priorStart=Date.parse(priorDraftEvent?.startsAt);
   const start=priorStart > Date.parse(now) ? priorDraftEvent.startsAt : times.startsAt;
@@ -94,7 +95,7 @@ export function createPilotSetup(now, workspace, older, priorDraftEvent, default
     bans:Array.isArray(old.ban_categories)&&old.ban_categories.some(item=>item.choiceId!=='no_additional_bans'),
     metric:priorMetric, ...priorScoring[priorMetric], weights:['Destroyer','Cruiser','Battleship'].map(c=>old['score_class_'+c]??1),
     metricSettings:priorScoring,
-    evidence:Object.fromEntries(EVIDENCE.map(([key])=>[key,old['evidence_requirement_'+key]?.choiceId??(key==='python_log'?'required':'optional')])),
+    evidence:Object.fromEntries(EVIDENCE.map(([key])=>[key,old['evidence_requirement_'+key]?.choiceId??applicationDefaults.evidence?.[key]??(key==='python_log'?'required':'optional')])),
     gameEvidence:{}, reader:typeof applicationDefaults.reader==='boolean'?applicationDefaults.reader:old.wants_participant_viewer?.choiceId !== 'no',
     publish:typeof applicationDefaults.publish==='boolean'?applicationDefaults.publish:true,
     applicationDefaults:{timezone,publish:typeof applicationDefaults.publish==='boolean'?applicationDefaults.publish:true,
@@ -142,6 +143,7 @@ export function getPilotIssues(d, now) {
     new Set(d.roster.map(r=>r.slot)).size===d.roster.length && new Set(d.roster.filter(r=>r.participantId).map(r=>r.participantId)).size===d.roster.filter(r=>r.participantId).length &&
     d.roster.every(r=>text(r.name,120)) && ['Blue','Gold'].every(team=>d.roster.filter(r=>r.team===team&&r.captain).length<=1),'roster','Complete the roster');
   if(d.training) need(text(d.room,100)&&text(d.roomInstructions,1000),'room','Complete Training Room details');
+  need(EVIDENCE.some(([key])=>['required','optional'].includes(d.evidence?.[key])),'evidence','Select at least one evidence type');
   need(['damage','kills'].includes(d.metric),'metric','Choose a scoring metric');
   need(bounded(d.pool,1,1000000),'pool','Set calculation pool');
   need([d.multiplier,d.tierPower,...d.weights].every(x=>typeof x==='number' && Number.isFinite(x)&&x>=0.1&&x<=5),'multiplier','Set scoring coefficients');
@@ -266,6 +268,8 @@ export function projectPilotSetup(draft,catalog,now) {
     answers['score_'+d.metric+'_multiplier']=d.multiplier;
     answers['score_'+d.metric+'_tierPower']=d.tierPower;
   }
+  const retention=d.extra.participant_python_log_retention?.choiceId;
+  if(retention) answers.replay_retention_period=choice(retention==='48_hours_after_resolution'?'48_hours_minimum':retention.replace('_after_resolution','_after_result'));
   for(const [key] of EVIDENCE) answers['evidence_requirement_'+key]=choice(d.evidence[key]);
   const screens=getQuestionnaireScreens(answers,catalog);
   const active=new Set(screens.flatMap(s=>s.questions.map(q=>q.id)));

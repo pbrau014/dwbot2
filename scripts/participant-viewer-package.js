@@ -152,6 +152,13 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
       await mkdir(path.dirname(destination), { recursive: true });
       await cp(path.join(project, ...relative.split('/')), destination, { errorOnExist: true, force: false });
     }
+    const viewerDirectory = path.join(temporary, 'src', 'participant-viewer');
+    const viewerPath = path.join(viewerDirectory, 'viewer.html');
+    const template = await readFile(viewerPath, 'utf8');
+    const stylesheetLink = '<link rel="stylesheet" href="/viewer.css?v=2">';
+    if (!template.includes(stylesheetLink)) throw new Error('Participant Reader stylesheet link is missing.');
+    const stylesheet = (await readFile(path.join(viewerDirectory, 'viewer.css'), 'utf8')).replace(/\r\n?/g, '\n');
+    await writeFile(viewerPath, template.replace(stylesheetLink, () => `<style id="reader-package-style">${stylesheet}</style>`), 'utf8');
     await copyRegularTree(nodePath, path.join(temporary, 'node', 'node.exe'), 'node/node.exe');
     await copyRegularTree(path.join(project, 'src', 'participant-viewer', 'resources'), path.join(temporary, 'src', 'participant-viewer', 'resources'), 'resources');
     await writeFile(path.join(temporary, 'participant-config.json'), `${JSON.stringify({ gatewayUrl: safeGatewayUrl, eventCode: safeEventCode,

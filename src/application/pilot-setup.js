@@ -150,9 +150,12 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     }
     const draft=applyMissingSignedUpdateDefaults(applyDefaultWorkspace(JSON.parse(current.draft_json)),current);
     if (draft.inheritApplicationTimezone && !draft.format && !current.accepted_json) {
-      const timezone = repos.applicationPreferences.read().timezone;
+      const preferences = repos.applicationPreferences.read();
+      const timezone = preferences.timezone;
       const localStart = localDateTime(draft.preparedStart, timezone);
       Object.assign(draft, { timezone, date: localStart.slice(0,10), time: localStart.slice(11) });
+      if (preferences.evidence) draft.evidence = { ...preferences.evidence };
+      if (preferences.retention) draft.extra.participant_python_log_retention = { choiceId: preferences.retention };
     }
     const preview=snapshot(current,draft);
     const accepted=current.accepted_json ? JSON.parse(current.accepted_json) : null;
@@ -209,6 +212,7 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
       if(!['required','optional','not_collected'].includes(input.evidence?.[key])) fail('pilot_invalid_draft');
       d.evidence[key]=input.evidence[key];
     }
+    if (!Object.values(d.evidence).some(status=>status!=='not_collected')) fail('pilot_evidence_selection_required');
     d.gameEvidence={};
     for(const key of Object.keys(d.evidence)) {
       const status=input.gameEvidence?.[key];
@@ -445,6 +449,7 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     const time=now();
     const preferences=repos.applicationPreferences.read();
     const draft=createPilotSetup(time,workspaces.length===1?workspaces[0]:null,undefined,undefined,preferences.timezone,preferences);
+    draft.inheritApplicationTimezone = true;
     db.prepare('INSERT INTO pilot_setup(revision,draft_json,updated_at) VALUES (?,?,?)')
       .run((current?.revision ?? 0)+1,JSON.stringify(draft),time);
     return get(actor);
