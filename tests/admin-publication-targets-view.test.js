@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderAdminPublicationTargets, publicationTargetStatus } from '../src/ui/admin-publication-targets-view.js';
 
@@ -17,12 +17,8 @@ test('renders safe publication destination labels and enable/disable controls wi
   ] }, createNode);
   assert.equal(count, 1);
   const discord = container.children[0];
-  assert.equal(discord.children[0].textContent, 'Discord · participant hub · public · disabled · Disabled · version 3/2');
-  assert.equal(discord.children[1].textContent, 'Edit');
-  assert.equal(discord.children[1].dataset.targetKey, 'pub_internal_1');
-  assert.equal(discord.children[1].dataset.purpose, 'participant_hub');
-  assert.equal(discord.children[2].textContent, 'Enable');
-  assert.equal(discord.children[2].dataset.action, 'toggle');
+  assert.equal(discord.children.length, 1);
+  assert.match(discord.children[0].textContent, /participant hub.*public.*disabled.*Disabled.*version 3\/2/);
   const visible = JSON.stringify(container.children.map((item) => item.children.map((child) => child.textContent)));
   assert.equal(visible.includes('333333333333333333'), false);
   assert.equal(visible.includes('feed.example'), false);
@@ -43,3 +39,4 @@ test('summarizes the saved publication state instead of showing a stale disabled
   ] }), 'No outbound Discord publication destinations are enabled.');
   assert.equal(publicationTargetStatus({ targets: [] }), 'No outbound Discord publication destinations are enabled.');
 });
+

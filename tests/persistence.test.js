@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
@@ -106,10 +106,10 @@ test('reopening the database does not rerun already applied migrations', async (
 
 test('creates and verifies a database safety copy before applying pending migrations', async () => {
   await withDataDir(async (dataDir) => {
-    const migrationId = '0089';
+    const migrationId = '0092';
 
     const initial = openDatabase({ dataDir });
-    initial.db.exec('ALTER TABLE application_preferences DROP COLUMN default_signed_update_formats; ALTER TABLE application_preferences DROP COLUMN default_signed_update_publish_location');
+    initial.db.exec('ALTER TABLE application_preferences DROP COLUMN default_evidence; ALTER TABLE application_preferences DROP COLUMN default_retention');
     initial.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
     initial.close();
 
@@ -120,20 +120,20 @@ test('creates and verifies a database safety copy before applying pending migrat
       const snapshot = new DatabaseSync(migrated.migrationBackupPath, { readOnly: true });
       try {
         assert.equal(snapshot.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
-        assert.equal(snapshot.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_signed_update_formats'), undefined);
+        assert.equal(snapshot.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_evidence'), undefined);
         assert.equal(snapshot.prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?').get(migrationId), undefined);
       } finally { snapshot.close(); }
-      assert.ok(migrated.db.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_signed_update_formats'));
+      assert.ok(migrated.db.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_evidence'));
     } finally { migrated.close(); }
   });
 });
 
 test('refuses pending migrations when a verified safety copy cannot be created', async () => {
   await withDataDir(async (dataDir) => {
-    const migrationId = '0089';
+    const migrationId = '0092';
 
     const initial = openDatabase({ dataDir });
-    initial.db.exec('ALTER TABLE application_preferences DROP COLUMN default_signed_update_formats; ALTER TABLE application_preferences DROP COLUMN default_signed_update_publish_location');
+    initial.db.exec('ALTER TABLE application_preferences DROP COLUMN default_evidence; ALTER TABLE application_preferences DROP COLUMN default_retention');
     initial.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
     initial.close();
     await fs.writeFile(path.join(dataDir, 'migration-backups'), 'block backup directory creation');
@@ -142,18 +142,18 @@ test('refuses pending migrations when a verified safety copy cannot be created',
     const unchanged = new DatabaseSync(path.join(dataDir, 'db', 'dwbot.sqlite3'), { readOnly: true });
     try {
       assert.equal(unchanged.prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?').get(migrationId), undefined);
-      assert.equal(unchanged.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_signed_update_formats'), undefined);
+      assert.equal(unchanged.prepare("SELECT 1 FROM pragma_table_info('application_preferences') WHERE name = ?").get('default_evidence'), undefined);
     } finally { unchanged.close(); }
   });
 });
 
 test('retains no more than five verified migration safety copies', async () => {
   await withDataDir(async (dataDir) => {
-    const migrationId = '0089';
+    const migrationId = '0092';
 
     for (let index = 0; index < 7; index += 1) {
       const opened = openDatabase({ dataDir });
-      opened.db.exec('ALTER TABLE application_preferences DROP COLUMN default_signed_update_formats; ALTER TABLE application_preferences DROP COLUMN default_signed_update_publish_location');
+      opened.db.exec('ALTER TABLE application_preferences DROP COLUMN default_evidence; ALTER TABLE application_preferences DROP COLUMN default_retention');
       opened.db.prepare('DELETE FROM schema_migrations WHERE migration_id = ?').run(migrationId);
       opened.close();
       const migrated = openDatabase({ dataDir });
@@ -211,3 +211,4 @@ test('rejects a migration ledger whose checksum was changed', async () => {
     assert.throws(() => openDatabase({ dataDir }), /changed|forward migration/i);
   });
 });
+

@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,13 +49,11 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(html, /id="copy-signed-viewer-update"/);
     assert.match(html, /public tournament-information channel/i);
     assert.match(html, /Discord remains the participant communication and submission channel/);
-    assert.match(html, /id="load-discord-information-channel"/);
-    assert.match(html, /Use saved #tournament-information channel/);
-    assert.match(html, /No Discord message is sent by this selection/);
+    assert.doesNotMatch(html, /id="load-discord-information-channel"/);
     assert.match(html, /id="admin-reader-input-previews"/);
     assert.match(html, /id="saved-original-preview"/);
     assert.match(html, /Roster view is limited to event members available to this local administrator/);
-    assert.match(html, /href="\/assets\/app\.css"/);
+    assert.match(html, /href="\/assets\/app\.css\?v=2"/);
 
     const stylesheet = await (await fetch(app.origin + '/assets/app.css')).text();
     assert.match(stylesheet, /@media\s*\(forced-colors:\s*active\)/);
@@ -89,9 +87,9 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(script, /Package downloaded with the public event profile and verification key\. Share it through your approved tournament channel\./);
     assert.match(script, /participant-viewer-update/);
     assert.match(script, /signed-viewer-update-status/);
-    assert.match(script, /load-discord-information-channel/);
-    assert.match(script, /api\/setup\/discord-information-channel/);
-    assert.match(script, /Selected #tournament-information for this event/);
+    assert.doesNotMatch(script, /load-discord-information-channel/);
+    assert.doesNotMatch(script, /api\/setup\/discord-information-channel/);
+    assert.doesNotMatch(script, /Selected #tournament-information for this event/);
     assert.match(script, /loadOrganizerSetup/);
     assert.match(script, /eventReady/);
     assert.match(script, /could not refresh the current readiness checklist\. Reload the page before retrying\./);
@@ -133,8 +131,8 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(html, /id="drop-zone"[^>]*role="button"/);
     assert.match(html, /id="clear-help"/);
     assert.match(script, /keydown/);
-    assert.match(script, /data-roster-event/);
-    assert.match(script, /View roster/);
+    assert.doesNotMatch(script, /data-roster-event/);
+    assert.doesNotMatch(script, /View roster/);
     assert.match(script, /\/api\/artifacts\//);
 
     const unknown = await fetch(app.origin + '/assets/not-packaged.txt');
@@ -172,3 +170,10 @@ test('allows authenticated same-origin browser reads that omit the browser-contr
     await fs.rm(dataDir, { recursive: true, force: true });
   }
 });
+
+
+
+
+
+
+

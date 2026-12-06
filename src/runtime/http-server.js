@@ -946,7 +946,7 @@ export async function startLocalServer(options = {}) {
     apiServices.participantTunnelControl ||= createParticipantTunnelControl({
       runCommand: options.tailscaleCommandRunner || createTailscaleFunnelCommandRunner(),
     });
-    const keepMostRecent = Number(runtimeEnv.DWBOT_BACKUP_RETENTION_COUNT ?? 5);
+    const keepMostRecent = 5;
     backupControls = createBackupControls({ opened, applicationVersion, keepMostRecent });
     backupScheduler = createBackupScheduler({
       opened,
@@ -957,7 +957,6 @@ export async function startLocalServer(options = {}) {
       applicationVersion,
       intervalMs: 6 * 60 * 60 * 1000,
       keepMostRecent,
-      syncSecondary: simulationMode ? undefined : () => backupControls.syncSecondary(),
       prepareArchive: (timestamp, keep) => runtimeStore.archiveRounds(timestamp, keep),
     });
     await backupScheduler.start();
@@ -1478,7 +1477,7 @@ export async function startLocalServer(options = {}) {
           if (request.method === 'GET') sendJson(response, 200, preferences.read());
           else {
             const input = await readJsonBody(request, 1024);
-            if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision'],
+            if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision','evidence','retention'],
                 ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision']) ||
                 !Number.isSafeInteger(input.revision) || typeof input.publish !== 'boolean' || typeof input.reader !== 'boolean' || typeof input.startWithWindows !== 'boolean' ||
                 !Array.isArray(input.signedUpdateFormats) || typeof input.signedUpdatePublishLocation!=='string') {
