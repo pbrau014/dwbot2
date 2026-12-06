@@ -465,3 +465,41 @@ body { font-variant-numeric: tabular-nums; }
   .admin-id-chip small { color: CanvasText; }
   #administrator-view [data-game-transition] .danger-action { border-color: ButtonText; }
 }
+/* Final responsive administration and accessibility refinements. */
+#admin-workflow-nav { margin-block: 10px 14px; }
+#admin-workflow-nav [role="tab"] { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; white-space: normal; line-height: 1.35; }
+#admin-workflow-nav [role="tab"][aria-selected="true"] { font-weight: 750; }
+#administrator-view [role="tabpanel"] { min-width: 0; scroll-margin-block-start: 1rem; }
+.admin-live-status { align-items: center; }
+.admin-event-identity { flex: 1 1 13rem; }
+.admin-live-identifiers { flex: 1 1 30rem; }
+.admin-id-chip { flex: 1 1 12rem; }
+.admin-id-chip code, .id-badge code { min-width: 0; overflow-wrap: anywhere; }
+.admin-id-chip button, .id-badge button { min-block-size: 40px; }
+.admin-id-chip small { flex-basis: 100%; }
+#admin-panel-system > .id-badges { margin-block: 8px 12px; }
+#admin-panel-system .id-badge { flex: 1 1 15rem; min-width: 0; }
+#admin-panel-live > header.card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px; }
+#admin-panel-live > header.card h3, #admin-panel-live > header.card p { margin: 0; }
+#admin-panel-live > header.card p { flex: 1 1 12rem; }
+.setup-release-preferences { margin-block-start: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.setup-release-preferences h2 { font-size: 1.1rem; margin-block-end: 8px; }
+.setup-release-preferences p { margin-block: 8px; }
+:focus-visible, .pilot-page :focus-visible { outline-color: var(--accent-2); }
+@media (max-width: 42rem) {
+  #admin-workflow-nav { flex-wrap: wrap; overflow: visible; }
+  #admin-workflow-nav [role="tab"] { flex: 1 1 9rem; }
+  .admin-live-identifiers { flex-basis: 100%; }
+  .admin-id-chip, #admin-panel-system .id-badge { flex-basis: 100%; }
+}
+@media (max-width: 28rem) {
+  #admin-workflow-nav [role="tab"] { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #administrator-view *, .pilot-page * { scroll-behavior: auto; }
+}
+@media (forced-colors: active) {
+  #admin-workflow-nav, .setup-release-preferences, #admin-panel-system .id-badge { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  :focus-visible, .pilot-page :focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+  #admin-workflow-nav [role="tab"][aria-selected="true"] { color: HighlightText; background: Highlight; border-bottom-color: Highlight; }
+}

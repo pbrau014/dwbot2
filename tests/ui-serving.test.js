@@ -39,6 +39,9 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
       assert.ok(html.includes('id="admin-panel-'+panel+'" role="tabpanel" aria-labelledby="admin-tab-'+panel+'"'));
     }
     assert.match(html, /id="admin-live-game-id"/);
+    assert.match(html, /id="admin-live-choose-game"/);
+    assert.match(html, /id="admin-repair-target-label" hidden/);
+    assert.doesNotMatch(html, /id="release-channel"/);
     assert.match(html, /id="admin-live-tournament-id"/);
     assert.match(html, /Held in Beta — Manual Review Active/);
     assert.match(html, /src="\/assets\/app\.js"/);
@@ -67,6 +70,7 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(stylesheet, /@media\s*\(forced-colors:\s*active\)/);
     assert.match(stylesheet, /background:\s*Canvas/);
     assert.match(stylesheet, /font-variant-numeric:\s*tabular-nums/);
+    assert.match(stylesheet, /prefers-reduced-motion:\s*reduce/);
     assert.match(stylesheet, /:focus-visible[\s\S]*outline:\s*3px solid Highlight/);
 
     for (const asset of ['/assets/app.js', '/assets/local-process-health-monitor.js', '/assets/saved-tournament-navigation.js', '/assets/organizer-setup-view.js', '/assets/tournament-questionnaire.js', '/assets/admin-roster-view.js', '/assets/admin-ocr-evidence-view.js', '/assets/admin-python-log-candidate-reconciliation-view.js', '/assets/admin-manual-claim-review-view.js', '/assets/admin-submission-search-view.js', '/assets/admin-health-view.js', '/assets/admin-participant-action-history-view.js', '/assets/admin-operation-relay-health-view.js', '/assets/submission-upload.js', '/assets/submission-evidence-view.js', '/assets/app.css']) {

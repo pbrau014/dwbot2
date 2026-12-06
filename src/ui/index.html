@@ -243,7 +243,7 @@
         <span class="admin-gateway-indicator" id="admin-live-gateway" data-state="pending"><span class="health-dot" aria-hidden="true"></span><span id="admin-live-gateway-label">Discord: not checked</span></span>
         <div class="admin-live-identifiers">
           <span class="admin-id-chip"><span>Tournament ID</span><code id="admin-live-tournament-id">Not published</code><button type="button" class="secondary" data-copy-admin-id="admin-public-tournament-id" aria-label="Copy Tournament ID from status bar" disabled>Copy</button></span>
-          <span class="admin-id-chip"><span>Game ID</span><code id="admin-live-game-id">Not published</code><small id="admin-live-game-label"></small><button type="button" class="secondary" data-copy-admin-id="admin-public-game-id" aria-label="Copy Game ID from status bar" disabled>Copy</button></span>
+          <span class="admin-id-chip"><span>Game ID</span><code id="admin-live-game-id">Not published</code><small id="admin-live-game-label"></small><button type="button" class="secondary" data-copy-admin-id="admin-public-game-id" aria-label="Copy Game ID from status bar" disabled>Copy</button><button type="button" id="admin-live-choose-game" class="secondary" hidden>Choose game</button></span>
         </div>
         <p id="admin-live-id-note" class="admin-id-note" role="status"></p>
         <p id="admin-live-copy-status" class="admin-id-note" role="status" aria-live="polite"></p>
@@ -253,7 +253,7 @@
         <button type="button" role="tab" id="admin-tab-general" aria-controls="admin-panel-general" aria-selected="false" tabindex="-1">General / Secondary Controls</button>
         <button type="button" role="tab" id="admin-tab-system" aria-controls="admin-panel-system" aria-selected="false" tabindex="-1">System, Service &amp; Storage</button>
       </nav>
-      <section id="admin-panel-live" role="tabpanel" aria-labelledby="admin-tab-live">
+      <section id="admin-panel-live" role="tabpanel" aria-labelledby="admin-tab-live" tabindex="0">
         <header class="card"><h3>Current game</h3><p id="admin-active-game" role="status">Choose a tournament.</p>
         <button type="button" class="button secondary" id="open-admin-roster" disabled>Roster Management</button></header>
           <div class="list-heading"><h3 id="admin-events-title" tabindex="-1">Events and rounds</h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
@@ -425,7 +425,7 @@
             </form>
         </footer>
       </section>
-      <section id="admin-panel-general" role="tabpanel" aria-labelledby="admin-tab-general" hidden>
+      <section id="admin-panel-general" role="tabpanel" aria-labelledby="admin-tab-general" tabindex="0" hidden>
         <form id="event-form" class="card form-stack">
           <h3>Create a draft event <span class="beta-availability">Beta · Available</span></h3>
           <p class="help">Event format names are templates only. This form creates a draft; it does not activate an event or choose a scoring formula.</p>
@@ -485,7 +485,7 @@
             <ul id="admin-audit-history-results" class="event-list"></ul>
           </details>
       </section>
-      <section id="admin-panel-system" role="tabpanel" aria-labelledby="admin-tab-system" hidden>
+      <section id="admin-panel-system" role="tabpanel" aria-labelledby="admin-tab-system" tabindex="0" hidden>
         <div class="id-badges"><div class="id-badge"><span>Tournament ID</span><code id="admin-public-tournament-id">Tournament ID not published</code><button type="button" data-copy-admin-id="admin-public-tournament-id" disabled>Copy Tournament ID</button></div>
         <div class="id-badge"><span>Game ID</span><code id="admin-public-game-id">Game ID not published</code><button type="button" data-copy-admin-id="admin-public-game-id" disabled>Copy Game ID</button></div></div>
         <label id="admin-game-choice-label" hidden>Scheduled game<select id="admin-game-choice"></select></label><p id="admin-copy-status" role="status"></p>
@@ -509,8 +509,6 @@
         <details class="admin-health-details">
           <summary>View storage, connection, and backup details</summary>
           <dl id="admin-persistence-health" class="metadata"></dl>
-          <label for="release-channel">Release notifications</label>
-          <select id="release-channel" disabled><option value="stable">Stable releases</option><option value="beta">Stable and Beta releases</option></select>
           <p class="help">Local activity counters reset when DWBOT restarts. The persistence status panel shows the last successful backup and last restore record. Backup details show the latest verified copy, its age, and the next scheduled copy. If the integrity check finds a problem, close DWBOT and recover from a verified backup before accepting new submissions; DWBOT never replaces a database automatically.</p>
         </details>
         <div class="action-row"><button type="button" id="download-support-bundle" class="button secondary" disabled>Export support diagnostics</button></div>
@@ -549,7 +547,8 @@
           <details class="status-box">
             <summary>Diagnostics and repair</summary>
             <button type="button" id="admin-ops-refresh">Refresh metrics</button>
-            <label>Repair target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
+            <p class="help">Repair local database and publications, or choose a saved Discord workspace when available. Repair preserves existing approved bindings.</p>
+            <label id="admin-repair-target-label" hidden>Recovery target <select id="admin-repair-target"><option value="local">Local database and publications</option></select></label>
             <button type="button" id="admin-repair-run">Run repair</button>
             <p id="admin-repair-status" role="status" aria-live="polite"></p>
             <h3 id="admin-recent-logs-title">Recent diagnostics</h3>

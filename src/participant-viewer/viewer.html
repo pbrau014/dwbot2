@@ -19,7 +19,7 @@
         </div>
         <label id="reader-game-picker" hidden>Round and game<select id="reader-game-choice"></select></label>
         <p class="reader-verification"><span>Last verified snapshot:</span> <time id="reader-verified-at">Not loaded</time> <span id="reader-snapshot-freshness" class="reader-freshness"></span></p>
-        <p id="reader-copy-status" role="status" aria-live="polite"></p>
+        <p id="reader-copy-status" class="hint reader-copy-feedback" role="status" aria-live="polite"></p>
         <p class="hint">Tournament results are read-only. Open your tournament below. If it is missing, choose “Add a tournament profile” and select the file from your organizer. Then load the latest signed update from Discord.</p></div>
     </header>
     <div class="actions reader-toolbar" role="group" aria-label="Tournament actions"><button id="refresh" type="button" disabled>Refresh tournament view</button><button id="connect-feed" class="quiet" type="button" hidden>Connect to organizer</button><button id="signout" class="quiet" type="button" hidden>Sign out</button></div>

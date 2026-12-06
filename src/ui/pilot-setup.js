@@ -407,6 +407,22 @@ export async function mountPilotSetup(options) {
     windowsHelp.textContent = 'When AutoStart is off, open DWBOT after signing in. To uninstall an installed copy, use Windows Settings > Apps > Installed apps and choose whether to keep tournament data.';
     usage.append(windowsHelp);
     root.replaceChildren(heading,readiness,discord,storage,form,usage);
+    if (typeof options.updateReleasePreference === 'function') {
+      const release = document.createElement('section'); release.className = 'setup-release-preferences';
+      const title = document.createElement('h2'); title.textContent = 'Release notifications';
+      const label = document.createElement('label'); label.textContent = 'Notify me about';
+      const select = document.createElement('select'); select.id = 'release-channel'; select.disabled = true;
+      for (const [value, text] of [['stable','Stable releases'],['beta','Stable and Beta releases']]) {
+        const option = document.createElement('option'); option.value = value; option.textContent = text; select.append(option);
+      }
+      label.append(select);
+      const status = document.createElement('p'); status.id = 'release-preference-status'; status.className = 'help'; status.setAttribute('role','status'); status.textContent = 'Checking saved preference…';
+      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'button secondary'; retry.textContent = 'Retry release check';
+      retry.onclick = () => { void options.updateReleasePreference(); };
+      select.onchange = () => { void options.updateReleasePreference(select.value); };
+      release.append(title,label,status,retry); root.append(release);
+      void options.updateReleasePreference();
+    }
     let readinessState = {ready:false,checks:[]};
     let readinessPolls = 0;
     let readinessTimer;
