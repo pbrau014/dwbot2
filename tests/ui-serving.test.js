@@ -33,6 +33,14 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     assert.match(html, /id="setup-progress"/);
     assert.match(html, /id="participant-view"/);
     assert.match(html, /id="administrator-view"/);
+    assert.ok(html.indexOf('id="admin-live-event-name"') < html.indexOf('role="tablist" aria-label="Pilot Administration"'));
+    for (const panel of ['live','general','system']) {
+      assert.ok(html.includes('role="tab" id="admin-tab-'+panel+'" aria-controls="admin-panel-'+panel+'"'));
+      assert.ok(html.includes('id="admin-panel-'+panel+'" role="tabpanel" aria-labelledby="admin-tab-'+panel+'"'));
+    }
+    assert.match(html, /id="admin-live-game-id"/);
+    assert.match(html, /id="admin-live-tournament-id"/);
+    assert.match(html, /Held in Beta — Manual Review Active/);
     assert.match(html, /src="\/assets\/app\.js"/);
     assert.match(html, /id="submission-evidence"/);
     assert.match(html, /id="copy-evidence"/);
@@ -58,6 +66,7 @@ test('serves only the packaged local interface and gives it a fragment-scoped la
     const stylesheet = await (await fetch(app.origin + '/assets/app.css')).text();
     assert.match(stylesheet, /@media\s*\(forced-colors:\s*active\)/);
     assert.match(stylesheet, /background:\s*Canvas/);
+    assert.match(stylesheet, /font-variant-numeric:\s*tabular-nums/);
     assert.match(stylesheet, /:focus-visible[\s\S]*outline:\s*3px solid Highlight/);
 
     for (const asset of ['/assets/app.js', '/assets/local-process-health-monitor.js', '/assets/saved-tournament-navigation.js', '/assets/organizer-setup-view.js', '/assets/tournament-questionnaire.js', '/assets/admin-roster-view.js', '/assets/admin-ocr-evidence-view.js', '/assets/admin-python-log-candidate-reconciliation-view.js', '/assets/admin-manual-claim-review-view.js', '/assets/admin-submission-search-view.js', '/assets/admin-health-view.js', '/assets/admin-participant-action-history-view.js', '/assets/admin-operation-relay-health-view.js', '/assets/submission-upload.js', '/assets/submission-evidence-view.js', '/assets/app.css']) {

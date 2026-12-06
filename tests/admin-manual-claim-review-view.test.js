@@ -38,6 +38,9 @@ test('admin claim review shows source and screenshot gates as safe text without 
   assert.ok(text.includes('<img src=x onerror=alert(1)>'), 'untrusted identity is displayed as text');
   assert.ok(text.includes('<script>claimed from result screen</script>'), 'untrusted participant reason is displayed as text');
   assert.ok(text.includes('python.log candidate: 99809 credits; participant claim differs'));
+  const comparisonCard = target.find(node => node.className === 'claim-comparison');
+  assert.equal(comparisonCard.getAttribute('data-state'), 'mismatch');
+  assert.match(comparisonCard.textContent, /Participant claim.*python\.log candidate.*Mismatch/);
   assert.ok(text.includes('Logged Credits may include modifiers'));
   assert.ok(text.includes('A required Credits and XP screenshot must be accepted'));
   const form = target.find((node) => node.tagName === 'form');

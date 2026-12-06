@@ -17,6 +17,7 @@ export function renderAdminGames(target,{games=[]}={},eventId){
     label.append(reason);
     const submit = document.createElement('button');
     submit.type = 'submit';
+    submit.className = game.status === 'open' ? 'button secondary danger-action' : 'button primary';
     submit.textContent = (game.status === 'open' ? 'Close' : 'Open') +
       ' round ' + game.round_number + ' game ' + game.game_number;
     const status = document.createElement('p');
@@ -37,7 +38,7 @@ export function renderAdminGames(target,{games=[]}={},eventId){
  for(const round of rounds){const item=document.createElement('li');
   const profileButton=document.createElement('button');profileButton.type='button';profileButton.textContent='Load this night’s coefficient controls — round '+round;profileButton.dataset.loadScoringCoefficients='true';profileButton.dataset.scoringCoefficientEvent=eventId;profileButton.dataset.scoringCoefficientRound=String(round);item.append(profileButton);
   const profileTarget=document.createElement('div');profileTarget.dataset.scoringCoefficientsFor=String(round);item.append(profileTarget);
-  for(const [action,label] of [['readiness','Check round readiness'],['calculate','Calculate and save confirmed round scores']]){const button=document.createElement('button');button.type='button';button.textContent=label+' — round '+round;button.dataset.roundEvent=eventId;button.dataset.roundNumber=String(round);button.dataset.roundAction=action;item.append(button);}
+  for(const [action,label] of [['readiness','Check round readiness'],['calculate','Calculate and save confirmed round scores']]){const button=document.createElement('button');button.type='button';button.textContent=label+' — round '+round;button.dataset.roundEvent=eventId;button.dataset.roundNumber=String(round);button.dataset.roundAction=action;button.className=action==='calculate'?'button primary':'button secondary';item.append(button);}
   const status=document.createElement('p');status.setAttribute('role','status');item.append(status);target.append(item);
  }
  if(!games.length){const item=document.createElement('li');item.textContent='No games are configured for this event yet.';target.append(item);}

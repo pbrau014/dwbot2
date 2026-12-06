@@ -217,8 +217,8 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
       d.evidence[key]=input.evidence[key];
     }
     if (!Object.values(d.evidence).some(status=>status!=='not_collected')) fail('pilot_evidence_selection_required');
-    // Four-night scoring retains its explicit, reviewed tournament and per-night evidence policies.
-    if (lockedApplicationPolicy && d.format === SINGLE_NIGHT_PILOT_FORMAT) {
+    // Both formats inherit the application policy; explicit game/night overrides remain separate.
+    if (lockedApplicationPolicy) {
       const inheritedEvidence = prior.applicationEvidencePolicyLocked ? prior.evidence : applicationDefaults.evidence;
       if (!inheritedEvidence || Object.keys(d.evidence).some(key=>!['required','optional','not_collected'].includes(inheritedEvidence[key])) ||
           !Object.keys(d.evidence).some(key=>inheritedEvidence[key]!=='not_collected')) fail('pilot_evidence_selection_required');

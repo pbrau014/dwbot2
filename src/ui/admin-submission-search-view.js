@@ -12,7 +12,8 @@ export function renderAdminSubmissionSearch(target, payload, createElement, { sh
   target.replaceChildren();
   if (items.length === 0) {
     const empty = makeElement('li');
-    empty.textContent = 'No matching submissions.';
+    empty.className = 'help empty-state';
+    empty.textContent = 'No matching submissions. Check the selected tournament or try another participant name or submission ID.';
     target.append(empty);
     return Object.freeze({ displayedCount: 0, hasMore: Boolean(payload.hasMore) });
   }

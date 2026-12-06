@@ -406,3 +406,62 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
   .required-label, .view label::before, .pilot-page .pilot-progress [aria-current="step"] {color: CanvasText; }
   a {color: LinkText; }
 }
+
+/* Operational status, data density and explicit human review. */
+.admin-live-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; margin-block: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: .85rem; }
+.admin-event-identity, .admin-live-identifiers, .admin-id-chip, .admin-gateway-indicator { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.admin-event-identity { flex: 1 1 auto; }
+.admin-live-identifiers { flex: 0 1 auto; }
+.admin-id-chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--surface-2); }
+.admin-id-chip code, .id-badge code { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.admin-id-chip button { padding: 4px 8px; min-block-size: 32px; }
+.admin-id-note { flex-basis: 100%; margin: 0; font-size: .8rem; color: var(--muted); }
+.admin-id-note:empty { display: none; }
+.admin-live-status .state-pill { font-weight: 700; padding: 3px 8px; }
+#admin-live-event-status[data-state="active"] { border-color: var(--good); }
+#admin-live-event-status:is([data-state="closed"], [data-state="paused"]) { border-color: var(--warning); }
+.health-dot { inline-size: .65rem; block-size: .65rem; border: 1px solid currentColor; border-radius: 50%; background: var(--warning); }
+.admin-gateway-indicator[data-state="good"] .health-dot { background: var(--good); }
+.admin-gateway-indicator[data-state="error"] .health-dot { background: var(--bad); }
+:is(#administrator-view, .pilot-page) :is(td, th, time, output, input[type=number], code), .claim-comparison-value p { font-variant-numeric: tabular-nums; }
+.claim-comparison { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-block: 8px; }
+.claim-comparison-value { min-width: 0; border: 1px solid var(--line); padding: 8px 10px; border-radius: 6px; background: var(--surface-2); }
+.claim-comparison-value p { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.claim-comparison-state { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-inline-start: 4px solid var(--line); font-weight: 650; }
+.claim-comparison[data-state="match"] .claim-comparison-state { border-inline-start-color: var(--good); }
+.claim-comparison[data-state="mismatch"] .claim-comparison-state { border-inline-start-color: var(--warning); }
+.feature-hold-note { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin-block: 10px; color: var(--muted); font-size: .875rem; }
+.hold-pill { display: inline-flex; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 999px; padding: 2px 8px; font-weight: 650; }
+.admin-danger-zone { border: 1px solid var(--bad); margin-block-start: 14px; padding: 14px; }
+.admin-danger-zone h3 { margin-block-start: 0; }
+#administrator-view .danger-action { border: 2px solid var(--bad); background: var(--surface-2); color: var(--text); font-weight: 700; }
+#administrator-view .danger-action:hover:not(:disabled) { background: var(--surface); }
+#administrator-view :is([data-round-action="calculate"], #fixture-advance, #queue-publication-refresh) { background: var(--accent); color: white; }
+@media (max-width: 42rem) {
+  .admin-live-status { align-items: flex-start; }
+  .admin-live-identifiers { flex-basis: 100%; }
+  .admin-id-chip { flex: 1 1 100%; }
+}
+@media (max-width: 28rem) {
+  .claim-comparison { grid-template-columns: minmax(0,1fr); }
+}
+@media (forced-colors: active) {
+  .admin-live-status, .admin-id-chip, .claim-comparison-value, .hold-pill, .admin-danger-zone, .claim-comparison-state { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  #admin-live-event-status[data-state="active"], #admin-live-event-status:is([data-state="closed"], [data-state="paused"]) { border-color: CanvasText; }
+  .health-dot { background: CanvasText !important; border-color: CanvasText; }
+  .claim-comparison[data-state="match"] .claim-comparison-state, .claim-comparison[data-state="mismatch"] .claim-comparison-state { border-inline-start-color: CanvasText; }
+  #administrator-view .danger-action { border-color: ButtonText; background: ButtonFace; color: ButtonText; }
+  [role="tablist"] [role="tab"][aria-selected="true"] { background: Highlight; color: HighlightText; border-bottom-color: Highlight; }
+}
+/* Shared numeric stability and actionable empty states. */
+body { font-variant-numeric: tabular-nums; }
+.empty-state { padding: 12px; border: 1px dashed var(--line); border-radius: 6px; }
+.admin-id-chip small { color: var(--muted); font-size: .75rem; }
+.admin-id-chip small:empty { display: none; }
+#governance-panel { margin-block: 14px; }
+#administrator-view [data-game-transition] .danger-action { border-color: var(--bad); }
+@media (forced-colors: active) {
+  .empty-state { border-color: CanvasText; }
+  .admin-id-chip small { color: CanvasText; }
+  #administrator-view [data-game-transition] .danger-action { border-color: ButtonText; }
+}

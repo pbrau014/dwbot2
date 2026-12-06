@@ -184,3 +184,27 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent); }
   .signed-update-options > div {border-color: CanvasText; }
   #remove-event-profile, #clear-saved-evidence {color: ButtonText;background: ButtonFace;border-color: ButtonText; }
 }
+
+/* Compact verified event identity and optional companion reading. */
+.reader-identity { min-width: 0; width: 100%; }
+.reader-identity .id-badges { gap: 8px; }
+.reader-identity .id-badge { flex: 1 1 15rem; min-width: 0; }
+.reader-verification { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 8px 0; font-size: .875rem; color: var(--muted); }
+.reader-freshness:not(:empty) { border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; }
+.reader-freshness[data-state="stale"] { font-weight: 700; }
+.reader-identity :is(code, time), .data-times, .table-wrap :is(th, td), .schedule, .participant-result-card output,
+.participant-reward-card :is(input, output), .participant-correction-card :is(input, output), .replay-upload-card :is(input, output) { font-variant-numeric: tabular-nums; }
+.reader-event-guidance { margin-block: 8px 12px; }
+#reader-reading-materials > summary { cursor: pointer; font-weight: 650; padding-block: 8px; }
+#reader-reading-materials > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#reader-reading-materials[open] > summary { margin-bottom: 10px; }
+@media (max-width: 32rem) {
+  .reader-identity .id-badge { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .reader-identity .id-badge, .reader-freshness { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  #reader-reading-materials > summary:focus-visible { outline-color: Highlight; }
+}
+body { font-variant-numeric: tabular-nums; }
+.reader-verification time { color: var(--text); }
+@media (forced-colors: active) { .reader-verification time { color: CanvasText; } }

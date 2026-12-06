@@ -486,7 +486,7 @@ const clearFirstScoreDraft = () => {
   firstScoreSend.disabled = true;
   firstScoreStatus.textContent = '';
 };
-firstScoreForm.addEventListener('input', clearFirstScoreDraft);
+firstScoreForm.addEventListener('input', event => { if (event.target !== firstScoreGame) clearFirstScoreDraft(); });
 const headerGame = document.querySelector('#reader-game-choice');
 const headerTournament = document.querySelector('#reader-tournament-id');
 const headerGameId = document.querySelector('#reader-game-id');
@@ -495,9 +495,25 @@ const copyGame = document.querySelector('#copy-game-id');
 const copyStatus = document.querySelector('#reader-copy-status');
 let headerEventCode = '';
 let chosenHeaderGame = '';
+let displayedHeaderGame = '';
+let readingMaterialsEvent = '';
+let readingMaterialsStatus = '';
+const readingMaterials = document.querySelector('#reader-reading-materials');
+const verifiedAt = document.querySelector('#reader-verified-at');
+const snapshotFreshness = document.querySelector('#reader-snapshot-freshness');
+function updateReaderVerification(timestamp, stale = false, source = null) {
+  const date = typeof timestamp === 'string' ? new Date(timestamp) : null;
+  const valid = date && Number.isFinite(date.valueOf());
+  verifiedAt.textContent = valid ? safeDate(timestamp) : 'Not loaded';
+  if (valid) verifiedAt.dateTime = date.toISOString();
+  else verifiedAt.removeAttribute('datetime');
+  snapshotFreshness.textContent = valid ? (stale ? 'Last accepted view · may be stale' : source === 'owner_local_gateway' ? 'Gateway integrity checked' : ['signed_package_snapshot','signed_discord_update'].includes(source) ? 'Signed update verified' : 'Snapshot integrity checked') : '';
+  snapshotFreshness.dataset.state = valid ? (stale ? 'stale' : 'verified') : 'unknown';
+}
 
 function displayHeaderGame() {
   const option = headerGame.selectedOptions[0];
+  displayedHeaderGame = option?.value || '';
   headerGameId.textContent = option?.value || (headerGame.options.length > 1 ? 'Choose a game' : 'Game ID not published');
   document.querySelector('#reader-game-label').textContent = option?.value ? option.text : '';
   copyGame.disabled = !option?.value;
@@ -525,7 +541,7 @@ function selectReaderGame(gameId, { remember = true } = {}) {
 }
 
 function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
-  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; }
+  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; updateReaderVerification(null); }
   headerEventCode = eventCode || '';
   headerTournament.textContent = headerEventCode || 'No tournament open';
   copyTournament.disabled = !headerEventCode;
@@ -543,15 +559,31 @@ function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
   const retained = published.some(option => option.value === chosenHeaderGame) ? chosenHeaderGame : '';
   const automatic = activeIds.length === 1 ? activeIds[0] : published.length === 1 ? published[0].value : '';
   chosenHeaderGame = retained;
-  if (published.length) selectReaderGame(retained || automatic, { remember: false });
-  else {
-    displayHeaderGame();
-    copyStatus.textContent = '';
-  }
+  selectReaderGame(retained || automatic, { remember: false });
 }
 
-headerGame.addEventListener('change', () => selectReaderGame(headerGame.value));
-firstScoreGame.addEventListener('change', () => selectReaderGame(firstScoreGame.value));
+function changeReaderGame(gameId) {
+  if (gameId === displayedHeaderGame) { selectReaderGame(gameId); return; }
+  const restore = () => {
+    headerGame.value = displayedHeaderGame;
+    firstScoreGame.value = [...firstScoreGame.options].some(option => option.value === displayedHeaderGame) ? displayedHeaderGame : '';
+    if (currentEvidencePolicy?.scope === 'per_occurrence_override') evidenceOccurrence.value = displayedHeaderGame;
+  };
+  if (firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress) {
+    restore(); copyStatus.textContent = 'Finish the current evidence operation before changing games.'; return;
+  }
+  const pendingScreenshot = currentEvidencePolicy?.scope === 'per_occurrence_override' && Boolean(screenshotEvidenceFile.files?.length);
+  if ((firstScoreDraft || pendingScreenshot) && !window.confirm('Change games and discard the unsent score or selected screenshot for the previous game?')) {
+    restore(); return;
+  }
+  if (pendingScreenshot) {
+    screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
+    screenshotEvidenceStatus.textContent = 'Choose evidence for the newly selected game.';
+  }
+  selectReaderGame(gameId);
+}
+headerGame.addEventListener('change', () => changeReaderGame(headerGame.value));
+firstScoreGame.addEventListener('change', () => changeReaderGame(firstScoreGame.value));
 for (const [button, value, label] of [[copyTournament, headerTournament, 'Tournament ID'], [copyGame, headerGameId, 'Game ID']]) {
   button.addEventListener('click', async () => {
     try {
@@ -672,6 +704,7 @@ let participantRewardRequestId = null;
 let participantRewardRetryEnvelope = null;
 let participantStatusEnabled = false;
 let screenshotUploadId = null;
+let screenshotUploadInProgress = false;
 let replayUploadInProgress = false;
 
 function warnBeforeLeavingWithPendingEvidence(event) {
@@ -840,6 +873,11 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   replayUploadAvailable = sessionActive && canUploadReplay;
   replayUploadCard.hidden = !replayUploadAvailable;
   const event = snapshot.event;
+  if (readingMaterialsEvent !== event.eventCode) {
+    readingMaterials.open = event.status !== 'active';
+    readingMaterialsEvent = event.eventCode;
+  } else if (readingMaterialsStatus !== 'active' && event.status === 'active') readingMaterials.open = false;
+  readingMaterialsStatus = event.status;
   if (evidenceRecoveryEvent !== event.eventCode) {
     if (replayRecoveryStatus) replayRecoveryStatus.textContent = '';
     if (lastReplayReceipt?.eventCode && lastReplayReceipt.eventCode !== event.eventCode) {
@@ -928,6 +966,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
   renderReaderIdentifiers(event.eventCode, evidence?.occurrences ?? evidence?.scoreGames ?? [], snapshot.schedule);
+  updateReaderVerification(lastRefreshedAt, stale, source);
   updateEvidencePolicyPresentation();
   access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false;
   updateGatewaySessionControls(sessionActive);
@@ -2013,8 +2052,8 @@ chooseReplayButton.addEventListener('click', async () => {
 screenshotEvidenceFile.addEventListener('change', () => { screenshotUploadId = null; });
 screenshotEvidenceKind.addEventListener('change', () => { screenshotUploadId = null; });
 evidenceOccurrence.addEventListener('change', () => {
-  screenshotUploadId = null;
-  if (currentEvidencePolicy?.scope === 'per_occurrence_override') selectReaderGame(evidenceOccurrence.value);
+  if (currentEvidencePolicy?.scope === 'per_occurrence_override') changeReaderGame(evidenceOccurrence.value);
+  else screenshotUploadId = null;
   updateEvidencePolicyPresentation();
 });
 screenshotEvidenceForm.addEventListener('submit', async (event) => {
@@ -2028,18 +2067,21 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
   if (!['image/png', 'image/jpeg'].includes(file.type) || file.size < 1 || file.size > 20 * 1024 * 1024) {
     screenshotEvidenceStatus.textContent = 'Choose a PNG or JPEG screenshot no larger than 20 MiB.'; return;
   }
+  if (screenshotUploadInProgress) return;
+  screenshotUploadInProgress = true;
   screenshotEvidenceSend.disabled = true;
   screenshotEvidenceStatus.textContent = 'Validating and sending the original screenshot to the private tournament intake…';
   try {
     screenshotUploadId ||= crypto.randomUUID();
+    const uploadId = screenshotUploadId;
     const response = await fetch('/api/screenshot-evidence', { method: 'POST', cache: 'no-store', body: file,
       headers: { 'content-type': 'application/octet-stream', 'x-dwbot-viewer-launch-token': launchToken,
         'x-dwbot-screenshot-kind': kind, 'x-dwbot-filename': encodeURIComponent(file.name),
         ...(gameId?{'x-dwbot-occurrence-id':gameId}:{}),
-        'x-dwbot-media-type': file.type, 'x-dwbot-private-evidence-ack': 'true', 'x-dwbot-idempotency-key': screenshotUploadId } });
+        'x-dwbot-media-type': file.type, 'x-dwbot-private-evidence-ack': 'true', 'x-dwbot-idempotency-key': uploadId } });
     let body = {}; try { body = await response.json(); } catch {}
     if (!response.ok) throw new Error(body.error || 'screenshot_upload_failed');
-    if (body.status !== 'forwarded' || body.uploadId !== screenshotUploadId || !/^[a-f0-9]{64}$/.test(body.sha256 || '')) throw new Error('screenshot_upload_receipt_invalid');
+    if (body.status !== 'forwarded' || body.uploadId !== uploadId || !/^[a-f0-9]{64}$/.test(body.sha256 || '')) throw new Error('screenshot_upload_receipt_invalid');
     screenshotEvidenceStatus.textContent = `${file.name} was sent to the private intake as ${kind.replaceAll('_', ' ')} evidence. It will be stored on the event owner’s computer for administrator review.`;
     screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
   } catch (error) {
@@ -2047,7 +2089,7 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
       ? 'This screenshot category is not enabled for the current event checklist. Contact the Tournament Administrator.'
       : error.message === 'request_too_large' ? 'The screenshot is larger than the 20 MiB upload limit.'
         : 'The screenshot could not be submitted. Check your connection and viewer session, then retry or contact the Tournament Administrator privately.';
-  } finally { screenshotEvidenceSend.disabled = false; }
+  } finally { screenshotUploadInProgress = false; screenshotEvidenceSend.disabled = false; }
 });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2199,6 +2241,8 @@ function resetParticipantSession() {
   participantSessionGeneration++;
   renderedSnapshot = null;
   renderReaderIdentifiers('');
+  updateReaderVerification(null);
+  readingMaterialsEvent = ''; readingMaterialsStatus = ''; readingMaterials.open = false;
   replayUploadAvailable = false;
   replayUploadCard.hidden = true;
   showConnection('');
