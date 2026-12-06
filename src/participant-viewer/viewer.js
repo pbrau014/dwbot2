@@ -495,6 +495,20 @@ const copyGame = document.querySelector('#copy-game-id');
 const copyStatus = document.querySelector('#reader-copy-status');
 let headerEventCode = '';
 let chosenHeaderGame = '';
+let readingMaterialsEvent = '';
+let readingMaterialsStatus = '';
+const readingMaterials = document.querySelector('#reader-reading-materials');
+const verifiedAt = document.querySelector('#reader-verified-at');
+const snapshotFreshness = document.querySelector('#reader-snapshot-freshness');
+function updateReaderVerification(timestamp, stale = false) {
+  const date = typeof timestamp === 'string' ? new Date(timestamp) : null;
+  const valid = date && Number.isFinite(date.valueOf());
+  verifiedAt.textContent = valid ? safeDate(timestamp) : 'Not loaded';
+  if (valid) verifiedAt.dateTime = date.toISOString();
+  else verifiedAt.removeAttribute('datetime');
+  snapshotFreshness.textContent = valid ? (stale ? 'Offline / last verified view' : 'Verified') : '';
+  snapshotFreshness.dataset.state = valid ? (stale ? 'stale' : 'verified') : 'unknown';
+}
 
 function displayHeaderGame() {
   const option = headerGame.selectedOptions[0];
@@ -525,7 +539,7 @@ function selectReaderGame(gameId, { remember = true } = {}) {
 }
 
 function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
-  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; }
+  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; updateReaderVerification(null); }
   headerEventCode = eventCode || '';
   headerTournament.textContent = headerEventCode || 'No tournament open';
   copyTournament.disabled = !headerEventCode;
@@ -840,6 +854,11 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   replayUploadAvailable = sessionActive && canUploadReplay;
   replayUploadCard.hidden = !replayUploadAvailable;
   const event = snapshot.event;
+  if (readingMaterialsEvent !== event.eventCode) {
+    readingMaterials.open = event.status !== 'active';
+    readingMaterialsEvent = event.eventCode;
+  } else if (readingMaterialsStatus !== 'active' && event.status === 'active') readingMaterials.open = false;
+  readingMaterialsStatus = event.status;
   if (evidenceRecoveryEvent !== event.eventCode) {
     if (replayRecoveryStatus) replayRecoveryStatus.textContent = '';
     if (lastReplayReceipt?.eventCode && lastReplayReceipt.eventCode !== event.eventCode) {
@@ -928,6 +947,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
   renderReaderIdentifiers(event.eventCode, evidence?.occurrences ?? evidence?.scoreGames ?? [], snapshot.schedule);
+  updateReaderVerification(lastRefreshedAt, stale);
   updateEvidencePolicyPresentation();
   access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false;
   updateGatewaySessionControls(sessionActive);
@@ -2199,6 +2219,8 @@ function resetParticipantSession() {
   participantSessionGeneration++;
   renderedSnapshot = null;
   renderReaderIdentifiers('');
+  updateReaderVerification(null);
+  readingMaterialsEvent = ''; readingMaterialsStatus = ''; readingMaterials.open = false;
   replayUploadAvailable = false;
   replayUploadCard.hidden = true;
   showConnection('');
