@@ -24,6 +24,11 @@ export function renderAdminManualClaimReview(target, items, {
   if (!target || !document || typeof requestJson !== 'function') throw new Error('The administrator claim review view needs a target, document, and local request function.');
   target.replaceChildren();
   const claims = Array.isArray(items) ? items.slice(0, MAX_VISIBLE_CLAIMS) : [];
+  if (!claims.length) {
+    const empty = document.createElement('p'); empty.className = 'help empty-state';
+    empty.textContent = 'No claims await review. Reload the queue after participants submit scores.';
+    target.append(empty);
+  }
   for (const item of claims) {
     const metricCode = text(item?.metricCode);
     const card = document.createElement('section'); card.className = 'screenshot-review-item';
@@ -59,7 +64,24 @@ export function renderAdminManualClaimReview(target, items, {
         ? 'Training Battle rule: Credits, Ship XP, and Free XP are zero. This non-zero claim cannot be accepted. Reject it and request a corrected zero entry only if the event requires the record.'
         : 'Training Battle rule: Credits, Ship XP, and Free XP are zero. Keep them distinct from Base XP.';
     }
-    card.append(heading, detail, sourceReview, evidence, ...(trainingRule ? [trainingRule] : []), state);
+    const comparisonPanel = document.createElement('div'); comparisonPanel.className = 'claim-comparison';
+    const comparisonState = candidate.status === 'mapped' && item?.sourceComparison === 'matches' ? 'match' :
+      candidate.status === 'mapped' && item?.sourceComparison === 'differs' ? 'mismatch' : 'unavailable';
+    comparisonPanel.setAttribute('data-state', comparisonState);
+    const claimColumn = document.createElement('div'); claimColumn.className = 'claim-comparison-value';
+    const claimLabel = document.createElement('strong'); claimLabel.textContent = 'Participant claim';
+    const claimValue = document.createElement('p'); claimValue.textContent = `${shownValue} ${text(item?.unit)}`.trim();
+    claimColumn.append(claimLabel, claimValue);
+    const sourceColumn = document.createElement('div'); sourceColumn.className = 'claim-comparison-value';
+    const sourceLabel = document.createElement('strong'); sourceLabel.textContent = 'python.log candidate';
+    const sourceValue = document.createElement('p'); sourceValue.textContent = candidate.status === 'mapped' ?
+      `${text(candidate.value)} ${text(candidate.unit)}`.trim() : 'No comparable value';
+    sourceColumn.append(sourceLabel, sourceValue);
+    const comparisonLabel = document.createElement('p'); comparisonLabel.className = 'claim-comparison-state';
+    comparisonLabel.textContent = comparisonState === 'match' ? 'Match — review still required' :
+      comparisonState === 'mismatch' ? 'Mismatch — review both sources' : 'Comparison unavailable — review evidence';
+    comparisonPanel.append(claimColumn, sourceColumn, comparisonLabel);
+    card.append(heading, detail, sourceReview, evidence, ...(trainingRule ? [trainingRule] : []), state, comparisonPanel);
     if (item?.reviewState === 'pending_review') {
       const form = document.createElement('form');
       const choice = document.createElement('select'); choice.required = true; choice.setAttribute('aria-label', 'Claim decision');

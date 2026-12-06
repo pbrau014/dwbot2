@@ -48,4 +48,6 @@ test('caps the displayed match list and reports more results', () => {
   assert.equal(result.hasMore, true);
   assert.equal(target.children.length, 50);
   assert.throws(() => renderAdminSubmissionSearch(target, {}, createElement), /search result/i);
+  assert.equal(renderAdminSubmissionSearch(target, { items: [] }, createElement).displayedCount, 0);
+  assert.match(target.children[0].textContent, /No matching submissions.*selected tournament/);
 });

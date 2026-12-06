@@ -324,7 +324,8 @@ test('four-night organizer preserves accepted dates and scores all four nights f
     const now = () => '2026-10-30T16:00:00.000Z';
     const { repositories, writeQueue } = opened;
     const first = repositories.applicationPreferences.read();
-    repositories.applicationPreferences.save({ ...first, timezone: 'America/Chicago' }, first.revision);
+    const reviewedEvidencePolicy = Object.fromEntries(Object.keys(first.evidence).map(key => [key, 'optional']));
+    repositories.applicationPreferences.save({ ...first, timezone: 'America/Chicago', evidence: reviewedEvidencePolicy }, first.revision);
     const setup = createOrganizerSetupDraftService({ repository: repositories.organizerSetupDrafts, writeQueue,
       authorize: () => true, now });
     const readiness = createOrganizerSetupReadinessService({ setupDraftService: setup, repository: repositories.organizerSetupReadiness,
@@ -340,14 +341,14 @@ test('four-night organizer preserves accepted dates and scores all four nights f
     const draft = initial.draft;
     assert.equal(draft.timezone, 'America/Chicago');
     Object.assign(draft, { format: 'four_night_beta', name: '海風 ⚓ Four nights', date: '2026-10-31', time: '19:00', teamSize: 2, checkIn: 25,
-      evidence: Object.fromEntries(Object.keys(draft.evidence).map(key => [key, 'optional'])) });
+      evidence: { ...reviewedEvidencePolicy, python_log: 'required' } });
     const names = ['海風 ⚓', 'Zoë', '한별', 'Łukasz'];
     draft.roster = draft.roster.filter(row => /[12]$/.test(row.slot)).map((row, index) => ({ ...row, name: names[index], sample: false }));
     Object.assign(draft.discord, { server: '11111111111111111', owner: '33333333333333333' });
     const saved = await service.save(actor, { revision: initial.revision, draft });
     assert.deepEqual(saved.issues.map(issue => issue.field), []);
-    assert.deepEqual(saved.draft.evidence, draft.evidence, 'explicit four-night reviewed evidence policy must survive saving');
-    assert.equal(saved.draft.applicationEvidencePolicyLocked, true, 'retention remains centralized for the new draft');
+    assert.deepEqual(saved.draft.evidence, reviewedEvidencePolicy, 'four-night draft must inherit the application evidence policy instead of replacing it');
+    assert.equal(saved.draft.applicationEvidencePolicyLocked, true, 'evidence and retention remain centralized for both formats');
     assert.equal(saved.draft.extra.participant_python_log_retention.choiceId, first.retention);
     const approval = { revision: saved.revision, reviewKey: saved.reviewKey };
     await assert.rejects(service.start(actor, approval), /pilot_activation_pending/);
