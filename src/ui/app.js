@@ -759,15 +759,18 @@ let adminSelectedGameId = '';
 function updateAdminGameId() {
   const value = byId('admin-game-choice').value;
   byId('admin-public-game-id').textContent = value || 'Game ID not published';
-  byId('administrator-view').querySelector('[data-copy-admin-id="admin-public-game-id"]').disabled = !value;
+  byId('admin-live-game-id').textContent = value || 'Not published';
+  for (const button of byId('administrator-view').querySelectorAll('[data-copy-admin-id="admin-public-game-id"]')) button.disabled = !value;
 }
 byId('admin-game-choice').addEventListener('change', event => {
   adminSelectedGameId = event.target.value;
   updateAdminGameId();
 });
 for (const copy of document.querySelectorAll('[data-copy-admin-id]')) copy.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(byId(copy.dataset.copyAdminId).textContent); statusText('admin-copy-status','ID copied.'); }
-  catch { statusText('admin-copy-status','Select the ID and copy it manually.'); }
+  const showCopyStatus = message => { statusText('admin-copy-status', message); statusText('admin-live-copy-status', message); };
+  if (copy.disabled) return;
+  try { await navigator.clipboard.writeText(byId(copy.dataset.copyAdminId).textContent); showCopyStatus('ID copied.'); }
+  catch { showCopyStatus('Select the ID and copy it manually.'); }
 });
 byId('open-admin-roster').addEventListener('click', () => {
   const eventId = byId('admin-tournament-select').value;
@@ -798,6 +801,7 @@ function showAdminGameIds(event, games) {
   if (eventId !== adminGameEventId) {
     adminGameEventId = eventId; adminSelectedGameId = '';
     statusText('admin-copy-status', '');
+    statusText('admin-live-copy-status', '');
   }
   const selectable = games.filter(game => typeof game.game_id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(game.game_id));
   const current = selectable.filter(game => game.status === 'open');
@@ -809,7 +813,14 @@ function showAdminGameIds(event, games) {
   byId('admin-game-choice-label').hidden = selectable.length === 0;
   byId('admin-active-game').textContent = current.length ? current.map(game => 'Round ' + game.round_number + ' · Game ' + game.game_number).join(', ') : 'No open game.';
   byId('admin-public-tournament-id').textContent = event?.eventCode || 'Tournament ID not published';
-  byId('administrator-view').querySelector('[data-copy-admin-id="admin-public-tournament-id"]').disabled = !event?.eventCode;
+  byId('admin-live-tournament-id').textContent = event?.eventCode || 'Not published';
+  for (const button of byId('administrator-view').querySelectorAll('[data-copy-admin-id="admin-public-tournament-id"]')) button.disabled = !event?.eventCode;
+  const eventStates = {draft:'DRAFT',scheduled:'SCHEDULED',active:'LIVE',paused:'PAUSED',closed:'APPEAL WINDOW',archived:'ARCHIVED'};
+  byId('admin-live-event-name').textContent = event?.name || 'No tournament selected';
+  const eventStatus = byId('admin-live-event-status');
+  eventStatus.textContent = event ? (eventStates[event.status] || 'STATUS UNKNOWN') : 'NO EVENT';
+  eventStatus.dataset.state = event && Object.hasOwn(eventStates, event.status) ? event.status : 'unknown';
+  statusText('admin-live-id-note', '');
   updateAdminGameId();
 }
 async function refreshAdminGames(event) {
@@ -819,7 +830,12 @@ async function refreshAdminGames(event) {
   try {
     const {games} = await requestJson('/api/events/' + encodeURIComponent(event.eventId) + '/games');
     if (version === gamesVersion) showAdminGameIds(event, games);
-  } catch { if (version === gamesVersion) byId('admin-active-game').textContent = 'Game information could not refresh. Any displayed IDs are from the last successful load.'; }
+  } catch {
+    if (version === gamesVersion) {
+      byId('admin-active-game').textContent = 'Game information could not refresh. Any displayed IDs are from the last successful load.';
+      statusText('admin-live-id-note', 'Game information is stale; refresh before using an ID.', 'warning');
+    }
+  }
 }
 async function loadEvents({ quiet = false, eventScope = organizerEventScope, requiredEventId = null } = {}) {
   const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
@@ -1033,7 +1049,7 @@ async function showAdminRoster(eventId) {
     activeRosterLoaded = true;
     byId('roster-export-format').disabled = !sessionToken;
     byId('export-participant-roster').disabled = !sessionToken;
-    statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members.');
+    statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members. Use Add participant above to link the first Discord account.');
   } catch (error) {
     if (sequence !== activeRosterLoadSequence || activeRosterEventId !== eventId) return;
     byId('roster-export-format').disabled = true;
@@ -1121,6 +1137,9 @@ async function refreshStatus() {
     };
     const discordGatewayState = health.discordGateway?.state || health.discord || 'status_unavailable';
     const discordGatewayLabel = discordGatewayLabels[discordGatewayState] || 'Status unavailable';
+    const gatewayStatus = discordGatewayState === 'connected' || discordGatewayState === 'ready' ? 'good' : discordGatewayState === 'unavailable' ? 'error' : 'pending';
+    byId('admin-live-gateway').dataset.state = gatewayStatus;
+    byId('admin-live-gateway-label').textContent = 'Discord: ' + discordGatewayLabel;
     statusText('discord-state', discordGatewayLabel,
       discordGatewayState === 'connected' || discordGatewayState === 'ready' ? 'good'
         : discordGatewayState === 'unavailable' ? 'error' : 'pending');
@@ -1158,6 +1177,8 @@ async function refreshStatus() {
     statusText('replay-parser-state', 'Status unavailable', 'pending');
     statusText('provider-state', 'Status unavailable', 'pending');
     statusText('discord-state', 'Status unavailable', 'pending');
+    byId('admin-live-gateway').dataset.state = 'pending';
+    byId('admin-live-gateway-label').textContent = 'Discord: status unavailable';
     statusText('sleep-guard-state', 'Status unavailable', 'pending');
     statusText('feed-state', 'Status unavailable', 'pending');
     statusText('discord-publisher-state', 'Status unavailable', 'pending');
@@ -2768,10 +2789,18 @@ byId('completion-export').addEventListener('click',async()=>{
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   } catch {byId('completion-status').textContent='Could not download the final archive.';}
 });
+byId('admin-event-closeout-status').addEventListener('change', event => {
+  const button = byId('admin-event-closeout-submit');
+  const guarded = ['paused','closed','archived'].includes(event.target.value);
+  button.classList.toggle('danger-action', guarded);
+  button.classList.toggle('secondary', guarded || !event.target.value);
+  button.classList.toggle('primary', !guarded && !!event.target.value);
+});
 byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
   event.preventDefault();const eventId=byId('admin-appeals-event').value;const nextStatus=byId('admin-event-closeout-status').value;const reason=byId('admin-event-closeout-reason').value.trim();
   if(!eventId||!nextStatus||!reason){statusText('admin-event-closeout-status-message','Choose an event and next status, then enter the reason.','error');return;}
-  if (nextStatus === 'archived' && !window.confirm('Archive this event? Review the selected event and reason before confirming.')) return;
+  const transitionPrompts = {paused:'Pause this event? Participant access and scheduled operations may be affected.',closed:'Close this event and begin the final appeal window?',archived:'Archive this event? Review the selected event and reason before confirming.'};
+  if (Object.hasOwn(transitionPrompts,nextStatus) && !window.confirm(transitionPrompts[nextStatus])) return;
   const button=byId('admin-event-closeout-submit');button.disabled=true;statusText('admin-event-closeout-status-message','Saving the audited event status…');
   try{
     const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/status`,{method:'POST',body:JSON.stringify({nextStatus,reason})});
@@ -3030,7 +3059,9 @@ async function loadPendingRewardClaims() {
   const button = byId('load-pending-reward-claims'); if (button) button.disabled = true;
   statusText('reward-claim-queue-status','Loading private participant score claims…');
   try { const queue = await requestJson('/api/participant-reward-claims'); const items = Array.isArray(queue.items)?queue.items:[];
-    renderManualRewardClaimQueue(items); statusText('reward-claim-queue-status',countLabel(items.filter(item=>item.reviewState==='pending_review').length,'claim')+' awaiting review. Scoring fields can be accepted as audited corrections; Detailed Report metrics remain supplemental and never enter the score formula.','success');
+    renderManualRewardClaimQueue(items);
+    const pending = items.filter(item=>item.reviewState==='pending_review').length;
+    statusText('reward-claim-queue-status', pending ? countLabel(pending,'claim')+' awaiting review. Scoring fields can be accepted as audited corrections; Detailed Report metrics remain supplemental and never enter the score formula.' : 'No claims await review. New participant claims appear here after submission; reload to check again.','success');
   } catch { statusText('reward-claim-queue-status','The private score-claim queue is unavailable to this local administrator session.','error'); }
   finally { if (button) button.disabled = !sessionToken; }
 }

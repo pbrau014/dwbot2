@@ -238,6 +238,16 @@
       <aside id="update-banner" class="status-box" role="status" aria-live="polite" hidden><strong id="update-banner-message">A DWBOT update is available.</strong> <a href="https://github.com/pbrau014/dwbot2/releases" target="_blank" rel="noopener noreferrer">Review release notes</a></aside>
       <label for="admin-tournament-select">Tournament</label>
       <select id="admin-tournament-select" disabled><option value="">Choose a tournament</option></select>
+      <div class="admin-live-status" aria-label="Selected tournament status">
+        <div class="admin-event-identity"><strong id="admin-live-event-name">No tournament selected</strong><span class="state-pill" id="admin-live-event-status" data-state="unknown">NO EVENT</span></div>
+        <span class="admin-gateway-indicator" id="admin-live-gateway" data-state="pending"><span class="health-dot" aria-hidden="true"></span><span id="admin-live-gateway-label">Discord: not checked</span></span>
+        <div class="admin-live-identifiers">
+          <span class="admin-id-chip"><span>Tournament ID</span><code id="admin-live-tournament-id">Not published</code><button type="button" class="secondary" data-copy-admin-id="admin-public-tournament-id" aria-label="Copy Tournament ID from status bar" disabled>Copy</button></span>
+          <span class="admin-id-chip"><span>Game ID</span><code id="admin-live-game-id">Not published</code><button type="button" class="secondary" data-copy-admin-id="admin-public-game-id" aria-label="Copy Game ID from status bar" disabled>Copy</button></span>
+        </div>
+        <p id="admin-live-id-note" class="admin-id-note" role="status"></p>
+        <p id="admin-live-copy-status" class="admin-id-note" role="status" aria-live="polite"></p>
+      </div>
       <nav id="admin-workflow-nav" role="tablist" aria-label="Pilot Administration">
         <button type="button" role="tab" id="admin-tab-live" aria-controls="admin-panel-live" aria-selected="true" tabindex="0">Live Tournament Controls</button>
         <button type="button" role="tab" id="admin-tab-general" aria-controls="admin-panel-general" aria-selected="false" tabindex="-1">General / Secondary Controls</button>
@@ -246,7 +256,7 @@
       <section id="admin-panel-live" role="tabpanel" aria-labelledby="admin-tab-live">
         <header class="card"><h3>Current game</h3><p id="admin-active-game" role="status">Choose a tournament.</p>
         <button type="button" class="button secondary" id="open-admin-roster" disabled>Roster Management</button></header>
-          <div class="list-heading"><h3 id="admin-events-title" tabindex="-1">Events</h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
+          <div class="list-heading"><h3 id="admin-events-title" tabindex="-1">Events and rounds</h3><button type="button" id="refresh-events" class="button secondary" disabled>Refresh</button></div>
           <p id="events-status" class="help" role="status" aria-live="polite">Refresh to load saved events.</p>
           <ul id="event-list" class="event-list"></ul>
           <div class="status-box">
@@ -356,7 +366,7 @@
             <label for="signed-viewer-update-text">Compact signed update text (available only when it fits within the safe message size)</label><textarea id="signed-viewer-update-text" rows="3" readonly aria-describedby="signed-viewer-update-status"></textarea><p id="signed-viewer-update-status" class="help" role="status" aria-live="polite">Select an active event to create a signed update.</p>
 </section>
           <div class="status-box">
-            <h3 id="admin-appeal-cases-title" tabindex="-1">Appeals and closeout</h3>
+            <h3 id="admin-appeal-cases-title" tabindex="-1">Appeals</h3>
             <p class="help">Review appeals submitted with <code>/support-request</code> in Discord. Confirm impartiality before issuing a final ruling, then record any correction through score review.</p>
             <form id="admin-appeals-form" class="form-stack">
               <label hidden for="admin-appeals-event">Event</label><select hidden id="admin-appeals-event" required disabled><option value="">Load events first</option></select>
@@ -364,14 +374,7 @@
             </form>
             <p id="admin-appeals-status" class="help" role="status" aria-live="polite">Choose an event, then load appeal cases.</p>
             <div id="admin-appeals-list" class="screenshot-review-list" aria-live="polite"></div>
-            <form id="admin-event-closeout-form" class="form-stack">
-              <h4>Change event status</h4>
-              <label for="admin-event-closeout-status">Next status</label>
-              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Scheduled / approve current event setup</option><option value="active">Active / reopen event</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
-              <label for="admin-event-closeout-reason">Reason</label><textarea id="admin-event-closeout-reason" maxlength="500" required disabled></textarea>
-              <button type="submit" class="button primary" id="admin-event-closeout-submit" disabled>Save event status</button>
-              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
-            </form>
+
             <section aria-labelledby="completion-title">
               <details id="fixture-admin">
                 <summary>Published tournament fixtures and standings</summary>
@@ -396,6 +399,18 @@
               <p id="completion-status" role="status" aria-live="polite"></p>
             </section>
           </div>
+        <footer class="card admin-danger-zone" aria-labelledby="admin-danger-title">
+          <h3 id="admin-danger-title">Event transitions &amp; Danger Zone</h3>
+          <p class="help">Schedule or open a prepared event here. Pausing, closing and archiving require explicit confirmation; the server still checks readiness and appeal protections.</p>
+            <form id="admin-event-closeout-form" class="form-stack">
+              <h4>Change event status</h4>
+              <label for="admin-event-closeout-status">Next status</label>
+              <select id="admin-event-closeout-status" required disabled><option value="">Choose an event state</option><option value="scheduled">Scheduled / approve current event setup</option><option value="active">Active / reopen event</option><option value="paused">Paused</option><option value="closed">Closed / begin final appeal window</option><option value="archived">Archived / lock final event record</option></select>
+              <label for="admin-event-closeout-reason">Reason</label><textarea id="admin-event-closeout-reason" maxlength="500" required disabled></textarea>
+              <button type="submit" class="button secondary" id="admin-event-closeout-submit" disabled>Save event status</button>
+              <p id="admin-event-closeout-status-message" class="help" role="status" aria-live="polite">A draft can be scheduled after its current rules are approved, the event time window is set, and at least one game using that approved configuration is planned. Starting an event remains a separate action. Closing requires all games to be closed or void with actual end times and a current official Discord result publication.</p>
+            </form>
+        </footer>
       </section>
       <section id="admin-panel-general" role="tabpanel" aria-labelledby="admin-tab-general" hidden>
         <form id="event-form" class="card form-stack">
@@ -470,9 +485,10 @@
         <div class="id-badges"><div class="id-badge"><span>Tournament ID</span><code id="admin-public-tournament-id">Tournament ID not published</code><button type="button" data-copy-admin-id="admin-public-tournament-id" disabled>Copy Tournament ID</button></div>
         <div class="id-badge"><span>Game ID</span><code id="admin-public-game-id">Game ID not published</code><button type="button" data-copy-admin-id="admin-public-game-id" disabled>Copy Game ID</button></div></div>
         <label id="admin-game-choice-label" hidden>Scheduled game<select id="admin-game-choice"></select></label><p id="admin-copy-status" role="status"></p>
-      <details id="admin-service-details" class="card">
+      <details id="admin-service-details" class="card" open>
         <summary>Service status and storage details</summary>
-      <div class="status-grid" id="service-cards" aria-live="polite">
+      <div class="feature-hold-note"><span class="hold-pill">On hold</span> Automated screenshot OCR and automated replay score extraction are intentionally unavailable. Manual review and supported local-log reports remain available.</div>
+        <div class="status-grid" id="service-cards" aria-live="polite">
         <article class="status-card"><span>Local API</span><strong id="api-state">Checking</strong></article>
         <article class="status-card"><span>SQLite</span><strong id="database-state">Checking</strong></article>
         <article class="status-card held-route-controls" hidden><span>Replay parser</span><strong id="replay-parser-state">On hold</strong></article>
@@ -553,7 +569,7 @@
           </section>
       </section>
       <section id="admin-roster-screen" class="card" aria-labelledby="roster-title" hidden><button type="button" id="close-admin-roster" class="button secondary">Back to Live Tournament Controls</button>
-          <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title" tabindex="-1">Roster Management</h3><p id="admin-roster-status" class="help" role="status" aria-live="polite">Select View roster on an event.</p>
+          <div class="status-box" aria-labelledby="roster-title"><h3 id="roster-title" tabindex="-1">Roster Management</h3><p id="admin-roster-status" class="help" role="status" aria-live="polite">Select a tournament, then add participants with their Discord user IDs.</p>
             <details><summary>Roster access</summary><p>Roster view is limited to event members available to this local administrator. Link participants’ Discord accounts to give them access to event commands.</p></details>
             <div class="action-row"><label for="roster-export-format">Export format</label><select id="roster-export-format" disabled><option value="csv">CSV for spreadsheets</option><option value="json">JSON data</option></select><button type="button" id="export-participant-roster" class="button secondary" disabled>Save participant export</button></div><p id="roster-export-status" class="help" role="status" aria-live="polite">Exports include display names and roster assignments. Discord account IDs are excluded. If Windows blocks Desktop and Documents, DWBOT saves the file under Local AppData.</p>
             <form id="admin-roster-link-form" hidden>
