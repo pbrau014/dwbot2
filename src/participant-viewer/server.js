@@ -42,12 +42,12 @@ function secretMatches(candidate, expected) {
   const left = Buffer.from(candidate); const right = Buffer.from(expected);
   return left.length === right.length && timingSafeEqual(left, right);
 }
-function send(response, status, body, type = 'application/json; charset=utf-8') {
+function send(response, status, body, type = 'application/json; charset=utf-8', stylesheetHash = null) {
   const bytes = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
   response.writeHead(status, {
     'cache-control': 'no-store', 'content-type': type, 'content-length': bytes.length,
     'content-security-policy': type.startsWith('text/html') || type.startsWith('text/javascript') || type.startsWith('text/css')
-      ? "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      ? `default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'${stylesheetHash ? ` 'sha256-${stylesheetHash}'` : ''}; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`
       : "default-src 'none'; frame-ancestors 'none'",
     'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY',
   });
@@ -633,7 +633,15 @@ export async function startParticipantViewer({ gatewayUrl = null, eventCode = nu
     }
     const asset = ASSETS.get(url.pathname);
     if (asset && (request.method === 'GET' || request.method === 'HEAD')) {
-      try { send(response, 200, await readFile(path.join(directory, asset[0])), asset[1]); }
+      try {
+        const content = await readFile(path.join(directory, asset[0]));
+        let stylesheetHash = null;
+        if (asset[0] === 'viewer.html' && content.includes('<style id="reader-package-style">')) {
+          const css = (await readFile(path.join(directory, 'viewer.css'), 'utf8')).replace(/\r\n?/g, '\n');
+          stylesheetHash = createHash('sha256').update(css).digest('base64');
+        }
+        send(response, 200, content, asset[1], stylesheetHash);
+      }
       catch { send(response, 503, { error: 'viewer_asset_unavailable' }); }
       return;
     }

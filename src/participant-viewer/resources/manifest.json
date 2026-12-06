@@ -16,8 +16,8 @@
       "id": "yolo-rules-slideshow",
       "file": "There_Is_No_Team_It_Is_A_YOLO_Slideshow_7s_Rules_and_Tactics_Controls_Fixed.html",
       "mediaType": "text/html; charset=utf-8",
-      "bytes": 44636,
-      "sha256": "4ca4622f9a6256f90f7af7a1f2ec24d4c958558e0d349023be7b401309a3b8ec",
+      "bytes": 44639,
+      "sha256": "a235c3ad65be43838b08caffb6da1536e883b7624979b6c192f6dcd913f65c5d",
       "sourceModifiedAt": "2026-11-12T23:20:12-05:00",
       "relationship": "Editorially and accessibility-reviewed distribution copy of the organizer-supplied slideshow; original external image references are preserved."
     },
@@ -25,8 +25,8 @@
       "id": "yolo-decision-architecture",
       "file": "YOLO_Decision_Architecture.html",
       "mediaType": "text/html; charset=utf-8",
-      "bytes": 3998064,
-      "sha256": "9bfb052756950ad7229f60433c82ececdc8afd274a6b5445d60149dc8befc296",
+      "bytes": 3998070,
+      "sha256": "0b4fd522739f4dc05a8b677a82a6aa1aa972cce73d1bbdd6ac2b04c725b20869",
       "sourceModifiedAt": "2026-11-12T23:24:45.9697537-05:00",
       "relationship": "Editorially corrected distribution copy of the organizer-supplied decision architecture. It is informational and does not execute or modify DWBOT rules."
     },
@@ -49,7 +49,7 @@
       "There_Is_No_Team_It_Is_A_YOLO_Slideshow_7s_Rules_and_Tactics_Controls_Fixed.html",
       "YOLO_Scoring_Scenario.xlsm"
     ],
-    "bytes": 1246444,
-    "sha256": "089dcbfda12d88ef81767ff4c799539d20a585866249ee7652f66d2e0ea0c0b3"
+    "bytes": 1253214,
+    "sha256": "06705efc65a3c1aabf710ae3302b2396dd98dd4048bf40489fa8f5f08d8d7c36"
   }
 }
