@@ -85,6 +85,13 @@ test('shows first-run guidance about live availability, AutoStart, and uninstall
     assert.match(text, /open DWBOT after signing in/i);
     assert.match(text, /Settings > Apps > Installed apps/i);
     assert.match(text, /choose whether to keep tournament data/i);
+    const walk = node => [node, ...(node.children || []).flatMap(walk)];
+    const setupText = walk(root).map(node => node.textContent || '').join(' ');
+    assert.match(setupText, /How long do you want to hold tournament data for\?/);
+    assert.match(setupText, /What evidence would you like to collect\?/);
+    assert.match(setupText, /Select at least one evidence type/);
+    assert.match(setupText, /Automated OCR and replay score extraction remain on hold/);
+    assert.match(setupText, /Channel names and purposes are fixed/);
   } finally {
     if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
     if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;

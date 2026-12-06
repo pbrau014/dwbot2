@@ -510,9 +510,17 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     for(const [i,label] of ['Destroyer','Cruiser','Battleship'].entries())control(score,null,label+' weight',draft.weights[i],v=>{draft.weights[i]=v;mark();},{type:'number',min:0.1,max:5,step:0.1});
     EXTRA_QUESTIONS.scoring.forEach(k=>extra(score,k));
     const evidence=detail(form,'evidence');
-    for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
-      {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
-    EXTRA_QUESTIONS.evidence.forEach(k=>extra(evidence,k));
+    if (draft.applicationEvidencePolicyLocked) {
+      node('p','Evidence and retention are inherited from Application settings when a new tournament is prepared. Approved game-specific exceptions remain available.',evidence).className='help';
+      const evidenceLabels={required:'Required',optional:'Optional',not_collected:'Not collected'};
+      for (const [key,label] of EVIDENCE) node('p',label+' — '+(evidenceLabels[draft.evidence[key]]||'Not collected'),evidence);
+      const retentionLabels={'48_hours_after_resolution':'48 hours','7_days_after_resolution':'7 days','30_days_after_resolution':'30 days','90_days_after_resolution':'90 days'};
+      node('p','Evidence retention: '+(retentionLabels[draft.extra?.participant_python_log_retention?.choiceId]||'See saved tournament policy')+' after resolution.',evidence);
+    } else {
+      for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
+        {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
+    }
+    EXTRA_QUESTIONS.evidence.filter(k=>!draft.applicationEvidencePolicyLocked || k!=='participant_python_log_retention').forEach(k=>extra(evidence,k));
     if(state.backup!=='ready' && openApplicationSettings) {
       const backup=button(evidence,'Resolve backup in application settings',goToApplicationSettings);
       backup.id='pilot-backup';

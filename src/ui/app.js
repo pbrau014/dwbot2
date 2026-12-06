@@ -776,7 +776,12 @@ byId('open-admin-roster').addEventListener('click', () => {
   void showAdminRoster(eventId);
   byId('roster-title').focus();
 });
-byId('close-admin-roster').addEventListener('click', () => { setAdminPanel('live'); byId('open-admin-roster').focus(); });
+byId('close-admin-roster').addEventListener('click', () => {
+  const roster = byId('admin-roster-screen');
+  if (!adminFormState.confirmDiscard(roster)) return;
+  adminFormState.clean(roster);
+  setAdminPanel('live'); byId('open-admin-roster').focus();
+});
 byId('admin-tournament-select').addEventListener('change', e => {
   if (adminFormState.isDirty() && !window.confirm('Discard unsaved edits and open the selected tournament?')) { e.target.value = eventRows[0]?.eventId || organizerEventScope || ''; return; }
   const url = new URL(location.href);
@@ -1033,7 +1038,7 @@ async function showAdminRoster(eventId) {
     activeRosterLoaded = true;
     byId('roster-export-format').disabled = !sessionToken;
     byId('export-participant-roster').disabled = !sessionToken;
-    statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members.');
+    statusText('admin-roster-status', roster.totalCount ? `Loaded ${countLabel(roster.displayedCount, 'roster member')}; Discord IDs are not shown.` : 'This event has no roster members. Use Add participant to link the first Discord account.');
   } catch (error) {
     if (sequence !== activeRosterLoadSequence || activeRosterEventId !== eventId) return;
     byId('roster-export-format').disabled = true;

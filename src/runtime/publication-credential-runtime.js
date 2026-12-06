@@ -336,7 +336,9 @@ export async function createPublicationCredentialRuntime({ store = createWindows
         }
         ownerUserId = exact[0].id;
       }
-      const result = await workspaceProvisioner.provision({ ...input, guildId, ownerUserId, botUserId: bot.id });
+      const savedWorkspace = opened?.repositories?.discordWorkspaces?.getForGuild?.({ guildId });
+      const result = await workspaceProvisioner.provision({ ...input, guildId, ownerUserId, botUserId: bot.id,
+        categoryName: savedWorkspace?.categoryName || 'DWBOT Tournament' });
       return Object.freeze({ ...result, ownerUserId });
     },
     async prepareDiscordBotAuthorization(input) {

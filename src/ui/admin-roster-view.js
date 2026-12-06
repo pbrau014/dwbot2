@@ -12,6 +12,12 @@ export function renderAdminRoster(target, payload, { eventId = null, viewerInvit
   }
   const participants = Array.isArray(payload?.participants) ? payload.participants : [];
   target.replaceChildren();
+  if (!participants.length) {
+    const empty = target.ownerDocument.createElement('li');
+    empty.className = 'help empty-state';
+    empty.textContent = 'No participants enrolled. Use Add participant to link the first Discord account.';
+    target.append(empty);
+  }
   for (const participant of participants.slice(0, MAX_ROSTER_ENTRIES)) {
     const item = target.ownerDocument.createElement('li');
     const name = target.ownerDocument.createElement('strong');
