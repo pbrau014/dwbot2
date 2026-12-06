@@ -92,6 +92,11 @@ test('shows first-run guidance about live availability, AutoStart, and uninstall
     assert.match(setupText, /Select at least one evidence type/);
     assert.match(setupText, /Automated OCR and replay score extraction remain on hold/);
     assert.match(setupText, /Channel names and purposes are fixed/);
+    const retention = walk(root).find(node => node.id === 'application-retention-period');
+    const dataSettings = walk(root).find(node => node.id === 'application-data-settings');
+    assert.equal(retention.attributes.get('form'), 'application-defaults-form');
+    assert.ok(walk(dataSettings).some(node => node.id === 'application-evidence-options'));
+    assert.equal(walk(dataSettings).filter(node => node.tagName === 'form').length, 0);
   } finally {
     if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
     if (previous.history === undefined) delete globalThis.history; else globalThis.history = previous.history;
@@ -103,5 +108,6 @@ test('shows the shared runtime notice on both organizer setup formats', async ()
     const source = await fs.readFile(new URL(`../src/ui/${file}`, import.meta.url), 'utf8');
     assert.match(source, /import \{ createPilotRuntimeNotice \} from '\.\/pilot-setup\.js'/);
     assert.match(source, /root\.append\(createPilotRuntimeNotice\(\)\)/);
+    assert.match(source, /application-settings-entry/);
   }
 });

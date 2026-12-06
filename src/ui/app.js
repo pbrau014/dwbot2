@@ -200,7 +200,16 @@ async function requestJson(url, options = {}) {
 
 let releaseCheckSequence = 0;
 async function maybeCheckForUpdates(channel, { force = false } = {}) {
-  if (!sessionToken || health?.simulationMode || (!channel && updateCheckStarted && !force)) return;
+  if (!sessionToken || health?.simulationMode) {
+    const selector = byId('release-channel');
+    const retry = byId('release-preference-retry');
+    if (selector) selector.disabled = true;
+    if (retry) retry.disabled = Boolean(health?.simulationMode);
+    if (byId('release-preference-status')) statusText('release-preference-status', health?.simulationMode ? 'Release checks are disabled in Simulation Mode.' : 'Sign in as the local administrator to check release preferences.');
+    return;
+  }
+  if (!channel && updateCheckStarted && !force) return;
+  if (byId('release-preference-retry')) byId('release-preference-retry').disabled = false;
   updateCheckStarted = true;
   const sequence = ++releaseCheckSequence;
   const selector = byId('release-channel');
@@ -209,9 +218,10 @@ async function maybeCheckForUpdates(channel, { force = false } = {}) {
     const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000,
       ...(channel ? { method: 'POST', body: JSON.stringify({ channel }) } : {}) });
     if (sequence !== releaseCheckSequence) return;
+    if (!['stable','beta'].includes(result.channel)) throw new Error('release_preference_invalid');
     const currentSelector = byId('release-channel');
     if (currentSelector) { currentSelector.value = result.channel; currentSelector.disabled = false; }
-    if (byId('release-preference-status')) statusText('release-preference-status','Release notification preference saved on this computer.');
+    if (byId('release-preference-status')) statusText('release-preference-status',channel ? 'Release notification preference saved on this computer.' : 'Saved release notification preference loaded.');
     byId('update-banner').hidden = true;
     if (result.state === 'update_available' && /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(result.latestVersion || '')) {
       byId('update-banner-message').textContent = `DWBOT ${result.latestVersion} is available (you have ${result.currentVersion}).`;
@@ -310,7 +320,7 @@ async function loadAdminRecentLogs() {
 
 bindEventSideAwards({ root: byId('event-list'), requestJson });
 
-const adminFormState = mountAdminStatePreservation({ root: byId('administrator-view'), requestJson,
+const adminFormState = mountAdminStatePreservation({ root: byId('main-content'), requestJson,
   confirm: message => window.confirm(message), setStatus: statusText });
 const submissionQuarantine = mountSubmissionQuarantine({ root: byId('submission-quarantine'), requestJson,
   formState: adminFormState, setStatus: statusText, explainError: userFacingError });
@@ -322,7 +332,10 @@ function setEnabled(enabled) {
   for (const id of ['download-support-bundle', 'event-select', 'participant-select', 'image-file', 'paste-image', 'clear-image', 'consent-confirmation', 'choose-replay-folder', 'choose-replay-file', 'replay-folder-fallback', 'replay-file', 'replay-candidates', 'confirm-replay', 'clear-replay', 'event-code', 'event-name', 'event-format', 'event-timezone', 'event-start', 'event-end', 'rules-version', 'create-event', 'refresh-events', 'admin-submission-id', 'load-admin-ocr', 'load-pending-reward-claims', 'admin-map-mode-replay-run', 'admin-map-mode-image', 'admin-map-mode-run', 'admin-search-event', 'admin-search-query', 'admin-submission-search-button', 'admin-action-history-event', 'admin-action-history-refresh', 'admin-appeals-event', 'admin-appeals-refresh', 'admin-event-closeout-status', 'admin-event-closeout-reason', 'admin-event-closeout-submit', 'admin-operation-health-event', 'admin-operation-health-refresh', 'admin-audit-history-action', 'admin-audit-history-target', 'admin-audit-history-refresh', 'admin-audit-history-load-older', 'publication-event', 'refresh-publication-targets', 'preview-publication-refresh', 'download-participant-viewer-package', 'download-participant-event-profile', 'download-signed-viewer-update', 'copy-signed-viewer-update', 'preview-evidence-retention']) {
     byId(id).disabled = !enabled || (imageHeld && ['image-file', 'paste-image', 'consent-confirmation'].includes(id));
   }
-  for (const id of ['save-backup-copy', 'restore-backup-copy', 'admin-recent-logs-refresh']) byId(id).disabled = !enabled;
+  for (const id of ['save-backup-copy', 'restore-backup-copy', 'admin-recent-logs-refresh', 'open-application-maintenance']) byId(id).disabled = !enabled;
+  if (!operationalHealthBusy) for (const id of ['admin-ops-refresh','admin-repair-run']) byId(id).disabled = !enabled;
+  for (const field of byId('preserve-evidence-form').elements) field.disabled = !enabled;
+  syncEventTransitionControls();
   updateLocalMapModeControls();
   byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
   byId('export-participant-roster').disabled = !enabled || !activeRosterLoaded;
@@ -948,9 +961,7 @@ async function loadEvents({ quiet = false, eventScope = organizerEventScope, req
   byId('admin-action-history-refresh').disabled = !sessionToken || eventRows.length === 0;
   appealsEvent.disabled=!sessionToken||eventRows.length===0;
   byId('admin-appeals-refresh').disabled=!sessionToken||eventRows.length===0;
-  byId('admin-event-closeout-status').disabled=!sessionToken||eventRows.length===0;
-  byId('admin-event-closeout-reason').disabled=!sessionToken||eventRows.length===0;
-  byId('admin-event-closeout-submit').disabled=!sessionToken||eventRows.length===0;
+  syncEventTransitionControls();
   operationHealthEvent.disabled = !sessionToken || eventRows.length === 0;
   byId('admin-operation-health-refresh').disabled = !sessionToken || eventRows.length === 0;
   publicationEvent.disabled = !sessionToken || eventRows.length === 0;
@@ -1258,7 +1269,7 @@ async function refreshAdminBackgroundData() {
         readiness ? '' : 'Discord readiness could not be checked. Open application settings to retry.';
       warning.hidden = !warning.textContent;
     }
-    if (!adminFormState.isDirty()) await loadEvents({ quiet: true });
+    if (!adminFormState.isDirty() && !eventTransitionBusy) await loadEvents({ quiet: true });
     if (byId('admin-ops-refresh').getClientRects().length && !byId('admin-repair-run').disabled) await showOperationalHealth(false);
   } catch {
     // Preserve the last rendered rows, but tell the organizer that they may be stale.
@@ -2327,7 +2338,27 @@ async function createDiscordWorkspace() {
   } finally { updateDiscordWorkspaceButtonState(); }
 }
 
+let openSavedApplicationSettings = null;
+function parkApplicationMaintenance() {
+  byId('application-maintenance-parking').append(byId('application-maintenance-controls'));
+}
+byId('open-application-maintenance').addEventListener('click', async () => {
+  if (!sessionToken) return;
+  const button = byId('open-application-maintenance');
+  const tab = document.querySelector('[data-view="pilot-setup-view"]');
+  tab.click();
+  if (byId('pilot-setup-view').hidden) return;
+  if (byId('application-data-settings')) { byId('application-retention-period').focus(); return; }
+  const entry = byId('application-settings-entry');
+  if (entry) { entry.focus(); entry.click(); return; }
+  if (!openSavedApplicationSettings) { statusText('connection-status','Application settings are unavailable. Reload DWBOT to retry.','warning'); return; }
+  button.disabled = true;
+  try { await openSavedApplicationSettings(); byId('application-retention-period')?.focus(); }
+  catch { statusText('connection-status','Could not open application settings. Retry from Setup and rules.','error'); }
+  finally { button.disabled = !sessionToken; }
+});
 async function loadPilotSetupPage() {
+  parkApplicationMaintenance();
   const root = byId('pilot-setup-view');
   const setup = document.createElement('div');
   const saved = document.createElement('section');
@@ -2362,7 +2393,10 @@ async function loadPilotSetupPage() {
   };
   const setupState = await requestJson('/api/setup/pilot');
   await mountPilotSetup({ root: setup, request: requestJson, openAdministration, initialState: setupState,
-    updateReleasePreference: channel => maybeCheckForUpdates(channel, { force: true }) });
+    updateReleasePreference: channel => maybeCheckForUpdates(channel, { force: true }),
+    registerApplicationSettings: opener => { openSavedApplicationSettings = opener; },
+    parkMaintenance: parkApplicationMaintenance,
+    attachMaintenance: target => { target.append(byId('application-maintenance-controls')); } });
   const { savedEvents = [] } = setupState;
   if (!savedEvents.length) return;
   const label = document.createElement('label');
@@ -2844,32 +2878,41 @@ byId('completion-export').addEventListener('click',async()=>{
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   } catch {byId('completion-status').textContent='Could not download the final archive.';}
 });
-byId('admin-event-closeout-status').addEventListener('change', event => {
-  const button = byId('admin-event-closeout-submit');
-  const guarded = ['paused','closed','archived'].includes(event.target.value);
-  button.classList.toggle('danger-action', guarded);
-  button.classList.toggle('secondary', guarded || !event.target.value);
-  button.classList.toggle('primary', !guarded && !!event.target.value);
-});
-byId('admin-event-closeout-form').addEventListener('submit',async(event)=>{
-  event.preventDefault();const eventId=byId('admin-appeals-event').value;const nextStatus=byId('admin-event-closeout-status').value;const reason=byId('admin-event-closeout-reason').value.trim();
-  if(!eventId||!nextStatus||!reason){statusText('admin-event-closeout-status-message','Choose an event and next status, then enter the reason.','error');return;}
+let eventTransitionBusy = false;
+function syncEventTransitionControls() {
+  const disabled = !sessionToken || !eventRows.length || eventTransitionBusy;
+  for (const prefix of ['admin-event-progression','admin-event-closeout']) {
+    for (const suffix of ['status','reason','submit']) byId(prefix+'-'+suffix).disabled = disabled;
+  }
+}
+async function submitEventTransition(event, prefix, allowed) {
+  event.preventDefault();
+  if (!sessionToken || eventTransitionBusy) return;
+  const eventId=byId('admin-appeals-event').value;
+  const nextStatus=byId(prefix+'-status').value;
+  const reason=byId(prefix+'-reason').value.trim();
+  const messageId=prefix+'-status-message';
+  if (!allowed.includes(nextStatus)) { statusText(messageId,'Choose an available event action.','error'); return; }
+  if(!eventId||!nextStatus||!reason){statusText(messageId,'Choose an event and next status, then enter the reason.','error');return;}
   const transitionPrompts = {paused:'Pause this event? Participant access and scheduled operations may be affected.',closed:'Close this event and begin the final appeal window?',archived:'Archive this event? Review the selected event and reason before confirming.'};
   if (Object.hasOwn(transitionPrompts,nextStatus) && !window.confirm(transitionPrompts[nextStatus])) return;
-  const button=byId('admin-event-closeout-submit');button.disabled=true;statusText('admin-event-closeout-status-message','Saving the audited event status…');
+  eventTransitionBusy=true;syncEventTransitionControls();statusText(messageId,'Saving the audited event status…');
   try{
     const result=await requestJson(`/api/events/${encodeURIComponent(eventId)}/status`,{method:'POST',body:JSON.stringify({nextStatus,reason})});
-    statusText('admin-event-closeout-status-message',`${result.event.eventCode} is now ${result.event.status}. ${result.event.appealDeadlineAt?`Appeals remain open until ${result.event.appealDeadlineAt}.`:''}`,'success');
-    byId('admin-event-closeout-reason').value='';
-    adminFormState.clean(byId('admin-event-closeout-form'));
+    statusText(messageId,`${result.event.eventCode} is now ${result.event.status}. ${result.event.appealDeadlineAt?`Appeals remain open until ${result.event.appealDeadlineAt}.`:''}`,'success');
+    byId(prefix+'-reason').value='';
+    byId(prefix+'-status').value='';
+    adminFormState.clean(byId(prefix+'-form'));
     try { await loadEvents(); }
-    catch { statusText('admin-event-closeout-status-message', `${result.event.eventCode} is now ${result.event.status}, but the tournament list did not refresh. Refresh the list before making another change.`, 'warning'); }
+    catch { statusText(messageId, `${result.event.eventCode} is now ${result.event.status}, but the tournament list did not refresh. Refresh the list before making another change.`, 'warning'); }
     await loadAdminAppealCases();
   }catch(error){
     const code=error?.message;
-    statusText('admin-event-closeout-status-message',code==='appeal_window_open'?'The configured appeal window has not expired yet.':code==='unresolved_appeals'?'Resolve all open formal appeal cases before archiving.':code==='participant_hub_not_current'?'Publish the current public tournament-information message before changing the event to closed or archived.':code==='event_schedule_not_ready'?'Scheduling requires a current approved rules review, event start and end times, and at least one planned game that fits the event window.':code==='games_not_closed'?'Close or void each scheduled game and record its actual end before closing the event.':code==='event_status_transition_rejected'?'The current event status does not allow that transition.':'Event status was not changed. Check current game, publication, and appeal readiness.','error');
-  }finally{button.disabled=!sessionToken;}
-});
+    statusText(messageId,code==='appeal_window_open'?'The configured appeal window has not expired yet.':code==='unresolved_appeals'?'Resolve all open formal appeal cases before archiving.':code==='participant_hub_not_current'?'Publish the current public tournament-information message before changing the event to closed or archived.':code==='event_schedule_not_ready'?'Scheduling requires a current approved rules review, event start and end times, and at least one planned game that fits the event window.':code==='games_not_closed'?'Close or void each scheduled game and record its actual end before closing the event.':code==='event_status_transition_rejected'?'The current event status does not allow that transition.':'Event status was not changed. Check current game, publication, and appeal readiness.','error');
+  }finally{eventTransitionBusy=false;syncEventTransitionControls();}
+}
+byId('admin-event-progression-form').addEventListener('submit', event => submitEventTransition(event,'admin-event-progression',['scheduled','active']));
+byId('admin-event-closeout-form').addEventListener('submit', event => submitEventTransition(event,'admin-event-closeout',['paused','closed','archived']));
 byId('admin-operation-health-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const eventId = byId('admin-operation-health-event').value;
@@ -3737,6 +3780,7 @@ byId('apply-evidence-retention').addEventListener('click',async()=>{
 });
 byId('preserve-evidence-form').addEventListener('submit',async event=>{
   event.preventDefault();
+  if (!sessionToken) return;
   const action = event.submitter?.value || 'preserve';
   const field = byId('preserve-evidence-reason');
   const reason = field.value.trim();
@@ -3761,11 +3805,15 @@ byId('preserve-evidence-form').addEventListener('submit',async event=>{
 byId('download-support-bundle').addEventListener('click', () => { void downloadSupportBundle(); });
 byId('save-backup-copy').addEventListener('click', () => { void saveManualBackupCopy(); });
 byId('restore-backup-copy').addEventListener('click', () => { void restoreBackupCopy(); });
+let operationalHealthBusy = false;
 async function showOperationalHealth(repair) {
+  if (!sessionToken || operationalHealthBusy) return;
   const select = byId('admin-repair-target');
   const target = select.value || 'local';
   if (repair && !window.confirm('Repair ' + (select.selectedOptions[0]?.textContent || 'Local database and publications') + '?')) return;
+  operationalHealthBusy = true;
   byId('admin-repair-run').disabled = true;
+  byId('admin-ops-refresh').disabled = true;
   try {
     const result = await requestJson('/api/admin/repair', repair ? { method: 'POST', body: JSON.stringify({ target }) } : {});
     select.replaceChildren(new Option('Local database and publications', 'local'),
@@ -3776,7 +3824,7 @@ async function showOperationalHealth(repair) {
       ' seconds. Pending deliveries ' + result.pending + '. Oldest pending ' + result.oldestPendingSeconds +
       ' seconds. Discord ' + result.connection + '. Last backup ' + (result.lastBackup || 'unavailable') + '.');
   } catch { statusText('admin-repair-status', 'Operation failed. Check the Admin session, storage and Discord connection.', 'error'); }
-  finally { byId('admin-repair-run').disabled = false; }
+  finally { operationalHealthBusy = false; byId('admin-repair-run').disabled = !sessionToken; byId('admin-ops-refresh').disabled = !sessionToken; }
 }
 byId('admin-ops-refresh').addEventListener('click', () => void showOperationalHealth(false));
 byId('admin-repair-run').addEventListener('click', () => void showOperationalHealth(true));
