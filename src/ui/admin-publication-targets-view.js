@@ -51,24 +51,7 @@ export function renderAdminPublicationTargets(container, payload, createElement 
     const summary = createElement('span');
     summary.textContent = label + ' · ' + (item.enabled ? 'enabled' : 'disabled') + ' · ' + STATUS[item.status] +
       ' · version ' + item.sourceVersion + '/' + item.publishedVersion;
-    const button = createElement('button');
-    button.type = 'button';
-    button.dataset.targetKey = item.targetKey;
-    button.dataset.action = 'toggle';
-    button.dataset.enabled = String(item.enabled);
-    button.textContent = item.enabled ? 'Disable' : 'Enable';
-    button.setAttribute?.('aria-label', (item.enabled ? 'Disable ' : 'Enable ') + label + ' publication');
-    const edit = createElement('button');
-    edit.type = 'button';
-    edit.dataset.targetKey = item.targetKey;
-    edit.dataset.action = 'edit';
-    edit.dataset.destination = item.destination;
-    edit.dataset.purpose = item.purpose || '';
-    edit.dataset.visibility = item.visibility || '';
-    edit.dataset.enabled = String(item.enabled);
-    edit.textContent = 'Edit';
-    edit.setAttribute?.('aria-label', 'Edit ' + label + ' publication');
-    row.append(summary, edit, button);
+    row.append(summary);
     nodes.push(row);
   }
   container.replaceChildren(...nodes);
