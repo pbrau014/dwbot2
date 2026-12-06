@@ -485,8 +485,9 @@ const clearFirstScoreDraft = () => {
   firstScoreDraft = null;
   firstScoreSend.disabled = true;
   firstScoreStatus.textContent = '';
+  updateEvidenceCloseWarning();
 };
-firstScoreForm.addEventListener('input', event => { if (event.target !== firstScoreGame) clearFirstScoreDraft(); });
+firstScoreForm.addEventListener('input', event => { if (event.target !== firstScoreGame && !firstScoreBusy) clearFirstScoreDraft(); });
 const headerGame = document.querySelector('#reader-game-choice');
 const headerTournament = document.querySelector('#reader-tournament-id');
 const headerGameId = document.querySelector('#reader-game-id');
@@ -641,8 +642,12 @@ firstScoreForm.addEventListener('submit', async (event) => {
     return;
   }
   firstScoreBusy = true;
+  const selectedFile = file.files[0];
+  const arenaField = document.querySelector('#first-log-score-arena');
+  for (const field of [file,arenaField,firstScoreGame]) field.disabled = true;
+  updateEvidenceCloseWarning();
   try {
-    const values = await extractScoreFromLog(file.files[0], metric, arenaId);
+    const values = await extractScoreFromLog(selectedFile, metric, arenaId);
     if (!values || eventCode !== currentEvent || gameId !== firstScoreGame.value) {
       firstScoreStatus.textContent = 'No score found for the current selection. Check the game and battle ID.';
       return;
@@ -655,6 +660,8 @@ firstScoreForm.addEventListener('submit', async (event) => {
   } finally {
     firstScoreBusy = false;
     file.value = '';
+    for (const field of [file,arenaField,firstScoreGame]) field.disabled = false;
+    updateEvidenceCloseWarning();
   }
 });
 firstScoreSend.addEventListener('click', async () => {
@@ -668,6 +675,9 @@ firstScoreSend.addEventListener('click', async () => {
   }
   firstScoreBusy = true;
   firstScoreSend.disabled = true;
+  const scoreFields = [document.querySelector('#first-log-score-file'),document.querySelector('#first-log-score-arena'),firstScoreGame];
+  for (const field of scoreFields) field.disabled = true;
+  updateEvidenceCloseWarning();
   try {
     const receipt = await api('/api/replay-submissions', {
       method: 'POST',
@@ -679,13 +689,17 @@ firstScoreSend.addEventListener('click', async () => {
       body: buildReplayUpload(null, null, null, draft.gameId, draft.values),
     });
     if (receipt.status !== 'score_received') throw new Error('score_receipt_invalid');
-    firstScoreDraft = null;
-    firstScoreStatus.textContent = `Score received for review. Reference: ${receipt.recordId || receipt.submissionId}`;
+    if (firstScoreDraft === draft && currentEvent === draft.eventCode) {
+      firstScoreDraft = null;
+      firstScoreStatus.textContent = `Score received for review. Reference: ${receipt.recordId || receipt.submissionId}`;
+    }
   } catch {
-    firstScoreStatus.textContent = 'Delivery was not confirmed. Use Send reviewed value to retry the same submission.';
+    if (firstScoreDraft === draft && currentEvent === draft.eventCode) firstScoreStatus.textContent = 'Delivery was not confirmed. Use Send reviewed value to retry the same submission.';
   } finally {
     firstScoreBusy = false;
+    for (const field of scoreFields) field.disabled = false;
     firstScoreSend.disabled = !firstScoreDraft;
+    updateEvidenceCloseWarning();
   }
 });
 document.querySelector('#local-score-extract').addEventListener('click', async (event) => {
@@ -735,7 +749,7 @@ function warnBeforeLeavingWithPendingEvidence(event) {
 }
 
 function updateEvidenceCloseWarning() {
-  if (replayUploadInProgress || screenshotUploadInProgress || firstScoreBusy || selectedGameFiles?.queued) {
+  if (replayUploadInProgress || screenshotUploadInProgress || firstScoreBusy || firstScoreDraft || selectedGameFiles?.queued) {
     window.addEventListener('beforeunload', warnBeforeLeavingWithPendingEvidence);
   } else {
     window.removeEventListener('beforeunload', warnBeforeLeavingWithPendingEvidence);
@@ -973,7 +987,12 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   }
   document.querySelector('#no-public-awards').hidden = awards.length !== 0;
   const evidence = snapshot.view.evidenceRequirements || null;
+  const previousScope = currentEvidencePolicy?.scope;
   currentEvidencePolicy = evidence;
+  if (previousScope && previousScope !== evidence?.scope && screenshotEvidenceFile.files?.length) {
+    screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
+    screenshotEvidenceStatus.textContent = 'Evidence requirements changed. Select the screenshot again for the new policy.';
+  }
   const selectedScoreGame = firstScoreGame.value;
   firstScoreGame.replaceChildren(new Option('Choose a game', ''));
   for (const game of availableScoreGames()) firstScoreGame.add(new Option(`Round ${game.roundNumber} · Game ${game.gameNumber}`, game.gameId));
@@ -2093,6 +2112,11 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
   }
   if (screenshotUploadInProgress) return;
   screenshotUploadInProgress = true;
+  const submittedEvent = currentEvent;
+  const submittedPolicy = currentEvidencePolicy?.scope;
+  const uploadFields = [screenshotEvidenceFile,screenshotEvidenceKind,screenshotEvidenceAck,evidenceOccurrence];
+  const priorDisabled = uploadFields.map(field => field.disabled);
+  for (const field of uploadFields) field.disabled = true;
   updateEvidenceCloseWarning();
   screenshotEvidenceSend.disabled = true;
   screenshotEvidenceStatus.textContent = 'Validating and sending the original screenshot to the private tournament intake…';
@@ -2107,14 +2131,20 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
     let body = {}; try { body = await response.json(); } catch {}
     if (!response.ok) throw new Error(body.error || 'screenshot_upload_failed');
     if (body.status !== 'forwarded' || body.uploadId !== uploadId || !/^[a-f0-9]{64}$/.test(body.sha256 || '')) throw new Error('screenshot_upload_receipt_invalid');
-    screenshotEvidenceStatus.textContent = `${file.name} was sent to the private intake as ${kind.replaceAll('_', ' ')} evidence. It will be stored on the event owner’s computer for administrator review.`;
-    screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
+    if (currentEvent === submittedEvent && currentEvidencePolicy?.scope === submittedPolicy && screenshotUploadId === uploadId) {
+      screenshotEvidenceStatus.textContent = `${file.name} was sent to the private intake as ${kind.replaceAll('_', ' ')} evidence. It will be stored on the event owner’s computer for administrator review.`;
+      screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
+    }
   } catch (error) {
-    screenshotEvidenceStatus.textContent = error.message === 'screenshot_not_allowed' || error.message === 'screenshot_upload_unavailable'
+    if (currentEvent === submittedEvent && currentEvidencePolicy?.scope === submittedPolicy) screenshotEvidenceStatus.textContent = error.message === 'screenshot_not_allowed' || error.message === 'screenshot_upload_unavailable'
       ? 'This screenshot category is not enabled for the current event checklist. Contact the Tournament Administrator.'
       : error.message === 'request_too_large' ? 'The screenshot is larger than the 20 MiB upload limit.'
         : 'The screenshot could not be submitted. Check your connection and viewer session, then retry or contact the Tournament Administrator privately.';
-  } finally { screenshotUploadInProgress = false; updateScreenshotCategoryOptions(); updateEvidenceCloseWarning(); }
+  } finally {
+    screenshotUploadInProgress = false;
+    uploadFields.forEach((field,index) => { field.disabled = priorDisabled[index]; });
+    updateEvidencePolicyPresentation(); updateEvidenceCloseWarning();
+  }
 });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2295,6 +2325,8 @@ function resetParticipantSession() {
   participantResultStatus.textContent = 'Sign in to check your submission.';
 }
 signoutButton.addEventListener('click', async () => {
+  if (firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress) { status('Finish the current evidence operation before signing out.'); return; }
+  if (firstScoreDraft && !window.confirm('Sign out and discard the unsent reviewed score?')) return;
   signoutButton.disabled = true;
   const eventCode = currentEvent;
   const pendingEvidence = eventCode ? await loadPendingEvidenceQueue(eventCode) : [];

@@ -86,6 +86,7 @@ export async function mountPilotSetup(options) {
     let preferences = await request(preferencesPath);
     const heading = document.createElement('h1');
     heading.textContent = 'DWBOT application settings';
+    heading.tabIndex = -1;
     const readiness = document.createElement('section');
     readiness.className = 'setup-final-readiness';
     readiness.setAttribute('aria-label','Application readiness');
@@ -148,6 +149,16 @@ export async function mountPilotSetup(options) {
     const message = document.createElement('p');
     message.setAttribute('role','status');
     form.append(label,startupLabel,save,message);
+    const defaultsFingerprint = () => JSON.stringify([zone.value,retention.value,startupDefault.checked,[...evidenceInputs].map(([key,input])=>[key,input.checked])]);
+    let savedDefaultsFingerprint = defaultsFingerprint();
+    const defaultsChanged = () => defaultsFingerprint() !== savedDefaultsFingerprint;
+    const warnUnsavedDefaults = event => {
+      if (form.isConnected && (defaultsChanged() || save.disabled)) { event.preventDefault(); event.returnValue = ''; }
+    };
+    const mayLeaveDefaults = () => {
+      if (save.disabled) { message.textContent = 'Finish saving application defaults first.'; return false; }
+      return !defaultsChanged() || window.confirm('Leave application settings without saving your changes to the defaults?');
+    };
     if (returningToOrganizer) {
       returnButton = document.createElement('button');
       returnButton.type = 'button';
@@ -155,9 +166,10 @@ export async function mountPilotSetup(options) {
       returnButton.textContent = 'Return to tournament setup';
       returnButton.disabled = true;
       returnButton.onclick = () => {
-        if (returnButton.disabled) return;
+        if (returnButton.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        returnToOrganizer().catch(() => { message.textContent = 'Could not reopen tournament setup. Try again.'; });
+        window.removeEventListener('beforeunload',warnUnsavedDefaults);
+        returnToOrganizer().catch(() => { window.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
       };
       form.append(returnButton);
     } else {
@@ -168,9 +180,10 @@ export async function mountPilotSetup(options) {
       proceed.dataset.applicationContinue = 'true';
       proceed.disabled = true;
       proceed.onclick = () => {
-        if (proceed.disabled) return;
+        if (proceed.disabled || !mayLeaveDefaults()) return;
         stopApprovalAutoCheck();
-        choose().catch(() => { message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
+        window.removeEventListener('beforeunload',warnUnsavedDefaults);
+        choose().catch(() => { window.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
       };
       form.append(proceed);
       readiness.dataset.continueButton = 'true';
@@ -427,7 +440,7 @@ export async function mountPilotSetup(options) {
     options.parkMaintenance?.();
     root.replaceChildren(heading,readiness,discord,dataSettings,form,usage);
     options.attachMaintenance?.(maintenance);
-    if (typeof options.attachMaintenance === 'function') retention.focus();
+    if (typeof options.attachMaintenance === 'function') { heading.focus(); window.addEventListener('beforeunload',warnUnsavedDefaults); }
     if (typeof options.updateReleasePreference === 'function') {
       const release = document.createElement('section'); release.className = 'setup-release-preferences';
       const title = document.createElement('h2'); title.textContent = 'Release notifications';
@@ -537,6 +550,8 @@ export async function mountPilotSetup(options) {
     };
     form.onsubmit = async event => {
       event.preventDefault();
+      if (save.disabled) return;
+      const submittedFingerprint = defaultsFingerprint();
       const evidence = Object.fromEntries([...evidenceInputs].map(([key,input]) => {
         const prior = preferences.evidence?.[key];
         return [key, input.checked ? (['required','optional'].includes(prior) ? prior : key === 'python_log' ? 'required' : 'optional') : 'not_collected'];
@@ -549,7 +564,8 @@ export async function mountPilotSetup(options) {
         preferences = await request(preferencesPath, {method:'POST',body:JSON.stringify({timezone:zone.value.trim(),publish:preferences.publish,
           reader:preferences.reader,startWithWindows:startupDefault.checked,signedUpdateFormats:preferences.signedUpdateFormats,signedUpdatePublishLocation:preferences.signedUpdatePublishLocation,
           retention:retention.value,evidence,revision:preferences.revision})});
-        message.textContent = 'Application defaults saved for new tournaments.';
+        savedDefaultsFingerprint = submittedFingerprint;
+        message.textContent = defaultsChanged() ? 'Earlier defaults saved. Save your latest edits before continuing.' : 'Application defaults saved for new tournaments.';
         save.disabled = false;
         await refreshReadiness();
       } catch (error) {
@@ -560,6 +576,7 @@ export async function mountPilotSetup(options) {
             zone.value = current.timezone;
             startupDefault.checked = current.startWithWindows === true;
             paintDataPreferences();
+            savedDefaultsFingerprint = defaultsFingerprint();
           }
           message.textContent = current ? 'Settings changed in another window. Review the current defaults before saving again.'
             : 'Settings changed in another window. Reopen application settings to load the latest version.';

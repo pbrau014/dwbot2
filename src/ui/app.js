@@ -335,7 +335,7 @@ function setEnabled(enabled) {
   for (const id of ['save-backup-copy', 'restore-backup-copy', 'admin-recent-logs-refresh', 'open-application-maintenance']) byId(id).disabled = !enabled;
   if (!operationalHealthBusy) for (const id of ['admin-ops-refresh','admin-repair-run']) byId(id).disabled = !enabled;
   for (const field of byId('preserve-evidence-form').elements) field.disabled = !enabled;
-  syncEventTransitionControls();
+  syncEventTransitionControls(enabled);
   updateLocalMapModeControls();
   byId('roster-export-format').disabled = !enabled || !activeRosterLoaded;
   byId('export-participant-roster').disabled = !enabled || !activeRosterLoaded;
@@ -2463,6 +2463,7 @@ async function bootstrap() {
     await refreshStatus();
     try { await loadPilotSetupPage(); }
     catch (error) {
+      parkApplicationMaintenance();
       byId('pilot-setup-view').textContent = 'Pilot setup is unavailable. Reload the page or reopen DWBOT.';
       statusText('setup-state', 'Questionnaire unavailable', 'error');
       statusText('setup-status', error.message === 'request_timed_out'
@@ -2473,6 +2474,7 @@ async function bootstrap() {
     }
   } catch (error) {
     setEnabled(false);
+    parkApplicationMaintenance();
     byId('pilot-setup-view').textContent = 'Open DWBOT from its Windows shortcut.';
     statusText('connection-status', error.message === 'launcher_required' ? 'Open this page from the DWBOT launcher on this computer.' : 'Local session setup is not available.');
     statusText('session-state', 'Session not established');
@@ -2879,8 +2881,8 @@ byId('completion-export').addEventListener('click',async()=>{
   } catch {byId('completion-status').textContent='Could not download the final archive.';}
 });
 let eventTransitionBusy = false;
-function syncEventTransitionControls() {
-  const disabled = !sessionToken || !eventRows.length || eventTransitionBusy;
+function syncEventTransitionControls(enabled = Boolean(sessionToken)) {
+  const disabled = !enabled || !eventRows.length || eventTransitionBusy;
   for (const prefix of ['admin-event-progression','admin-event-closeout']) {
     for (const suffix of ['status','reason','submit']) byId(prefix+'-'+suffix).disabled = disabled;
   }

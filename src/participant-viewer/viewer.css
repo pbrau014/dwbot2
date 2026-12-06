@@ -230,3 +230,14 @@ body { font-variant-numeric: tabular-nums; }
   .reader-identity .id-badge > span { color: CanvasText; }
   .reader-identity :focus-visible, #reader-reading-materials > summary:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
 }
+/* Reader reflow and keyboard targets. */
+.reader-identity .id-badge > span#reader-game-label { grid-row: 3; grid-column: 1 / -1; overflow-wrap: anywhere; }
+.reader-identity :is(code,time), .schedule li, .status, .hint { overflow-wrap: anywhere; }
+#dashboard :is(.card, .grid, .table-wrap, form, fieldset) { min-width: 0; }
+#dashboard :is(input, select, textarea) { max-width: 100%; }
+.reader-shortcuts a, .reader-toolbar button { min-block-size: 40px; }
+@media (max-width: 32rem) {
+  .reader-toolbar, .reader-shortcuts { flex-wrap: wrap; }
+  .reader-toolbar > button, .reader-shortcuts > a { flex: 1 1 100%; }
+  .reader-identity .id-badge > span#reader-game-label { grid-row: auto; }
+}
