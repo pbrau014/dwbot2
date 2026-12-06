@@ -1,7 +1,17 @@
 ***we all should be living into our hundreds with out the need of a doctor or prescription medicine***
 
 -----------------------------------------------------------------------------
-##CURRENT RELEASE INFO:
+## Current source release — 0.1.13
+
+SQLite schema: 0092. The application uses the pinned Node 26.13.1 runtime.
+
+Both One-Night and Four-Night tournaments inherit application evidence and retention defaults when new tournaments are prepared. Existing saved policies and authorized occurrence-specific exceptions remain supported. Initial Setup contains application preferences and fixed Discord channel information. The Administration screen provides Live Tournament Controls, General / Secondary Controls, and System, Service & Storage, with a persistent tournament identity bar and a separate Roster Management screen. The Participant Reader displays published tournament/game IDs, snapshot verification time and collapsible companion materials.
+
+Automatic backups remain scheduled every six hours with up to five verified managed copies. Manual recovery, evidence preservation, and audited cleanup remain available. OCR, automatic replay score extraction and the standalone feed remain on hold.
+
+Release artifacts must be rebuilt from a clean source revision. Consult the generated BUILD_INFO.json, application-stage manifest, installer manifest and SHA-256 sidecars for the actual build identity. The source update does not establish production signing, clean-machine installation, or live Discord acceptance. Locally self-signed portable packages and unsigned development installers are not production releases.
+
+## Historical release report — 0.1.12 (not current artifact metadata)
 
 v1.0.0 Release & Development Report
 1. Release Artifact & Build Metadata
