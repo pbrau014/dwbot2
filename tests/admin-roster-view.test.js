@@ -28,6 +28,9 @@ test('renders authorized roster display values as text and omits Discord identif
   assert.match(shownText, /captain · roster Blue · team North/);
   assert.doesNotMatch(shownText, /private-discord-id|participant-1/);
   assert.ok(target.children[0].children.every((child) => ['strong', 'small'].includes(child.tagName)));
+  assert.deepEqual(renderAdminRoster(target, { participants: [] }), { displayedCount: 0, totalCount: 0 });
+  assert.equal(target.children.length, 1);
+  assert.match(target.children[0].textContent, /No participants enrolled.*Add participant/);
 });
 
 test('caps roster display at 100 entries and reports how many were omitted', () => {

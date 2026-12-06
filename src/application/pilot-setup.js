@@ -195,6 +195,10 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
     d.weights=input.weights;
     d.format = input.format ?? prior.format ?? SINGLE_NIGHT_PILOT_FORMAT;
     if (![SINGLE_NIGHT_PILOT_FORMAT, FOUR_NIGHT_BETA_FORMAT].includes(d.format)) fail('pilot_invalid_draft');
+    // New drafts take an application-policy snapshot at format selection. Previously saved drafts keep their approved or earlier choices.
+    const lockedApplicationPolicy = prior.applicationEvidencePolicyLocked === true ||
+      (prior.inheritApplicationTimezone === true && !prior.format && !prior.legacy);
+    if (lockedApplicationPolicy) d.applicationEvidencePolicyLocked = true;
 
     if(!Array.isArray(input.roster)||input.roster.length>24) fail('pilot_invalid_draft');
     d.roster=input.roster.map(p=>{
@@ -213,6 +217,13 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
       d.evidence[key]=input.evidence[key];
     }
     if (!Object.values(d.evidence).some(status=>status!=='not_collected')) fail('pilot_evidence_selection_required');
+    // Four-night scoring retains its explicit, reviewed tournament and per-night evidence policies.
+    if (lockedApplicationPolicy && d.format === SINGLE_NIGHT_PILOT_FORMAT) {
+      const inheritedEvidence = prior.applicationEvidencePolicyLocked ? prior.evidence : applicationDefaults.evidence;
+      if (!inheritedEvidence || Object.keys(d.evidence).some(key=>!['required','optional','not_collected'].includes(inheritedEvidence[key])) ||
+          !Object.keys(d.evidence).some(key=>inheritedEvidence[key]!=='not_collected')) fail('pilot_evidence_selection_required');
+      for (const key of Object.keys(d.evidence)) d.evidence[key] = inheritedEvidence[key];
+    }
     d.gameEvidence={};
     for(const key of Object.keys(d.evidence)) {
       const status=input.gameEvidence?.[key];
@@ -234,6 +245,8 @@ export function createPilotSetupService({ opened, setup, readiness, applicationR
       const hasInput=Object.hasOwn(input.extra||{},question.id);
       const hasSaved=Object.hasOwn(prior.extra||{},question.id);
       let value=hasInput?input.extra[question.id]:hasSaved?prior.extra[question.id]:undefined;
+      if (lockedApplicationPolicy && question.id==='participant_python_log_retention')
+        value=prior.applicationEvidencePolicyLocked && hasSaved ? prior.extra[question.id] : {choiceId:applicationDefaults.retention};
       if(value===undefined && question.id==='signed_update_formats')
         value=d.applicationDefaults.signedUpdateFormats.map(choiceId=>({choiceId}));
       if(value===undefined && question.id==='signed_update_publish_location')

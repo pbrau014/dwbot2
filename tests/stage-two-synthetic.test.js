@@ -346,6 +346,9 @@ test('four-night organizer preserves accepted dates and scores all four nights f
     Object.assign(draft.discord, { server: '11111111111111111', owner: '33333333333333333' });
     const saved = await service.save(actor, { revision: initial.revision, draft });
     assert.deepEqual(saved.issues.map(issue => issue.field), []);
+    assert.deepEqual(saved.draft.evidence, draft.evidence, 'explicit four-night reviewed evidence policy must survive saving');
+    assert.equal(saved.draft.applicationEvidencePolicyLocked, true, 'retention remains centralized for the new draft');
+    assert.equal(saved.draft.extra.participant_python_log_retention.choiceId, first.retention);
     const approval = { revision: saved.revision, reviewKey: saved.reviewKey };
     await assert.rejects(service.start(actor, approval), /pilot_activation_pending/);
     appReady = true;

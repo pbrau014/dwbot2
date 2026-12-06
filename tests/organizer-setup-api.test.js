@@ -865,7 +865,9 @@ test('first-run administrator explicitly enables Discord participant commands an
     });
     assert.equal(response.status, 201);
     const result = await response.json();
-    assert.equal(result.workspace.categoryName, 'Custom YOLO Event');
+    assert.equal(calls[0].categoryName, 'DWBOT Tournament', 'custom category names must not reach provisioning');
+    assert.equal(result.workspace.categoryName, 'DWBOT Tournament');
+    assert.equal(opened.repositories.discordWorkspaces.getForGuild({ guildId: body.guildId }).categoryName, 'DWBOT Tournament');
     assert.equal(result.workspace.channels['replay-intake'].visibility, 'private');
     assert.equal(result.workspace.participantCommandsEnabled, true);
     assert.equal(result.participantView.state, 'configuration_required');
@@ -931,7 +933,9 @@ test('Discord setup accepts a known channel ID when the organizer does not know 
     assert.equal(provisionInput.guildId, '');
     assert.equal(provisionInput.existingChannelId, '42345678901234568');
     assert.equal(result.workspace.guildId, resolvedGuildId);
-    assert.equal(opened.repositories.discordWorkspaces.getForGuild({ guildId: resolvedGuildId }).categoryName, 'Known Channel Server');
+    assert.equal(provisionInput.categoryName, 'DWBOT Tournament');
+    assert.equal(result.workspace.categoryName, 'DWBOT Tournament');
+    assert.equal(opened.repositories.discordWorkspaces.getForGuild({ guildId: resolvedGuildId }).categoryName, 'DWBOT Tournament');
   }, scopedActor, { provisionDiscordWorkspace });
 });
 

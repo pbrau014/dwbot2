@@ -510,9 +510,14 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     for(const [i,label] of ['Destroyer','Cruiser','Battleship'].entries())control(score,null,label+' weight',draft.weights[i],v=>{draft.weights[i]=v;mark();},{type:'number',min:0.1,max:5,step:0.1});
     EXTRA_QUESTIONS.scoring.forEach(k=>extra(score,k));
     const evidence=detail(form,'evidence');
+    if (draft.applicationEvidencePolicyLocked) {
+      node('p','Retention is inherited from Application settings. Four-night evidence choices and night-specific requirements remain part of the reviewed tournament rules.',evidence).className='help';
+      const retentionLabels={'48_hours_after_resolution':'48 hours','7_days_after_resolution':'7 days','30_days_after_resolution':'30 days','90_days_after_resolution':'90 days'};
+      node('p','Evidence retention: '+(retentionLabels[draft.extra?.participant_python_log_retention?.choiceId]||'See saved tournament policy')+' after resolution.',evidence);
+    }
     for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
       {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
-    EXTRA_QUESTIONS.evidence.forEach(k=>extra(evidence,k));
+    EXTRA_QUESTIONS.evidence.filter(k=>!draft.applicationEvidencePolicyLocked || k!=='participant_python_log_retention').forEach(k=>extra(evidence,k));
     if(state.backup!=='ready' && openApplicationSettings) {
       const backup=button(evidence,'Resolve backup in application settings',goToApplicationSettings);
       backup.id='pilot-backup';

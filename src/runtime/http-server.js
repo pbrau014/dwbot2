@@ -831,7 +831,7 @@ export async function startLocalServer(options = {}) {
       enableParticipantCommands: w.participantCommandsEnabled }, actor);
   }
   async function savePilotWorkspace(body, actor) {
-    const target = body.guildId || body.serverName || body.existingChannelId;
+    const target = body.guildId || body.guildName || body.serverName || body.existingChannelId;
     if (workspaceChanges.has(target)) throw Object.assign(new Error('Discord workspace setup already in progress.'), { status: 409 });
     workspaceChanges.add(target);
     try { return await provisionPilotWorkspace(body, actor); }
@@ -840,7 +840,8 @@ export async function startLocalServer(options = {}) {
   async function provisionPilotWorkspace(body, actor) {
     const provision = options.provisionDiscordWorkspace || publicationRuntime?.provisionDiscordWorkspace;
     if (typeof provision !== 'function') throw Object.assign(new Error('Discord workspace setup unavailable.'), {status:503});
-    const result = await provision({ ...body, confirmCreate: true });
+    const priorWorkspace = /^\d{17,24}$/.test(body.guildId || '') ? opened.repositories.discordWorkspaces.getForGuild({ guildId: body.guildId }) : null;
+    const result = await provision({ ...body, categoryName: priorWorkspace?.categoryName || 'DWBOT Tournament', confirmCreate: true });
     const now = new Date().toISOString();
     const channelIds = Object.fromEntries(Object.entries(result.channels).map(([purpose, channel]) => [purpose, channel.channelId]));
     const guildId = result.guildId || body.guildId;
@@ -881,6 +882,8 @@ export async function startLocalServer(options = {}) {
     checkAccess: async target => (options.checkDiscordBotGuildPermissions || publicationRuntime?.checkDiscordBotGuildPermissions)(target),
     provisionWorkspace: async (target, actor) => (await savePilotWorkspace(target, actor)).saved,
   });
+  // Routine publication destinations for accepted pilot events are managed by workspace provisioning and the authorized repair operation.
+  const hasFixedPublicationDestinations = eventId => pilotSetup.getAcceptedEventAccessCandidates().some(item => item.accepted && item.event.eventId === eventId);
   const pilotStarter = options.preparePilotStarter === true ? createPilotStarterPreparation({ opened,
     setup: apiServices.organizerSetup, readiness: apiServices.organizerSetupReadiness, now: options.now }) : null;
   if (typeof options.resolveLocalActor !== 'function') {
@@ -2428,6 +2431,7 @@ if (publicationTargetMatch && request.method === 'GET') {
           const now = new Date().toISOString();
           const reason = body.reason.trim();
           const digest = (value) => createHash('sha256').update(String(value), 'utf8').digest('hex');
+          if (hasFixedPublicationDestinations(eventId)) { sendJson(response, 409, { error: 'publication_destinations_fixed_use_workspace_repair' }); return; }
           const updated = opened.repositories.publicationOutbox.updatePublicationTarget({ eventId, targetKey, enabled: body.enabled, reason,
             feedEndpoint: body.feedEndpoint, discordChannelId: body.discordChannelId, purpose: body.purpose, visibility: body.visibility, now,
             onConfigured: ({ before, after }) => opened.repositories.adminAudit.insertInTransaction({
@@ -2476,6 +2480,7 @@ if (publicationTargetMatch && request.method === 'GET') {
           const now = new Date().toISOString();
           const reason = body.reason.trim();
           const digest = (value) => createHash('sha256').update(String(value), 'utf8').digest('hex');
+          if (hasFixedPublicationDestinations(eventId)) { sendJson(response, 409, { error: 'publication_destinations_fixed_use_workspace_repair' }); return; }
           let configured;
           if (body.feedEndpoint) {
             configured = opened.repositories.publicationOutbox.configureFeedTarget({ eventId, endpoint: body.feedEndpoint,

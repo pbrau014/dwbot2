@@ -113,18 +113,18 @@ export async function mountPilotSetup(options) {
     retentionLabel.append(retention);
     const policy = document.createElement('p');
     policy.className = 'help';
-    policy.textContent = 'This period applies to eligible tournament evidence after resolution. Open reviews, appeals and preservation holds protect evidence. DWBOT verifies a local backup every six hours and retains up to five managed copies.';
+    policy.textContent = 'This setting applies to eligible evidence after event archival and resolution, not permanent scores or audit records. Open reviews, appeals and preservation holds prevent cleanup. Automatic local backup: every six hours, up to five verified managed copies.';
     const evidenceGroup = document.createElement('fieldset');
     const legend = document.createElement('legend');
     legend.textContent = 'What evidence would you like to collect?';
     const evidenceHelp = document.createElement('p');
-    evidenceHelp.textContent = 'Choose at least one type. Scores derived from battle logs require local log evidence. Screenshot evidence supports organizer review.';
+    evidenceHelp.textContent = 'Select at least one evidence type. python.log supplies local score candidates; screenshot attachments support manual review. Full logs are not uploaded. Automated OCR and replay score extraction remain on hold.';
     evidenceGroup.append(legend, evidenceHelp);
     const evidenceInputs = new Map();
     for (const [key, name] of EVIDENCE) {
       const label = document.createElement('label');
       const input = document.createElement('input'); input.type = 'checkbox'; input.name = key;
-      label.append(input,document.createTextNode(key === 'python_log' ? 'Local battle log · required for log-derived scoring' : 'Image upload · ' + name));
+      label.append(input,document.createTextNode(key === 'python_log' ? 'python.log report · required for log-derived scoring' : 'Screenshot attachment · ' + name));
       evidenceGroup.append(label); evidenceInputs.set(key,input);
     }
     function paintDataPreferences() {
@@ -277,7 +277,9 @@ export async function mountPilotSetup(options) {
       if (key === 'server') renderDiscoveredRoles([]);
     });
     const channels = document.createElement('p');
-    channels.textContent = 'DWBOT Tournament: #tournament-information for approved updates, #tournament-chat for conversation, #tournament-help for support, private #admin-operations, and private #replay-intake (reserved). Existing tournaments retain their saved channel bindings.';
+    channels.className = 'notice';
+    channels.setAttribute('role','note');
+    channels.textContent = 'After you authorize setup, DWBOT automatically creates the standard DWBOT Tournament category: #tournament-information for approved updates, #tournament-chat for conversation, #tournament-help for support, private #admin-operations, and private #replay-intake (reserved). Channel names and purposes are fixed. Existing tournaments retain their saved channel bindings; DWBOT does not rename existing channels.';
 
     const approvalLabel = document.createElement('label');
     const consent = document.createElement('input');
@@ -391,7 +393,7 @@ export async function mountPilotSetup(options) {
     void refreshWorkspace().catch(()=>{workspaceStatus.textContent='Could not load the saved Discord workspace. Refresh application settings to retry.';});
     const storage = document.createElement('section');
     const storageHeading = document.createElement('h2');
-    storageHeading.textContent = 'Local storage and backup';
+    storageHeading.textContent = 'Automatic local protection';
     const backupStatus = document.createElement('p');
     backupStatus.setAttribute('role','status');
     const retryBackup = document.createElement('button');
