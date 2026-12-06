@@ -526,10 +526,8 @@ function selectReaderGame(gameId, { remember = true } = {}) {
   displayHeaderGame();
   copyStatus.textContent = '';
   const scoreGame = [...firstScoreGame.options].some(option => option.value === selected) ? selected : '';
-  if (firstScoreGame.value !== scoreGame) {
-    firstScoreGame.value = scoreGame;
-    if (firstScoreDraft) clearFirstScoreDraft();
-  }
+  if (firstScoreGame.value !== scoreGame) firstScoreGame.value = scoreGame;
+  if (firstScoreDraft && (firstScoreDraft.gameId !== scoreGame || firstScoreDraft.eventCode !== headerEventCode)) clearFirstScoreDraft();
   if (currentEvidencePolicy?.scope === 'per_occurrence_override') {
     const occurrence = [...evidenceOccurrence.options].some(option => option.value === selected) ? selected : '';
     if (evidenceOccurrence.value !== occurrence) {
@@ -541,7 +539,9 @@ function selectReaderGame(gameId, { remember = true } = {}) {
 }
 
 function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
-  if (eventCode !== headerEventCode) { chosenHeaderGame = ''; copyStatus.textContent = ''; updateReaderVerification(null); }
+  const eventChanged = (eventCode || '') !== headerEventCode;
+  const priorGame = displayedHeaderGame;
+  if (eventChanged) { chosenHeaderGame = ''; copyStatus.textContent = ''; updateReaderVerification(null); }
   headerEventCode = eventCode || '';
   headerTournament.textContent = headerEventCode || 'No tournament open';
   copyTournament.disabled = !headerEventCode;
@@ -558,8 +558,26 @@ function renderReaderIdentifiers(eventCode, games = [], schedule = []) {
   document.querySelector('#reader-game-picker').hidden = published.length < 2;
   const retained = published.some(option => option.value === chosenHeaderGame) ? chosenHeaderGame : '';
   const automatic = activeIds.length === 1 ? activeIds[0] : published.length === 1 ? published[0].value : '';
+  const scoreFile = document.querySelector('#first-log-score-file');
+  const scoreArena = document.querySelector('#first-log-score-arena');
+  const pendingScore = Boolean(firstScoreDraft || firstScoreBusy || scoreFile.files?.length || scoreArena.value.trim());
+  const pendingScreenshot = Boolean(screenshotUploadInProgress || screenshotEvidenceFile.files?.length);
+  const pendingGameEvidence = pendingScore || (currentEvidencePolicy?.scope === 'per_occurrence_override' && pendingScreenshot);
+  const previousStillPublished = published.some(option => option.value === priorGame);
+  const preserveGame = !eventChanged && pendingGameEvidence && previousStillPublished;
+  const nextGame = preserveGame ? priorGame : retained || automatic;
+  const invalidated = eventChanged || (priorGame && !previousStillPublished);
+  if (invalidated && (pendingScore || pendingScreenshot)) {
+    clearFirstScoreDraft();
+    scoreFile.value = ''; scoreArena.value = '';
+    screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
+    const notice = 'The tournament or game changed. Select evidence for the current game before sending.';
+    firstScoreStatus.textContent = notice;
+    screenshotEvidenceStatus.textContent = notice;
+  }
   chosenHeaderGame = retained;
-  selectReaderGame(retained || automatic, { remember: false });
+  selectReaderGame(nextGame, { remember: false });
+  if (invalidated && (pendingScore || pendingScreenshot)) copyStatus.textContent = 'The previous game selection is no longer available. Select evidence again before sending.';
 }
 
 function changeReaderGame(gameId) {
@@ -573,9 +591,13 @@ function changeReaderGame(gameId) {
     restore(); copyStatus.textContent = 'Finish the current evidence operation before changing games.'; return;
   }
   const pendingScreenshot = currentEvidencePolicy?.scope === 'per_occurrence_override' && Boolean(screenshotEvidenceFile.files?.length);
-  if ((firstScoreDraft || pendingScreenshot) && !window.confirm('Change games and discard the unsent score or selected screenshot for the previous game?')) {
+  const scoreFile = document.querySelector('#first-log-score-file');
+  const scoreArena = document.querySelector('#first-log-score-arena');
+  const pendingScore = Boolean(firstScoreDraft || scoreFile.files?.length || scoreArena.value.trim());
+  if ((pendingScore || pendingScreenshot) && !window.confirm('Change games and discard the unsent score or selected screenshot for the previous game?')) {
     restore(); return;
   }
+  if (pendingScore) { clearFirstScoreDraft(); scoreFile.value = ''; scoreArena.value = ''; }
   if (pendingScreenshot) {
     screenshotEvidenceFile.value = ''; screenshotEvidenceAck.checked = false; screenshotUploadId = null;
     screenshotEvidenceStatus.textContent = 'Choose evidence for the newly selected game.';
@@ -713,7 +735,7 @@ function warnBeforeLeavingWithPendingEvidence(event) {
 }
 
 function updateEvidenceCloseWarning() {
-  if (replayUploadInProgress || selectedGameFiles?.queued) {
+  if (replayUploadInProgress || screenshotUploadInProgress || firstScoreBusy || selectedGameFiles?.queued) {
     window.addEventListener('beforeunload', warnBeforeLeavingWithPendingEvidence);
   } else {
     window.removeEventListener('beforeunload', warnBeforeLeavingWithPendingEvidence);
@@ -956,7 +978,9 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   firstScoreGame.replaceChildren(new Option('Choose a game', ''));
   for (const game of availableScoreGames()) firstScoreGame.add(new Option(`Round ${game.roundNumber} · Game ${game.gameNumber}`, game.gameId));
   if (availableScoreGames().some((game) => game.gameId === selectedScoreGame)) firstScoreGame.value = selectedScoreGame;
-  if (firstScoreDraft && (firstScoreDraft.eventCode !== event.eventCode || firstScoreGame.value !== selectedScoreGame)) clearFirstScoreDraft();
+  if (firstScoreDraft && (firstScoreDraft.eventCode !== event.eventCode || !availableScoreGames().some(game => game.gameId === firstScoreDraft.gameId && Object.hasOwn(firstScoreDraft.values, game.logScoreMetric)))) {
+    clearFirstScoreDraft(); firstScoreStatus.textContent = 'The score requirement changed. Check the current game and local log before sending.';
+  }
   evidenceOccurrence.replaceChildren();
   if (evidence?.scope === 'tournament_wide') evidenceOccurrence.add(new Option('Tournament-wide checklist', 'tournament_wide'));
   else if (evidence?.scope === 'per_occurrence_override') {
@@ -1041,7 +1065,7 @@ function updateScreenshotCategoryOptions(){
   const byId=new Map(items.map(item=>[item.id,item]));
   for(const option of screenshotEvidenceKind.options){const item=byId.get(option.value);option.disabled=!item||item.status==='not_collected';option.textContent=({personal_score:'Personal Score',team_score:'Team Score (Base XP)',detailed_report:'Detailed Report',credits_xp:'Credits and XP (Credits, Ship XP, Free XP)'})[option.value]+(item?' — '+({required:'Required',optional:'Optional',not_collected:'Not collected'})[item.status]:' — unavailable');}
   const screenshotAllowed=items.some(item=>['personal_score','team_score','detailed_report','credits_xp'].includes(item.id)&&['required','optional'].includes(item.status));
-  screenshotEvidenceSend.disabled=!screenshotAllowed||(currentEvidencePolicy.scope==='per_occurrence_override'&&!occurrence);
+  screenshotEvidenceSend.disabled=screenshotUploadInProgress||!screenshotAllowed||(currentEvidencePolicy.scope==='per_occurrence_override'&&!occurrence);
 }
 async function loadParticipantChatCapabilities() {
   participantChatEnabled = false; participantChatSend.disabled = true;
@@ -2069,6 +2093,7 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
   }
   if (screenshotUploadInProgress) return;
   screenshotUploadInProgress = true;
+  updateEvidenceCloseWarning();
   screenshotEvidenceSend.disabled = true;
   screenshotEvidenceStatus.textContent = 'Validating and sending the original screenshot to the private tournament intake…';
   try {
@@ -2089,7 +2114,7 @@ screenshotEvidenceForm.addEventListener('submit', async (event) => {
       ? 'This screenshot category is not enabled for the current event checklist. Contact the Tournament Administrator.'
       : error.message === 'request_too_large' ? 'The screenshot is larger than the 20 MiB upload limit.'
         : 'The screenshot could not be submitted. Check your connection and viewer session, then retry or contact the Tournament Administrator privately.';
-  } finally { screenshotUploadInProgress = false; screenshotEvidenceSend.disabled = false; }
+  } finally { screenshotUploadInProgress = false; updateScreenshotCategoryOptions(); updateEvidenceCloseWarning(); }
 });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

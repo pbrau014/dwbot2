@@ -198,27 +198,32 @@ async function requestJson(url, options = {}) {
   return body;
 }
 
-async function maybeCheckForUpdates(channel) {
-  if (!sessionToken || health?.simulationMode || (!channel && updateCheckStarted)) return;
+let releaseCheckSequence = 0;
+async function maybeCheckForUpdates(channel, { force = false } = {}) {
+  if (!sessionToken || health?.simulationMode || (!channel && updateCheckStarted && !force)) return;
   updateCheckStarted = true;
+  const sequence = ++releaseCheckSequence;
+  const selector = byId('release-channel');
+  if (selector) selector.disabled = true;
   try {
-    const selector = byId('release-channel');
-    selector.disabled = true;
     const result = await requestJson('/api/admin/update-check', { timeoutMs: 5000,
       ...(channel ? { method: 'POST', body: JSON.stringify({ channel }) } : {}) });
-    selector.value = result.channel;
-    selector.disabled = false;
+    if (sequence !== releaseCheckSequence) return;
+    const currentSelector = byId('release-channel');
+    if (currentSelector) { currentSelector.value = result.channel; currentSelector.disabled = false; }
+    if (byId('release-preference-status')) statusText('release-preference-status','Release notification preference saved on this computer.');
     byId('update-banner').hidden = true;
     if (result.state === 'update_available' && /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(result.latestVersion || '')) {
       byId('update-banner-message').textContent = `DWBOT ${result.latestVersion} is available (you have ${result.currentVersion}).`;
       byId('update-banner').hidden = false;
     }
   } catch {
+    if (sequence !== releaseCheckSequence) return;
     updateCheckStarted = false;
+    if (byId('release-preference-status')) statusText('release-preference-status','Release preference could not be confirmed. Select Retry to load the saved preference.','warning');
     // Update discovery is optional and must never interrupt the organizer flow.
   }
 }
-byId('release-channel').addEventListener('change', (event) => { void maybeCheckForUpdates(event.target.value); });
 
 async function downloadSupportBundle() {
   const button = byId('download-support-bundle');
@@ -764,7 +769,12 @@ function updateAdminGameId() {
   for (const button of byId('administrator-view').querySelectorAll('[data-copy-admin-id="admin-public-game-id"]')) button.disabled = !value || adminGameStale;
   const selected = byId('admin-game-choice').selectedOptions[0];
   byId('admin-live-game-label').textContent = value ? selected?.text || '' : '';
+  byId('admin-live-choose-game').hidden = byId('admin-game-choice').options.length < 3;
+  byId('admin-live-choose-game').disabled = adminGameStale;
 }
+byId('admin-live-choose-game').addEventListener('click', () => {
+  setAdminPanel('system'); byId('admin-game-choice').focus();
+});
 byId('admin-game-choice').addEventListener('change', event => {
   adminSelectedGameId = event.target.value;
   updateAdminGameId();
@@ -1086,6 +1096,7 @@ async function showAdminRoster(eventId) {
     for (const field of ['deadlineAt','checkInOpensAt','checkInClosesAt']) limitsForm.elements[field].value = policy?.[field]?.slice(0,19) || '';
     limitsForm.elements.submissionCap.value = policy?.submissionCap ?? '';
     limitsForm.elements.policyReference.value = policy?.policyReference || '';
+    adminFormState.clean(limitsForm);
     limitsForm.querySelector('[role="status"]').textContent = '';
     limitsForm.querySelector('button').disabled = ['closed','archived'].includes(payload.event?.status);
     byId('participation-limits-panel').hidden = false;
@@ -2350,7 +2361,8 @@ async function loadPilotSetupPage() {
     });
   };
   const setupState = await requestJson('/api/setup/pilot');
-  await mountPilotSetup({ root: setup, request: requestJson, openAdministration, initialState: setupState });
+  await mountPilotSetup({ root: setup, request: requestJson, openAdministration, initialState: setupState,
+    updateReleasePreference: channel => maybeCheckForUpdates(channel, { force: true }) });
   const { savedEvents = [] } = setupState;
   if (!savedEvents.length) return;
   const label = document.createElement('label');
@@ -3517,6 +3529,7 @@ byId('participation-limits-form').addEventListener('submit', async event => {
   try {
     const result = await requestJson('/api/events/'+encodeURIComponent(eventId)+'/participation-limits',{method:'POST',body:JSON.stringify(values)});
     if (eventId === activeRosterEventId) {
+      adminFormState.clean(form);
       await showAdminRoster(eventId);
       if (eventId === activeRosterEventId) status.textContent = 'Participation settings saved (revision '+result.revision+').';
     }
@@ -3750,14 +3763,15 @@ byId('save-backup-copy').addEventListener('click', () => { void saveManualBackup
 byId('restore-backup-copy').addEventListener('click', () => { void restoreBackupCopy(); });
 async function showOperationalHealth(repair) {
   const select = byId('admin-repair-target');
-  const target = select.value;
-  if (repair && !window.confirm('Repair ' + select.selectedOptions[0].textContent + '?')) return;
+  const target = select.value || 'local';
+  if (repair && !window.confirm('Repair ' + (select.selectedOptions[0]?.textContent || 'Local database and publications') + '?')) return;
   byId('admin-repair-run').disabled = true;
   try {
     const result = await requestJson('/api/admin/repair', repair ? { method: 'POST', body: JSON.stringify({ target }) } : {});
     select.replaceChildren(new Option('Local database and publications', 'local'),
       ...result.workspaces.map(w => new Option(w.name + ' (' + w.guildId + ')', w.guildId)));
-    select.value = target;
+    select.value = [...select.options].some(option => option.value === target) ? target : 'local';
+    byId('admin-repair-target-label').hidden = select.options.length < 2;
     statusText('admin-repair-status', (repair ? 'Repair completed. ' : '') + 'Uptime ' + result.uptimeSeconds +
       ' seconds. Pending deliveries ' + result.pending + '. Oldest pending ' + result.oldestPendingSeconds +
       ' seconds. Discord ' + result.connection + '. Last backup ' + (result.lastBackup || 'unavailable') + '.');
