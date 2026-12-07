@@ -39,10 +39,10 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let state=initialState;
   let draft=state.draft;
 
-  let expanded=readOrganizerPanelState('dwbot-four-night-organizer-sections',Object.keys(captions));
+  let expanded=readOrganizerPanelState('dwbot-four-night-organizer-sections',[...Object.keys(captions),...[1,2,3,4].flatMap(n=>['night-'+n,'coefficients-'+n,'night-evidence-'+n])]);
   let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false;
   let startError='';
-  let selectedSetupTab='schedule', setupTabs;
+  let selectedSetupTab=state.accepted?'review':'schedule', setupTabs;
   function confirmPendingSave(event) {
     if (!dirty && !saving && !saveError) return;
     event.preventDefault();
@@ -69,23 +69,28 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   async function save() {
     clearTimeout(timer);
-    if(saving) await saving;
+    while(saving) await saving;
     if(!dirty) return;
+    if(foreignRevision) throw new Error('pilot_revision_changed');
     const sent=structuredClone(draft);
-    const run=post('/api/setup/pilot',{revision:state.revision,draft:sent});
-    saving=run;
     dirty=false;status('Saving');
-    try {
-      state=await run;
-      saveError=false;
-      if(!dirty) paintSummary();
-      status(dirty?'Saving':'Saved');
-    } catch(error) {
-      dirty=true; saveError=true; foreignRevision=error.message==='pilot_revision_changed';
-      status('Couldn’t save · Retry');
+    const run=(async()=>{
+      try {
+        state=await post('/api/setup/pilot',{revision:state.revision,draft:sent});
+        saveError=false;
+        status(dirty?'Saving':'Saved');
+      } catch(error) {
+        dirty=true; saveError=true; foreignRevision=error.message==='pilot_revision_changed';
+        status('Couldn’t save · Retry');
+        throw error;
+      }
+    })();
+    saving=run;
+    try { await run; }
+    finally {
+      if(saving===run) saving=null;
       paintSummary();
-      throw error;
-    } finally { if(saving===run) saving=null; }
+    }
   }
   async function flush() {
     do { await save(); } while(dirty||saving);
@@ -156,7 +161,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   const integer=(min,max)=>({type:'number',min,max,step:1});
   function detail(parent,key,summary=captions[key]) {
-    const box=node('details','',parent);box.open=expanded.has(key);box.dataset.section=key;
+    const box=node('details','',parent);box.open=expanded.has(key)||Object.hasOwn(captions,key);box.dataset.section=key;
     if(key==='discord') box.dataset.workflowPhase='discord';
     node('summary',summary,box);
     box.addEventListener('toggle',()=>{
@@ -386,7 +391,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   async function start() {
     if(busy)return;
-    busy=true;startError='';render();
+    busy=true;startError='';selectedSetupTab='review';render();
     try {
       await flush();
       if(!state.accepted && (state.issues.length||!state.applicationReady)) return;
@@ -457,14 +462,14 @@ export async function mountOrganizer({ root, request, openAdministration, initia
           draft.nights=overrides;
           mark();
         };
-        const coefficientPanel=detail(section,'coefficients-'+night.roundNumber,'Scoring coefficients');
+        const coefficientPanel=detail(form,'coefficients-'+night.roundNumber,'Night '+night.roundNumber+' · '+nightLabels[index]+' scoring');
         const titles={multiplier:'Award multiplier',tierPower:'Tier adjustment',tierWeight:'Tier weight',damageWeight:'Damage weight',killsWeight:'Kills weight',timeWeight:'Time weight'};
         for(const [key,value] of Object.entries(night.coefficients)) {
           control(coefficientPanel,'night-'+night.roundNumber+'-'+key,titles[key],value,newValue=>{
             edit('coefficients',{...draft.nights?.[index]?.coefficients,[key]:newValue});
           },{type:'number',min:0.1,max:5,step:0.1});
         }
-        const evidencePanel=detail(section,'night-evidence-'+night.roundNumber,'Evidence requirements');
+        const evidencePanel=detail(form,'night-evidence-'+night.roundNumber,'Night '+night.roundNumber+' · '+nightLabels[index]+' evidence');
         for(const [id,label] of EVIDENCE) {
           control(evidencePanel,'night-'+night.roundNumber+'-'+id,label,draft.nights?.[index]?.evidence?.[id] || '',value=>{
             const evidence={...draft.nights?.[index]?.evidence};
@@ -476,7 +481,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
           ['room','Room name','text'],['roomInstructions','Room instructions','textarea'],['pool','Calculation pool (points)','number']]) {
           if(key==='pool' && night.scoreKind==='grand')continue;
           if(!draft.training && (key==='room'||key==='roomInstructions'))continue;
-          control(section,'night-'+night.roundNumber+'-'+key,label,night[key],value=>edit(key,value),{type});
+          control(key==='pool'?coefficientPanel:section,'night-'+night.roundNumber+'-'+key,label,night[key],value=>edit(key,value),key==='pool'?integer(1,1000000):{type});
         }
       }
     }
@@ -573,14 +578,16 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     apply.id='pilot-start';apply.className='button primary';
     if(state.accepted||busy)form.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
     const directDetails = key => [...form.children].filter(el => el.dataset.section === key);
+    const nightScoringNodes=[...form.children].filter(el=>/^coefficients-\d+$/.test(el.dataset.section||''));
+    const nightEvidenceNodes=[...form.children].filter(el=>/^night-evidence-\d+$/.test(el.dataset.section||''));
     const scheduleNodes = [top,timeHelp,root.querySelector('#pilot-start-now'),root.querySelector('#pilot-new-time'),game,
       ...directDetails('schedule'),...([...form.children].filter(el => /^night-\d+$/.test(el.dataset.section || '')))];
     setupTabs = mountWorkflowTabs(form,'four-night-setup',[
       ['schedule','Schedule & Games',scheduleNodes],
       ['teams','Teams & Roster',directDetails('teams')],
       ['battle','Battle Rules',directDetails('battle')],
-      ['scoring','Scoring',directDetails('scoring')],
-      ['evidence','Evidence & Appeals',directDetails('evidence')],
+      ['scoring','Scoring',[...directDetails('scoring'),...nightScoringNodes]],
+      ['evidence','Evidence & Appeals',[...directDetails('evidence'),...nightEvidenceNodes]],
       ['communication','Communication',directDetails('discord')],
       ['review','Review & Start',[root.querySelector('#pilot-legacy'),review]],
     ],{selected:selectedSetupTab,onChange:key=>{selectedSetupTab=key;},before:top,label:'Tournament setup'});
@@ -588,7 +595,11 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     paintSummary();
     if(focus) {
       const target=root.querySelector('#'+CSS.escape(focus));
-      if(target) { setupTabs.reveal(target); target.focus({preventScroll:true}); }
+      if(target) {
+        setupTabs.reveal(target);
+        for(let parent=target;parent&&parent!==root;parent=parent.parentElement) if(parent.tagName==='DETAILS')parent.open=true;
+        target.focus({preventScroll:true});
+      }
     }
   }
   window.addEventListener('beforeunload',confirmPendingSave);
