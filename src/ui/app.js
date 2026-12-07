@@ -971,7 +971,7 @@ byId('close-admin-roster').addEventListener('click', () => {
   setAdminPanel('general'); byId('open-admin-roster').focus();
 });
 byId('admin-tournament-select').addEventListener('change', e => {
-  if (adminFormState.isDirty() && !window.confirm('Discard unsaved edits and open the selected tournament?')) { e.target.value = eventRows[0]?.eventId || organizerEventScope || ''; return; }
+  if ((adminFormState.isDirty() || fixtureSeedChanged) && !window.confirm('Discard unsaved edits and open the selected tournament?')) { e.target.value = eventRows[0]?.eventId || organizerEventScope || ''; return; }
   const url = new URL(location.href);
   url.searchParams.set('tournament',e.target.value);
   location.assign(url);
@@ -1059,7 +1059,7 @@ async function loadEvents({ quiet = false, background = false, eventScope = orga
     }
   }
   const chosen = nextEventRows.find(e => e.eventId === selectedEventId) || nextEventRows.find(e => isBetaEventAvailable(e.format));
-  if (version !== adminEventLoadVersion || (background && (adminFormState.isDirty() || eventTransitionBusy || adminWorkflowRequests > 0))) return eventRows;
+  if (version !== adminEventLoadVersion || (background && (adminFormState.isDirty() || fixtureSeedChanged || eventTransitionBusy || adminWorkflowRequests > 0))) return eventRows;
   const priorEvent = eventRows[0];
   const unchanged = priorEvent && chosen && ['eventId','eventCode','name','format','timezone','status','rulesVersion','appealDeadlineAt'].every(key => priorEvent[key] === chosen[key]);
   const options = (payload.events || []).filter(e => isBetaEventAvailable(e.format)).map(e => new Option(e.eventCode + ' · ' + e.name, e.eventId));
@@ -1451,7 +1451,7 @@ async function refreshAdminBackgroundData() {
         readiness ? '' : 'Discord readiness could not be checked. Open application settings to retry.';
       warning.hidden = !warning.textContent;
     }
-    if (!adminFormState.isDirty() && !eventTransitionBusy && adminWorkflowRequests === 0) await loadEvents({ quiet: true, background: true });
+    if (!adminFormState.isDirty() && !fixtureSeedChanged && !eventTransitionBusy && adminWorkflowRequests === 0) await loadEvents({ quiet: true, background: true });
     if (byId('admin-ops-refresh').getClientRects().length && !byId('admin-repair-run').disabled) await showOperationalHealth(false);
   } catch {
     // Preserve the last rendered rows, but tell the organizer that they may be stale.
@@ -2861,7 +2861,8 @@ byId('event-select').addEventListener('change', async () => {
 });
 byId('participant-select').addEventListener('change', updateSubmitState);
 byId('refresh-events').addEventListener('click', async () => {
-  if (![byId('event-list'),occurrencePolicyList,scoringConfigurationList,scoringPoolList].every(scope=>adminFormState.confirmDiscard(scope))) return;
+  if (adminWorkflowRequests>0||eventTransitionBusy) {statusText('events-status','Finish the current operation before refreshing.');return;}
+  if (![byId('event-list'),occurrencePolicyList,scoringConfigurationList,scoringPoolList,byId('admin-event-configurations')].every(scope=>adminFormState.confirmDiscard(scope))) return;
   try { await loadEvents(); }
   catch (error) { statusText('events-status', userFacingError(error.message), 'error'); }
 });
@@ -2982,10 +2983,10 @@ async function loadCompletion() {
   finally { if(version===completionLoadVersion&&id===completionEvent()) syncCompletionSecondary(loadedCompletionEvent===id); }
 }
 byId('completion-load').addEventListener('click',loadCompletion);
-let fixtureRevision=0, fixtureCurrent=null, fixtureLoadedEvent='', fixtureLoadVersion=0, fixtureSaving=false;
+let fixtureRevision=0, fixtureCurrent=null, fixtureLoadedEvent='', fixtureLoadVersion=0, fixtureSaving=false, fixtureSeedChanged=false;
 const fixtureEvent=()=>byId('fixture-event').value;
 function resetFixtures() {
-  fixtureLoadVersion++; fixtureLoadedEvent=''; fixtureCurrent=null; fixtureRevision=0;
+  fixtureLoadVersion++; fixtureLoadedEvent=''; fixtureCurrent=null; fixtureRevision=0; fixtureSeedChanged=false;
   adminFormState.clean(fixtureSetupGroup);adminFormState.clean(byId('fixture-admin'));
   byId('fixture-results').replaceChildren(); fixtureSeedList.replaceChildren();
   byId('fixture-config').hidden=true; byId('fixture-configure').disabled=true;
@@ -2994,8 +2995,11 @@ function resetFixtures() {
   byId('fixture-rule-confirm').checked=false;
   byId('fixture-status').textContent=fixtureSetupStatus.textContent='Load the selected tournament fixtures.';
 }
+function confirmFixtureDraft(){
+  return !(fixtureSeedChanged||adminFormState.isDirty(fixtureSetupGroup)||adminFormState.isDirty(byId('fixture-admin'))) || window.confirm('Discard the unsaved fixture settings, seed order or result entries?');
+}
 async function loadFixtures({afterSave=false}={}){
-  if(!afterSave&&(fixtureSaving||![fixtureSetupGroup,byId('fixture-admin')].every(scope=>adminFormState.confirmDiscard(scope))))return;
+  if(!afterSave&&(fixtureSaving||!confirmFixtureDraft()))return;
   const id=fixtureEvent(), status=byId('fixture-status'), list=byId('fixture-results');
   resetFixtures();
   const version=fixtureLoadVersion;
@@ -3014,21 +3018,31 @@ async function loadFixtures({afterSave=false}={}){
     if(!data.tournamentPolicy) byId('fixture-status').textContent='The approved event settings do not contain a complete structured tournament policy.';
     for(const row of data.standings){const li=document.createElement('li');li.textContent=row.rank+'. '+row.id+' · '+row.points+' points · '+row.wins+' wins, '+row.losses+' losses, '+row.draws+' draws';list.append(li);}
     if(data.state && !data.state.rounds.length && data.state.stageIndex===0){
-      const seedList=document.createElement('ol');seedList.setAttribute('aria-label','Initial seed order');
-      for(const id of data.state.stageSeeds){const item=document.createElement('li');item.textContent=id;seedList.append(item);}
+      const seedList=document.createElement('ol');seedList.setAttribute('aria-label','Initial seed order');seedList.setAttribute('aria-live','polite');
+      const savedSeeds=JSON.stringify(data.state.stageSeeds);
+      const paintSeeds=()=>{seedList.replaceChildren(...data.state.stageSeeds.map(id=>{const item=document.createElement('li');item.textContent=id;return item;}));};
+      paintSeeds();
       const up=document.createElement('button');up.type='button';up.textContent='Move selected seed up';
       const down=document.createElement('button');down.type='button';down.textContent='Move selected seed down';
       const selector=document.createElement('select');selector.setAttribute('aria-label','Participant seed to move');
       for(const id of data.state.stageSeeds)selector.add(new Option(id,id));
       const save=document.createElement('button');save.type='button';save.textContent='Save audited seed order';
-      up.addEventListener('click',()=>{const i=selector.selectedIndex;if(i>0){[data.state.stageSeeds[i-1],data.state.stageSeeds[i]]=[data.state.stageSeeds[i],data.state.stageSeeds[i-1]];selector.replaceChildren(...data.state.stageSeeds.map(id=>new Option(id,id)));selector.selectedIndex=i-1;}});
-      down.addEventListener('click',()=>{const i=selector.selectedIndex;if(i>=0&&i<data.state.stageSeeds.length-1){[data.state.stageSeeds[i+1],data.state.stageSeeds[i]]=[data.state.stageSeeds[i],data.state.stageSeeds[i+1]];selector.replaceChildren(...data.state.stageSeeds.map(id=>new Option(id,id)));selector.selectedIndex=i+1;}});
-      save.addEventListener('click',()=>void saveFixture({action:'seed',seeds:data.state.stageSeeds}));
+      const moveSeed=direction=>{
+        if(fixtureSaving||version!==fixtureLoadVersion)return;
+        const index=selector.selectedIndex,next=index+direction;
+        if(index<0||next<0||next>=data.state.stageSeeds.length)return;
+        [data.state.stageSeeds[index],data.state.stageSeeds[next]]=[data.state.stageSeeds[next],data.state.stageSeeds[index]];
+        selector.replaceChildren(...data.state.stageSeeds.map(id=>new Option(id,id)));selector.selectedIndex=next;
+        paintSeeds();fixtureSeedChanged=JSON.stringify(data.state.stageSeeds)!==savedSeeds;
+        fixtureSetupStatus.textContent=fixtureSeedChanged?'Seed order changed. Enter a reason and save to apply it.':'Seed order matches the loaded revision.';
+      };
+      up.addEventListener('click',()=>moveSeed(-1));down.addEventListener('click',()=>moveSeed(1));
+      save.addEventListener('click',()=>{if(version===fixtureLoadVersion&&fixtureSeedChanged)void saveFixture({action:'seed',seeds:[...data.state.stageSeeds]});});
       const seedItem=document.createElement('li'); seedItem.append(seedList,selector,up,down,save); fixtureSeedList.append(seedItem);
     }
     if(data.state)for(const [roundIndex,round] of data.state.rounds.entries())for(const [index,match] of round.entries()){
       const li=document.createElement('li');li.textContent='Round '+(roundIndex+1)+': '+match.a+(match.b?' vs '+match.b:' · bye')+(match.outcome?' · '+match.outcome:' · pending');
-      if(match.b&&!match.outcome){const result=document.createElement('select');result.add(new Option('Choose verified outcome',''));result.add(new Option(match.a+' wins','a'));result.add(new Option(match.b+' wins','b'));result.add(new Option('Draw','draw'));const scoreA=document.createElement('input');scoreA.type='number';scoreA.min='0';scoreA.step='1';scoreA.placeholder=match.a+' points';scoreA.setAttribute('aria-label',match.a+' score');const scoreB=document.createElement('input');scoreB.type='number';scoreB.min='0';scoreB.step='1';scoreB.placeholder=match.b+' points';scoreB.setAttribute('aria-label',match.b+' score');const save=document.createElement('button');save.type='button';save.textContent='Record result';save.addEventListener('click',async()=>{await saveFixture({action:'result',index,outcome:result.value,pointsA:Number(scoreA.value),pointsB:Number(scoreB.value),forfeit:false});});li.append(result,scoreA,scoreB,save);}
+      if(match.b&&!match.outcome){const result=document.createElement('select');result.dataset.fixtureDraft='true';result.required=true;result.setAttribute('aria-label','Verified outcome for '+match.a+' versus '+match.b);result.add(new Option('Choose verified outcome',''));result.add(new Option(match.a+' wins','a'));result.add(new Option(match.b+' wins','b'));result.add(new Option('Draw','draw'));const scoreA=document.createElement('input');scoreA.type='number';scoreA.min='0';scoreA.step='1';scoreA.required=true;scoreA.dataset.fixtureDraft='true';scoreA.placeholder=match.a+' points';scoreA.setAttribute('aria-label',match.a+' score');const scoreB=document.createElement('input');scoreB.type='number';scoreB.min='0';scoreB.step='1';scoreB.required=true;scoreB.dataset.fixtureDraft='true';scoreB.placeholder=match.b+' points';scoreB.setAttribute('aria-label',match.b+' score');const save=document.createElement('button');save.type='button';save.textContent='Record result';save.addEventListener('click',async()=>{if(version!==fixtureLoadVersion||!result.reportValidity()||!scoreA.reportValidity()||!scoreB.reportValidity())return;await saveFixture({action:'result',index,outcome:result.value,pointsA:scoreA.valueAsNumber,pointsB:scoreB.valueAsNumber,forfeit:false});});li.append(result,scoreA,scoreB,save);}
       list.append(li);
     }
     byId('fixture-advance').hidden=!data.state;
@@ -3051,9 +3065,12 @@ async function saveFixture(fields){
   const reason=(['configure','seed'].includes(fields.action)?fixtureSetupReason:byId('fixture-reason')).value.trim();
   if(!reason){byId('fixture-status').textContent='Enter a reason before saving a tournament change.';fixtureSetupStatus.textContent=byId('fixture-status').textContent;return;}
   const id=fixtureLoadedEvent;fixtureSaving=true;adminWorkflowRequests++;
-  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/fixtures',{method:'POST',body:JSON.stringify({...fields,revision:fixtureRevision,reason})});if(id===fixtureEvent())await loadFixtures({afterSave:true});}
+  const locked=[...fixtureSetupGroup.querySelectorAll('input,select,textarea,button'),...byId('fixture-admin').querySelectorAll('input,select,textarea,button')].filter(field=>!field.disabled);
+  for(const field of locked)field.disabled=true;
+  let saved=false;
+  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/fixtures',{method:'POST',body:JSON.stringify({...fields,revision:fixtureRevision,reason})});saved=true;if(id===fixtureEvent()){await loadFixtures({afterSave:true});if(!fixtureLoadedEvent)byId('fixture-status').textContent=fixtureSetupStatus.textContent='Fixture change saved, but the updated schedule could not be loaded. Reload before making another change.';}}
   catch(error){if(id===fixtureEvent()){byId('fixture-status').textContent=userFacingError(error.message,'The fixture change could not be saved. Reload the current schedule.');fixtureSetupStatus.textContent=byId('fixture-status').textContent;}}
-  finally{fixtureSaving=false;adminWorkflowRequests--;}
+  finally{fixtureSaving=false;adminWorkflowRequests--;for(const field of locked)if(field.isConnected&&field.id!=='fixture-configure')field.disabled=!sessionToken;if(!saved&&locked.includes(byId('fixture-configure')))byId('fixture-configure').disabled=!sessionToken;}
 }
 byId('fixture-load').addEventListener('submit',event=>{event.preventDefault();void loadFixtures();});
 byId('fixture-configure').addEventListener('click',async()=>{
