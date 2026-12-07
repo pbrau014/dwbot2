@@ -346,7 +346,7 @@ readerSaveButton?.addEventListener('click', async () => {
   } finally { readerSaveButton.disabled = !eventProfileSelect?.value; }
 });
 readerRestoreButton?.addEventListener('click', async () => {
-  if (!window.confirm('Restore the last saved tournament profiles and signed update on this computer? Current settings will be replaced.')) return;
+  if (!mayChangeReaderProfile() || !window.confirm('Restore the last saved tournament profiles and signed update on this computer? Current settings will be replaced.')) return;
   readerRestoreButton.disabled = true;
   try {
     const result = await api('/api/reader-restore-last-good', { method: 'POST', body: '{}' });
@@ -379,7 +379,7 @@ eventProfileSelect?.addEventListener('keydown', event => {
   }
 });
 selectEventProfileButton?.addEventListener('click', async () => {
-  if (!eventProfileSelect.value) return;
+  if (!eventProfileSelect.value || !mayChangeReaderProfile()) return;
   selectEventProfileButton.disabled = true;
   try {
     resetParticipantSession();
@@ -402,7 +402,7 @@ selectEventProfileButton?.addEventListener('click', async () => {
 });
 removeEventProfileButton?.addEventListener('click', async () => {
   const code = eventProfileSelect.value;
-  if (!code) return;
+  if (!code || !mayChangeReaderProfile()) return;
   try {
     const body = await api(`/api/event-profiles/${encodeURIComponent(code)}`, { method: 'DELETE' });
     if (currentEvent === code) { currentEvent = ''; dashboard.hidden = true; access.hidden = false; refreshButton.disabled = true; signoutButton.hidden = true; }
@@ -628,7 +628,8 @@ const availableScoreGames = () => currentEvidencePolicy?.scoreGames ||
     item.id === 'python_log' && ['required', 'optional'].includes(item.status))) || [];
 firstScoreForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (firstScoreBusy) return;
+  if (firstScoreBusy || !replayUploadAvailable || !renderedSnapshot?.sessionActive || !currentEvent) return;
+  const generation=participantSessionGeneration;
   firstScoreDraft = null;
   firstScoreSend.disabled = true;
   const eventCode = currentEvent;
@@ -648,7 +649,7 @@ firstScoreForm.addEventListener('submit', async (event) => {
   updateEvidenceCloseWarning();
   try {
     const values = await extractScoreFromLog(selectedFile, metric, arenaId);
-    if (!values || eventCode !== currentEvent || gameId !== firstScoreGame.value) {
+    if (!values || generation!==participantSessionGeneration || !replayUploadAvailable || eventCode !== currentEvent || gameId !== firstScoreGame.value) {
       firstScoreStatus.textContent = 'No score found for the current selection. Check the game and battle ID.';
       return;
     }
@@ -666,7 +667,8 @@ firstScoreForm.addEventListener('submit', async (event) => {
 });
 firstScoreSend.addEventListener('click', async () => {
   const draft = firstScoreDraft;
-  if (firstScoreBusy || !draft || draft.eventCode !== currentEvent || draft.gameId !== firstScoreGame.value) return;
+  if (firstScoreBusy || !replayUploadAvailable || !renderedSnapshot?.sessionActive || !draft || draft.eventCode !== currentEvent || draft.gameId !== firstScoreGame.value) return;
+  const generation=participantSessionGeneration;
   const currentGame = availableScoreGames().find((item) => item.gameId === draft.gameId);
   if (!currentGame || !Object.hasOwn(draft.values, currentGame.logScoreMetric)) {
     clearFirstScoreDraft();
@@ -689,16 +691,16 @@ firstScoreSend.addEventListener('click', async () => {
       body: buildReplayUpload(null, null, null, draft.gameId, draft.values),
     });
     if (receipt.status !== 'score_received') throw new Error('score_receipt_invalid');
-    if (firstScoreDraft === draft && currentEvent === draft.eventCode) {
+    if (generation===participantSessionGeneration && firstScoreDraft === draft && currentEvent === draft.eventCode) {
       firstScoreDraft = null;
       firstScoreStatus.textContent = `Score received for review. Reference: ${receipt.recordId || receipt.submissionId}`;
     }
   } catch {
-    if (firstScoreDraft === draft && currentEvent === draft.eventCode) firstScoreStatus.textContent = 'Delivery was not confirmed. Use Send reviewed value to retry the same submission.';
+    if (generation===participantSessionGeneration && firstScoreDraft === draft && currentEvent === draft.eventCode) firstScoreStatus.textContent = 'Delivery was not confirmed. Use Send reviewed value to retry the same submission.';
   } finally {
     firstScoreBusy = false;
     for (const field of scoreFields) field.disabled = false;
-    firstScoreSend.disabled = !firstScoreDraft;
+    firstScoreSend.disabled = !firstScoreDraft || !replayUploadAvailable || !renderedSnapshot?.sessionActive;
     updateEvidenceCloseWarning();
   }
 });
@@ -908,6 +910,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   renderedSnapshot = { eventCode: snapshot.event.eventCode, sourceVersion: snapshot.sourceVersion, lastRefreshedAt, sessionActive, stale };
   replayUploadAvailable = sessionActive && canUploadReplay;
   replayUploadCard.hidden = !replayUploadAvailable;
+  if(!replayUploadAvailable)firstScoreSend.disabled=true;
   const event = snapshot.event;
   if (readingMaterialsEvent !== event.eventCode) {
     readingMaterials.open = event.status !== 'active';
@@ -2294,8 +2297,18 @@ if (launchToken) wakeReader = monitorReaderConnection({
 window.addEventListener('offline', () => {
   showConnection();
 });
+function mayChangeReaderProfile() {
+  if(firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress){status('Finish the current evidence operation before changing tournaments.');return false;}
+  const hasDraft=Boolean(firstScoreDraft || document.querySelector('#first-log-score-file').files?.length || document.querySelector('#first-log-score-arena').value.trim() || screenshotEvidenceFile.files?.length);
+  return !hasDraft || window.confirm('Change tournament settings and discard the unsent score or selected screenshot? Saved recovery uploads are kept.');
+}
 function resetParticipantSession() {
   participantSessionGeneration++;
+  clearFirstScoreDraft();
+  document.querySelector('#first-log-score-file').value='';
+  document.querySelector('#first-log-score-arena').value='';
+  screenshotEvidenceFile.value=''; screenshotEvidenceAck.checked=false; screenshotUploadId=null;
+  currentEvidencePolicy=null;
   renderedSnapshot = null;
   renderReaderIdentifiers('');
   updateReaderVerification(null);
