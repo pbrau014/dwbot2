@@ -24,31 +24,66 @@ function inventoryDataTree(dataDir) {
   return items;
 }
 
-function verifyDataDirectoryRestricted(dataDir, sid, systemRoot, run) {
-  const powershellPath = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+function verifyWindowsAclTargets(targets, sid, systemRoot, run, recursive) {
+  const system32 = path.win32.join(systemRoot, 'System32');
+  const powershellDirectory = path.win32.join(system32, 'WindowsPowerShell', 'v1.0');
+  const powershellPath = path.win32.join(powershellDirectory, 'powershell.exe');
   const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
+  const roots = targets.map((target) => quote(target.length >= 248 ? path.win32.toNamespacedPath(target) : target)).join(', ');
+  // Use the built-in .NET ACL API instead of loading PowerShell filesystem/provider modules.
   const script = [
-    `$root = ${quote(dataDir)}`,
+    "$ErrorActionPreference = 'Stop'",
+    "$PSModuleAutoLoadingPreference = 'None'",
     `$expectedSid = ${quote(sid)}`,
-    "$items = @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath $root -Force -Recurse)",
-    "foreach ($item in $items) {",
-    "  $acl = Get-Acl -LiteralPath $item.FullName",
-    "  $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))",
-    "  $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value",
-    "  if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }",
-    "}",
-    "exit 0",
-  ].join('; ');
-
+    `$paths = @(${roots})`,
+    `$recursive = $${recursive ? 'true' : 'false'}`,
+    'try {',
+    '  $sections = [System.Security.AccessControl.AccessControlSections]::Access -bor [System.Security.AccessControl.AccessControlSections]::Owner',
+    '  $pending = [System.Collections.Generic.Stack[System.IO.FileSystemInfo]]::new()',
+    '  foreach ($target in $paths) {',
+    '    if ($recursive) { $pending.Push([System.IO.DirectoryInfo]::new($target)) }',
+    '    else { $pending.Push([System.IO.FileInfo]::new($target)) }',
+    '  }',
+    '  while ($pending.Count -gt 0) {',
+    '    $item = $pending.Pop()',
+    '    $attributes = [System.IO.File]::GetAttributes($item.FullName)',
+    '    if ($attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw "DWBOT ACL verification refuses reparse points." }',
+    '    $isDirectory = [bool]($attributes -band [System.IO.FileAttributes]::Directory)',
+    '    if ($isDirectory -ne ($item -is [System.IO.DirectoryInfo])) { throw "DWBOT ACL target type changed." }',
+    '    $acl = $item.GetAccessControl($sections)',
+    '    $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))',
+    '    $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value',
+    '    if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }',
+    '    if ($isDirectory -and $recursive) {',
+    '      $requiredInheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit',
+    '      if (($rules[0].InheritanceFlags -band $requiredInheritance) -ne $requiredInheritance -or $rules[0].PropagationFlags -ne [System.Security.AccessControl.PropagationFlags]::None) { exit 2 }',
+    '      foreach ($child in $item.EnumerateFileSystemInfos()) { $pending.Push($child) }',
+    '    }',
+    '  }',
+    '  [Console]::WriteLine("DWBOT_ACL_OK")',
+    '  exit 0',
+    '} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
+  ].join('\n');
+  const env = {
+    SystemRoot: systemRoot,
+    WINDIR: systemRoot,
+    PATH: [system32, systemRoot, powershellDirectory].join(';'),
+    PSModulePath: path.win32.join(powershellDirectory, 'Modules'),
+  };
+  for (const key of ['USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'TMP', 'HOMEDRIVE', 'HOMEPATH', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
   try {
-    run(powershellPath, ['-NoProfile', '-NonInteractive', '-Command', script], {
+    const result = run(powershellPath, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
       shell: false,
       windowsHide: true,
       encoding: 'utf8',
-      timeout: 15000,
-      env: { SystemRoot: systemRoot },
+      timeout: 30000,
+      cwd: system32,
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    if (String(result).trim() !== 'DWBOT_ACL_OK') throw new Error('Windows ACL verification did not return a valid completion result.');
     return true;
   } catch (error) {
     if (error?.status === 2) return false;
@@ -56,37 +91,12 @@ function verifyDataDirectoryRestricted(dataDir, sid, systemRoot, run) {
   }
 }
 
-function verifyDataFilesRestricted(filePaths, sid, systemRoot, run) {
-  const powershellPath = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
-  const roots = filePaths.map((filePath) => quote(filePath.length >= 248 ? path.win32.toNamespacedPath(filePath) : filePath)).join(', ');
-  const script = [
-    `$expectedSid = ${quote(sid)}`,
-    `$paths = @(${roots})`,
-    'foreach ($target in $paths) {',
-    '  $item = Get-Item -LiteralPath $target -Force -ErrorAction Stop',
-    '  $acl = Get-Acl -LiteralPath $item.FullName',
-    '  $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))',
-    '  $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value',
-    "  if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }",
-    '}',
-    'exit 0',
-  ].join('; ');
+function verifyDataDirectoryRestricted(dataDir, sid, systemRoot, run) {
+  return verifyWindowsAclTargets([dataDir], sid, systemRoot, run, true);
+}
 
-  try {
-    run(powershellPath, ['-NoProfile', '-NonInteractive', '-Command', script], {
-      shell: false,
-      windowsHide: true,
-      encoding: 'utf8',
-      timeout: 15000,
-      env: { SystemRoot: systemRoot },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return true;
-  } catch (error) {
-    if (error?.status === 2) return false;
-    throw error;
-  }
+function verifyDataFilesRestricted(filePaths, sid, systemRoot, run) {
+  return verifyWindowsAclTargets(filePaths, sid, systemRoot, run, false);
 }
 
 /**
