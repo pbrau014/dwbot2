@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { randomInt } from 'node:crypto';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const LOOPBACKS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -96,10 +97,29 @@ export async function startParticipantReadOnlyGatewayServer({ gateway, host = '1
   server.requestTimeout = 15_000;
   server.on('clientError', (_error, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
 
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, host, () => { server.removeListener('error', reject); resolve(); });
+  const listen = candidate => new Promise((resolve, reject) => {
+    const cleanup = () => {
+      server.removeListener('error', onError);
+      server.removeListener('listening', onListening);
+    };
+    const onError = error => { cleanup(); reject(error); };
+    const onListening = () => { cleanup(); resolve(); };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    try { server.listen(candidate, host); }
+    catch (error) { onError(error); }
   });
+  // A nonzero port is a configured route: do not move it. Standalone dynamic
+  // listeners may retry Windows bind denials in a lower, disjoint range.
+  const maxAttempts = port === 0 && process.platform === 'win32' ? 17 : 1;
+  const offset = randomInt(10000);
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const candidate = attempt === 0 ? port : 32_000 + (offset + (attempt - 1) * 613) % 10000;
+    try { await listen(candidate); break; }
+    catch (error) {
+      if (!['EACCES', 'EADDRINUSE'].includes(error?.code) || attempt === maxAttempts - 1) throw error;
+    }
+  }
   const address = server.address();
   const boundHost = address.family === 'IPv6' ? '[::1]' : '127.0.0.1';
   localHostHeader = `${boundHost}:${address.port}`.toLowerCase();

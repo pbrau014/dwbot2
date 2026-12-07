@@ -16,7 +16,7 @@ import { createGameAccountVerificationService } from '../application/game-accoun
 import http from 'node:http';
 import os from 'node:os';
 import { readFile } from 'node:fs/promises';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, verifyDatabaseIntegrity } from '../persistence/database.js';
@@ -51,7 +51,7 @@ import { createParticipantReplayDelivery, createReplayEvidenceAuthorizer } from 
 import { createParticipantLogScoreIntake } from '../application/participant-log-score-intake.js';
 import { startParticipantReadOnlyGatewayServer } from './participant-read-only-gateway-server.js';
 import { createDiscordRestClient } from '../discord/discord-rest-client.js';
-import { loadOrCreateParticipantGatewayPort } from './participant-gateway-port.js';
+import { startWithPersistedParticipantGatewayPort } from './participant-gateway-port.js';
 import { createParticipantViewerPackageExportService } from '../application/participant-viewer-package-export.js';
 import { createParticipantViewerPackageBuilder } from './participant-viewer-package-builder.js';
 import { createParticipantSnapshotSigningService } from '../application/participant-snapshot-signing.js';
@@ -933,10 +933,7 @@ export async function startLocalServer(options = {}) {
         console.warn('DWBOT checked the local database after an interrupted session. SQLite reported no integrity errors.');
       }
     }
-    const participantGatewayPort = PARTICIPANT_LIVE_GATEWAY_ENABLED
-      ? Number.isInteger(options.participantGatewayPort) ? options.participantGatewayPort : await loadOrCreateParticipantGatewayPort({ dataDir: opened.dataDir })
-      : null;
-    if (PARTICIPANT_LIVE_GATEWAY_ENABLED) participantGatewayServer = options.participantReadOnlyGatewayServer || await (options.startParticipantReadOnlyGatewayServer || startParticipantReadOnlyGatewayServer)({
+    const startGateway = participantGatewayPort => (options.startParticipantReadOnlyGatewayServer || startParticipantReadOnlyGatewayServer)({
       gateway: participantGateway,
       host: options.participantGatewayHost || '127.0.0.1',
       port: participantGatewayPort,
@@ -946,6 +943,11 @@ export async function startLocalServer(options = {}) {
         ? String(options.env?.DWBOT_PARTICIPANT_GATEWAY_ALLOWED_HOSTS || process.env.DWBOT_PARTICIPANT_GATEWAY_ALLOWED_HOSTS || '').split(',').map((value) => value.trim()).filter(Boolean)
         : participantGatewayPublicHost ? [participantGatewayPublicHost] : []),
     });
+    if (PARTICIPANT_LIVE_GATEWAY_ENABLED) {
+      participantGatewayServer = options.participantReadOnlyGatewayServer || (Number.isInteger(options.participantGatewayPort)
+        ? await startGateway(options.participantGatewayPort)
+        : await startWithPersistedParticipantGatewayPort({ dataDir: opened.dataDir, start: startGateway }));
+    }
     apiServices.participantTunnelControl ||= createParticipantTunnelControl({
       runCommand: options.tailscaleCommandRunner || createTailscaleFunnelCommandRunner(),
     });
@@ -3518,11 +3520,13 @@ if (publicationTargetMatch && request.method === 'GET') {
       catch (error) { if (!isUnavailablePort(error)) throw error; }
     }
     if (!server.listening) {
-      // Windows may reject an OS-assigned ephemeral port because of reservations
-      // or competing binds. Request a fresh one without changing the loopback boundary.
-      const maxAttempts = process.platform === 'win32' ? 6 : 1;
+      // Try the OS allocator first. If Windows rejects a reserved dynamic port,
+      // spread explicit alternatives across a separate lower port range.
+      const maxAttempts = process.platform === 'win32' ? 17 : 1;
+      const offset = randomInt(12000);
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-        try { await listenLocal(0); break; }
+        const candidate = attempt === 1 ? 0 : 20_000 + (offset + (attempt - 2) * 719) % 12000;
+        try { await listenLocal(candidate); break; }
         catch (error) {
           if (!isUnavailablePort(error) || attempt === maxAttempts) throw error;
         }
