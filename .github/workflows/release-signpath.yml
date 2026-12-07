@@ -38,14 +38,35 @@ jobs:
       - name: Install locked Node dependencies
         run: npm ci
 
-      - name: Run repository test suite
-        run: npm test
-
-      - name: Prepare pinned runtimes and application stage
+      - name: Prepare pinned test runtimes
         shell: pwsh
         run: |
           ./scripts/prepare-signpath-runtimes.ps1
           ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci"
+          $dist = Join-Path $PWD 'packaging/windows/dist'
+          $runtime = Join-Path $dist 'runtime-root-ci'
+          $readerTestRoot = Join-Path $dist 'application-stage-r103'
+          $replayTestRoot = Join-Path $dist 'application-stage-final-candidate'
+          foreach ($target in @($readerTestRoot, $replayTestRoot)) {
+            if (Test-Path -LiteralPath $target) { throw 'Refusing to overwrite an existing regression runtime directory.' }
+            New-Item -ItemType Directory -Path $target | Out-Null
+          }
+          Copy-Item -LiteralPath (Join-Path $runtime 'node') -Destination $readerTestRoot -Recurse -ErrorAction Stop
+          Copy-Item -LiteralPath (Join-Path $runtime 'python') -Destination $replayTestRoot -Recurse -ErrorAction Stop
+
+      - name: Run repository test suite
+        shell: pwsh
+        run: |
+          $testTemp = Join-Path $env:RUNNER_TEMP "dwbot-regression-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $testTemp -ErrorAction Stop | Out-Null
+          $env:TEMP = $testTemp
+          $env:TMP = $testTemp
+          npm.cmd test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare application stage
+        shell: pwsh
+        run: |
           node ./scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
 
       - name: Inventory staged executable and script files
