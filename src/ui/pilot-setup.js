@@ -326,7 +326,10 @@ export async function mountPilotSetup(options) {
       workspaceCheckRevision++;
       discordAccessReady = false;
       saveWorkspace.disabled = true;
+      consent.checked = false;
       approval.hidden = true;
+      approval.removeAttribute('href');
+      stopApprovalAutoCheck();
       workspaceMessage.textContent = 'Workspace details changed. Check Discord access again before saving.';
     }
     function renderDiscoveredRoles(roles) {
@@ -384,7 +387,7 @@ export async function mountPilotSetup(options) {
     editWorkspace.textContent = 'Configure or replace workspace';
     let workspaceList = [];
     let discordAccessReady = false, workspaceCheckRevision = 0;
-    let workspaceCheckInFlight = false;
+    let workspaceCheckInFlight = false, workspaceSaveInFlight = false;
     let verifiedDiscordCredential = false;
     let approvalAutoCheck = null;
     function stopApprovalAutoCheck() {
@@ -392,7 +395,9 @@ export async function mountPilotSetup(options) {
       approvalAutoCheck = null;
     }
     async function refreshWorkspace() {
+      const revision=workspaceCheckRevision;
       const result = await request('/api/setup/discord-workspace');
+      if(!form.isConnected||revision!==workspaceCheckRevision)return;
       workspaceList = Array.isArray(result.workspaces) ? result.workspaces : [];
       if (workspaceList.length === 1) {
         const workspace = workspaceList[0];
@@ -416,7 +421,11 @@ export async function mountPilotSetup(options) {
         editWorkspace.hidden = true;
       }
     }
-    editWorkspace.onclick = () => { workspaceForm.hidden = !workspaceForm.hidden; };
+    editWorkspace.onclick = () => {
+      if(workspaceSaveInFlight)return;
+      workspaceForm.hidden = !workspaceForm.hidden;
+      if(!workspaceForm.hidden)workspaceFields.server.focus();
+    };
     async function checkDiscordWorkspace(action) {
       const revision = workspaceCheckRevision;
       const server = workspaceFields.server.value.trim();
@@ -446,24 +455,36 @@ export async function mountPilotSetup(options) {
         : 'Discord access is not ready. Check the bot permissions and try again.';
     }
     async function runWorkspaceCheck() {
-      if (!verifiedDiscordCredential || workspaceCheckInFlight) return;
+      if (!verifiedDiscordCredential || workspaceCheckInFlight || workspaceSaveInFlight) return;
+      if(!workspaceFields.server.reportValidity())return;
       workspaceCheckInFlight = true;
-      checkWorkspace.disabled = true;
+      const revision=workspaceCheckRevision;
+      discordAccessReady=false; saveWorkspace.disabled=true;
+      checkWorkspace.disabled=true; prepareWorkspace.disabled=true;
+      workspaceMessage.textContent='Checking access to the selected Discord server…';
       try { await checkDiscordWorkspace('check'); }
-      catch { discordAccessReady = false; saveWorkspace.disabled = true; workspaceMessage.textContent = 'Discord access could not be checked. Verify the server name and bot token, then retry.'; }
-      finally { workspaceCheckInFlight = false; checkWorkspace.disabled = !verifiedDiscordCredential; }
+      catch { if(revision===workspaceCheckRevision){discordAccessReady=false;saveWorkspace.disabled=true;workspaceMessage.textContent='Discord access could not be checked. Verify the server name and bot token, then retry.';} }
+      finally { workspaceCheckInFlight=false;checkWorkspace.disabled=!verifiedDiscordCredential;prepareWorkspace.disabled=!verifiedDiscordCredential; }
     }
     checkWorkspace.onclick = () => runWorkspaceCheck();
     prepareWorkspace.onclick = async () => {
-      prepareWorkspace.disabled = true;
+      if(!verifiedDiscordCredential||workspaceCheckInFlight||workspaceSaveInFlight||!workspaceFields.server.reportValidity())return;
+      workspaceCheckInFlight=true;
+      const revision=workspaceCheckRevision;
+      discordAccessReady=false;saveWorkspace.disabled=true;
+      prepareWorkspace.disabled=true;checkWorkspace.disabled=true;
       try { await checkDiscordWorkspace('prepare'); }
-      catch { workspaceMessage.textContent = 'Discord approval could not be prepared. Verify the server and retry.'; }
-      finally { prepareWorkspace.disabled = false; }
+      catch { if(revision===workspaceCheckRevision)workspaceMessage.textContent='Discord approval could not be prepared. Verify the server and retry.'; }
+      finally { workspaceCheckInFlight=false;prepareWorkspace.disabled=!verifiedDiscordCredential;checkWorkspace.disabled=!verifiedDiscordCredential; }
     };
     workspaceForm.onsubmit = async event => {
       event.preventDefault();
-      if (!discordAccessReady || !consent.checked || saveWorkspace.disabled) return;
-      saveWorkspace.disabled = true;
+      if (!verifiedDiscordCredential || !discordAccessReady || !consent.checked || saveWorkspace.disabled || workspaceSaveInFlight || workspaceCheckInFlight) return;
+      workspaceSaveInFlight=true;
+      saveWorkspace.disabled = true; editWorkspace.disabled=true;
+      const disabledBefore=[...workspaceForm.querySelectorAll('input,button,select')].filter(field=>!field.disabled);
+      for(const field of disabledBefore)field.disabled=true;
+      let saved=false;
       const server = workspaceFields.server.value.trim();
       const ids = key => workspaceFields[key].value.split(',').map(value=>value.trim()).filter(Boolean);
       try {
@@ -473,13 +494,19 @@ export async function mountPilotSetup(options) {
           administratorRoleIds:ids('adminRoles'),participantRoleIds:ids('playerRoles'),includeReplayIntake:true,
           enableReplayRelay:false,enableParticipantCommands:true,confirmCreate:true,
         })});
-        discordAccessReady = false;
-        workspaceMessage.textContent = 'Default Discord workspace saved.';
-        await refreshWorkspace();
-        await refreshReadiness();
+        saved=true;discordAccessReady=false;consent.checked=false;
+        workspaceMessage.textContent='Default Discord workspace saved.';
+        await refreshWorkspace().catch(()=>{workspaceMessage.textContent='Workspace saved, but its current status could not be reloaded. Reopen application settings before making another change.';});
+        await refreshReadiness().catch(()=>{});
       } catch {
-        workspaceMessage.textContent = 'The workspace could not be saved. Check Discord permissions and role IDs, then retry.';
-        saveWorkspace.disabled = false;
+        workspaceMessage.textContent='The workspace save was not confirmed. Check Discord access and reload the saved workspace before retrying.';
+        discordAccessReady=false;consent.checked=false;
+      } finally {
+        workspaceSaveInFlight=false;editWorkspace.disabled=false;
+        for(const field of disabledBefore)field.disabled=false;
+        saveWorkspace.disabled=true;
+        checkWorkspace.disabled=prepareWorkspace.disabled=!verifiedDiscordCredential;
+        if(saved)workspaceCheckRevision++;
       }
     };
     discord.append(workspaceHeading,workspaceStatus,channels,editWorkspace,workspaceForm);
