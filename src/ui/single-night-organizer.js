@@ -41,7 +41,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let expanded=readOrganizerPanelState('dwbot-single-night-organizer-sections',Object.keys(captions));
   let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false;
   let startError='';
-  let selectedSetupTab='schedule', setupTabs;
+  let selectedSetupTab=state.accepted?'review':'schedule', setupTabs;
   function confirmPendingSave(event) {
     if (!dirty && !saving && !saveError) return;
     event.preventDefault();
@@ -68,23 +68,28 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   async function save() {
     clearTimeout(timer);
-    if(saving) await saving;
+    while(saving) await saving;
     if(!dirty) return;
+    if(foreignRevision) throw new Error('pilot_revision_changed');
     const sent=structuredClone(draft);
-    const run=post('/api/setup/pilot',{revision:state.revision,draft:sent});
-    saving=run;
     dirty=false;status('Saving');
-    try {
-      state=await run;
-      saveError=false;
-      if(!dirty) paintSummary();
-      status(dirty?'Saving':'Saved');
-    } catch(error) {
-      dirty=true; saveError=true; foreignRevision=error.message==='pilot_revision_changed';
-      status('Couldn’t save · Retry');
+    const run=(async()=>{
+      try {
+        state=await post('/api/setup/pilot',{revision:state.revision,draft:sent});
+        saveError=false;
+        status(dirty?'Saving':'Saved');
+      } catch(error) {
+        dirty=true; saveError=true; foreignRevision=error.message==='pilot_revision_changed';
+        status('Couldn’t save · Retry');
+        throw error;
+      }
+    })();
+    saving=run;
+    try { await run; }
+    finally {
+      if(saving===run) saving=null;
       paintSummary();
-      throw error;
-    } finally { if(saving===run) saving=null; }
+    }
   }
   async function flush() {
     do { await save(); } while(dirty||saving);
@@ -155,7 +160,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   const integer=(min,max)=>({type:'number',min,max,step:1});
   function detail(parent,key,summary=captions[key]) {
-    const box=node('details','',parent);box.open=expanded.has(key);box.dataset.section=key;
+    const box=node('details','',parent);box.open=expanded.has(key)||Object.hasOwn(captions,key);box.dataset.section=key;
     if(key==='discord') box.dataset.workflowPhase='discord';
     node('summary',summary,box);
     box.addEventListener('toggle',()=>{
@@ -304,7 +309,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   async function start() {
     if(busy)return;
-    busy=true;startError='';render();
+    busy=true;startError='';selectedSetupTab='review';render();
     try {
       await flush();
       if(!state.accepted && (state.issues.length||!state.applicationReady)) return;
@@ -475,7 +480,11 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     paintSummary();
     if(focus) {
       const target=root.querySelector('#'+CSS.escape(focus));
-      if(target) { setupTabs.reveal(target); target.focus({preventScroll:true}); }
+      if(target) {
+        setupTabs.reveal(target);
+        for(let parent=target;parent&&parent!==root;parent=parent.parentElement) if(parent.tagName==='DETAILS')parent.open=true;
+        target.focus({preventScroll:true});
+      }
     }
   }
   window.addEventListener('beforeunload',confirmPendingSave);
