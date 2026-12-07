@@ -919,6 +919,10 @@ let organizerEventScope=null;
 let publicationEventScope = '';
 function setAdminPanel(name) {
   const roster = name === 'roster';
+  const nextTab=roster?null:byId('admin-tab-'+name);
+  if(!roster&&!nextTab)return;
+  const active=document.activeElement;
+  const focusWillBeHidden=active?.closest('[role="tabpanel"]')?.id!==('admin-panel-'+name)&&Boolean(active?.closest('#administrator-view [role="tabpanel"]'));
   byId('admin-workflow-nav').hidden = roster;
   byId('admin-roster-screen').hidden = !roster;
   for (const tab of byId('admin-workflow-nav').querySelectorAll('[role=tab]')) {
@@ -927,6 +931,7 @@ function setAdminPanel(name) {
     tab.tabIndex = selected ? 0 : -1;
     byId(tab.getAttribute('aria-controls')).hidden = !selected;
   }
+  if(focusWillBeHidden&&!roster)nextTab.focus({preventScroll:true});
   const url = new URL(location.href);
   url.searchParams.set('panel', name);
   history.replaceState(null, '', url);
@@ -971,6 +976,7 @@ byId('close-admin-roster').addEventListener('click', () => {
   setAdminPanel('general'); byId('open-admin-roster').focus();
 });
 byId('admin-tournament-select').addEventListener('change', e => {
+  if(adminWorkflowRequests>0||eventTransitionBusy||foregroundEventLoads){e.target.value=eventRows[0]?.eventId||organizerEventScope||'';statusText('events-status','Finish the current operation before changing tournaments.');return;}
   if ((adminFormState.isDirty() || fixtureSeedChanged) && !window.confirm('Discard unsaved edits and open the selected tournament?')) { e.target.value = eventRows[0]?.eventId || organizerEventScope || ''; return; }
   const url = new URL(location.href);
   url.searchParams.set('tournament',e.target.value);
@@ -1036,9 +1042,12 @@ async function refreshAdminGames(event) {
     }
   }
 }
-let adminEventLoadVersion = 0;
-async function loadEvents({ quiet = false, background = false, eventScope = organizerEventScope, requiredEventId = null } = {}) {
+let adminEventLoadVersion = 0, foregroundEventLoads=0;
+async function loadEvents({ quiet = false, background = false, eventScope = organizerEventScope, requiredEventId = null, preserveOperations=false } = {}) {
+  if(background&&foregroundEventLoads)return eventRows;
+  if(!background)foregroundEventLoads++;
   const version = ++adminEventLoadVersion;
+  try {
   const selectionIds = ['event-select','admin-search-event','admin-action-history-event','admin-appeals-event','admin-operation-health-event','publication-event'];
   const priorSelections = new Map(selectionIds.map((id) => [id, byId(id).value]));
   if (!quiet) statusText('events-status', 'Loading events for the local role…');
@@ -1059,7 +1068,8 @@ async function loadEvents({ quiet = false, background = false, eventScope = orga
     }
   }
   const chosen = nextEventRows.find(e => e.eventId === selectedEventId) || nextEventRows.find(e => isBetaEventAvailable(e.format));
-  if (version !== adminEventLoadVersion || (background && (adminFormState.isDirty() || fixtureSeedChanged || eventTransitionBusy || adminWorkflowRequests > 0))) return eventRows;
+  if(version!==adminEventLoadVersion){if(requiredEventId)throw new Error('saved_tournament_unavailable');return eventRows;}
+  if(background && (adminFormState.isDirty() || fixtureSeedChanged || eventTransitionBusy || adminWorkflowRequests > 0))return eventRows;
   const priorEvent = eventRows[0];
   const unchanged = priorEvent && chosen && ['eventId','eventCode','name','format','timezone','status','rulesVersion','appealDeadlineAt'].every(key => priorEvent[key] === chosen[key]);
   const options = (payload.events || []).filter(e => isBetaEventAvailable(e.format)).map(e => new Option(e.eventCode + ' · ' + e.name, e.eventId));
@@ -1072,7 +1082,7 @@ async function loadEvents({ quiet = false, background = false, eventScope = orga
   eventRows = chosen ? [chosen] : [];
   void refreshAdminGames(chosen);
   if ((chosen?.eventId || '') !== decisionEventId) void loadDecisions(chosen?.eventId || '');
-  if (background && unchanged) {
+  if ((background && unchanged) || (preserveOperations && chosen?.eventId===priorEvent?.eventId && chosen)) {
     syncEventTransitionControls();
     statusText('events-status', 'Tournament status refreshed. Use View rounds and games to reload operation details.');
     return eventRows;
@@ -1149,6 +1159,7 @@ async function loadEvents({ quiet = false, background = false, eventScope = orga
   publicationEventScope = publicationEvent.value;
   updateSubmitState();
   return eventRows;
+  } finally {if(!background)foregroundEventLoads--;}
 }
 
 let decisionState = null;
@@ -2861,7 +2872,7 @@ byId('event-select').addEventListener('change', async () => {
 });
 byId('participant-select').addEventListener('change', updateSubmitState);
 byId('refresh-events').addEventListener('click', async () => {
-  if (adminWorkflowRequests>0||eventTransitionBusy) {statusText('events-status','Finish the current operation before refreshing.');return;}
+  if (foregroundEventLoads||adminWorkflowRequests>0||eventTransitionBusy) {statusText('events-status','Finish the current operation before refreshing.');return;}
   if (![byId('event-list'),occurrencePolicyList,scoringConfigurationList,scoringPoolList,byId('admin-event-configurations')].every(scope=>adminFormState.confirmDiscard(scope))) return;
   try { await loadEvents(); }
   catch (error) { statusText('events-status', userFacingError(error.message), 'error'); }
@@ -2992,6 +3003,7 @@ function resetFixtures() {
   byId('fixture-config').hidden=true; byId('fixture-configure').disabled=true;
   byId('fixture-advance').hidden=true; byId('fixture-late-entry').hidden=true;
   byId('fixture-reason').value=''; fixtureSetupReason.value='';
+  byId('fixture-late-entry-id').value=''; byId('fixture-rules-reference').value=''; byId('fixture-group-map').value='';
   byId('fixture-rule-confirm').checked=false;
   byId('fixture-status').textContent=fixtureSetupStatus.textContent='Load the selected tournament fixtures.';
 }
@@ -3127,7 +3139,7 @@ function syncEventTransitionControls(enabled = Boolean(sessionToken)) {
 }
 async function submitEventTransition(event, prefix, allowed) {
   event.preventDefault();
-  if (!sessionToken || eventTransitionBusy) return;
+  if (!sessionToken || eventTransitionBusy || adminWorkflowRequests>0) return;
   const eventId=byId('admin-appeals-event').value;
   const nextStatus=byId(prefix+'-status').value;
   const reason=byId(prefix+'-reason').value.trim();
@@ -3143,7 +3155,7 @@ async function submitEventTransition(event, prefix, allowed) {
     byId(prefix+'-reason').value='';
     byId(prefix+'-status').value='';
     adminFormState.clean(byId(prefix+'-form'));
-    try { await loadEvents(); }
+    try { await loadEvents({preserveOperations:true}); }
     catch { statusText(messageId, `${result.event.eventCode} is now ${result.event.status}, but the tournament list did not refresh. Refresh the list before making another change.`, 'warning'); }
     await loadAdminAppealCases();
   }catch(error){
@@ -4181,7 +4193,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (!event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 's') {
-    const save = ['pilot-save-all', 'setup-save'].map(byId)
+    const save = ['application-save-defaults','pilot-save-all', 'setup-save'].map(byId)
       .find((button) => button && !button.disabled && button.getClientRects().length);
     if (save) {
       event.preventDefault();
