@@ -96,6 +96,16 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   async function flush() {
     do { await save(); } while(dirty||saving);
   }
+  async function reloadSavedReview() {
+    if(busy||saving||!window.confirm('Discard unsaved tournament changes and load the saved review?'))return;
+    clearTimeout(timer);busy=true;render();
+    try {
+      const latest=await request('/api/setup/pilot');
+      if(!latest?.draft||!Number.isInteger(latest.revision))throw new Error('pilot_review_unavailable');
+      state=latest;draft=state.draft;dirty=false;foreignRevision=false;saveError=false;startError='';
+    } catch(error) {startError=errorCopy[error.message]||'The saved review could not be loaded. Your unsaved changes are retained.';}
+    finally {busy=false;render();}
+  }
   async function saveAllAnswers() {
     const defaults=createPilotSetupDefaults();
     for(const key of Object.values(EXTRA_QUESTIONS).flat()) {
@@ -162,7 +172,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   }
   const integer=(min,max)=>({type:'number',min,max,step:1});
   function detail(parent,key,summary=captions[key]) {
-    const box=node('details','',parent);box.open=expanded.has(key)||Object.hasOwn(captions,key);box.dataset.section=key;
+    const box=node('details','',parent);box.open=expanded.has(key);box.dataset.section=key;
     if(key==='discord') box.dataset.workflowPhase='discord';
     node('summary',summary,box);
     box.addEventListener('toggle',()=>{
@@ -432,7 +442,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     next.id='pilot-next-action';next.className='button primary';
     const saveText=node('span',saveError?'Couldn’t save · Retry':dirty?'Saving':'Saved',head); saveText.id='pilot-save-state';saveText.setAttribute('role','status');
     const saveAll=button(head,'Save all answers',saveAllAnswers);saveAll.id='pilot-save-all';saveAll.setAttribute('aria-keyshortcuts','Control+S');saveAll.title='Save all answers (Ctrl+S)';
-    const retry=button(head,foreignRevision?'Load saved review':'Retry save',async()=>{if(foreignRevision){state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();}else await save().catch(()=>{});});
+    const retry=button(head,foreignRevision?'Load saved review':'Retry save',async()=>{if(foreignRevision)await reloadSavedReview();else await save().catch(()=>{});});
     retry.id='pilot-save-retry';retry.hidden=!saveError;
     if(!state.accepted) button(head,'Change format',async()=>{
       try { await flush(); await chooseFormat(); }
@@ -589,7 +599,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(state.accepted&&state.workspaceReady) node('p','Discord workspace saved. Tournament activation pending.',review);
     else if(state.accepted) node('p','Setup accepted. Discord workspace setup is pending.',review);
     const result=node('p',startError,review);result.setAttribute('role','status');
-    if(foreignRevision)button(review,'Load saved review',async()=>{state=await request('/api/setup/pilot');draft=state.draft;dirty=false;foreignRevision=false;saveError=false;render();});
+    if(foreignRevision)button(review,'Load saved review',reloadSavedReview);
     const apply=button(review,busy?'Working…':state.accepted?'Retry activation':'Accept setup and start tournament',start);
     apply.id='pilot-start';apply.className='button primary';
     if(state.accepted||busy)form.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
