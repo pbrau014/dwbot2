@@ -49,7 +49,19 @@ export function createBackupControls({ opened, applicationVersion, keepMostRecen
     }
     if (!value.enabled) return { enabled: false, destinationDirectory: null };
     const destinationDirectory = absoluteFolder(value.destinationDirectory);
-    if (within(destinationDirectory, await fs.realpath(profileParent))) throw new Error('Secondary backup settings must use a folder outside the active DWBOT profile.');
+    const realProfileParent = await fs.realpath(profileParent);
+    if (within(destinationDirectory, path.resolve(profileParent)) || within(destinationDirectory, realProfileParent)) {
+      throw new Error('Secondary backup settings must use a folder outside the active DWBOT profile.');
+    }
+    let resolvedDestination;
+    try { resolvedDestination = await fs.realpath(destinationDirectory); }
+    catch (error) {
+      // Retain settings for an offline destination; syncSecondary still requires an existing verified folder.
+      if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error;
+    }
+    if (resolvedDestination && within(resolvedDestination, realProfileParent)) {
+      throw new Error('Secondary backup settings must use a folder outside the active DWBOT profile.');
+    }
     return { enabled: true, destinationDirectory };
   }
 
