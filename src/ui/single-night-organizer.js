@@ -42,6 +42,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false;
   let startError='';
   let selectedSetupTab=state.accepted?'review':'schedule', setupTabs;
+  const expandedRuleEditions=new Set();
   function confirmPendingSave(event) {
     if (!dirty && !saving && !saveError) return;
     event.preventDefault();
@@ -274,12 +275,20 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     paintPilotProgress(root,{issues,accepted:state.accepted,workspaceReady:state.workspaceReady,
       applicationReady:state.applicationReady,backupReady:state.backup==='ready',busy,saveError});
     if(!list)return;
-    list.replaceChildren();
+    const issueSignature=JSON.stringify(issues.map(({field,label})=>[field,label]));
+    const issuesChanged=list.dataset.issueSignature!==issueSignature;
+    const focusedIssue=list.contains(document.activeElement)?document.activeElement.dataset.issueField:null;
+    if(issuesChanged)list.replaceChildren();
+    list.dataset.issueSignature=issueSignature;
     list.hidden=issues.length===0;
-    if(issues.length) {
+    if(issues.length&&issuesChanged) {
       node('h2','Needs attention',list);
-      for(const issue of new Map(issues.map(i=>[i.field,i])).values()) button(list,issue.label,()=>openField(issue.field));
+      for(const issue of new Map(issues.map(i=>[i.field,i])).values()) {
+        const action=button(list,issue.label,()=>openField(issue.field));action.dataset.issueField=issue.field;
+      }
+      if(focusedIssue)list.querySelector('[data-issue-field="'+CSS.escape(focusedIssue)+'"]')?.focus({preventScroll:true});
     }
+    if(focusedIssue&&list.hidden)root.querySelector('#pilot-next-action')?.focus({preventScroll:true});
     const startNow=root.querySelector('#pilot-start-now');
     if(startNow) startNow.hidden=!locally.some(i=>i.field==='time');
     const newTime=root.querySelector('#pilot-new-time');
@@ -293,18 +302,24 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     if(start)start.disabled=busy||!state.accepted&&(issues.length>0||saveError||foreignRevision||!state.applicationReady);
     const retry=root.querySelector('#pilot-save-retry');if(retry)retry.hidden=!saveError;
     const editions=root.querySelector('#pilot-rules');
-    if(editions&&!dirty) {
+    if(editions&&!dirty&&!saving) {
+      const ruleSignature=JSON.stringify(state.artifacts?.rulePackage||null);
+      if(editions.dataset.ruleSignature===ruleSignature)return;
+      editions.dataset.ruleSignature=ruleSignature;
+      const focusedRule=editions.contains(document.activeElement)?document.activeElement.closest('[data-rule-edition]')?.dataset.ruleEdition:null;
       editions.replaceChildren();
       for(const [key,title] of [['participantEdition','Participant rules'],['administratorEdition','Administrator rules']]) {
         const edition=state.artifacts?.rulePackage?.[key];
         if(!edition)continue;
-        const details=node('details','',editions);node('summary',title,details);
+        const details=node('details','',editions);details.dataset.ruleEdition=key;details.open=expandedRuleEditions.has(key);node('summary',title,details);
+        details.addEventListener('toggle',()=>{if(details.open)expandedRuleEditions.add(key);else expandedRuleEditions.delete(key);});
         for(const section of edition.sections||[]) {
           if(['scoring-governance-fixed','metric_collection_policy','unresolved_items','rule_summary_reviewed',
             'discord_channel_role_plan','includes_race','side_prizes_enabled','viewer_hosting_details'].includes(section.questionId))continue;
           node('p',section.ruleStatement||section.text,details);
         }
       }
+      if(focusedRule)editions.querySelector('[data-rule-edition="'+CSS.escape(focusedRule)+'"] > summary')?.focus({preventScroll:true});
     }
   }
   async function start() {
@@ -408,7 +423,8 @@ export async function mountOrganizer({ root, request, openAdministration, initia
       const evidenceLabels={required:'Required',optional:'Optional',not_collected:'Not collected'};
       for (const [key,label] of EVIDENCE) node('p',label+' — '+(evidenceLabels[draft.evidence[key]]||'Not collected'),evidence);
       const retentionLabels={'48_hours_after_resolution':'48 hours','7_days_after_resolution':'7 days','30_days_after_resolution':'30 days','90_days_after_resolution':'90 days'};
-      node('p','Evidence retention: '+(retentionLabels[draft.extra?.participant_python_log_retention?.choiceId]||'See saved tournament policy')+' after resolution.',evidence);
+      const retentionLabel=retentionLabels[draft.extra?.participant_python_log_retention?.choiceId];
+    node('p',retentionLabel?'Evidence retention: '+retentionLabel+' after resolution.':'Evidence retention: see the saved tournament policy.',evidence);
     } else {
       for(const [key,label] of EVIDENCE)control(evidence,key,label,draft.evidence[key],v=>{draft.evidence[key]=v;mark();},
         {options:[['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
