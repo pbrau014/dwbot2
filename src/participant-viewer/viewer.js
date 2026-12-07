@@ -1027,7 +1027,8 @@ connectFeedButton?.addEventListener('click', () => {
   if (!liveGatewayAvailable || !eventProfileSelect?.value) return;
   form.hidden = false;
   access.hidden = false;
-  access.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  selectReaderTab('settings');
+  access.scrollIntoView({ block: 'start' });
   document.querySelector('#viewer-code')?.focus();
 });
 function updateEvidencePolicyPresentation() {
@@ -2349,31 +2350,108 @@ signoutButton.addEventListener('click', async () => {
   }
 });
 
-const readerShortcuts = [...document.querySelectorAll('.reader-shortcuts a')];
-const resultShortcut = document.querySelector('[data-reader-results]');
-function updateResultsShortcut() { resultShortcut.hidden = dashboard.hidden; }
-new MutationObserver(updateResultsShortcut).observe(dashboard, { attributes: true, attributeFilter: ['hidden'] });
-updateResultsShortcut();
-function focusReaderSection(link) {
-  const section = document.getElementById(link.hash.slice(1));
-  if (!section || link.hidden) return false;
-  section.focus({ preventScroll: true });
-  section.scrollIntoView({ block: 'start' });
-  for (const item of readerShortcuts) {
-    if (item === link) item.setAttribute('aria-current', 'location');
-    else item.removeAttribute('aria-current');
+// Organize the existing Reader controls without changing their permission or data gates.
+const readerNavigation = document.querySelector('.reader-shortcuts');
+const readerHelp = document.querySelector('.discord-next-steps');
+const readerPanels = new Map();
+const readerTabs = new Map();
+const readerEventTabs = new Set(['live','submissions','scores','rules']);
+let readerActiveTab = 'settings';
+readerNavigation.setAttribute('role','tablist');
+readerNavigation.replaceChildren();
+function addReaderPanel(key, label, parent, nodes) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.id = 'reader-tab-' + key; button.textContent = label;
+  button.setAttribute('role','tab'); button.setAttribute('aria-controls','reader-panel-' + key);
+  button.setAttribute('aria-selected','false'); button.tabIndex = -1;
+  const panel = document.createElement('section');
+  panel.id = 'reader-panel-' + key; panel.hidden = true; panel.tabIndex = 0;
+  panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',button.id);
+  panel.className = 'reader-tab-panel';
+  panel.append(...nodes);
+  if (parent === dashboard) parent.append(panel);
+  else readerNavigation.parentElement.insertBefore(panel,dashboard);
+  readerNavigation.append(button); readerTabs.set(key,button); readerPanels.set(key,panel);
+  button.addEventListener('click', () => selectReaderTab(key));
+  return panel;
+}
+const liveReaderPanel = addReaderPanel('live','Live Tournament',dashboard,[
+  document.querySelector('.event-card'),document.querySelector('[data-view-page="event_schedule"]')
+]);
+const submissionGuidance = document.createElement('section');
+submissionGuidance.className = 'card';
+const submissionTitle = document.createElement('h2'); submissionTitle.textContent = 'Your battle evidence';
+const submissionCopy = document.createElement('p');
+submissionCopy.textContent = 'Follow your tournament’s published evidence requirements. If private battle file intake is not enabled here, use the submission and receipt instructions in Discord.';
+submissionGuidance.append(submissionTitle,submissionCopy);
+addReaderPanel('submissions','My Submissions',dashboard,[
+  submissionGuidance,document.querySelector('#participant-draft-notice'),readOnlyGatewayNotice,
+  document.querySelector('.participant-reward-card'),document.querySelector('.participant-correction-card'),
+  document.querySelector('.replay-upload-card'),document.querySelector('#screenshot-evidence-card'),
+  document.querySelector('.participant-result-card')
+]);
+const scoreGrid = dashboard.querySelector('.grid');
+const standingsCard = scoreGrid.querySelector('[data-view-pages]');
+const scoreEmpty = document.createElement('p'); scoreEmpty.className = 'hint';
+scoreEmpty.textContent = 'Tournament results appear when the organizer publishes the permitted result fields.';
+addReaderPanel('scores','Scores & Standings',dashboard,[
+  document.querySelector('#reader-score-explanation'),scoreEmpty,standingsCard,
+  scoreGrid.querySelector('[data-view-page="awards"]')
+]);
+scoreGrid.remove();
+addReaderPanel('rules','Rules & Resources',dashboard,[document.querySelector('#participant-rules-card')]);
+const participantCommunication = document.createElement('div');
+participantCommunication.hidden = true;
+participantCommunication.append(document.querySelector('.participant-chat-card'),document.querySelector('.participant-support-card'));
+addReaderPanel('support','Communication & Support',document.querySelector('#main-content'),[readerHelp,participantCommunication]);
+addReaderPanel('settings','Reader Settings',document.querySelector('#main-content'),[access]);
+readerTabs.get('settings').setAttribute('aria-keyshortcuts','Alt+1');
+readerTabs.get('live').setAttribute('aria-keyshortcuts','Alt+2');
+readerTabs.get('support').setAttribute('aria-keyshortcuts','Alt+3');
+function selectReaderTab(key, focus = false) {
+  if (!readerTabs.has(key) || (readerEventTabs.has(key) && dashboard.hidden)) return false;
+  readerActiveTab = key;
+  for (const [name,tab] of readerTabs) {
+    const selected = name === key;
+    tab.setAttribute('aria-selected',String(selected)); tab.tabIndex = selected ? 0 : -1;
+    readerPanels.get(name).hidden = !selected;
   }
+  if (focus) readerTabs.get(key).focus();
   return true;
 }
-for (const link of readerShortcuts) link.addEventListener('click', event => {
-  if (!event.ctrlKey && !event.metaKey && !event.shiftKey && focusReaderSection(link)) event.preventDefault();
+for (const [key,tab] of readerTabs) tab.addEventListener('keydown',event => {
+  const visible = [...readerTabs].filter(([,button]) => !button.hidden);
+  const i = visible.findIndex(([name]) => name === key);
+  const n = visible.length;
+  const next = {ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[event.key];
+  if (next === undefined) return;
+  event.preventDefault(); selectReaderTab(visible[next][0],true);
 });
+let readerPreviouslyOpen = false;
+function syncReaderTabs() {
+  const open = !dashboard.hidden;
+  for (const key of readerEventTabs) readerTabs.get(key).hidden = !open;
+  participantCommunication.hidden = !open;
+  if (open && !readerPreviouslyOpen) selectReaderTab('live');
+  else if (!open && readerEventTabs.has(readerActiveTab)) selectReaderTab('settings');
+  else selectReaderTab(readerActiveTab);
+  readerPreviouslyOpen = open;
+}
+new MutationObserver(syncReaderTabs).observe(dashboard,{attributes:true,attributeFilter:['hidden']});
+syncReaderTabs();
+function syncReaderScoreVisibility() { scoreEmpty.hidden = !standingsCard.hidden; }
+new MutationObserver(syncReaderScoreVisibility).observe(standingsCard,{attributes:true,attributeFilter:['hidden']});
+syncReaderScoreVisibility();
+const submissionLink = document.createElement('button');
+submissionLink.type = 'button'; submissionLink.className = 'quiet'; submissionLink.textContent = 'View evidence requirements and submissions';
+submissionLink.addEventListener('click', () => selectReaderTab('submissions',true));
+liveReaderPanel.prepend(submissionLink);
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const editingText = target instanceof Element && target.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
   const shortcut = event.altKey && !event.ctrlKey && !event.metaKey && !editingText && !event.repeat &&
-    ['1', '2', '3'].includes(event.key) && readerShortcuts[Number(event.key) - 1];
-  if (shortcut && focusReaderSection(shortcut)) { event.preventDefault(); return; }
+    ({'1':'settings','2':'live','3':'support'})[event.key];
+  if (shortcut && selectReaderTab(shortcut,true)) { event.preventDefault(); return; }
   if (event.key === 'Escape' && !editingText && target instanceof Element) {
     const section = target.closest('details[open]');
     if (section) {
@@ -2385,7 +2463,8 @@ document.addEventListener('keydown', (event) => {
   }
   if (!event.repeat && event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 's') {
     const save = document.querySelector('#reader-save-settings');
-    if (save && !save.disabled && !save.closest('[hidden], [inert]')) {
+    if (save && !save.disabled && !access.hidden) {
+      selectReaderTab('settings');
       const panel = save.closest('details');
       if (panel) panel.open = true;
       event.preventDefault();
