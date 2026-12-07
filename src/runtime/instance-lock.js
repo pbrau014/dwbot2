@@ -16,10 +16,29 @@ function processExists(pid) {
 }
 
 function inspectWindowsProcess(pid) {
-  const command = `$p=Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if($p){$exe=$null;$started=$null;try{$exe=$p.Path}catch{};try{$started=$p.StartTime.ToUniversalTime().ToString('o')}catch{};[pscustomobject]@{name=$p.ProcessName;executablePath=$exe;startedAt=$started}|ConvertTo-Json -Compress}`;
-  const output = execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true, timeout: 3000, maxBuffer: 4096 }).trim();
-  return output ? JSON.parse(output) : null;
+  if (!Number.isSafeInteger(pid) || pid < 1 || pid > 2147483647) return null;
+  const systemRoot = process.env.SystemRoot || 'C:\\Windows';
+  const powershell = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const command = [
+    "$ErrorActionPreference = 'Stop'",
+    "$PSModuleAutoLoadingPreference = 'None'",
+    `try { $p = [System.Diagnostics.Process]::GetProcessById(${pid}) } catch { exit 1 }`,
+    'try {',
+    '  $exe = ""; $started = ""',
+    '  $name = $p.ProcessName',
+    '  try { $exe = $p.MainModule.FileName } catch {}',
+    '  try { $started = $p.StartTime.ToUniversalTime().ToString("o", [Globalization.CultureInfo]::InvariantCulture) } catch {}',
+    '  [Console]::WriteLine("DWBOT_PROCESS_IDENTITY")',
+    '  foreach ($value in @($name, $exe, $started)) { [Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$value))) }',
+    '} finally { $p.Dispose() }',
+  ].join('\n');
+  const output = execFileSync(powershell,
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')],
+    { encoding: 'utf8', windowsHide: true, timeout: 10000, maxBuffer: 65536, cwd: path.win32.join(systemRoot, 'System32') });
+  const lines = output.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+  if (lines.length !== 4 || lines[0] !== 'DWBOT_PROCESS_IDENTITY' || !lines.slice(1).every(value => /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))) return null;
+  const [name, executablePath, startedAt] = lines.slice(1).map(value => Buffer.from(value, 'base64').toString('utf8'));
+  return name ? { name, executablePath: executablePath || null, startedAt: startedAt || null } : null;
 }
 
 /** A live PID alone is insufficient: Windows can reuse it after DWBOT exits. Unknown identity remains protected. */
