@@ -154,6 +154,7 @@ export async function mountPilotSetup(options) {
     readiness.append(readinessHeading,readinessStatus,retryReadiness,readinessChecks,readyDetails);
     const form = document.createElement('form');
     form.id = 'application-defaults-form';
+    form.noValidate=true;
     const hostHeading = document.createElement('h2'); hostHeading.textContent = 'Host preferences';
     const navigation = document.createElement('div'); navigation.className = 'application-continue-actions';
     let returnButton = null;
@@ -207,6 +208,8 @@ export async function mountPilotSetup(options) {
     startupLabel.className = 'application-checkbox';
     startupLabel.append(startupDefault,document.createTextNode('Start DWBOT automatically when I sign in to Windows'));
     const save = document.createElement('button');
+    save.id='application-save-defaults';save.type='submit';
+    save.setAttribute('aria-keyshortcuts','Control+S');
     save.className = 'button primary';
     save.textContent = 'Save application defaults';
     const message = document.createElement('p');
@@ -418,13 +421,14 @@ export async function mountPilotSetup(options) {
           ? 'More than one workspace is saved. Configure a single default workspace before creating tournaments.'
           : 'Set up the Discord workspace once. New tournaments will inherit it.';
         workspaceForm.hidden = false;
+        channels.open=true;
         editWorkspace.hidden = true;
       }
     }
     editWorkspace.onclick = () => {
       if(workspaceSaveInFlight)return;
       workspaceForm.hidden = !workspaceForm.hidden;
-      if(!workspaceForm.hidden)workspaceFields.server.focus();
+      if(!workspaceForm.hidden){channels.open=true;workspaceFields.server.focus();}
     };
     async function checkDiscordWorkspace(action) {
       const revision = workspaceCheckRevision;
@@ -655,8 +659,10 @@ export async function mountPilotSetup(options) {
     };
     async function refreshDiscordStatus() {
       const result = await request('/api/setup/credentials');
+      if(!form.isConnected)return;
       const credential = result.credentials?.find(item => item.name === 'discord-bot-token');
       verifiedDiscordCredential = credential?.status === 'verified';
+      if(!verifiedDiscordCredential){discordAccessReady=false;saveWorkspace.disabled=true;consent.checked=false;}
       discordStatus.textContent = verifiedDiscordCredential ? 'Discord bot identity verified.'
         : 'Verify a bot token to prepare Discord operations.';
       credentialForm.hidden = credential?.status === 'verified';
@@ -675,8 +681,8 @@ export async function mountPilotSetup(options) {
       token.value = '';
       try {
         await request('/api/setup/credentials',{method:'POST',body:JSON.stringify({action:'verify-discord',secret})});
-        await refreshDiscordStatus();
-        await refreshReadiness();
+        await refreshDiscordStatus().catch(()=>{discordStatus.textContent='Token saved, but verification status could not be reloaded. Reopen settings before configuring Discord.';});
+        await refreshReadiness().catch(()=>{});
       } catch {
         discordStatus.textContent = 'Could not verify and save the token. Check the token and connection, then retry.';
       } finally {
@@ -686,6 +692,8 @@ export async function mountPilotSetup(options) {
     form.onsubmit = async event => {
       event.preventDefault();
       if (save.disabled) return;
+      const invalid=[...form.elements].find(field=>field.willValidate&&!field.validity.valid);
+      if(invalid){settingsTabs.reveal(invalid);invalid.reportValidity();return;}
       const submittedFingerprint = defaultsFingerprint();
       const evidence = Object.fromEntries([...evidenceInputs].map(([key,input]) => {
         const prior = preferences.evidence?.[key];
