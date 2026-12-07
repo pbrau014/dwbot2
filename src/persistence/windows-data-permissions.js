@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const ACL_OWNER_MISMATCH = Symbol('acl-owner-mismatch');
+
 function inventoryDataTree(dataDir) {
   const root = path.win32.normalize(dataDir);
   const pending = [root];
@@ -39,6 +41,8 @@ function verifyWindowsAclTargets(targets, sid, systemRoot, run, recursive) {
     `$recursive = $${recursive ? 'true' : 'false'}`,
     'try {',
     '  $sections = [System.Security.AccessControl.AccessControlSections]::Access -bor [System.Security.AccessControl.AccessControlSections]::Owner',
+    '  $ownerMismatch = $false',
+    '  $accessMismatch = $false',
     '  $pending = [System.Collections.Generic.Stack[System.IO.FileSystemInfo]]::new()',
     '  foreach ($target in $paths) {',
     '    if ($recursive) { $pending.Push([System.IO.DirectoryInfo]::new($target)) }',
@@ -53,13 +57,16 @@ function verifyWindowsAclTargets(targets, sid, systemRoot, run, recursive) {
     '    $acl = $item.GetAccessControl($sections)',
     '    $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))',
     '    $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value',
-    '    if ($ownerSid -ne $expectedSid -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 2 }',
+    '    if ($ownerSid -ne $expectedSid) { $ownerMismatch = $true }',
+    '    if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $expectedSid -or $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { $accessMismatch = $true }',
     '    if ($isDirectory -and $recursive) {',
     '      $requiredInheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit',
-    '      if (($rules[0].InheritanceFlags -band $requiredInheritance) -ne $requiredInheritance -or $rules[0].PropagationFlags -ne [System.Security.AccessControl.PropagationFlags]::None) { exit 2 }',
+    '      if ($rules.Count -ne 1 -or ($rules[0].InheritanceFlags -band $requiredInheritance) -ne $requiredInheritance -or $rules[0].PropagationFlags -ne [System.Security.AccessControl.PropagationFlags]::None) { $accessMismatch = $true }',
     '      foreach ($child in $item.EnumerateFileSystemInfos()) { $pending.Push($child) }',
     '    }',
     '  }',
+    '  if ($ownerMismatch) { [Console]::WriteLine("DWBOT_ACL_OWNER_MISMATCH"); exit 3 }',
+    '  if ($accessMismatch) { [Console]::WriteLine("DWBOT_ACL_ACCESS_MISMATCH"); exit 2 }',
     '  [Console]::WriteLine("DWBOT_ACL_OK")',
     '  exit 0',
     '} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
@@ -86,7 +93,9 @@ function verifyWindowsAclTargets(targets, sid, systemRoot, run, recursive) {
     if (String(result).trim() !== 'DWBOT_ACL_OK') throw new Error('Windows ACL verification did not return a valid completion result.');
     return true;
   } catch (error) {
-    if (error?.status === 2) return false;
+    const marker = String(error?.stdout ?? '').trim();
+    if (error?.status === 3 && marker === 'DWBOT_ACL_OWNER_MISMATCH') return ACL_OWNER_MISMATCH;
+    if (error?.status === 2 && marker === 'DWBOT_ACL_ACCESS_MISMATCH') return false;
     throw error;
   }
 }
@@ -141,11 +150,15 @@ export function secureWindowsDataDirectory(dataDir, options = {}) {
     const isRestricted = options.isDataDirectoryRestrictedImpl
       ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
       : verifyDataDirectoryRestricted(dataDir, sid, normalizedSystemRoot, run);
-    if (isRestricted) return { applied: true };
+    if (isRestricted === true) return { applied: true };
 
     for (const item of items) {
       const grant = item.isDirectory ? `*${sid}:(OI)(CI)F` : `*${sid}:F`;
       const target = item.path.length >= 248 ? path.win32.toNamespacedPath(item.path) : item.path;
+      // The token's default owner can be BUILTIN\\Administrators on elevated Windows hosts.
+      if (isRestricted === ACL_OWNER_MISMATCH) {
+        run(icaclsPath, [target, '/setowner', '*' + sid, '/Q', '/L'], commandOptions);
+      }
       run(icaclsPath, [target, '/reset', '/Q', '/L'], commandOptions);
       run(icaclsPath, [target, '/inheritance:r', '/Q', '/L'], commandOptions);
       run(icaclsPath, [target, '/grant:r', grant, '/Q', '/L'], commandOptions);
@@ -153,7 +166,9 @@ export function secureWindowsDataDirectory(dataDir, options = {}) {
     const isRestrictedAfter = options.isDataDirectoryRestrictedImpl
       ? options.isDataDirectoryRestrictedImpl(dataDir, sid, normalizedSystemRoot, run)
       : verifyDataDirectoryRestricted(dataDir, sid, normalizedSystemRoot, run);
-    if (!isRestrictedAfter) throw new Error('The final DWBOT data ACL check found additional access entries.');
+    if (isRestrictedAfter !== true) throw new Error(isRestrictedAfter === ACL_OWNER_MISMATCH
+      ? 'The final DWBOT data ACL check found an unexpected owner.'
+      : 'The final DWBOT data ACL check found additional access entries.');
   } catch (cause) {
     throw new Error('Failed to restrict DWBOT data directory permissions to the current Windows account.', { cause });
   }
@@ -212,10 +227,14 @@ export function secureWindowsDataFiles(filePaths, options = {}) {
     const isRestricted = options.isDataFilesRestrictedImpl
       ? options.isDataFilesRestrictedImpl(normalizedPaths, sid, normalizedSystemRoot, run)
       : verifyDataFilesRestricted(normalizedPaths, sid, normalizedSystemRoot, run);
-    if (isRestricted) return { applied: true, protectedFileCount: normalizedPaths.length };
+    if (isRestricted === true) return { applied: true, protectedFileCount: normalizedPaths.length };
 
     for (const filePath of normalizedPaths) {
       const target = filePath.length >= 248 ? path.win32.toNamespacedPath(filePath) : filePath;
+      // The token's default owner can be BUILTIN\\Administrators on elevated Windows hosts.
+      if (isRestricted === ACL_OWNER_MISMATCH) {
+        run(icaclsPath, [target, '/setowner', '*' + sid, '/Q', '/L'], commandOptions);
+      }
       run(icaclsPath, [target, '/reset', '/Q', '/L'], commandOptions);
       run(icaclsPath, [target, '/inheritance:r', '/Q', '/L'], commandOptions);
       run(icaclsPath, [target, '/grant:r', '*' + sid + ':F', '/Q', '/L'], commandOptions);
@@ -223,9 +242,11 @@ export function secureWindowsDataFiles(filePaths, options = {}) {
     const isRestrictedAfter = options.isDataFilesRestrictedImpl
       ? options.isDataFilesRestrictedImpl(normalizedPaths, sid, normalizedSystemRoot, run)
       : verifyDataFilesRestricted(normalizedPaths, sid, normalizedSystemRoot, run);
-    if (!isRestrictedAfter) throw new Error('The final backup ACL check found additional access entries.');
-  } catch {
-    throw new Error('Failed to restrict DWBOT backup-file permissions to the current Windows account.');
+    if (isRestrictedAfter !== true) throw new Error(isRestrictedAfter === ACL_OWNER_MISMATCH
+      ? 'The final backup ACL check found an unexpected owner.'
+      : 'The final backup ACL check found additional access entries.');
+  } catch (cause) {
+    throw new Error('Failed to restrict DWBOT backup-file permissions to the current Windows account.', { cause });
   }
 
   return { applied: true, protectedFileCount: normalizedPaths.length };
