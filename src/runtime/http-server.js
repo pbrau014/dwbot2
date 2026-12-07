@@ -3500,17 +3500,33 @@ if (publicationTargetMatch && request.method === 'GET') {
     const port = Number.isInteger(options.port) ? options.port : 0;
     if (port < 0 || port > 65535) throw new Error('DWBOT port must be between 0 and 65535.');
     const listenLocal = candidate => new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(candidate, '127.0.0.1', () => {
-        server.removeListener('error', reject);
-        resolve();
-      });
+      const cleanup = () => {
+        server.removeListener('error', onError);
+        server.removeListener('listening', onListening);
+      };
+      const onError = error => { cleanup(); reject(error); };
+      const onListening = () => { cleanup(); resolve(); };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      try { server.listen(candidate, '127.0.0.1'); }
+      catch (error) { onError(error); }
     });
 
-    try { await listenLocal(port); }
-    catch (error) {
-      if (!port || !['EACCES','EADDRINUSE'].includes(error.code)) throw error;
-      await listenLocal(0);
+    const isUnavailablePort = error => ['EACCES', 'EADDRINUSE'].includes(error?.code);
+    if (port) {
+      try { await listenLocal(port); }
+      catch (error) { if (!isUnavailablePort(error)) throw error; }
+    }
+    if (!server.listening) {
+      // Windows may reject an OS-assigned ephemeral port because of reservations
+      // or competing binds. Request a fresh one without changing the loopback boundary.
+      const maxAttempts = process.platform === 'win32' ? 6 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try { await listenLocal(0); break; }
+        catch (error) {
+          if (!isUnavailablePort(error) || attempt === maxAttempts) throw error;
+        }
+      }
     }
     const address = server.address();
     clearActivePort = await recordActiveLoopbackPort(opened.dataDir, 'admin', address.port);
