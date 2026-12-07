@@ -1026,6 +1026,7 @@ function render(snapshot, lastRefreshedAt, stale, source = null, staleReason = n
   }
   evidenceOccurrence.required = evidence?.scope === 'per_occurrence_override';
   renderReaderIdentifiers(event.eventCode, evidence?.occurrences ?? evidence?.scoreGames ?? [], snapshot.schedule);
+  firstScoreSend.disabled=firstScoreBusy||!replayUploadAvailable||!firstScoreDraft||firstScoreDraft.eventCode!==event.eventCode||firstScoreDraft.gameId!==firstScoreGame.value;
   updateReaderVerification(lastRefreshedAt, stale, source);
   updateEvidencePolicyPresentation();
   access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false;
