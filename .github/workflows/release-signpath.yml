@@ -76,7 +76,7 @@ jobs:
 
       - name: Inventory staged executable and script files
         shell: pwsh
-        run: ./scripts/inventory-binaries.ps1 -Root ./packaging/windows/dist/application-stage-ci -OutputPath ./packaging/windows/dist/application-stage-ci.signing-inventory.json
+        run: ./scripts/inventory-binaries.ps1 -Root ./packaging/windows/dist/application-stage-ci -OutputPath ./packaging/windows/dist/application-stage-ci.signing-inventory.json -FoundationReview
 
       - name: Build unsigned installer candidate
         shell: pwsh

@@ -106,6 +106,13 @@
       "sourceLicenseStatus": "no license declared in source repository; do not redistribute without permission or a clear license"
     }
   },
+  "upstreamNativeInventory": {
+    "schemaVersion": 1,
+    "canonicalFormat": "ordinal-path-tab-decimal-size-tab-lowercase-sha256-lf-utf8",
+    "fileCount": 99,
+    "sha256": "b482722deae5caf34b715d826147dbed77524413f1c3cb909c4aeb34edaa497c",
+    "excludedGeneratedLauncher": "python/Lib/site-packages/bin/wowsreplay.exe"
+  },
   "source": {
     "runtimeRelease": "https://nodejs.org/en/blog/release/v26.13.1/",
     "runtimeSupport": "https://nodejs.org/en/about/previous-releases",
