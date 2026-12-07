@@ -522,3 +522,55 @@ body { font-variant-numeric: tabular-nums; }
   .application-data-question, #application-evidence-options, #application-maintenance-controls .status-box { color: CanvasText; background: Canvas; border-color: CanvasText; }
   #admin-event-closeout-submit { border-color: ButtonText; }
 }
+
+/* Shared workflow tabs: wrap instead of compressing labels, and keep the active panel readable. */
+#admin-workflow-nav, .setup-workflow-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; margin-block: 12px;
+}
+#admin-workflow-nav [role="tab"], .setup-workflow-tabs [role="tab"] {
+  flex: 1 1 9rem; min-inline-size: 0; min-block-size: 44px;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.35; text-align: center;
+}
+#administrator-view [role="tabpanel"], .setup-workflow-panel { min-width: 0; scroll-margin-block-start: 1rem; }
+#administrator-view [role="tabpanel"] > :is(.card,.status-box,details,section) { margin-block: 12px; }
+.admin-operation-group { display: grid; gap: 10px; min-width: 0; }
+.admin-operation-group > :is(h3,p,ul) { margin: 0; }
+.admin-operation-group :is(p,li,code) { overflow-wrap: anywhere; }
+.admin-operation-group > button { justify-self: start; }
+.admin-operation-group .event-list:empty { display: none; }
+#admin-panel-live > header.card > #admin-game-choice-label { flex: 1 1 100%; min-width: 0; }
+.setup-workflow-panel { display: grid; gap: 12px; }
+.setup-workflow-panel > details { margin-block: 0; }
+.setup-workflow-panel > .pilot-grid { align-items: start; }
+.setup-workflow-panel > details > summary { min-block-size: 40px; padding-block: 6px; overflow-wrap: anywhere; }
+.pilot-page label.pilot-check, .application-checkbox {
+  display: flex !important; flex-direction: row !important; align-items: flex-start !important; gap: 10px;
+  min-block-size: 32px; line-height: 1.45;
+}
+.pilot-page label.pilot-check > input, .application-checkbox > input {
+  flex: 0 0 auto; inline-size: 20px; block-size: 20px; margin: 2px 0 0;
+}
+.pilot-page .pilot-roster-row { align-items: end; }
+.pilot-page .pilot-roster-row > span { align-self: center; overflow-wrap: anywhere; }
+.application-readiness-summary { font-weight: 700; margin: 0; }
+.application-readiness-checks { display: grid; gap: 8px; padding-inline-start: 22px; margin: 0; }
+.application-readiness-checks li { padding: 4px 0; overflow-wrap: anywhere; }
+.application-readiness-checks li p { margin: 4px 0 0; color: var(--muted); }
+.application-completed-checks > summary, .application-discord-channels > summary { min-block-size: 40px; padding-block: 8px; }
+.application-discord-settings, .application-backup-status { min-width: 0; }
+.application-discord-settings form { display: grid; gap: 10px; }
+.application-discord-settings form[hidden] { display: none !important; }
+.application-backup-status { border-top: 1px solid var(--line); padding-block-start: 12px; }
+.application-backup-status h3 { margin: 0; }
+.application-continue-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.application-continue-actions > button { min-block-size: 44px; }
+@media (max-width: 32rem) {
+  #admin-workflow-nav [role="tab"], .setup-workflow-tabs [role="tab"] { flex-basis: calc(50% - 6px); }
+  .pilot-page .pilot-roster-row { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 22rem) {
+  #admin-workflow-nav [role="tab"], .setup-workflow-tabs [role="tab"] { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .setup-workflow-tabs [role="tab"][aria-selected="true"] { color: HighlightText; background: Highlight; border-bottom-color: Highlight; }
+}
