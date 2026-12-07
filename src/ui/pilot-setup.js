@@ -32,6 +32,7 @@ export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, b
     panel.append(...nodes.filter(Boolean)); entries.set(key,{tab,panel});
     tab.addEventListener('click',() => select(key));
     tab.addEventListener('keydown',event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const keys = [...entries.keys()], index = keys.indexOf(key), count = keys.length;
       const next = {ArrowRight:(index+1)%count,ArrowLeft:(index+count-1)%count,Home:0,End:count-1}[event.key];
       if (next === undefined) return;
@@ -40,12 +41,13 @@ export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, b
   }
   function select(key, focus = false) {
     if (!entries.has(key)) return false;
+    const focusWillBeHidden = [...entries].some(([name,{panel}])=>name!==key && panel.contains(doc.activeElement));
     for (const [name,{tab,panel}] of entries) {
       const active = name === key;
       tab.setAttribute('aria-selected',String(active)); tab.tabIndex = active ? 0 : -1; panel.hidden = !active;
     }
     onChange?.(key);
-    if (focus) entries.get(key).tab.focus();
+    if (focus || focusWillBeHidden) entries.get(key).tab.focus({preventScroll:true});
     return true;
   }
   function reveal(node) {
@@ -147,7 +149,9 @@ export async function mountPilotSetup(options) {
     readySummary.textContent = 'Completed checks';
     const completedChecks = document.createElement('ul'); completedChecks.className = 'application-readiness-checks';
     readyDetails.append(readySummary, completedChecks);
-    readiness.append(readinessHeading,readinessStatus,readinessChecks,readyDetails);
+    const retryReadiness = document.createElement('button'); retryReadiness.type = 'button';
+    retryReadiness.className = 'button secondary'; retryReadiness.textContent = 'Retry readiness check'; retryReadiness.hidden = true;
+    readiness.append(readinessHeading,readinessStatus,retryReadiness,readinessChecks,readyDetails);
     const form = document.createElement('form');
     form.id = 'application-defaults-form';
     const hostHeading = document.createElement('h2'); hostHeading.textContent = 'Host preferences';
@@ -211,6 +215,7 @@ export async function mountPilotSetup(options) {
     const defaultsFingerprint = () => JSON.stringify([zone.value,retention.value,startupDefault.checked,[...evidenceInputs].map(([key,input])=>[key,input.checked])]);
     let savedDefaultsFingerprint = defaultsFingerprint();
     const defaultsChanged = () => defaultsFingerprint() !== savedDefaultsFingerprint;
+    const stopReadiness = () => { clearTimeout(readinessTimer); readinessVersion++; };
     const warnUnsavedDefaults = event => {
       if (form.isConnected && (defaultsChanged() || save.disabled)) { event.preventDefault(); event.returnValue = ''; }
     };
@@ -226,9 +231,9 @@ export async function mountPilotSetup(options) {
       returnButton.disabled = true;
       returnButton.onclick = () => {
         if (returnButton.disabled || !mayLeaveDefaults()) return;
-        stopApprovalAutoCheck();
+        stopApprovalAutoCheck(); stopReadiness();
         globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
-        returnToOrganizer().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
+        returnToOrganizer().catch(() => { if(form.isConnected){globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; void refreshReadiness().catch(()=>{});} });
       };
       navigation.append(returnButton);
     } else {
@@ -240,9 +245,9 @@ export async function mountPilotSetup(options) {
       proceed.disabled = true;
       proceed.onclick = () => {
         if (proceed.disabled || !mayLeaveDefaults()) return;
-        stopApprovalAutoCheck();
+        stopApprovalAutoCheck(); stopReadiness();
         globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
-        choose().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
+        choose().catch(() => { if(form.isConnected){globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; void refreshReadiness().catch(()=>{});} });
       };
       navigation.append(proceed);
       readiness.dataset.continueButton = 'true';
@@ -318,6 +323,7 @@ export async function mountPilotSetup(options) {
     roleDiscoverySummary.textContent = 'Choose roles by name';
     roleDiscovery.append(roleDiscoverySummary);
     function invalidateWorkspaceCheck() {
+      workspaceCheckRevision++;
       discordAccessReady = false;
       saveWorkspace.disabled = true;
       approval.hidden = true;
@@ -377,7 +383,7 @@ export async function mountPilotSetup(options) {
     editWorkspace.className = 'button secondary';
     editWorkspace.textContent = 'Configure or replace workspace';
     let workspaceList = [];
-    let discordAccessReady = false;
+    let discordAccessReady = false, workspaceCheckRevision = 0;
     let workspaceCheckInFlight = false;
     let verifiedDiscordCredential = false;
     let approvalAutoCheck = null;
@@ -412,9 +418,11 @@ export async function mountPilotSetup(options) {
     }
     editWorkspace.onclick = () => { workspaceForm.hidden = !workspaceForm.hidden; };
     async function checkDiscordWorkspace(action) {
+      const revision = workspaceCheckRevision;
       const server = workspaceFields.server.value.trim();
       const target = /^\d{17,24}$/.test(server) ? {guildId:server,guildName:''} : {guildId:'',guildName:server};
       const result = await request('/api/setup/discord-authorization',{method:'POST',body:JSON.stringify({action,...target,existingChannelId:'',includeDetails:true})});
+      if(revision!==workspaceCheckRevision||!form.isConnected)return;
       if (action === 'prepare') {
         approval.href = result.url;
         approval.textContent = 'Open Discord approval';
@@ -536,11 +544,27 @@ export async function mountPilotSetup(options) {
     }
     let readinessState = {ready:false,checks:[]};
     let readinessPolls = 0;
-    let readinessTimer;
+    let readinessTimer, readinessVersion=0;
+    retryReadiness.onclick = () => { void refreshReadiness().catch(()=>{}); };
     async function refreshReadiness() {
       clearTimeout(readinessTimer);
       readinessTimer = undefined;
-      const result = await request('/api/setup/application-readiness');
+      const version=++readinessVersion;
+      retryReadiness.disabled=true;
+      let result;
+      try { result = await request('/api/setup/application-readiness'); }
+      catch(error) {
+        if(version===readinessVersion && form.isConnected) {
+          readinessState={ready:false,checks:[]};
+          readinessStatus.textContent='Could not check application readiness. Retry before continuing.';
+          retryReadiness.hidden=false; retryReadiness.disabled=false;
+          const proceed=form.querySelector('[data-application-continue]'); if(proceed)proceed.disabled=true;
+          if(returnButton)returnButton.disabled=true;
+        }
+        throw error;
+      }
+      if(version!==readinessVersion||!form.isConnected)return readinessState;
+      retryReadiness.disabled=false; retryReadiness.hidden=true;
       readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
       readinessChecks.replaceChildren(); completedChecks.replaceChildren();
       for (const check of readinessState.checks) {
@@ -581,9 +605,7 @@ export async function mountPilotSetup(options) {
       }
       return readinessState;
     }
-    void refreshReadiness().catch(() => {
-      readinessStatus.textContent = 'Could not check application readiness. Refresh this screen to retry.';
-    });
+    void refreshReadiness().catch(() => {});
     function displayBackup(ready) {
       backupStatus.textContent = ready ? 'Local backup ready.' : 'Backup pending. Check available disk space if retry is needed.';
       retryBackup.hidden = ready;
@@ -653,7 +675,7 @@ export async function mountPilotSetup(options) {
         savedDefaultsFingerprint = submittedFingerprint;
         message.textContent = defaultsChanged() ? 'Earlier defaults saved. Save your latest edits before continuing.' : 'Application defaults saved for new tournaments.';
         save.disabled = false;
-        await refreshReadiness();
+        await refreshReadiness().catch(()=>{});
       } catch (error) {
         if (error.message === 'application_preferences_changed') {
           const current = await request(preferencesPath).catch(() => null);
