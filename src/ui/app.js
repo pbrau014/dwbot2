@@ -980,6 +980,7 @@ const adminTabs = [...byId('admin-workflow-nav').querySelectorAll('[role=tab]')]
 for (const [index,tab] of adminTabs.entries()) {
   tab.addEventListener('click', () => setAdminPanel(tab.id.slice('admin-tab-'.length)));
   tab.addEventListener('keydown', event => {
+    if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     const next = {ArrowRight:(index+1)%adminTabs.length,ArrowLeft:(index+adminTabs.length-1)%adminTabs.length,Home:0,End:adminTabs.length-1}[event.key];
     if (next === undefined) return;
     event.preventDefault(); adminTabs[next].focus(); adminTabs[next].click();
@@ -2534,7 +2535,7 @@ byId('open-application-maintenance').addEventListener('click', async () => {
   if (entry) { entry.focus(); entry.click(); return; }
   if (!openSavedApplicationSettings) { statusText('connection-status','Application settings are unavailable. Reload DWBOT to retry.','warning'); return; }
   button.disabled = true;
-  try { await openSavedApplicationSettings(); byId('application-retention-period')?.focus(); }
+  try { await openSavedApplicationSettings(); byId('application-settings-tab-storage')?.click(); byId('application-retention-period')?.focus(); }
   catch { statusText('connection-status','Could not open application settings. Retry from Setup and rules.','error'); }
   finally { button.disabled = !sessionToken; }
 });
@@ -2917,6 +2918,7 @@ const completionEvent = () => byId('admin-appeals-event').value;
 const completionUrl = id => '/api/events/'+encodeURIComponent(id)+'/completion';
 function resetCompletion() {
   completionLoadVersion++;
+  adminFormState.clean(byId('completion-lead'));
   loadedCompletionEvent=null;
   byId('completion-controls').hidden=true;
   byId('completion-status').textContent='';
@@ -2924,6 +2926,7 @@ function resetCompletion() {
 }
 byId('admin-appeals-event').addEventListener('change',resetCompletion);
 async function loadCompletion() {
+  if(reminderSaveBusy||!adminFormState.confirmDiscard(byId('completion-lead')))return;
   resetCompletion();
   const version=completionLoadVersion;
   const id=completionEvent();
@@ -2932,6 +2935,7 @@ async function loadCompletion() {
     const result=await requestJson(completionUrl(id));
     if (version!==completionLoadVersion||id!==completionEvent()) return;
     loadedCompletionEvent=id;
+    adminFormState.clean(byId('completion-lead'));
     byId('completion-lead').value=result.leadMinutes;
     byId('completion-save').disabled=result.event.status==='archived';
     byId('completion-channel').textContent=result.announcementChannelConfigured?'Game deadline reminders use the enabled public announcement channel.':'Configure a public Discord announcement channel to enable game deadline reminders.';
@@ -2982,6 +2986,7 @@ let fixtureRevision=0, fixtureCurrent=null, fixtureLoadedEvent='', fixtureLoadVe
 const fixtureEvent=()=>byId('fixture-event').value;
 function resetFixtures() {
   fixtureLoadVersion++; fixtureLoadedEvent=''; fixtureCurrent=null; fixtureRevision=0;
+  adminFormState.clean(fixtureSetupGroup);adminFormState.clean(byId('fixture-admin'));
   byId('fixture-results').replaceChildren(); fixtureSeedList.replaceChildren();
   byId('fixture-config').hidden=true; byId('fixture-configure').disabled=true;
   byId('fixture-advance').hidden=true; byId('fixture-late-entry').hidden=true;
@@ -2989,7 +2994,8 @@ function resetFixtures() {
   byId('fixture-rule-confirm').checked=false;
   byId('fixture-status').textContent=fixtureSetupStatus.textContent='Load the selected tournament fixtures.';
 }
-async function loadFixtures(){
+async function loadFixtures({afterSave=false}={}){
+  if(!afterSave&&(fixtureSaving||![fixtureSetupGroup,byId('fixture-admin')].every(scope=>adminFormState.confirmDiscard(scope))))return;
   const id=fixtureEvent(), status=byId('fixture-status'), list=byId('fixture-results');
   resetFixtures();
   const version=fixtureLoadVersion;
@@ -3045,7 +3051,7 @@ async function saveFixture(fields){
   const reason=(['configure','seed'].includes(fields.action)?fixtureSetupReason:byId('fixture-reason')).value.trim();
   if(!reason){byId('fixture-status').textContent='Enter a reason before saving a tournament change.';fixtureSetupStatus.textContent=byId('fixture-status').textContent;return;}
   const id=fixtureLoadedEvent;fixtureSaving=true;adminWorkflowRequests++;
-  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/fixtures',{method:'POST',body:JSON.stringify({...fields,revision:fixtureRevision,reason})});if(id===fixtureEvent())await loadFixtures();}
+  try{await requestJson('/api/events/'+encodeURIComponent(id)+'/fixtures',{method:'POST',body:JSON.stringify({...fields,revision:fixtureRevision,reason})});if(id===fixtureEvent())await loadFixtures({afterSave:true});}
   catch(error){if(id===fixtureEvent()){byId('fixture-status').textContent=userFacingError(error.message,'The fixture change could not be saved. Reload the current schedule.');fixtureSetupStatus.textContent=byId('fixture-status').textContent;}}
   finally{fixtureSaving=false;adminWorkflowRequests--;}
 }
@@ -3066,14 +3072,19 @@ byId('fixture-late-entry').addEventListener('click',()=>{
   if(!participantId){byId('fixture-status').textContent='Enter the ID of an enrolled participant.';return;}
   void saveFixture({action:'late_entry',participantId});
 });
+let reminderSaveBusy=false;
 byId('completion-save').addEventListener('click',async()=>{
-  const id=loadedCompletionEvent, input=byId('completion-lead');
-  if(!id || id!==completionEvent() || !input.reportValidity()) return;
+  const id=loadedCompletionEvent, input=byId('completion-lead'), button=byId('completion-save');
+  if(!sessionToken || reminderSaveBusy || button.disabled || !id || id!==completionEvent() || !input.reportValidity()) return;
+  const version=completionLoadVersion, value=input.valueAsNumber;
+  reminderSaveBusy=true;button.disabled=true;input.disabled=true;adminWorkflowRequests++;
   try {
-    await requestJson(completionUrl(id),{method:'POST',body:JSON.stringify({action:'schedule',leadMinutes:input.valueAsNumber})});
-    if(id===completionEvent()) byId('completion-status').textContent='Reminder timing saved.';
-  } catch {byId('completion-status').textContent='Could not save timing. Check the configured public announcement channel.';}
-  finally {if(id===completionEvent()) syncCompletionSecondary(true);}
+    await requestJson(completionUrl(id),{method:'POST',body:JSON.stringify({action:'schedule',leadMinutes:value})});
+    if(id===completionEvent()&&version===completionLoadVersion) {
+      adminFormState.clean(input);byId('completion-status').textContent='Reminder timing saved.';
+    }
+  } catch {if(id===completionEvent()&&version===completionLoadVersion)byId('completion-status').textContent='Could not save timing. Check the configured public announcement channel.';}
+  finally {reminderSaveBusy=false;adminWorkflowRequests--;input.disabled=false;if(id===completionEvent()&&version===completionLoadVersion){button.disabled=!sessionToken;syncCompletionSecondary(true);}}
 });
 byId('completion-export').addEventListener('click',async()=>{
   const id=loadedCompletionEvent;
@@ -3083,7 +3094,8 @@ byId('completion-export').addEventListener('click',async()=>{
     const archive=await requestJson(completionUrl(id)+'?export=archive&format='+encodeURIComponent(format));
     const extensions={html:'html',markdown:'md',csv:'csv',json:'json'};
     const types={html:'text/html;charset=utf-8',markdown:'text/markdown;charset=utf-8',csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8'};
-    const url=URL.createObjectURL(new Blob([archive.content],{type:types[format]}));
+    const content=format==='csv'&&!archive.content.startsWith('\uFEFF')?'\uFEFF'+archive.content:archive.content;
+    const url=URL.createObjectURL(new Blob([content],{type:types[format]}));
     const link=document.createElement('a');link.href=url;link.download=archive.eventCode+'-championship.'+extensions[format];link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   } catch {byId('completion-status').textContent='Could not download the final archive.';}
@@ -3871,7 +3883,7 @@ byId('administrator-view').addEventListener('click',async event=>{
  const adjustCoefficient=event.target.closest('button[data-coefficient-adjust]');
  const resetCoefficients=event.target.closest('button[data-scoring-coefficient-reset]');
  const action=event.target.closest('button[data-round-action]');
- if(!load&&!loadPools&&!loadPhasePool&&!previewPhasePool&&!loadInputs&&!loadCoefficients&&!previewCoefficients&&!adjustCoefficient&&!resetCoefficients&&!action)return;
+ if(!sessionToken||(!load&&!loadPools&&!loadPhasePool&&!previewPhasePool&&!loadInputs&&!loadCoefficients&&!previewCoefficients&&!adjustCoefficient&&!resetCoefficients&&!action))return;
  const button=load||loadPools||loadPhasePool||previewPhasePool||loadInputs||loadCoefficients||previewCoefficients||adjustCoefficient||resetCoefficients||action;button.disabled=true;adminWorkflowRequests++;
  try{
   if(load){if(![byId('event-list'),occurrencePolicyList,scoringConfigurationList].every(scope=>adminFormState.confirmDiscard(scope)))return;const eventId=load.dataset.loadEventGames;gameSettingsStatus.textContent=scoringSettingsStatus.textContent='Loading rounds and games…';const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/games');if(eventId!==byId('admin-tournament-select').value||!load.isConnected)return;const target=load.parentElement.querySelector('ul[data-event-games-list]');renderSeparatedAdminGames(target,payload,eventId);}
@@ -3880,8 +3892,8 @@ byId('administrator-view').addEventListener('click',async event=>{
   else if(previewPhasePool){const form=previewPhasePool.closest('form[data-phase-pool-phase]');const values=new FormData(form);const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.phasePoolEvent)+'/scoring-pools/phases/'+encodeURIComponent(form.dataset.phasePoolPhase)+'/preview',{method:'POST',body:JSON.stringify({poolAmount:Number(values.get('poolAmount')),expectedVersion:Number(form.dataset.phasePoolVersion)})});const impact=form.querySelector('[data-phase-pool-impact]');impact.replaceChildren();const save=form.querySelector('button[type="submit"]');if(!result.ready){form.dataset.phasePoolPreviewToken='';save.disabled=true;form.querySelector('[role="status"]').textContent='Preview is blocked: '+result.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}else{form.dataset.phasePoolPreviewToken=result.previewToken;for(const row of result.impact){const item=document.createElement('li');item.textContent='Round '+row.roundNumber+' · '+row.participantId+': '+String(row.priorScore)+' → '+String(row.proposedScore)+' (change '+String(row.delta)+')';impact.append(item);}form.querySelector('[role="status"]').textContent='Impact preview ready for '+countLabel(result.roundPreviewTokens.length,'round')+'; '+countLabel(result.overriddenRoundNumbers.length,'night override')+' remain unchanged.';save.disabled=false;}}
   else if(loadInputs){const target=loadInputs.parentElement.querySelector('[data-scoring-inputs-for]');if(!adminFormState.confirmDiscard(target))return;const gameId=loadInputs.dataset.loadScoringInputs;const payload=await requestJson('/api/games/'+encodeURIComponent(gameId)+'/scoring-inputs');if(!target.isConnected)return;adminFormState.clean(target);renderTimingInputs(target,payload);}
   else if(loadCoefficients){const target=loadCoefficients.parentElement.querySelector('[data-scoring-coefficients-for]');if(!adminFormState.confirmDiscard(target))return;const eventId=loadCoefficients.dataset.scoringCoefficientEvent;const round=loadCoefficients.dataset.scoringCoefficientRound;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/rounds/'+encodeURIComponent(round)+'/scoring-coefficients');if(!target.isConnected)return;payload.eventId=eventId;payload.roundNumber=Number(round);adminFormState.clean(target);renderScoringCoefficientControls(target,payload);}
-  else if(adjustCoefficient){const form=adjustCoefficient.closest('form[data-scoring-coefficient-round]');const input=form?.elements.namedItem(adjustCoefficient.dataset.coefficientGroup+'__'+adjustCoefficient.dataset.coefficientKey);if(input){adminFormState.remember?.(input);input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),Number(input.value)+Number(adjustCoefficient.dataset.coefficientDirection)*0.1)));form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='Value changed. Preview the new impact before saving.';}}
-  else if(resetCoefficients){const form=resetCoefficients.closest('form[data-scoring-coefficient-round]');for(const input of form?.querySelectorAll('input[type="number"]')||[]){if(!input.name.endsWith('__pool')){adminFormState.remember?.(input);input.value='1';}}form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='All adjustable coefficients are reset to the neutral value 1.0. The base award pool is unchanged. Preview before saving.';}
+  else if(adjustCoefficient){const form=adjustCoefficient.closest('form[data-scoring-coefficient-round]');const input=form?.elements.namedItem(adjustCoefficient.dataset.coefficientGroup+'__'+adjustCoefficient.dataset.coefficientKey);if(input){adminFormState.remember(input);input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),Number(input.value)+Number(adjustCoefficient.dataset.coefficientDirection)*0.1)));form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='Value changed. Preview the new impact before saving.';}}
+  else if(resetCoefficients){const form=resetCoefficients.closest('form[data-scoring-coefficient-round]');for(const input of form?.querySelectorAll('input[type="number"]')||[]){if(!input.name.endsWith('__pool')){adminFormState.remember(input);input.value='1';}}form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[data-scoring-coefficient-preview]').disabled=false;form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[data-scoring-coefficient-impact]').replaceChildren();form.querySelector('[role="status"]').textContent='All adjustable coefficients are reset to the neutral value 1.0. The base award pool is unchanged. Preview before saving.';}
   else if(previewCoefficients){const form=previewCoefficients.closest('form[data-scoring-coefficient-round]');const values=new FormData(form);const settings={},classWeights={};for(const [key,value] of values.entries()){if(key.startsWith('setting__'))settings[key.slice(9)]=Number(value);if(key.startsWith('classWeight__'))classWeights[key.slice(13)]=Number(value);}const result=await requestJson('/api/events/'+encodeURIComponent(form.dataset.scoringCoefficientEvent)+'/rounds/'+encodeURIComponent(form.dataset.scoringCoefficientRound)+'/scoring-coefficients/preview',{method:'POST',body:JSON.stringify({settings,classWeights,expectedVersion:Number(form.dataset.scoringCoefficientVersion)})});const impact=form.querySelector('[data-scoring-coefficient-impact]');impact.replaceChildren();if(!result.ready){form.dataset.scoringCoefficientPreviewToken='';form.querySelector('button[type="submit"]').disabled=true;form.querySelector('[role="status"]').textContent='Preview is blocked: '+result.blockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}else{form.dataset.scoringCoefficientPreviewToken=result.previewToken;const list=document.createElement('ul');for(const item of result.impact){const row=document.createElement('li');row.textContent=item.participantId+': '+String(item.priorScore)+' → '+String(item.proposedScore)+' (change '+String(item.delta)+')';list.append(row);}impact.append(list);form.querySelector('button[type="submit"]').disabled=false;form.querySelector('[role="status"]').textContent='Impact preview is current. Saving records an audited profile version; updated scores still need round recalculation and separate publication.';}}
   else{const endpoint='/api/events/'+encodeURIComponent(action.dataset.roundEvent)+'/rounds/'+action.dataset.roundNumber;const status=action.parentElement.querySelector('[role="status"]');
    if(action.dataset.roundAction==='readiness'){const value=await requestJson(endpoint+'/scoring-readiness');status.textContent=!value.cohort.complete?'Round cohort is incomplete: '+value.cohort.blockers.map(item=>item.code.replaceAll('_',' ')).join('; '):value.authoritativeScoreAvailable?'Current authoritative scores are already saved for '+value.storedParticipantCount+' of '+value.participantCount+' participants. Last calculated '+value.scoreCalculatedAt+'.':value.calculationReady?'Inputs are ready; no current authoritative score is saved for this exact evidence. Choose Calculate and save to store scores.':'Assignments exist, but scoring is blocked: '+value.calculationBlockers.map(item=>item.code.replaceAll('_',' ')).join('; ');}
