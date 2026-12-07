@@ -2,7 +2,7 @@ const trackedForms = '#event-form, #publication-form, #preserve-evidence-form, #
   '#governance-form, #admin-event-closeout-form, #admin-event-progression-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form, ' +
   '#admin-event-schedule-form, #admin-event-archive-form, #log-result-approval, #log-assignment-replacement, ' +
   'form[data-occurrence-evidence-policy], form[data-scoring-coefficient-round], form[data-phase-pool-phase], form[data-game-transition], form[data-scoring-time-game], form[data-activate-event-configuration]';
-const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=file]), select, textarea';
+const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
 const standaloneFields = '#completion-lead, #fixture-reason, #fixture-late-entry-id, #admin-fixture-setup-reason, #fixture-rules-reference, #fixture-roster-mode, #fixture-policy-json, #fixture-group-map, #fixture-rule-confirm, [data-fixture-draft]';
 
 export function mountAdminStatePreservation({ root, requestJson, confirm, setStatus }) {
