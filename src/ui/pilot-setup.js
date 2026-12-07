@@ -92,11 +92,22 @@ export async function mountPilotSetup(options) {
     readiness.setAttribute('aria-label','Application readiness');
     const readinessHeading = document.createElement('h2');
     readinessHeading.textContent = 'Application readiness';
+    const readinessStatus = document.createElement('p');
+    readinessStatus.className = 'application-readiness-summary'; readinessStatus.setAttribute('role','status');
+    readinessStatus.textContent = 'Checking application readiness…';
     const readinessChecks = document.createElement('ul');
-    readinessChecks.setAttribute('aria-live','polite');
-    readiness.append(readinessHeading,readinessChecks);
+    readinessChecks.className = 'application-readiness-checks'; readinessChecks.hidden = true;
+    const readyDetails = document.createElement('details'); readyDetails.hidden = true;
+    readyDetails.className = 'application-completed-checks';
+    const readySummary = document.createElement('summary');
+    readySummary.textContent = 'Completed checks';
+    const completedChecks = document.createElement('ul'); completedChecks.className = 'application-readiness-checks';
+    readyDetails.append(readySummary, completedChecks);
+    readiness.append(readinessHeading,readinessStatus,readinessChecks,readyDetails);
     const form = document.createElement('form');
     form.id = 'application-defaults-form';
+    const hostHeading = document.createElement('h2'); hostHeading.textContent = 'Host preferences';
+    const navigation = document.createElement('div'); navigation.className = 'application-continue-actions';
     let returnButton = null;
     const label = document.createElement('label');
     label.textContent = 'Default time zone for new tournaments';
@@ -117,13 +128,14 @@ export async function mountPilotSetup(options) {
     retentionLabel.append(retention);
     const policy = document.createElement('p');
     policy.className = 'help';
-    policy.textContent = 'This setting applies to eligible evidence after event archival and resolution, not permanent scores or audit records. Open reviews, appeals and preservation holds prevent cleanup. Automatic local backup: every six hours, up to five verified managed copies.';
+    policy.textContent = 'Eligible evidence is retained after event archival and resolution. Scores and audit records remain permanent; open reviews, appeals and preservation holds block cleanup.';
     const evidenceGroup = document.createElement('fieldset');
     evidenceGroup.id = 'application-evidence-options';
     const legend = document.createElement('legend');
     legend.textContent = 'What evidence would you like to collect?';
     const evidenceHelp = document.createElement('p');
-    evidenceHelp.textContent = 'Select at least one evidence type. python.log supplies local score candidates; screenshot attachments support manual review. Full logs are not uploaded. Automated OCR and replay score extraction remain on hold.';
+    evidenceHelp.className = 'help';
+    evidenceHelp.textContent = 'Choose at least one type. Local python.log reports supply score candidates; screenshots support manual review. Full log uploads, automated OCR and replay score extraction are unavailable.';
     evidenceGroup.append(legend, evidenceHelp);
     const evidenceInputs = new Map();
     for (const [key, name] of EVIDENCE) {
@@ -142,13 +154,14 @@ export async function mountPilotSetup(options) {
     const startupDefault = document.createElement('input');
     startupDefault.type = 'checkbox';
     startupDefault.checked = preferences.startWithWindows === true;
-    startupLabel.append(startupDefault,document.createTextNode(' Start DWBOT automatically when I sign in to Windows'));
+    startupLabel.className = 'application-checkbox';
+    startupLabel.append(startupDefault,document.createTextNode('Start DWBOT automatically when I sign in to Windows'));
     const save = document.createElement('button');
     save.className = 'button primary';
     save.textContent = 'Save application defaults';
     const message = document.createElement('p');
     message.setAttribute('role','status');
-    form.append(label,startupLabel,save,message);
+    form.append(hostHeading,label,startupLabel,save,message,navigation);
     const defaultsFingerprint = () => JSON.stringify([zone.value,retention.value,startupDefault.checked,[...evidenceInputs].map(([key,input])=>[key,input.checked])]);
     let savedDefaultsFingerprint = defaultsFingerprint();
     const defaultsChanged = () => defaultsFingerprint() !== savedDefaultsFingerprint;
@@ -171,7 +184,7 @@ export async function mountPilotSetup(options) {
         globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
         returnToOrganizer().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not reopen tournament setup. Try again.'; });
       };
-      form.append(returnButton);
+      navigation.append(returnButton);
     } else {
       const proceed = document.createElement('button');
       proceed.type = 'button';
@@ -185,10 +198,10 @@ export async function mountPilotSetup(options) {
         globalThis.window?.removeEventListener('beforeunload',warnUnsavedDefaults);
         choose().catch(() => { globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); message.textContent = 'Could not open tournament selection. Refresh DWBOT and retry.'; });
       };
-      form.append(proceed);
+      navigation.append(proceed);
       readiness.dataset.continueButton = 'true';
     }
-    const discord = document.createElement('section');
+    const discord = document.createElement('section'); discord.className = 'application-discord-settings';
     const discordHeading = document.createElement('h2');
     discordHeading.textContent = 'Discord bot connection';
     const discordStatus = document.createElement('p');
@@ -294,14 +307,22 @@ export async function mountPilotSetup(options) {
       invalidateWorkspaceCheck();
       if (key === 'server') renderDiscoveredRoles([]);
     });
-    const channels = document.createElement('p');
-    channels.className = 'notice';
-    channels.setAttribute('role','note');
-    channels.textContent = 'After you authorize setup, DWBOT automatically creates the standard DWBOT Tournament category: #tournament-information for approved updates, #tournament-chat for conversation, #tournament-help for support, private #admin-operations, and private #replay-intake (reserved). Channel names and purposes are fixed. Existing tournaments retain their saved channel bindings; DWBOT does not rename existing channels.';
+    const channels = document.createElement('details'); channels.className = 'application-discord-channels';
+    const channelSummary = document.createElement('summary'); channelSummary.textContent = 'Standard Discord channels and permissions';
+    const channelIntro = document.createElement('p');
+    channelIntro.textContent = 'After authorization, DWBOT creates the standard tournament category and these fixed channels:';
+    const channelList = document.createElement('ul');
+    for (const text of ['#tournament-information — approved updates','#tournament-chat — conversation','#tournament-help — support','#admin-operations — private administration','#replay-intake — private, reserved']) {
+      const row = document.createElement('li'); row.textContent = text; channelList.append(row);
+    }
+    const channelNote = document.createElement('p');
+    channelNote.textContent = 'Existing tournaments retain their saved channel bindings. DWBOT does not rename existing channels.';
+    channels.append(channelSummary,channelIntro,channelList,channelNote);
 
     const approvalLabel = document.createElement('label');
     const consent = document.createElement('input');
     consent.type = 'checkbox'; consent.required = true;
+    approvalLabel.className = 'application-checkbox';
     approvalLabel.append(consent,document.createTextNode('I authorize DWBOT to create the listed channels and register participant commands in this server.'));
     workspaceForm.append(approvalLabel);
     workspaceForm.append(workspaceActions,roleDiscovery,approval,workspaceMessage);
@@ -409,8 +430,8 @@ export async function mountPilotSetup(options) {
     };
     discord.append(workspaceHeading,workspaceStatus,channels,editWorkspace,workspaceForm);
     void refreshWorkspace().catch(()=>{workspaceStatus.textContent='Could not load the saved Discord workspace. Refresh application settings to retry.';});
-    const storage = document.createElement('section');
-    const storageHeading = document.createElement('h2');
+    const storage = document.createElement('section'); storage.className = 'application-backup-status';
+    const storageHeading = document.createElement('h3');
     storageHeading.textContent = 'Automatic local protection';
     const backupStatus = document.createElement('p');
     backupStatus.setAttribute('role','status');
@@ -419,7 +440,8 @@ export async function mountPilotSetup(options) {
     retryBackup.textContent = 'Retry local backup';
     retryBackup.className = 'button secondary';
     retryBackup.hidden = true;
-    storage.append(storageHeading,backupStatus,retryBackup);
+    const backupPolicy = document.createElement('p'); backupPolicy.className = 'help'; backupPolicy.textContent = 'Automatic backup every six hours; up to five verified managed copies.';
+    storage.append(storageHeading,backupStatus,backupPolicy,retryBackup);
     const usage = createPilotRuntimeNotice();
     const windowsHelp = document.createElement('p');
     windowsHelp.textContent = 'When AutoStart is off, open DWBOT after signing in. To uninstall an installed copy, use Windows Settings > Apps > Installed apps and choose whether to keep tournament data.';
@@ -438,7 +460,7 @@ export async function mountPilotSetup(options) {
     if (typeof options.attachMaintenance === 'function') retentionSettings.append(maintenance);
     dataSettings.append(retentionSettings,evidenceGroup);
     options.parkMaintenance?.();
-    root.replaceChildren(heading,readiness,discord,dataSettings,form,usage);
+    root.replaceChildren(heading,readiness,discord,dataSettings,usage,form);
     options.attachMaintenance?.(maintenance);
     if (typeof options.attachMaintenance === 'function') { heading.focus(); globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); }
     if (typeof options.updateReleasePreference === 'function') {
@@ -454,7 +476,7 @@ export async function mountPilotSetup(options) {
       const retry = document.createElement('button'); retry.id = 'release-preference-retry'; retry.type = 'button'; retry.className = 'button secondary'; retry.textContent = 'Retry release check';
       retry.onclick = () => { void options.updateReleasePreference(); };
       select.onchange = () => { void options.updateReleasePreference(select.value); };
-      release.append(title,label,status,retry); root.append(release);
+      release.append(title,label,status,retry); root.insertBefore(release,usage);
       void options.updateReleasePreference();
     }
     let readinessState = {ready:false,checks:[]};
@@ -465,17 +487,26 @@ export async function mountPilotSetup(options) {
       readinessTimer = undefined;
       const result = await request('/api/setup/application-readiness');
       readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
-      readinessChecks.replaceChildren();
+      readinessChecks.replaceChildren(); completedChecks.replaceChildren();
       for (const check of readinessState.checks) {
-        const item = document.createElement('li');
-        item.textContent = `${check.label}: ${check.status === 'ready' ? 'Ready' : check.status === 'blocked' ? 'Needs attention' : 'Pending'}`;
+        const item = document.createElement('li'); item.dataset.state = check.status;
+        const title = document.createElement('strong');
+        title.textContent = `${check.label}: ${check.status === 'ready' ? 'Ready' : check.status === 'blocked' ? 'Needs attention' : 'Pending'}`;
+        item.append(title);
         if (check.detail) {
-          const detail = document.createElement('p');
-          detail.textContent = check.detail;
-          item.append(detail);
+          const detail = document.createElement('p'); detail.textContent = check.detail; item.append(detail);
         }
-        readinessChecks.append(item);
+        (check.status === 'ready' ? completedChecks : readinessChecks).append(item);
       }
+      const completeCount = completedChecks.childElementCount;
+      readinessChecks.hidden = readinessChecks.childElementCount === 0;
+      readyDetails.hidden = completeCount === 0;
+      readySummary.textContent = `Completed checks (${completeCount})`;
+      readinessStatus.textContent = readinessState.ready
+        ? 'Application is ready.'
+        : readinessState.checks.length
+          ? `${completeCount} of ${readinessState.checks.length} checks ready. Resolve the items below.`
+          : 'Readiness checks are not available yet. Refresh to retry.';
       const proceed = form.querySelector('[data-application-continue]');
       if (proceed) proceed.disabled = !readinessState.ready || preferences.revision === 0;
       if (returnButton) returnButton.disabled = !readinessState.ready;
@@ -496,10 +527,10 @@ export async function mountPilotSetup(options) {
       return readinessState;
     }
     void refreshReadiness().catch(() => {
-      readinessChecks.textContent = 'Could not check application readiness. Refresh this screen to retry.';
+      readinessStatus.textContent = 'Could not check application readiness. Refresh this screen to retry.';
     });
     function displayBackup(ready) {
-      backupStatus.textContent = ready ? 'Local backup is ready.' : 'Local backup is pending. If it stays pending, check available disk space and retry.';
+      backupStatus.textContent = ready ? 'Local backup ready.' : 'Backup pending. Check available disk space if retry is needed.';
       retryBackup.hidden = ready;
     }
     backupStatus.textContent = 'Checking local backup…';
