@@ -1042,6 +1042,7 @@ function updateEvidencePolicyPresentation() {
     evidenceChecklistItems.append(li);
   }
   const hasOccurrence = validPolicy && (policy.scope !== 'per_occurrence_override' || Boolean(items));
+  evidenceOccurrence.disabled = !validPolicy || policy.scope !== 'per_occurrence_override';
   evidenceChecklistScope.textContent = !validPolicy
     ? 'No event-specific evidence checklist is published for this viewer.'
     : policy.scope === 'tournament_wide'
@@ -1059,7 +1060,7 @@ function updateEvidencePolicyPresentation() {
   }
   evidenceChecklistLimit.hidden = false;
   if (!replayUploadAvailable) {
-    evidenceChecklistLimit.textContent = 'Follow this checklist when submitting evidence through your tournament’s Discord server.';
+    evidenceChecklistLimit.textContent = !validPolicy ? 'Ask the tournament administrator for the current evidence requirements before submitting.' : !hasOccurrence ? 'Select a scheduled game to see its evidence requirements.' : 'Follow this checklist when submitting evidence through your tournament’s Discord server.';
     return;
   }
   evidenceChecklistLimit.textContent = !validPolicy
@@ -2375,17 +2376,28 @@ function addReaderPanel(key, label, parent, nodes) {
   button.addEventListener('click', () => selectReaderTab(key));
   return panel;
 }
+const scheduleCard = document.querySelector('[data-view-page="event_schedule"]');
+const scheduleUnavailable = document.createElement('p');
+scheduleUnavailable.className = 'hint';
+scheduleUnavailable.textContent = 'The organizer has not published the schedule for this tournament view.';
 const liveReaderPanel = addReaderPanel('live','Live Tournament',dashboard,[
-  document.querySelector('.event-card'),document.querySelector('[data-view-page="event_schedule"]')
+  document.querySelector('.event-card'),scheduleUnavailable,scheduleCard
 ]);
+function syncScheduleVisibility() { scheduleUnavailable.hidden = !scheduleCard.hidden; }
+new MutationObserver(syncScheduleVisibility).observe(scheduleCard,{attributes:true,attributeFilter:['hidden']});
+syncScheduleVisibility();
 const submissionGuidance = document.createElement('section');
 submissionGuidance.className = 'card';
 const submissionTitle = document.createElement('h2'); submissionTitle.textContent = 'Your battle evidence';
 const submissionCopy = document.createElement('p');
 submissionCopy.textContent = 'Follow your tournament’s published evidence requirements. If private battle file intake is not enabled here, use the submission and receipt instructions in Discord.';
 submissionGuidance.append(submissionTitle,submissionCopy);
+// Published requirements remain readable even when private intake is disabled.
+const publishedEvidenceChecklist = document.querySelector('.evidence-checklist');
+const privateScoreForm = document.querySelector('#first-log-score-form');
+publishedEvidenceChecklist.after(privateScoreForm);
 addReaderPanel('submissions','My Submissions',dashboard,[
-  submissionGuidance,document.querySelector('#participant-draft-notice'),readOnlyGatewayNotice,
+  submissionGuidance,publishedEvidenceChecklist,document.querySelector('#participant-draft-notice'),readOnlyGatewayNotice,
   document.querySelector('.participant-reward-card'),document.querySelector('.participant-correction-card'),
   document.querySelector('.replay-upload-card'),document.querySelector('#screenshot-evidence-card'),
   document.querySelector('.participant-result-card')
@@ -2410,16 +2422,19 @@ readerTabs.get('live').setAttribute('aria-keyshortcuts','Alt+2');
 readerTabs.get('support').setAttribute('aria-keyshortcuts','Alt+3');
 function selectReaderTab(key, focus = false) {
   if (!readerTabs.has(key) || (readerEventTabs.has(key) && dashboard.hidden)) return false;
+  const previouslyFocused = document.activeElement;
+  const focusWillBeHidden = [...readerPanels].some(([name,panel])=>name!==key && panel.contains(previouslyFocused));
   readerActiveTab = key;
   for (const [name,tab] of readerTabs) {
     const selected = name === key;
     tab.setAttribute('aria-selected',String(selected)); tab.tabIndex = selected ? 0 : -1;
     readerPanels.get(name).hidden = !selected;
   }
-  if (focus) readerTabs.get(key).focus();
+  if (focus || focusWillBeHidden) readerTabs.get(key).focus({preventScroll:true});
   return true;
 }
 for (const [key,tab] of readerTabs) tab.addEventListener('keydown',event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const visible = [...readerTabs].filter(([,button]) => !button.hidden);
   const i = visible.findIndex(([name]) => name === key);
   const n = visible.length;
@@ -2433,7 +2448,7 @@ function syncReaderTabs() {
   for (const key of readerEventTabs) readerTabs.get(key).hidden = !open;
   participantCommunication.hidden = !open;
   if (open && !readerPreviouslyOpen) selectReaderTab('live');
-  else if (!open && readerEventTabs.has(readerActiveTab)) selectReaderTab('settings');
+  else if (!open && readerEventTabs.has(readerActiveTab)) selectReaderTab('settings',readerNavigation.contains(document.activeElement)||dashboard.contains(document.activeElement));
   else selectReaderTab(readerActiveTab);
   readerPreviouslyOpen = open;
 }
