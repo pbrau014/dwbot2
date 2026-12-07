@@ -574,3 +574,52 @@ body { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
   .setup-workflow-tabs [role="tab"][aria-selected="true"] { color: HighlightText; background: Highlight; border-bottom-color: Highlight; }
 }
+
+/* Workflow reflow: the same controls remain reachable in narrow and zoomed windows. */
+#admin-workflow-nav, .setup-workflow-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr));
+  align-items: stretch;
+}
+#admin-workflow-nav [role="tab"], .setup-workflow-tabs [role="tab"] {
+  width: 100%; margin: 0; min-height: 44px; height: auto;
+}
+.pilot-page, .pilot-page > *, .setup-workflow-panel > *,
+#administrator-view, #administrator-view [role="tabpanel"] > *,
+#administrator-view :is(form,fieldset,.card,.status-box,.event-list,.admin-columns,.metadata) {
+  min-inline-size: 0;
+}
+.pilot-page .pilot-grid > .pilot-field:has(#pilot-name),
+.pilot-page .pilot-grid > .pilot-field:has(textarea) { grid-column: 1 / -1; }
+.pilot-page :is(.pilot-group, .pilot-field, .pilot-progress li, details, #pilot-review),
+#administrator-view :is(.admin-operation-group, .metadata, .event-list li, label, legend, summary) {
+  overflow-wrap: anywhere;
+}
+.pilot-page .pilot-progress button { max-width: 100%; white-space: normal; text-align: start; }
+#administrator-view :is(button,select,input,textarea), .pilot-page :is(button,select,input,textarea) { max-inline-size: 100%; }
+#administrator-view :is(.action-row,.upload-actions), .pilot-page .pilot-actions { align-items: stretch; }
+#administrator-view :is(.action-row,.upload-actions) > button, .pilot-page .pilot-actions > button {
+  min-block-size: 44px; white-space: normal; overflow-wrap: anywhere;
+}
+#administrator-view .table-wrap { max-inline-size: 100%; overflow-x: auto; }
+#administrator-view .metadata dd { min-inline-size: 0; overflow-wrap: anywhere; }
+.setup-workflow-panel > details > summary, #administrator-view details > summary {
+  min-block-size: 44px; padding-block: 8px; cursor: pointer;
+}
+.pilot-page #pilot-review :is(ul,ol) { padding-inline-start: 1.5rem; }
+@media (max-width: 42rem), (max-height: 32rem) {
+  .pilot-page .pilot-actions, .view-tabs, .setup-actions { position: static; }
+  html { scroll-padding-block: 1rem; }
+  #administrator-view .admin-live-identifiers, #administrator-view .admin-event-identity { flex-basis: 100%; }
+}
+@media (max-width: 32rem) {
+  #administrator-view :is(.admin-columns,.form-grid,.status-grid,.claim-comparison,.metadata),
+  .pilot-page :is(.pilot-grid,.pilot-progress,.pilot-roster-row) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .pilot-page .pilot-actions > button, #administrator-view .action-row > button { flex: 1 1 100%; }
+}
+@media (forced-colors: active) {
+  #admin-workflow-nav [role="tab"][aria-selected="true"],
+  .setup-workflow-tabs [role="tab"][aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
