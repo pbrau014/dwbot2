@@ -83,6 +83,24 @@
       "pycryptodome==4.4.0",
       "wows-replay-parser==0.1.4"
     ],
+    "wheels": [
+      {
+        "file": "construct-2.10.70-py3-none-any.whl",
+        "sha256": "c80be81ef595a1a821ec69dc16099550ed22197615f4320b57cc9ce2a672cb30"
+      },
+      {
+        "file": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
+        "sha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad"
+      },
+      {
+        "file": "pycryptodome-4.4.0-cp39-abi3-win_amd64.whl",
+        "sha256": "c5571df4f386ff4cdc0d5d0d040af9c0bdfc59ad587bf224063d873e07acbe61"
+      },
+      {
+        "file": "wows_replay_parser-0.1.4-py3-none-any.whl",
+        "sha256": "2f2bcd009a7c8eb41a6f95177f89c48dd43764fc11626323b3203afb4ea5227a"
+      }
+    ],
     "exactBattleResultsSchema": {
       "build": "13533378",
       "sourceLicenseStatus": "no license declared in source repository; do not redistribute without permission or a clear license"
