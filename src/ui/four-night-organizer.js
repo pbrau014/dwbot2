@@ -3,7 +3,7 @@ import { EVIDENCE, EXTRA_QUESTIONS, KNOWN_MAPS, MODES, READER_QUESTIONS,
   pilotDetailDefault, utcFromLocal, getPilotIssues, localDateTime, pilotOptionAvailable, resolveFourNightSetup, starterRoster } from '../domain/pilot-setup.js';
 import { readOrganizerPanelState, writeOrganizerPanelState } from './organizer-panel-state.js';
 import { createPilotRuntimeNotice } from './pilot-setup.js';
-import { createPilotProgress, paintPilotProgress } from './pilot-setup.js';
+import { createPilotProgress, paintPilotProgress, mountWorkflowTabs } from './pilot-setup.js';
 
 const captions = {schedule:'Schedule and games',teams:'Teams and registration',battle:'Battle rules and Training Room',
   scoring:'Scoring',evidence:'Evidence and appeals',discord:'Tournament communication',review:'Review and start'};
@@ -42,6 +42,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   let expanded=readOrganizerPanelState('dwbot-four-night-organizer-sections',Object.keys(captions));
   let timer, saving, dirty=false, busy=false, saveError=false, foreignRevision=false;
   let startError='';
+  let selectedSetupTab='schedule', setupTabs;
   function confirmPendingSave(event) {
     if (!dirty && !saving && !saveError) return;
     event.preventDefault();
@@ -50,6 +51,8 @@ export async function mountOrganizer({ root, request, openAdministration, initia
   function openField(id) {
     const target=root.querySelector('#pilot-'+CSS.escape(id));
     const field=target && !target.disabled ? target : root.querySelector('#pilot-review');
+    if (!field) return;
+    setupTabs?.reveal(field);
     for(let parent=field;parent&&parent!==root;parent=parent.parentElement) if(parent.tagName==='DETAILS') parent.open=true;
     const control=field.matches('section, input, select, textarea, button, summary') ? field : field.querySelector('input, select, textarea, button, summary');
     (control||field).focus();
@@ -470,7 +473,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
           },{options:[['','Tournament setting'],['required','Required'],['optional','Optional'],['not_collected','Do not collect']]});
         }
         for(const [key,label,type] of [['date','Date','date'],['time','Start time','time'],
-          ['room','Room name','text'],['roomInstructions','Room instructions','textarea'],['pool','Prize pool','number']]) {
+          ['room','Room name','text'],['roomInstructions','Room instructions','textarea'],['pool','Calculation pool (points)','number']]) {
           if(key==='pool' && night.scoreKind==='grand')continue;
           if(!draft.training && (key==='room'||key==='roomInstructions'))continue;
           control(section,'night-'+night.roundNumber+'-'+key,label,night[key],value=>edit(key,value),{type});
@@ -503,6 +506,7 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     field(battle,'bans','Apply additional ship bans',{type:'checkbox',structural:true});
     for(const key of EXTRA_QUESTIONS.battle.filter(k=>k!=='lineup_visibility'))extra(battle,key);
     const score=detail(form,'scoring');
+    node('p','Calculation pools determine tournament points. Actual prizes and fulfillment are separate.',score).className='help';
     node('p','Damage · Kills · Race · Grand YOLO',score);
     field(score,'pool','Calculation pool (points)',integer(1,1000000));
     field(score,'multiplier','Score multiplier',{type:'number',min:0.1,max:5,step:0.1});
@@ -568,9 +572,24 @@ export async function mountOrganizer({ root, request, openAdministration, initia
     const apply=button(review,busy?'Working…':state.accepted?'Retry activation':'Accept setup and start tournament',start);
     apply.id='pilot-start';apply.className='button primary';
     if(state.accepted||busy)form.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
+    const directDetails = key => [...form.children].filter(el => el.dataset.section === key);
+    const scheduleNodes = [top,timeHelp,root.querySelector('#pilot-start-now'),root.querySelector('#pilot-new-time'),game,
+      ...directDetails('schedule'),...([...form.children].filter(el => /^night-\d+$/.test(el.dataset.section || '')))];
+    setupTabs = mountWorkflowTabs(form,'four-night-setup',[
+      ['schedule','Schedule & Games',scheduleNodes],
+      ['teams','Teams & Roster',directDetails('teams')],
+      ['battle','Battle Rules',directDetails('battle')],
+      ['scoring','Scoring',directDetails('scoring')],
+      ['evidence','Evidence & Appeals',directDetails('evidence')],
+      ['communication','Communication',directDetails('discord')],
+      ['review','Review & Start',[root.querySelector('#pilot-legacy'),review]],
+    ],{selected:selectedSetupTab,onChange:key=>{selectedSetupTab=key;},before:top,label:'Tournament setup'});
     root.append(createPilotRuntimeNotice());
     paintSummary();
-    if(focus)root.querySelector('#'+CSS.escape(focus))?.focus({preventScroll:true});
+    if(focus) {
+      const target=root.querySelector('#'+CSS.escape(focus));
+      if(target) { setupTabs.reveal(target); target.focus({preventScroll:true}); }
+    }
   }
   window.addEventListener('beforeunload',confirmPendingSave);
   render();
