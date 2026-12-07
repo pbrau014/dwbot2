@@ -1,8 +1,9 @@
 const trackedForms = '#event-form, #publication-form, #preserve-evidence-form, #admin-roster-link-form, ' +
   '#governance-form, #admin-event-closeout-form, #admin-event-progression-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form, ' +
   '#admin-event-schedule-form, #admin-event-archive-form, #log-result-approval, #log-assignment-replacement, ' +
-  'form[data-occurrence-evidence-policy], form[data-scoring-coefficient-round], form[data-phase-pool-phase], form[data-game-transition], form[data-scoring-time-game]';
-const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
+  'form[data-occurrence-evidence-policy], form[data-scoring-coefficient-round], form[data-phase-pool-phase], form[data-game-transition], form[data-scoring-time-game], form[data-activate-event-configuration]';
+const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=file]), select, textarea';
+const standaloneFields = '#completion-lead, #fixture-reason, #fixture-late-entry-id, #admin-fixture-setup-reason, #fixture-rules-reference, #fixture-roster-mode, #fixture-policy-json, #fixture-group-map, #fixture-rule-confirm';
 
 export function mountAdminStatePreservation({ root, requestJson, confirm, setStatus }) {
   const document = root.ownerDocument;
@@ -21,8 +22,15 @@ export function mountAdminStatePreservation({ root, requestJson, confirm, setSta
 
   const value = field => field.matches('[type=checkbox], [type=radio]') ? field.checked : field.value;
   const tracked = field => field.matches?.(editableFields) && !field.readOnly &&
-    !field.matches('#publication-event') && field.form?.matches(trackedForms);
-  const isDirty = (scope = root) => [...initial].some(([field, baseline]) => scope.contains(field) && value(field) !== baseline);
+    !field.matches('#publication-event') && (field.matches(standaloneFields) || field.form?.matches(trackedForms));
+  const isDirty = (scope = root) => {
+    let dirty=false;
+    for (const [field,baseline] of initial) {
+      if (!root.contains(field)) { initial.delete(field); clearFieldError(field); }
+      else if(scope.contains(field)&&value(field)!==baseline)dirty=true;
+    }
+    return dirty;
+  };
 
   function clearFieldError(field) {
     const error = errors.get(field);
