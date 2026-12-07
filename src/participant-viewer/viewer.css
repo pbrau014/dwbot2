@@ -241,3 +241,36 @@ body { font-variant-numeric: tabular-nums; }
   .reader-toolbar > button, .reader-shortcuts > a { flex: 1 1 100%; }
   .reader-identity .id-badge > span#reader-game-label { grid-row: auto; }
 }
+
+/* Participant workflow tabs preserve the snapshot and intake availability gates. */
+[hidden] { display: none !important; }
+.reader-shortcuts[role="tablist"] {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--surface); margin-block: 12px;
+}
+.reader-shortcuts [role="tab"] {
+  flex: 1 1 9rem; min-width: 0; min-block-size: 44px; padding: 10px 12px;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.35; text-align: center;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 4px;
+  color: var(--muted); background: transparent;
+}
+.reader-shortcuts [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent); background: var(--page); color: var(--text); font-weight: 700;
+}
+.reader-tab-panel { display: grid; gap: 12px; min-width: 0; scroll-margin-block-start: 1rem; }
+.reader-tab-panel > :is(.card,.next-steps,.score-evidence-warning) { min-width: 0; margin-block: 0; }
+.reader-tab-panel > :is(p,button) { margin-block: 0; }
+.reader-tab-panel > button { justify-self: start; }
+.reader-tab-panel .card { min-width: 0; overflow-wrap: anywhere; }
+#reader-panel-scores .table-wrap { max-width: 100%; overflow-x: auto; }
+#reader-panel-settings > #access { width: 100%; }
+@media (max-width: 32rem) {
+  .reader-shortcuts [role="tab"] { flex-basis: calc(50% - 6px); }
+  .reader-tab-panel > .card { padding: 13px; }
+}
+@media (max-width: 22rem) { .reader-shortcuts [role="tab"] { flex-basis: 100%; } }
+@media (forced-colors: active) {
+  .reader-shortcuts[role="tablist"] { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  .reader-shortcuts [role="tab"][aria-selected="true"] { color: HighlightText; background: Highlight; border-bottom-color: Highlight; }
+  .reader-shortcuts [role="tab"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+}
