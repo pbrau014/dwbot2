@@ -1,5 +1,7 @@
 const trackedForms = '#event-form, #publication-form, #preserve-evidence-form, #admin-roster-link-form, ' +
-  '#governance-form, #admin-event-closeout-form, #admin-event-progression-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form';
+  '#governance-form, #admin-event-closeout-form, #admin-event-progression-form, #admin-correction-form, #submission-quarantine-form, #admin-submission-hold-form, #participation-limits-form, ' +
+  '#admin-event-schedule-form, #admin-event-archive-form, #log-result-approval, #log-assignment-replacement, ' +
+  'form[data-occurrence-evidence-policy], form[data-scoring-coefficient-round], form[data-phase-pool-phase], form[data-game-transition], form[data-scoring-time-game]';
 const editableFields = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
 
 export function mountAdminStatePreservation({ root, requestJson, confirm, setStatus }) {
@@ -55,9 +57,12 @@ export function mountAdminStatePreservation({ root, requestJson, confirm, setSta
     for (const field of errors.keys()) if (scope.contains(field)) clearFieldError(field);
   }
 
-  function beforeEdit(event) {
-    const field = event.target;
+  function remember(field) {
     if (tracked(field) && !initial.has(field)) initial.set(field, value(field));
+  }
+
+  function beforeEdit(event) {
+    remember(event.target);
   }
 
   function afterEdit(event) {
@@ -127,6 +132,6 @@ export function mountAdminStatePreservation({ root, requestJson, confirm, setSta
     return preferencesLoading;
   }
 
-  return Object.freeze({ clean, isDirty, showFieldError, loadPanels,
+  return Object.freeze({ clean, isDirty, remember, showFieldError, loadPanels,
     confirmDiscard: scope => !isDirty(scope) || confirm('Discard the unsaved changes in this form?') });
 }
