@@ -80,7 +80,39 @@ jobs:
 
       - name: Build unsigned installer candidate
         shell: pwsh
-        run: ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+        run: |
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+          # Allow only reviewed hidden dependency metadata in the public upload.
+          $dist = (Resolve-Path -LiteralPath './packaging/windows/dist').Path
+          $allowedHidden = @(
+            'application-stage-ci/node_modules/.package-lock.json'
+            'application-stage-ci/node_modules/bmp-js/.npmignore'
+            'application-stage-ci/node_modules/is-url/.travis.yml'
+            'application-stage-ci/node_modules/tr46/.npmignore'
+            'application-stage-ci/node_modules/tr46/lib/.gitkeep'
+            'application-stage-ci/node_modules/zlibjs/bin/.gitkeep'
+          )
+          foreach ($folder in @('application-stage-ci', 'candidate')) {
+            foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $dist $folder) -File -Force -Recurse -ErrorAction Stop)) {
+              $relative = [IO.Path]::GetRelativePath($dist, $file.FullName).Replace('\', '/')
+              if ($relative -match '(^|/)\.' -and $allowedHidden -cnotcontains $relative) {
+                throw 'Unexpected hidden file in release upload; review the staged inventory.'
+              }
+            }
+          }
+          $hiddenLock = Join-Path $dist 'application-stage-ci/node_modules/.package-lock.json'
+          if (Test-Path -LiteralPath $hiddenLock -PathType Leaf) {
+            $lock = Get-Content -LiteralPath $hiddenLock -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            if (-not $lock.packages) { throw 'Hidden dependency lock has no package inventory.' }
+            foreach ($entry in $lock.packages.Values) {
+              if ($entry.resolved) {
+                $uri = [Uri]$entry.resolved
+                if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.Host -ne 'registry.npmjs.org' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+                  throw 'Hidden dependency lock contains an unapproved package source.'
+                }
+              }
+            }
+          }
 
       - name: Upload unsigned candidate for SignPath setup/review
         id: unsigned_candidate
@@ -92,6 +124,7 @@ jobs:
             packaging/windows/dist/application-stage-ci.signing-inventory.json
             packaging/windows/dist/candidate
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
 
       - name: Report onboarding gate
