@@ -57,7 +57,12 @@ jobs:
       - name: Run repository test suite
         shell: pwsh
         run: |
-          $testTemp = Join-Path $env:RUNNER_TEMP "dwbot-regression-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          # Resolve the runner's Local AppData path before creating isolated test storage.
+          # Do not use RUNNER_TEMP: it may be on a different volume outside LOCALAPPDATA.
+          $localAppData = node -e "process.stdout.write(require('node:fs').realpathSync.native(process.env.LOCALAPPDATA))"
+          if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathFullyQualified($localAppData)) { throw 'Could not resolve runner LOCALAPPDATA.' }
+          $testTemp = Join-Path $localAppData "dwbot-regression-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (Test-Path -LiteralPath $testTemp) { throw 'Refusing to reuse an existing regression profile.' }
           New-Item -ItemType Directory -Path $testTemp -ErrorAction Stop | Out-Null
           $env:TEMP = $testTemp
           $env:TMP = $testTemp
