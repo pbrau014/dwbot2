@@ -132,6 +132,11 @@ if ($FoundationReview) {
     ($_.signatureStatus -notin @('Valid', 'NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject))
   })
   if ($invalidSignatures.Count -gt 0) { throw 'A reviewed upstream binary has an invalid, untrusted or untimestamped signature.' }
+  $report['policy'] = 'Foundation review only: sign first-party targets; preserve upstream binaries byte-for-byte. Generated launchers are not approved. This report does not authorize production signing.'
+  foreach ($entry in $upstream) {
+    if ($entry.classification -eq 'unsigned-third-party-review-and-sign') { $entry.classification = 'unsigned-upstream-preserve' }
+  }
+  foreach ($entry in $generated) { $entry.classification = 'generated-launcher-not-approved' }
   $report['foundationReview'] = [ordered]@{
     schemaVersion = 1
     upstreamNativeFileCount = $upstream.Count
