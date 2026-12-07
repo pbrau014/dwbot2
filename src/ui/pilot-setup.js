@@ -15,20 +15,24 @@ export function createPilotRuntimeNotice() {
 
 // Native tab panels retain all existing form controls and their event listeners.
 export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, before = null, label = 'Setup sections'} = {}) {
-  const doc = parent.ownerDocument;
+  const doc = parent.ownerDocument || globalThis.document;
+  const originalChildren = Array.from(parent.childNodes ?? parent.children);
+  const anchor = before ? originalChildren.indexOf(before) : originalChildren.length;
+  if(anchor < 0)throw new Error('Workflow tab insertion anchor is not a child of its container.');
+  const moved = new Set(groups.flatMap(([, , nodes]) => nodes.filter(Boolean)));
+  const activeElement = doc.activeElement;
   const nav = doc.createElement('nav');
   nav.className = 'setup-workflow-tabs';
   nav.setAttribute('role','tablist'); nav.setAttribute('aria-label',label);
-  parent.insertBefore(nav,before);
   const entries = new Map();
-  let cursor = nav;
+  const tabbedChildren = [nav];
   for (const [key,title,nodes] of groups) {
     const tab = doc.createElement('button'); tab.type = 'button'; tab.id = prefix+'-tab-'+key;
     tab.setAttribute('role','tab'); tab.textContent = title; tab.setAttribute('aria-selected','false'); tab.tabIndex = -1;
     const panel = doc.createElement('section'); panel.id = prefix+'-panel-'+key; panel.className = 'setup-workflow-panel';
     panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',tab.id); panel.tabIndex = 0; panel.hidden = true;
     tab.setAttribute('aria-controls',panel.id);
-    nav.append(tab); cursor.after(panel); cursor = panel;
+    nav.append(tab); tabbedChildren.push(panel);
     panel.append(...nodes.filter(Boolean)); entries.set(key,{tab,panel});
     tab.addEventListener('click',() => select(key));
     tab.addEventListener('keydown',event => {
@@ -39,9 +43,10 @@ export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, b
       event.preventDefault(); select(keys[next],true);
     });
   }
+  parent.replaceChildren(...originalChildren.slice(0,anchor).filter(node=>!moved.has(node)),...tabbedChildren,...originalChildren.slice(anchor).filter(node=>!moved.has(node)));
   function select(key, focus = false) {
     if (!entries.has(key)) return false;
-    const focusWillBeHidden = [...entries].some(([name,{panel}])=>name!==key && panel.contains(doc.activeElement));
+    const focusWillBeHidden = Boolean(doc.activeElement) && [...entries].some(([name,{panel}])=>name!==key && panel.contains(doc.activeElement));
     for (const [name,{tab,panel}] of entries) {
       const active = name === key;
       tab.setAttribute('aria-selected',String(active)); tab.tabIndex = active ? 0 : -1; panel.hidden = !active;
@@ -56,6 +61,7 @@ export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, b
     return false;
   }
   select(entries.has(selected) ? selected : entries.keys().next().value);
+  if(activeElement && activeElement.isConnected && activeElement.closest?.('[hidden]')===null)activeElement.focus?.({preventScroll:true});
   return {select,reveal};
 }
 
@@ -185,7 +191,7 @@ export async function mountPilotSetup(options) {
     legend.textContent = 'What evidence would you like to collect?';
     const evidenceHelp = document.createElement('p');
     evidenceHelp.className = 'help';
-    evidenceHelp.textContent = 'Choose at least one type. Local python.log reports supply score candidates; screenshots support manual review. Full log uploads, automated OCR and replay score extraction are unavailable.';
+    evidenceHelp.textContent = 'Select at least one evidence type. Local python.log reports supply score candidates; screenshots support manual review. Full log uploads are unavailable. Automated OCR and replay score extraction remain on hold.';
     evidenceGroup.append(legend, evidenceHelp);
     const evidenceInputs = new Map();
     for (const [key, name] of EVIDENCE) {
@@ -374,7 +380,7 @@ export async function mountPilotSetup(options) {
       const row = document.createElement('li'); row.textContent = text; channelList.append(row);
     }
     const channelNote = document.createElement('p');
-    channelNote.textContent = 'Existing tournaments retain their saved channel bindings. DWBOT does not rename existing channels.';
+    channelNote.textContent = 'Channel names and purposes are fixed. Existing tournaments retain their saved channel bindings. DWBOT does not rename existing channels.';
     channels.append(channelSummary,channelIntro,channelList,channelNote);
 
     const approvalLabel = document.createElement('label');
@@ -595,8 +601,9 @@ export async function mountPilotSetup(options) {
         throw error;
       }
       if(version!==readinessVersion||!form.isConnected)return readinessState;
-      retryReadiness.disabled=false; retryReadiness.hidden=true;
-      readinessState = result && typeof result.ready === 'boolean' && Array.isArray(result.checks) ? result : {ready:false,checks:[]};
+      const validReadiness=Boolean(result && typeof result.ready === 'boolean' && Array.isArray(result.checks));
+      retryReadiness.disabled=false; retryReadiness.hidden=validReadiness;
+      readinessState = validReadiness ? result : {ready:false,checks:[]};
       readinessChecks.replaceChildren(); completedChecks.replaceChildren();
       for (const check of readinessState.checks) {
         const item = document.createElement('li'); item.dataset.state = check.status;
