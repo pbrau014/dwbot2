@@ -292,9 +292,13 @@ api('/api/config', { signal: AbortSignal.timeout(10000) }).then((config) => {
 }).catch(() => {
   status('The participant viewer could not connect to its local service. Reload this page or reopen the viewer.', true);
 });
+let readerProfileOperationBusy=false;
+let readerProfileLoadVersion=0;
 async function loadEventProfiles(preferredCode = null) {
+  const version=++readerProfileLoadVersion;
   try {
     const body = await api('/api/event-profiles');
+    if(version!==readerProfileLoadVersion)return null;
     activeReaderProfile = body.activeEventCode;
     if (!body.activeEventCode || renderedSnapshot?.eventCode !== body.activeEventCode) renderReaderIdentifiers(body.activeEventCode);
     const profiles = Array.isArray(body.profiles) ? body.profiles : [];
@@ -305,20 +309,21 @@ async function loadEventProfiles(preferredCode = null) {
     selectEventProfileButton.disabled = !eventProfileSelect.value;
     removeEventProfileButton.disabled = !eventProfileSelect.value;
     if (eventCodeInput && eventProfileSelect.value) eventCodeInput.value = eventProfileSelect.value;
-    const active = profiles.find((item) => item.eventCode === (eventProfileSelect.value || body.activeEventCode));
+    const active = profiles.find((item) => item.eventCode === body.activeEventCode);
     if (signedUpdateImport) signedUpdateImport.hidden = !active?.signedUpdateAvailable;
     liveGatewayAvailable = active?.gatewayAvailable === true;
     if (connectFeedButton) connectFeedButton.textContent = 'Connect to organizer';
     if (form && signoutButton?.hidden !== false) form.hidden = true;
     const config = await api('/api/config');
-    const sessionActive = config.viewerSessionActive === true && config.eventCode === (eventProfileSelect.value || body.activeEventCode);
+    if(version!==readerProfileLoadVersion)return null;
+    const sessionActive = config.viewerSessionActive === true && config.eventCode === body.activeEventCode;
     currentEvent = sessionActive ? config.eventCode : '';
     await loadReaderBackupStatus();
     setReadOnlyGatewayMode(true);
     updateGatewaySessionControls(sessionActive);
     if (form) form.hidden = true;
     return body;
-  } catch { eventProfileSelect.replaceChildren(new Option('Tournament list unavailable', '')); return null; }
+  } catch { if(version===readerProfileLoadVersion)eventProfileStatus.textContent='Could not refresh the tournament list. Existing selections are retained; retry.'; return null; }
 }
 async function loadReaderBackupStatus() {
   if (!readerSaveButton || !readerRestoreButton) return;
@@ -348,8 +353,10 @@ readerSaveButton?.addEventListener('click', async () => {
 readerRestoreButton?.addEventListener('click', async () => {
   if (!mayChangeReaderProfile() || !window.confirm('Restore the last saved tournament profiles and signed update on this computer? Current settings will be replaced.')) return;
   readerRestoreButton.disabled = true;
+  readerProfileOperationBusy=true;participantSessionGeneration++;
   try {
     const result = await api('/api/reader-restore-last-good', { method: 'POST', body: '{}' });
+    resetParticipantSession();
     await loadEventProfiles(result.activeEventCode);
     if (result.snapshot?.snapshot) {
       currentEvent = result.activeEventCode;
@@ -366,7 +373,7 @@ readerRestoreButton?.addEventListener('click', async () => {
     await loadReaderBackupStatus();
   } catch {
     readerRecoveryStatus.textContent = 'No valid saved viewer settings could be restored. Your current settings were not changed.';
-  } finally { await loadReaderBackupStatus(); }
+  } finally { readerProfileOperationBusy=false;await loadReaderBackupStatus();wakeReader?.(); }
 });
 eventProfileSelect?.addEventListener('change', () => {
   selectEventProfileButton.disabled = !eventProfileSelect.value;
@@ -381,9 +388,11 @@ eventProfileSelect?.addEventListener('keydown', event => {
 selectEventProfileButton?.addEventListener('click', async () => {
   if (!eventProfileSelect.value || !mayChangeReaderProfile()) return;
   selectEventProfileButton.disabled = true;
+  const selected=eventProfileSelect.value;
+  readerProfileOperationBusy=true;participantSessionGeneration++;
   try {
+    const body = await api('/api/select-event', { method: 'POST', body: JSON.stringify({ eventCode: selected }) });
     resetParticipantSession();
-    const body = await api('/api/select-event', { method: 'POST', body: JSON.stringify({ eventCode: eventProfileSelect.value }) });
     eventCodeInput.value = body.activeEventCode; document.querySelector('#viewer-code').value = '';
     liveGatewayAvailable = body.profile?.gatewayAvailable === true;
     if (connectFeedButton) connectFeedButton.hidden = !liveGatewayAvailable;
@@ -398,18 +407,20 @@ selectEventProfileButton?.addEventListener('click', async () => {
       ? `Selected ${body.profile.displayName}. Connect with the one-use code sent privately by the Tournament Administrator.`
       : `Selected ${body.profile.displayName}. Load its signed update file or paste signed update text from Discord.`;
   } catch { eventProfileStatus.textContent = 'That tournament profile could not be selected.'; }
-  finally { selectEventProfileButton.disabled = !eventProfileSelect.value; }
+  finally { readerProfileOperationBusy=false;selectEventProfileButton.disabled = !eventProfileSelect.value;wakeReader?.(); }
 });
 removeEventProfileButton?.addEventListener('click', async () => {
   const code = eventProfileSelect.value;
   if (!code || !mayChangeReaderProfile()) return;
+  readerProfileOperationBusy=true;participantSessionGeneration++;
   try {
     const body = await api(`/api/event-profiles/${encodeURIComponent(code)}`, { method: 'DELETE' });
-    if (currentEvent === code) { currentEvent = ''; dashboard.hidden = true; access.hidden = false; refreshButton.disabled = true; signoutButton.hidden = true; }
+    if (currentEvent === code || renderedSnapshot?.eventCode===code || activeReaderProfile===code) resetParticipantSession();
     eventProfileStatus.textContent = `Removed ${code} from this computer.`;
     await loadEventProfiles(body.activeEventCode);
     eventCodeInput.value = body.activeEventCode || '';
   } catch { eventProfileStatus.textContent = 'The tournament profile could not be removed.'; }
+  finally {readerProfileOperationBusy=false;wakeReader?.();}
 });
 document.querySelector('#import-event-profile')?.addEventListener('click', async () => {
   const file = eventProfileFile?.files?.[0];
@@ -825,11 +836,14 @@ async function api(path, options = {}) {
 async function importSignedUpdate(source) {
   participantDiagnostics.record('signed_update_import_started');
   if (!launchToken) { signedUpdateImportStatus.textContent = 'The local viewer session is missing. Close and reopen this viewer package.'; return; }
+  if(!mayChangeReaderProfile())return;
+  readerProfileOperationBusy=true;participantSessionGeneration++;
   try {
     const body = await api('/api/import-signed-update', { method: 'POST', body: JSON.stringify(source) });
     if (source.envelope) signedUpdateFile.value = '';
     if (source.compactText) signedUpdateText.value = '';
     updateReaderImportWarning();
+    resetParticipantSession();
     currentEvent = body.snapshot.event.eventCode;
     document.querySelector('#viewer-code').value = '';
     access.hidden = false; dashboard.hidden = false; refreshButton.disabled = false; signoutButton.hidden = true;
@@ -845,7 +859,7 @@ async function importSignedUpdate(source) {
       signed_update_sequence_conflict: 'Two updates use the same version. Ask your organizer for a new full update.',
       snapshot_cache_write_failed: 'The Reader could not save this update. Check that your disk has free space, then retry.',
     })[error.message] || 'The Reader could not verify this update. Check that it came from your organizer and matches the tournament.';
-  }
+  } finally {readerProfileOperationBusy=false;wakeReader?.();}
 }
 document.querySelector('#import-signed-update-file')?.addEventListener('click', async () => {
   const file = signedUpdateFile?.files?.[0];
@@ -2190,7 +2204,7 @@ form.addEventListener('submit', async (event) => {
 let participantSnapshotRefreshInFlight = false;
 let participantSessionGeneration = 0;
 async function refreshParticipantSnapshot({ background = false, reconnecting = false } = {}) {
-  if (participantSnapshotRefreshInFlight || (!currentEvent && !renderedSnapshot)) return;
+  if (readerProfileOperationBusy || participantSnapshotRefreshInFlight || (!currentEvent && !renderedSnapshot)) return;
   const sessionGeneration = participantSessionGeneration;
   const eventCode = currentEvent || renderedSnapshot.eventCode;
   const focused = document.activeElement;
@@ -2237,6 +2251,7 @@ refreshButton.addEventListener('click', () => { void refreshParticipantSnapshot(
 let heartbeatGeneration = 0;
 let recoveryRevision = 0;
 async function receiveHeartbeat(beat) {
+  if(readerProfileOperationBusy)return;
   const generation = ++heartbeatGeneration;
   if (recoveryReport && beat.recoveryRevision && beat.recoveryRevision !== recoveryRevision) {
     const report = await api('/api/reader-recovery').catch(() => null);
@@ -2298,6 +2313,7 @@ window.addEventListener('offline', () => {
   showConnection();
 });
 function mayChangeReaderProfile() {
+  if(readerProfileOperationBusy){status('Wait for the current tournament profile operation to finish.');return false;}
   if(firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress){status('Finish the current evidence operation before changing tournaments.');return false;}
   const hasDraft=Boolean(firstScoreDraft || document.querySelector('#first-log-score-file').files?.length || document.querySelector('#first-log-score-arena').value.trim() || screenshotEvidenceFile.files?.length);
   return !hasDraft || window.confirm('Change tournament settings and discard the unsent score or selected screenshot? Saved recovery uploads are kept.');
@@ -2340,7 +2356,7 @@ function resetParticipantSession() {
   participantResultStatus.textContent = 'Sign in to check your submission.';
 }
 signoutButton.addEventListener('click', async () => {
-  if (firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress) { status('Finish the current evidence operation before signing out.'); return; }
+  if (readerProfileOperationBusy || firstScoreBusy || screenshotUploadInProgress || replayUploadInProgress) { status('Finish the current tournament or evidence operation before signing out.'); return; }
   if (firstScoreDraft && !window.confirm('Sign out and discard the unsent reviewed score?')) return;
   signoutButton.disabled = true;
   const eventCode = currentEvent;
@@ -2460,7 +2476,7 @@ function syncReaderTabs() {
   const open = !dashboard.hidden;
   for (const key of readerEventTabs) readerTabs.get(key).hidden = !open;
   participantCommunication.hidden = !open;
-  if (open && !readerPreviouslyOpen) selectReaderTab('live');
+  if (open && !readerPreviouslyOpen && readerActiveTab!=='support') selectReaderTab('live');
   else if (!open && readerEventTabs.has(readerActiveTab)) selectReaderTab('settings',readerNavigation.contains(document.activeElement)||dashboard.contains(document.activeElement));
   else selectReaderTab(readerActiveTab);
   readerPreviouslyOpen = open;
