@@ -3928,7 +3928,9 @@ byId('administrator-view').addEventListener('click',async event=>{
  const resetCoefficients=event.target.closest('button[data-scoring-coefficient-reset]');
  const action=event.target.closest('button[data-round-action]');
  if(!sessionToken||(!load&&!loadPools&&!loadPhasePool&&!previewPhasePool&&!loadInputs&&!loadCoefficients&&!previewCoefficients&&!adjustCoefficient&&!resetCoefficients&&!action))return;
- const button=load||loadPools||loadPhasePool||previewPhasePool||loadInputs||loadCoefficients||previewCoefficients||adjustCoefficient||resetCoefficients||action;button.disabled=true;adminWorkflowRequests++;
+ const button=load||loadPools||loadPhasePool||previewPhasePool||loadInputs||loadCoefficients||previewCoefficients||adjustCoefficient||resetCoefficients||action;
+ if(button.disabled)return;
+ button.parentElement.querySelector(':scope > [data-load-error]')?.remove();button.disabled=true;adminWorkflowRequests++;
  try{
   if(load){if(![byId('event-list'),occurrencePolicyList,scoringConfigurationList].every(scope=>adminFormState.confirmDiscard(scope)))return;const eventId=load.dataset.loadEventGames;gameSettingsStatus.textContent=scoringSettingsStatus.textContent='Loading rounds and games…';const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/games');if(eventId!==byId('admin-tournament-select').value||!load.isConnected)return;const target=load.parentElement.querySelector('ul[data-event-games-list]');renderSeparatedAdminGames(target,payload,eventId);}
   else if(loadPools){const target=loadPools.parentElement.querySelector('[data-tournament-scoring-pools-for]');if(!adminFormState.confirmDiscard(target))return;const eventId=loadPools.dataset.loadTournamentScoringPools;const payload=await requestJson('/api/events/'+encodeURIComponent(eventId)+'/scoring-pools');if(!target.isConnected)return;adminFormState.clean(target);renderTournamentPrizePoolSummary(target,payload);}
@@ -4132,7 +4134,7 @@ byId('admin-ops-refresh').addEventListener('click', () => void showOperationalHe
 byId('admin-repair-run').addEventListener('click', () => void showOperationalHealth(true));
 byId('admin-recent-logs-refresh').addEventListener('click', () => { void loadAdminRecentLogs(); });
 window.addEventListener('beforeunload', (event) => {
-  if (adminFormState.isDirty() || activeUpload) { event.preventDefault(); event.returnValue = ''; }
+  if (adminFormState.isDirty() || fixtureSeedChanged || adminWorkflowRequests>0 || activeUpload) { event.preventDefault(); event.returnValue = ''; }
 });
 
 document.addEventListener('keydown', (event) => {
