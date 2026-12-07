@@ -13,6 +13,50 @@ export function createPilotRuntimeNotice() {
   return usageNote;
 }
 
+// Native tab panels retain all existing form controls and their event listeners.
+export function mountWorkflowTabs(parent, prefix, groups, {selected, onChange, before = null, label = 'Setup sections'} = {}) {
+  const doc = parent.ownerDocument;
+  const nav = doc.createElement('nav');
+  nav.className = 'setup-workflow-tabs';
+  nav.setAttribute('role','tablist'); nav.setAttribute('aria-label',label);
+  parent.insertBefore(nav,before);
+  const entries = new Map();
+  let cursor = nav;
+  for (const [key,title,nodes] of groups) {
+    const tab = doc.createElement('button'); tab.type = 'button'; tab.id = prefix+'-tab-'+key;
+    tab.setAttribute('role','tab'); tab.textContent = title; tab.setAttribute('aria-selected','false'); tab.tabIndex = -1;
+    const panel = doc.createElement('section'); panel.id = prefix+'-panel-'+key; panel.className = 'setup-workflow-panel';
+    panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',tab.id); panel.tabIndex = 0; panel.hidden = true;
+    tab.setAttribute('aria-controls',panel.id);
+    nav.append(tab); cursor.after(panel); cursor = panel;
+    panel.append(...nodes.filter(Boolean)); entries.set(key,{tab,panel});
+    tab.addEventListener('click',() => select(key));
+    tab.addEventListener('keydown',event => {
+      const keys = [...entries.keys()], index = keys.indexOf(key), count = keys.length;
+      const next = {ArrowRight:(index+1)%count,ArrowLeft:(index+count-1)%count,Home:0,End:count-1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault(); select(keys[next],true);
+    });
+  }
+  function select(key, focus = false) {
+    if (!entries.has(key)) return false;
+    for (const [name,{tab,panel}] of entries) {
+      const active = name === key;
+      tab.setAttribute('aria-selected',String(active)); tab.tabIndex = active ? 0 : -1; panel.hidden = !active;
+    }
+    onChange?.(key);
+    if (focus) entries.get(key).tab.focus();
+    return true;
+  }
+  function reveal(node) {
+    if (!node) return false;
+    for (const [key,{panel}] of entries) if (panel.contains(node)) return select(key);
+    return false;
+  }
+  select(entries.has(selected) ? selected : entries.keys().next().value);
+  return {select,reveal};
+}
+
 const setupPhases = [
   ['configuration', 'Tournament settings', 'name'],
   ['discord', 'Tournament communication', 'publish'],
@@ -115,6 +159,7 @@ export async function mountPilotSetup(options) {
     zone.value = preferences.timezone;
     zone.required = true;
     zone.maxLength = 100;
+    zone.setAttribute('form',form.id);
     label.append(zone);
     const retentionLabel = document.createElement('label');
     retentionLabel.textContent = 'How long do you want to hold tournament data for?';
@@ -153,6 +198,7 @@ export async function mountPilotSetup(options) {
     const startupLabel = document.createElement('label');
     const startupDefault = document.createElement('input');
     startupDefault.type = 'checkbox';
+    startupDefault.setAttribute('form',form.id);
     startupDefault.checked = preferences.startWithWindows === true;
     startupLabel.className = 'application-checkbox';
     startupLabel.append(startupDefault,document.createTextNode('Start DWBOT automatically when I sign in to Windows'));
@@ -463,8 +509,9 @@ export async function mountPilotSetup(options) {
     root.replaceChildren(heading,readiness,discord,dataSettings,usage,form);
     options.attachMaintenance?.(maintenance);
     if (typeof options.attachMaintenance === 'function') { heading.focus(); globalThis.window?.addEventListener('beforeunload',warnUnsavedDefaults); }
+    let releaseSection = null;
     if (typeof options.updateReleasePreference === 'function') {
-      const release = document.createElement('section'); release.className = 'setup-release-preferences';
+      const release = document.createElement('section'); releaseSection = release; release.className = 'setup-release-preferences';
       const title = document.createElement('h2'); title.textContent = 'Release notifications';
       const label = document.createElement('label'); label.textContent = 'Notify me about';
       const select = document.createElement('select'); select.id = 'release-channel'; select.disabled = true;
@@ -478,6 +525,14 @@ export async function mountPilotSetup(options) {
       select.onchange = () => { void options.updateReleasePreference(select.value); };
       release.append(title,label,status,retry); root.insertBefore(release,usage);
       void options.updateReleasePreference();
+    }
+    const settingsTabs = mountWorkflowTabs(root,'application-settings',[
+      ['host','Host & Updates',[hostHeading,label,startupLabel,releaseSection]],
+      ['discord','Discord Connection',[discord]],
+      ['storage','Evidence & Storage',[dataSettings]],
+    ],{before:discord,label:'Application settings'});
+    for (const field of [zone,retention,...evidenceInputs.values()]) {
+      field.addEventListener('invalid',() => settingsTabs.reveal(field));
     }
     let readinessState = {ready:false,checks:[]};
     let readinessPolls = 0;
@@ -588,7 +643,7 @@ export async function mountPilotSetup(options) {
         return [key, input.checked ? (['required','optional'].includes(prior) ? prior : key === 'python_log' ? 'required' : 'optional') : 'not_collected'];
       }));
       if (!Object.values(evidence).some(value => value !== 'not_collected')) {
-        message.textContent = 'Select at least one evidence type.'; evidenceInputs.values().next().value.focus(); return;
+        message.textContent = 'Select at least one evidence type.'; const first = evidenceInputs.values().next().value; settingsTabs.reveal(first); first.focus(); return;
       }
       save.disabled = true;
       try {
