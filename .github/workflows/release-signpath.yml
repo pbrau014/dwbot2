@@ -83,6 +83,8 @@ jobs:
         run: |
           ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
           ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/signing-input -PrepareExternalSigning
+          # Compile the production-shaped bootstrapper without signing or publishing the preview.
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/external-preview -PreviewExternalInstaller
           # Allow only reviewed hidden dependency metadata in the public upload.
           $dist = (Resolve-Path -LiteralPath './packaging/windows/dist').Path
           $allowedHidden = @(

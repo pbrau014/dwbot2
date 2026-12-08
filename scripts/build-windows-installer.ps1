@@ -5,6 +5,8 @@ param(
   [switch]$Release,
   [switch]$PrepareExternalSigning,
   [switch]$ReconcileExternalSigning,
+  [switch]$AssembleExternalInstaller,
+  [switch]$PreviewExternalInstaller,
   [string]$UnsignedSigningInput='',
   [string]$SignedSigningInput='',
   [string]$ExpectedSigningInputManifestSha256='',
@@ -21,19 +23,47 @@ if($PrepareExternalSigning -and ($Release -or [string]::IsNullOrWhiteSpace($Outp
 if($ReconcileExternalSigning -and ($Release -or $PrepareExternalSigning -or [string]::IsNullOrWhiteSpace($OutputDirectory))){
   throw 'Reconciliation requires a separate output directory and cannot build a release.'
 }
-if(-not $ReconcileExternalSigning -and ($UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256 -or $ExpectedSignerCertificateSha256)){
-  throw 'Reconciliation parameters require -ReconcileExternalSigning.'
+if($AssembleExternalInstaller -or $PreviewExternalInstaller){
+  if($Release -or $PrepareExternalSigning -or $ReconcileExternalSigning -or ($AssembleExternalInstaller -and $PreviewExternalInstaller) -or [string]::IsNullOrWhiteSpace($OutputDirectory)){
+    throw 'External installer assembly and preview require a separate explicit output directory and cannot be combined with other build modes.'
+  }
+}
+if(-not ($ReconcileExternalSigning -or $AssembleExternalInstaller) -and ($UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256 -or $ExpectedSignerCertificateSha256)){
+  throw 'Reconciliation parameters require -ReconcileExternalSigning or -AssembleExternalInstaller.'
 }
 function Get-Sha256([string]$Path){
   $stream=[IO.File]::OpenRead($Path)
   try { $sha=[Security.Cryptography.SHA256]::Create(); try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() } }
   finally { $stream.Dispose() }
 }
+function Assert-EmbeddedPayload([string]$Archive,[object]$Manifest,[string]$ManifestHash){
+  $expected=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+  foreach($entry in $Manifest.files){ $expected.Add([string]$entry.path,$entry) }
+  $expected.Add('application-stage-manifest.json',[pscustomobject]@{sha256=$ManifestHash;bytes=$null})
+  $zip=[IO.Compression.ZipFile]::OpenRead($Archive)
+  try{
+    $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach($entry in $zip.Entries){
+      $relative=$entry.FullName.Replace('\','/')
+      if($relative.EndsWith('/') -and $entry.Length -eq 0){ continue }
+      if(-not $seen.Add($relative) -or -not $expected.ContainsKey($relative)){ throw 'Payload ZIP contains a duplicate or unmanifested file.' }
+      $record=$expected[$relative]
+      if($null -ne $record.bytes -and [long]$record.bytes -ne $entry.Length){ throw 'Payload ZIP file length differs from its manifest.' }
+      $stream=$entry.Open()
+      try{
+        $algorithm=[Security.Cryptography.SHA256]::Create()
+        try{ $digest=([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }finally{ $algorithm.Dispose() }
+      }finally{ $stream.Dispose() }
+      if($digest -cne $record.sha256){ throw ('Payload ZIP hash differs from its manifest: '+$relative) }
+    }
+    if($seen.Count -ne $expected.Count){ throw 'Payload ZIP omits a manifest file.' }
+  }finally{ $zip.Dispose() }
+}
 function Assert-RegularTree([string]$Root){
   $item=Get-Item -LiteralPath $Root -Force
-  if(-not $item.PSIsContainer){ throw 'Expected a directory.' }
+  if($item -isnot [IO.DirectoryInfo] -or -not $item.Exists){ throw 'Expected an existing directory.' }
   for($parent=$item; $null -ne $parent; $parent=$parent.Parent){
-    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing paths may not use linked directories.' }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('Signing paths may not use linked directories: '+$parent.FullName) }
   }
   foreach($child in Get-ChildItem -LiteralPath $Root -Recurse -Force){
     if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing inputs may not contain links.' }
@@ -138,7 +168,7 @@ $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if($manifest.packageKind -ne 'windows-application-stage' -or $manifest.fullInstallerBuilt -ne $false){ throw 'Input must be an application stage, not an installer or arbitrary package.' }
 if($Release){
   if($manifest.signed -ne $true){ throw 'Release packaging requires scripts/sign-binaries.ps1 to sign and update the application stage first.' }
-  if($manifest.signing.productionQualified -eq $false -or $manifest.signing.channel -eq 'local-development'){ throw 'A self-signed local development stage cannot be used to build a production release.' }
+  if($manifest.signing.productionQualified -ne $true -or $manifest.signing.channel -eq 'local-development'){ throw 'A self-signed local development stage cannot be used to build a production release.' }
   if($manifest.productionBuildGuards.syntheticTestModeEnabled -ne $false){ throw 'Release packaging refuses an application stage that can enable synthetic test mode.' }
   if([string]::IsNullOrWhiteSpace($TimestampUrl) -or $TimestampUrl -notmatch '^https?://'){ throw 'Release signing requires an RFC 3161 timestamp URL.' }
   if([string]::IsNullOrWhiteSpace($SignToolPath)){
@@ -289,7 +319,8 @@ if($ReconcileExternalSigning){
   if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'Reconciliation requires a new output directory.' }
   $outputParent=Split-Path -Parent $out
   for($parent=(Get-Item -LiteralPath $outputParent -Force); $null -ne $parent; $parent=$parent.Parent){
-    if(-not $parent.PSIsContainer -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Output parent must be an existing non-linked directory.' }
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists){ throw ('Output parent must be an existing directory: '+$parent.FullName) }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('Output parent may not be a linked directory: '+$parent.FullName) }
   }
   $originalManifestPath=Join-Path $original 'signing-input-manifest.json'
   $returnedManifestPath=Join-Path $returned 'signing-input-manifest.json'
@@ -406,6 +437,30 @@ if($ReconcileExternalSigning){
   }
   return
 }
+$externalInstaller=$AssembleExternalInstaller -or $PreviewExternalInstaller
+$productionShape=$Release -or $externalInstaller
+$originalStage=$stage
+$reconciliationHash=$null
+if($externalInstaller){
+  if($manifest.signed -ne $false -or $manifest.productionBuildGuards.syntheticTestModeEnabled -ne $false){ throw 'External installer assembly requires an original unsigned production-guarded stage.' }
+  Assert-RegularTree $stage
+  $inputRoots=@($stage)
+  if($AssembleExternalInstaller){
+    if([string]::IsNullOrWhiteSpace($UnsignedSigningInput) -or [string]::IsNullOrWhiteSpace($SignedSigningInput)){ throw 'External installer assembly requires original and returned signing inputs.' }
+    $inputRoots+=@([IO.Path]::GetFullPath($UnsignedSigningInput),[IO.Path]::GetFullPath($SignedSigningInput))
+    foreach($inputRoot in $inputRoots){ Assert-RegularTree $inputRoot }
+  }
+  foreach($inputRoot in $inputRoots){
+    $rootPrefix=$inputRoot.TrimEnd('\')+'\'
+    $outputPrefix=$out.TrimEnd('\')+'\'
+    if($out.Equals($inputRoot,[StringComparison]::OrdinalIgnoreCase) -or $out.StartsWith($rootPrefix,[StringComparison]::OrdinalIgnoreCase) -or $inputRoot.StartsWith($outputPrefix,[StringComparison]::OrdinalIgnoreCase)){ throw 'External installer output must not overlap input directories.' }
+  }
+  if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'External installer output must be a new directory.' }
+  for($parent=(Get-Item -LiteralPath (Split-Path -Parent $out) -Force); $null -ne $parent; $parent=$parent.Parent){
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists){ throw ('External installer output parent must be an existing directory: '+$parent.FullName) }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('External installer output parent may not be a linked directory: '+$parent.FullName) }
+  }
+}
 if([string]::IsNullOrWhiteSpace($CompilerPath)){
   $CompilerPath=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 }
@@ -416,11 +471,36 @@ $work=Join-Path $out ('.installer-work-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $exe=$null
 $releasePath=$null
+$reconciliationSidecar=$null
 $completed=$false
 $packagedInstallScript=$installScript
 $packagedUninstallScript=$uninstallScript
 try {
-  if($Release){
+  if($AssembleExternalInstaller){
+    $reconciledRoot=Join-Path $work 'reconciled'
+    & $PSCommandPath -StagePath $originalStage -OutputDirectory $reconciledRoot -ReconcileExternalSigning -UnsignedSigningInput $UnsignedSigningInput -SignedSigningInput $SignedSigningInput -ExpectedSigningInputManifestSha256 $ExpectedSigningInputManifestSha256 -ExpectedSignerCertificateSha256 $ExpectedSignerCertificateSha256 -SignToolPath $SignToolPath | Out-Null
+    $reconciliationPath=Join-Path $reconciledRoot 'reconciliation-manifest.json'
+    $reconciliationHash=Get-Sha256 $reconciliationPath
+    $reconciliation=Get-Content -LiteralPath $reconciliationPath -Raw | ConvertFrom-Json
+    $stage=Join-Path $reconciledRoot 'application-stage-ci'
+    $manifestPath=Join-Path $stage 'application-stage-manifest.json'
+    $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if($reconciliation.packageKind -cne 'reconciled-external-signing-review' -or $reconciliation.productionQualified -ne $false -or
+       $reconciliation.reconciledStageManifestSha256 -cne (Get-Sha256 $manifestPath) -or $manifest.signing.channel -cne 'external-reconciled-review' -or $manifest.signing.productionQualified -ne $false){
+      throw 'External reconciliation did not produce a valid review-only stage.'
+    }
+    $packagedInstallScript=Join-Path $reconciledRoot 'installer-support/install-dwbot.release.ps1'
+    $packagedUninstallScript=Join-Path $reconciledRoot 'installer-support/uninstall-dwbot.release.ps1'
+    foreach($name in @('install-dwbot.release.ps1','uninstall-dwbot.release.ps1')){
+      $record=@($reconciliation.files | Where-Object { $_.path -ceq ('installer-support/'+$name) })
+      $support=Join-Path $reconciledRoot ('installer-support/'+$name)
+      if($record.Count -ne 1 -or (Get-Sha256 $support) -cne $record[0].sha256 -or [long](Get-Item -LiteralPath $support).Length -ne [long]$record[0].bytes){ throw 'Reconciled installer support script no longer matches its verified digest.' }
+    }
+  }elseif($PreviewExternalInstaller){
+    $previewScripts=New-ProductionInstallerScripts $installScript $uninstallScript $work
+    $packagedInstallScript=$previewScripts[0]
+    $packagedUninstallScript=$previewScripts[1]
+  }elseif($Release){
     $releaseScripts=New-ProductionInstallerScripts $installScript $uninstallScript $work
     $packagedInstallScript=$releaseScripts[0]
     $packagedUninstallScript=$releaseScripts[1]
@@ -432,6 +512,7 @@ try {
   $payload=Join-Path $work 'DWBOT-Application-Payload.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($stage,$payload,[IO.Compression.CompressionLevel]::Optimal,$false)
   $payloadHash=Get-Sha256 $payload
+  if($externalInstaller){ Assert-EmbeddedPayload $payload $manifest (Get-Sha256 $manifestPath) }
   $source=Join-Path $work 'DWBOTBootstrapper.cs'
   $bootstrapperSource=@'
 using System;
@@ -571,26 +652,34 @@ internal static class DWBOTBootstrapper {
   }
 }
 '@
-  if($Release){
+  if($productionShape){
     $bootstrapperSource=$bootstrapperSource.Replace('string testRegistryRoot = Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_REGISTRY_ROOT");','string testRegistryRoot = null;')
-    $bootstrapperSource=[regex]::Replace($bootstrapperSource,'(?s)\s*if \(!String\.IsNullOrWhiteSpace\(testRegistryRoot\)\) \{.*?\n      \}\n      info\.UseShellExecute = false;',"`r`n      info.UseShellExecute = false;")
-    if($bootstrapperSource -match 'DWBOT_INSTALL_TEST|DWBOT-Install-Test-|TestDesktopPath|SkipFirstLaunch'){ throw 'Production bootstrapper transformation left a test-only installer control in the EXE.' }
+    $testArgumentBlockPattern='(?ms)^      if \(!String\.IsNullOrWhiteSpace\(testRegistryRoot\)\) \{\r?\n.*?^      \}\r?\n(?=      info\.UseShellExecute = false;)'
+    if([regex]::Matches($bootstrapperSource,$testArgumentBlockPattern).Count -ne 1){ throw 'Expected exactly one installer test argument block.' }
+    $bootstrapperSource=[regex]::Replace($bootstrapperSource,$testArgumentBlockPattern,'')
+    if($bootstrapperSource -match 'DWBOT_INSTALL_TEST|DWBOT-Install-Test-|TestRegistrySoftwareRoot|TestDesktopPath|TestAutoStartChoice|SkipFirstLaunch'){ throw 'Production bootstrapper transformation left a test-only installer control in the EXE.' }
   }
   Set-Content -LiteralPath $source -Value $bootstrapperSource -Encoding ASCII
   $packageJson=Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json
   $version=([string]$packageJson.version) -replace '[^A-Za-z0-9._-]',''
   if(-not $version){ throw 'The staged application version is invalid.' }
-  $baseName='DWBOT-Setup-'+$version+$(if($Release){'-x64'}else{'-dev-x64'})
+  $baseName='DWBOT-Setup-'+$version+$(if($Release){'-x64'}elseif($AssembleExternalInstaller){'-external-signing-input-x64'}elseif($PreviewExternalInstaller){'-external-preview-x64'}else{'-dev-x64'})
   $suffix=if(Test-Path -LiteralPath (Join-Path $out ($baseName+'.exe'))){ '-'+(Get-Date -Format 'yyyyMMdd-HHmmss') }else{''}
   $exe=Join-Path $out ($baseName+$suffix+'.exe')
   $releasePath=$exe+'.manifest.json'
-  $compilerTarget=if($Release){'winexe'}else{'exe'}
+  if($AssembleExternalInstaller){
+    $reconciliationSidecar=$exe+'.reconciliation.json'
+    Copy-Item -LiteralPath $reconciliationPath -Destination $reconciliationSidecar -ErrorAction Stop
+    if((Get-Sha256 $reconciliationSidecar) -cne $reconciliationHash){ throw 'Reconciliation sidecar differs from its verified digest.' }
+  }
+  $compilerTarget=if($productionShape){'winexe'}else{'exe'}
   $compilerOutput=& $compiler /nologo /optimize+ "/target:$compilerTarget" /platform:x64 /reference:System.Windows.Forms.dll "/out:$exe" "/resource:$payload,DWBOT.ApplicationPayload.zip" "/resource:$packagedInstallScript,DWBOT.install-dwbot.ps1" "/resource:$packagedUninstallScript,DWBOT.uninstall-dwbot.ps1" $source 2>&1
   if($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)){ throw ('The local .NET Framework compiler failed: '+($compilerOutput -join ' ')) }
   if($Release){ Invoke-ReleaseSign $exe $script:signerArguments }
   $setupHash=Get-Sha256 $exe
+  $packageKind=if($Release){'signed-release-candidate'}elseif($AssembleExternalInstaller){'unsigned-external-installer-signing-input'}elseif($PreviewExternalInstaller){'unsigned-external-installer-preview'}else{'unsigned-development-installer'}
   $releaseManifest=[ordered]@{
-    schemaVersion=1; packageKind=$(if($Release){'signed-release-candidate'}else{'unsigned-development-installer'}); builtAt=[DateTime]::UtcNow.ToString('o')
+    schemaVersion=1; packageKind=$packageKind; builtAt=[DateTime]::UtcNow.ToString('o')
     installer=(Split-Path -Leaf $exe); installerBytes=(Get-Item -LiteralPath $exe).Length
     installerSha256=$setupHash; signed=[bool]$Release; productionRelease=$false
     bootstrapper='DWBOT .NET Framework self-extractor'; bootstrapperTarget='Windows x64; built-in .NET Framework 4.x'
@@ -608,11 +697,21 @@ internal static class DWBOTBootstrapper {
     shipCatalogState=$manifest.shipCatalogState
     limitations=$(if($Release){@('Signed release candidate; Smart App Control acceptance is not guaranteed by signing alone.','A successful package build does not establish installation or first-run behavior; verify this exact package on a clean Windows 11 enforcement-mode VM.','No automatic updater is implemented; distribute signed full installers using an authenticated release channel.','Clean-machine install, upgrade, restore, and full uninstall verification remain required.','Ship mapping remains unavailable until an authorized exact-build local catalog is configured.')}else{@('Unsigned; not a production release.','A successful package build does not establish installation or first-run behavior; consult dated installation evidence for this exact package.','Clean-machine install, upgrade, restore, and full uninstall verification remain required.','Ship mapping remains unavailable until an authorized exact-build local catalog is configured.')})
   }
+  if($externalInstaller){
+    $releaseManifest['productionQualified']=$false
+    $releaseManifest['externalSigningMode']=if($AssembleExternalInstaller){'reconciled-first-party'}else{'unsigned-preview'}
+    $releaseManifest['reconciliationManifestSha256']=$reconciliationHash
+    $releaseManifest['reconciliationManifest']=if($AssembleExternalInstaller){Split-Path -Leaf $reconciliationSidecar}else{$null}
+    $releaseManifest['originalStageManifestSha256']=Get-Sha256 (Join-Path $originalStage 'application-stage-manifest.json')
+    $releaseManifest['signerCertificateSha256']=if($AssembleExternalInstaller){$ExpectedSignerCertificateSha256.ToLowerInvariant()}else{$null}
+    $releaseManifest['originalSigningInputManifestSha256']=if($AssembleExternalInstaller){$ExpectedSigningInputManifestSha256.ToLowerInvariant()}else{$null}
+    $releaseManifest['limitations']+=@('External signing artifact; not a qualified production release.','The final installer signature and clean-machine acceptance remain mandatory.')
+  }
   Set-Content -LiteralPath $releasePath -Value ($releaseManifest|ConvertTo-Json -Depth 8) -Encoding UTF8
   $completed=$true
-  [pscustomobject]@{PackageKind=$(if($Release){'signed-release-candidate'}else{'unsigned-development-installer'});Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath)} | ConvertTo-Json -Compress
+  [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath)} | ConvertTo-Json -Compress
 } finally {
-  if(-not $completed){ foreach($partial in @($exe,$releasePath)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
+  if(-not $completed){ foreach($partial in @($exe,$releasePath,$reconciliationSidecar)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
   $rootFull=[IO.Path]::GetFullPath($out).TrimEnd('\')+'\'
   $workFull=[IO.Path]::GetFullPath($work)
   if($workFull.StartsWith($rootFull,[StringComparison]::OrdinalIgnoreCase) -and [IO.Path]::GetFileName($workFull).StartsWith('.installer-work-')){
