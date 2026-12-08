@@ -114,7 +114,8 @@ if ($FoundationReview) {
   if ($firstPartyEntries.Count -ne $firstParty.Count) { throw 'A required first-party signing target is missing.' }
   $upstream = @($native | Where-Object { $_.path -cmatch '^(node|python|node_modules)/' -and $_.path -cne $lock.excludedGeneratedLauncher })
   $generated = @($native | Where-Object { $_.path -ceq $lock.excludedGeneratedLauncher })
-  if (($firstPartyEntries.Count + $upstream.Count + $generated.Count) -ne $native.Count -or $generated.Count -gt 1) {
+  if ($generated.Count -ne 0) { throw 'Build-host-bound replay console launcher must not enter an application stage.' }
+  if (($firstPartyEntries.Count + $upstream.Count) -ne $native.Count) {
     throw 'Unclassified native executable or signing target in the application stage.'
   }
   if ($upstream.Count -ne [int]$lock.fileCount) { throw 'Upstream native file count differs from the committed inventory.' }
@@ -132,11 +133,10 @@ if ($FoundationReview) {
     ($_.signatureStatus -notin @('Valid', 'NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject))
   })
   if ($invalidSignatures.Count -gt 0) { throw 'A reviewed upstream binary has an invalid, untrusted or untimestamped signature.' }
-  $report['policy'] = 'Foundation review only: sign first-party targets; preserve upstream binaries byte-for-byte. Generated launchers are not approved. This report does not authorize production signing.'
+  $report['policy'] = 'Foundation review only: sign first-party targets; preserve upstream binaries byte-for-byte. The build-host-bound replay launcher is excluded. This report does not authorize production signing.'
   foreach ($entry in $upstream) {
     if ($entry.classification -eq 'unsigned-third-party-review-and-sign') { $entry.classification = 'unsigned-upstream-preserve' }
   }
-  foreach ($entry in $generated) { $entry.classification = 'generated-launcher-not-approved' }
   $report['foundationReview'] = [ordered]@{
     schemaVersion = 1
     upstreamNativeFileCount = $upstream.Count

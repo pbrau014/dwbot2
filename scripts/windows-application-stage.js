@@ -201,6 +201,9 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     for (const name of CONFIG_FILES) await copyFile(project, temporary, `config/${name}`);
     await copyRegularTree(path.join(runtime, 'node'), path.join(temporary, 'node'));
     await copyRegularTree(path.join(runtime, 'python'), path.join(temporary, 'python'));
+    // pip creates a console-script EXE bound to the build host's Python.
+    // DWBOT invokes its own bridge with the staged Python executable instead.
+    await rm(path.join(temporary, 'python', 'Lib', 'site-packages', 'bin', 'wowsreplay.exe'), { force: true });
     await copyFile(runtime, temporary, 'runtime-stage-manifest.json');
 
     const launcher = '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\nif not defined DWBOT_DATA_DIR set "DWBOT_DATA_DIR=%LOCALAPPDATA%\\DWBOT\\data"\r\nif not defined DWBOT_LOG_DIRECTORY set "DWBOT_LOG_DIRECTORY=%DWBOT_DATA_DIR%\\logs"\r\nif not exist "%DWBOT_DATA_DIR%" mkdir "%DWBOT_DATA_DIR%" >nul 2>&1\r\npowershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0launch-dwbot.ps1"\r\n';
