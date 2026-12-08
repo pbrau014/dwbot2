@@ -1479,7 +1479,11 @@ export async function startLocalServer(options = {}) {
         }
         const preferences = opened.repositories.applicationPreferences;
         try {
-          if (request.method === 'GET') sendJson(response, 200, preferences.read());
+          if (request.method === 'GET') {
+            const saved = preferences.read();
+            sendJson(response, 200, windowsStartupPreference.getEnabled ?
+              { ...saved, startWithWindows: windowsStartupPreference.getEnabled() } : saved);
+          }
           else {
             const input = await readJsonBody(request, 1024);
             if (!hasOnlyKeys(input, ['timezone','publish','reader','startWithWindows','signedUpdateFormats','signedUpdatePublishLocation','revision','evidence','retention'],
@@ -1492,11 +1496,12 @@ export async function startLocalServer(options = {}) {
             const saved = await opened.writeQueue.run(() => {
               const before = preferences.read();
               if (before.revision !== input.revision) return preferences.save(input, input.revision);
-              if (before.startWithWindows !== input.startWithWindows) windowsStartupPreference.setEnabled(input.startWithWindows);
+              const previousStartup = windowsStartupPreference.getEnabled ? windowsStartupPreference.getEnabled() : before.startWithWindows;
+              if (previousStartup !== input.startWithWindows) windowsStartupPreference.setEnabled(input.startWithWindows);
               try { return preferences.save(input, input.revision); }
               catch (error) {
-                if (before.startWithWindows !== input.startWithWindows) {
-                  try { windowsStartupPreference.setEnabled(before.startWithWindows); } catch {}
+                if (previousStartup !== input.startWithWindows) {
+                  try { windowsStartupPreference.setEnabled(previousStartup); } catch {}
                 }
                 throw error;
               }
