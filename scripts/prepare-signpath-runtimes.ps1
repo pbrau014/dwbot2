@@ -27,8 +27,10 @@ try {
   $gpgCommand=Get-Command gpg.exe -ErrorAction SilentlyContinue
   $gpg=if ($gpgCommand) { $gpgCommand.Source } else { Join-Path (Split-Path -Parent (Split-Path -Parent $git.Source)) 'usr/bin/gpg.exe' }
   if (-not (Test-Path -LiteralPath $gpg -PathType Leaf)) { throw 'GnuPG is required to verify the official Node release signature.' }
+  $gpgv=Join-Path (Split-Path -Parent $gpg) 'gpgv.exe'
+  if (-not (Test-Path -LiteralPath $gpgv -PathType Leaf)) { throw 'GnuPG gpgv.exe is required for isolated release verification.' }
   $keyring=Join-Path $work 'nodejs-release-keyring.kbx'
-  $signedChecksums=Join-Path $work 'SHASUMS256.txt.asc'
+  $signedChecksums=Join-Path $work 'SHASUMS256.txt.sig'
   $verifiedChecksums=Join-Path $work 'SHASUMS256.verified.txt'
   $gpgHome=Join-Path $work 'gnupg'
   New-Item -ItemType Directory -Path $gpgHome -ErrorAction Stop | Out-Null
@@ -36,13 +38,16 @@ try {
   $actualBlob=((& $git.Source hash-object --no-filters -- $keyring) -join '').Trim()
   if ($LASTEXITCODE -ne 0 -or $actualBlob -cne $pin.gitBlobSha1 -or (Get-Item -LiteralPath $keyring).Length -ne [long]$pin.bytes) { throw 'Node release keyring differs from its pinned upstream Git blob.' }
   $keyringSha256=(Get-FileHash -LiteralPath $keyring -Algorithm SHA256).Hash.ToLowerInvariant()
-  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt.asc') -OutFile $signedChecksums
-  if ((Get-Item -LiteralPath $signedChecksums).Length -gt 1MB) { throw 'Unexpectedly large Node signed checksum file.' }
-  $verification=@(& $gpg --no-options --homedir $gpgHome --no-default-keyring --keyring $keyring --batch --no-tty --no-auto-key-retrieve --auto-key-locate local --trust-model always --status-fd 1 --output $verifiedChecksums --decrypt $signedChecksums 2>&1)
+  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt.sig') -OutFile $signedChecksums
+  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt') -OutFile $verifiedChecksums
+  if ((Get-Item -LiteralPath $signedChecksums).Length -gt 1MB -or (Get-Item -LiteralPath $verifiedChecksums).Length -gt 1MB) { throw 'Unexpectedly large Node checksum or signature file.' }
+  # gpgv verifies the exact detached signature against only the pinned upstream keyring.
+  $verification=@(& $gpgv --homedir $gpgHome --keyring $keyring --status-fd 1 $signedChecksums $verifiedChecksums 2>&1)
   $verifyExit=$LASTEXITCODE
   $statusLines=@($verification | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\[GNUPG:\]' })
   $valid=@($statusLines | Where-Object { $_ -cmatch '^\[GNUPG:\] VALIDSIG [A-F0-9]{40,64} ' })
-  if ($verifyExit -ne 0 -or $valid.Count -ne 1 -or @($statusLines | Where-Object { $_ -match '^\[GNUPG:\] (BADSIG|ERRSIG|NO_PUBKEY|REVKEYSIG|EXPKEYSIG|EXPSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED)( |$)' }).Count -ne 0 -or -not (Test-Path -LiteralPath $verifiedChecksums -PathType Leaf)) { throw 'Official Node release checksum signature could not be verified against the pinned keyring.' }
+  if ($verifyExit -ne 0 -or $valid.Count -ne 1 -or @($statusLines | Where-Object { $_ -match '^\[GNUPG:\] (BADSIG|ERRSIG|NO_PUBKEY|REVKEYSIG|EXPKEYSIG|EXPSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED)( |$)' }).Count -ne 0 -or -not (Test-Path -LiteralPath $verifiedChecksums -PathType Leaf)) { $diagnostics=(@($verification | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
+    throw ('Official Node release checksum signature verification failed (exit '+$verifyExit+'). GnuPG output: '+$diagnostics.Substring(0,[Math]::Min(4000,$diagnostics.Length))) }
   $signingFingerprint=([regex]::Match($valid[0],'^\[GNUPG:\] VALIDSIG ([A-F0-9]{40,64}) ')).Groups[1].Value
   $checksums=Get-Content -LiteralPath $verifiedChecksums
   foreach ($target in @(@{name=$archiveName;hash=[string]$lock.runtime.archiveSha256FromOfficialSignedShasums},@{name='win-x64/node.exe';hash=[string]$lock.runtime.nodeExeSha256})) {
