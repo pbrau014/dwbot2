@@ -87,6 +87,8 @@ jobs:
           ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/external-preview -PreviewExternalInstaller
           # Validate the portable package without signing or uploading it.
           ./scripts/build-portable-zip.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/portable-preview -PreviewExternalSigning
+          $portableInfo = Get-Content -LiteralPath './packaging/windows/dist/portable-preview/BUILD_INFO.json' -Raw | ConvertFrom-Json
+          ./scripts/verify-release-package.ps1 -PackagePath (Join-Path './packaging/windows/dist/portable-preview' $portableInfo.packageFile) -ExpectedArchiveSha256 $portableInfo.packageSha256
           # Build the unconfigured Reader from the production-guarded staged source, without publishing it.
           $readerStagePin = (Get-Content -LiteralPath './packaging/windows/dist/signing-input/signing-input-manifest.json' -Raw | ConvertFrom-Json).sourceStageManifestSha256
           ./scripts/build-participant-viewer-package.ps1 -Standalone -StandaloneStagePath ./packaging/windows/dist/application-stage-ci -ExpectedStageManifestSha256 $readerStagePin -PackageName participant-viewer-standalone-preview -OutputRoot ./packaging/windows/dist/reader-preview
