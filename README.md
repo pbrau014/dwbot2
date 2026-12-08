@@ -1,7 +1,7 @@
 ***we all should be living into our hundreds with out the need of a doctor or prescription medicine***
 
 -----------------------------------------------------------------------------
-## Current source release — 0.1.13
+## Current source release — 0.1.14 (pre-release)
 
 SQLite schema: 0092. The application uses the pinned Node 26.13.1 runtime.
 
@@ -10,6 +10,12 @@ Both One-Night and Four-Night tournaments inherit application evidence and reten
 Automatic backups remain scheduled every six hours with up to five verified managed copies. Manual recovery, evidence preservation, and audited cleanup remain available. OCR, automatic replay score extraction and the standalone feed remain on hold.
 
 Release artifacts must be rebuilt from a clean source revision. Consult the generated BUILD_INFO.json, application-stage manifest, installer manifest and SHA-256 sidecars for the actual build identity. The source update does not establish production signing, clean-machine installation, or live Discord acceptance. Locally self-signed portable packages and unsigned development installers are not production releases.
+
+## Code signing policy
+
+See the [DWBOT code signing policy](CODE_SIGNING_POLICY.md) and [privacy notice](PRIVACY.md). Free code signing through SignPath.io and SignPath Foundation is being requested; production approval and public release are pending.
+
+See the [third-party notices](licenses/sharp-libvips-THIRD-PARTY-NOTICES.md) and [native library corresponding-source record](licenses/CORRESPONDING-SOURCE.md) for redistribution requirements.
 
 ## Historical release report — 0.1.12 (not current artifact metadata)
 
