@@ -68,7 +68,8 @@ async function startNewOwnerInstance(ownerBuild) {
         onPublicationStall: () => { if (process.connected) process.send('worker-stalled', () => {}); },
         publicationCredentialStore: credentialStore,
         credentialStore,
-        ...(Object.keys(process.env).some(key => /^DWBOT_MSIX_/i.test(key)) ? { windowsStartupPreference: createMsixStartupPreference() } : {}),
+        ...(['DWBOT_MSIX_PACKAGE_FAMILY', 'DWBOT_MSIX_MODE', 'DWBOT_MSIX_LAUNCHER_ROLE'].some(key => process.env[key] !== undefined) ?
+          { windowsStartupPreference: createMsixStartupPreference() } : {}),
         openOwnerInterface: (url) => openDefaultBrowser(url),
         requestOwnerShutdown: () => { setImmediate(() => { void stop(); }); },
       });
