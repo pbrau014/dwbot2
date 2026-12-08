@@ -13,6 +13,11 @@ const CONFIG_FILES = Object.freeze([
 ]);
 
 const HELD_READER_PACKAGES = new Set(['tesseract.js', 'tesseract.js-core']);
+const HELD_READER_TRANSITIVE_PACKAGES = new Set([
+  'bmp-js', 'idb-keyval', 'is-url', 'node-fetch', 'opencollective-postinstall',
+  'regenerator-runtime', 'wasm-feature-detect', 'zlibjs', 'whatwg-url', 'tr46',
+  'webidl-conversions',
+]);
 
 const FORBIDDEN_FILE = /(^|\/)(?:\.env(?:\..*)?|backups?|screenshots?|private|secrets?)(?:\/|$)|(?:^|\/)(?:python\.log|[^/]*\.wowsreplay|[^/]*\.sqlite3?(?:-wal|-shm)?|[^/]*\.db|[^/]*\.bak|[^/]*\.(?:pem|key|pfx|p12))$/i;
 
@@ -91,11 +96,27 @@ async function applyProductionRuntimeGuards(stageRoot) {
 }
 
 async function copyRuntimeDependencies(source, destination) {
+  const excluded = new Set(HELD_READER_PACKAGES);
+  const lock = JSON.parse(await readFile(path.join(path.dirname(source), 'package-lock.json'), 'utf8'));
+  const root = lock.packages?.[''];
+  if (root) {
+    const held = new Set([...HELD_READER_PACKAGES, ...HELD_READER_TRANSITIVE_PACKAGES]);
+    for (const [relative, metadata] of Object.entries(lock.packages)) {
+      if (relative && held.has(relative.split('node_modules/').at(-1))) continue;
+      for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+        for (const name of Object.keys(metadata[field] || {})) {
+          if (!relative && HELD_READER_PACKAGES.has(name)) continue;
+          if (held.has(name)) throw new Error(`Retained dependency ${relative || 'application'} requires held OCR dependency ${name}; review distribution scope.`);
+        }
+      }
+    }
+    for (const name of HELD_READER_TRANSITIVE_PACKAGES) excluded.add(name);
+  }
   await mkdir(destination, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {
     // npm's root .bin directory contains development command shims, not runtime dependencies.
     if (entry.name === '.bin' || entry.name === '.cache' || entry.name === '__pycache__') continue;
-    if (HELD_READER_PACKAGES.has(entry.name)) continue;
+    if (excluded.has(entry.name)) continue;
     await copyRegularTree(path.join(source, entry.name), path.join(destination, entry.name), entry.name);
   }
 }
