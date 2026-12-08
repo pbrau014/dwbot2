@@ -156,13 +156,13 @@ function Assert-SigningScript([string]$UnsignedPath,[string]$SignedPath,[string]
     throw ('Signed script content differs from its original: '+(Split-Path -Leaf $SignedPath))
   }
   $signature=Get-AuthenticodeSignature -LiteralPath $SignedPath
-  if($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate){ throw 'Expected a trusted, timestamped Authenticode signature.' }
+  if($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer){ throw 'Expected a trusted, timestamped, non-self-issued Authenticode signature.' }
   $algorithm=[Security.Cryptography.SHA256]::Create()
   try { $actual=([BitConverter]::ToString($algorithm.ComputeHash($signature.SignerCertificate.RawData))).Replace('-','').ToLowerInvariant() }
   finally { $algorithm.Dispose() }
   if($actual -cne $CertificateHash){ throw 'External signer certificate differs from the independently supplied SHA-256 pin.' }
   if(-not ($signature.SignerCertificate.EnhancedKeyUsageList | Where-Object { [string]$_.ObjectId -eq '1.3.6.1.5.5.7.3.3' })){ throw 'External signer lacks Code Signing EKU.' }
-  $verification=& $Verifier verify /pa /v $SignedPath 2>&1
+  $verification=& $Verifier verify /pa /all /v /tw $SignedPath 2>&1
   if($LASTEXITCODE -ne 0){ throw ('External signature verification failed: '+($verification -join ' ')) }
   $tokens=$null
   $parseErrors=$null
@@ -229,8 +229,18 @@ $out=[IO.Path]::GetFullPath($OutputDirectory)
 $manifestPath=Join-Path $stage 'application-stage-manifest.json'
 if(-not (Test-Path -LiteralPath $stage -PathType Container)){ throw 'Application stage folder was not found.' }
 if(-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)){ throw 'Application stage manifest was not found.' }
+if($PrepareExternalSigning -or $ReconcileExternalSigning -or $AssembleExternalInstaller -or $PreviewExternalInstaller -or $FinalizeExternalInstaller){ Assert-RegularTree $stage }
 $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if($manifest.packageKind -ne 'windows-application-stage' -or $manifest.fullInstallerBuilt -ne $false){ throw 'Input must be an application stage, not an installer or arbitrary package.' }
+if($PrepareExternalSigning -or $ReconcileExternalSigning -or $AssembleExternalInstaller -or $PreviewExternalInstaller -or $FinalizeExternalInstaller){
+  $git=Get-Command git.exe -ErrorAction Stop
+  $head=((& $git.Source -C $projectRoot rev-parse --verify HEAD 2>$null) -join '').Trim().ToLowerInvariant()
+  if($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[a-f0-9]{40,64}$' -or $manifest.sourceRevision.commitId -cne $head -or $manifest.sourceRevision.worktreeDirty -ne $false){
+    throw 'External installer modes require a stage from the exact clean source revision.'
+  }
+  $dirty=((& $git.Source -C $projectRoot status --porcelain --untracked-files=normal 2>$null) -join '').Trim()
+  if($LASTEXITCODE -ne 0 -or $dirty){ throw 'External installer modes require a clean source checkout.' }
+}
 if($Release){
   if($manifest.signed -ne $true){ throw 'Release packaging requires scripts/sign-binaries.ps1 to sign and update the application stage first.' }
   if($manifest.signing.productionQualified -ne $true -or $manifest.signing.channel -eq 'local-development'){ throw 'A self-signed local development stage cannot be used to build a production release.' }
@@ -307,7 +317,9 @@ if($PrepareExternalSigning){
     throw 'External signing output must be a new directory outside the application stage.'
   }
   $outputParent=Split-Path -Parent $out
-  if(-not (Test-Path -LiteralPath $outputParent -PathType Container)){ throw 'External signing output parent must already exist.' }
+  for($parent=(Get-Item -LiteralPath $outputParent -Force);$null -ne $parent;$parent=$parent.Parent){
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'External signing output requires an existing non-linked parent directory.' }
+  }
   New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
   $prepared=$false
   try {

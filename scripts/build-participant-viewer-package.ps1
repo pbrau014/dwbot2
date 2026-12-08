@@ -2,6 +2,8 @@ param(
   [string]$GatewayUrl,
   [string]$EventCode,
   [switch]$Standalone,
+  [string]$StandaloneStagePath,
+  [string]$ExpectedStageManifestSha256,
   [string]$DisplayName,
   [Parameter(Mandatory = $true)][string]$PackageName,
   [string]$SnapshotPublicKeyPem,
@@ -12,7 +14,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$checkoutRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$projectRoot = $checkoutRoot
+if ($Standalone) {
+  if (-not $StandaloneStagePath -or $ExpectedStageManifestSha256 -cnotmatch '^[a-fA-F0-9]{64}$') { throw 'Standalone Reader requires an explicit application stage and independently obtained manifest SHA-256.' }
+  $projectRoot = [IO.Path]::GetFullPath($StandaloneStagePath)
+} elseif ($StandaloneStagePath -or $ExpectedStageManifestSha256) { throw 'Standalone stage parameters require -Standalone.' }
 $distRoot = [System.IO.Path]::GetFullPath((Join-Path $projectRoot 'packaging\windows\dist'))
 if ($Standalone) {
   if ($EventCode -or $GatewayUrl -or $DisplayName -or $SnapshotPublicKeyPem -or $SnapshotKeyId -or $InitialSnapshotPath) { throw 'Standalone Reader does not accept event configuration.' }
@@ -55,7 +62,41 @@ function Get-Sha256ForFile([string]$FilePath) {
   } finally { $fileStream.Dispose() }
 }
 if ($Standalone) {
-  $lock=Get-Content -LiteralPath (Join-Path $projectRoot 'packaging/windows/runtime-lock.json') -Raw | ConvertFrom-Json
+  $rootItem=Get-Item -LiteralPath $projectRoot -Force
+  if ($rootItem -isnot [IO.DirectoryInfo]) { throw 'Standalone application stage must be a directory.' }
+  for ($parent=$rootItem; $null -ne $parent; $parent=$parent.Parent) {
+    if (($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Standalone application stage may not use linked directories.' }
+  }
+  $items=@(Get-ChildItem -LiteralPath $projectRoot -Recurse -Force)
+  if (@($items | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 }).Count -ne 0) { throw 'Standalone application stage may not contain links.' }
+  $stageManifestPath=Join-Path $projectRoot 'application-stage-manifest.json'
+  $stagePin=$ExpectedStageManifestSha256.ToLowerInvariant()
+  if ((Get-Sha256ForFile $stageManifestPath) -cne $stagePin) { throw 'Standalone application stage manifest differs from the independently pinned digest.' }
+  $sourceManifest=Get-Content -LiteralPath $stageManifestPath -Raw | ConvertFrom-Json
+  $git=Get-Command git.exe -ErrorAction Stop
+  $head=((& $git.Source -C $checkoutRoot rev-parse --verify HEAD 2>$null) -join '').Trim().ToLowerInvariant()
+  if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[a-f0-9]{40,64}$' -or $sourceManifest.sourceRevision.commitId -cne $head -or $sourceManifest.sourceRevision.worktreeDirty -ne $false) { throw 'Standalone stage must match the exact clean source revision.' }
+  $dirty=((& $git.Source -C $checkoutRoot status --porcelain --untracked-files=normal 2>$null) -join '').Trim()
+  if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Standalone Reader requires a clean source checkout.' }
+  if ($sourceManifest.packageKind -cne 'windows-application-stage' -or $sourceManifest.fullInstallerBuilt -ne $false -or $sourceManifest.productionBuildGuards.syntheticTestModeEnabled -ne $false -or -not ($sourceManifest.files -is [array])) { throw 'Standalone stage does not satisfy production guards.' }
+  $expected=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($record in $sourceManifest.files) {
+    $relative=[string]$record.path
+    if (-not $relative -or $relative -match '(^/|:|\\|(^|/)\.\.?(/|$)|//|/$)' -or $relative -ieq 'application-stage-manifest.json' -or $expected.ContainsKey($relative) -or $record.sha256 -cnotmatch '^[a-f0-9]{64}$' -or $null -eq $record.bytes) { throw 'Invalid standalone stage inventory.' }
+    $expected.Add($relative,$record)
+  }
+  $actual=@($items | Where-Object { $_ -is [IO.FileInfo] })
+  if ($actual.Count -ne ($expected.Count+1)) { throw 'Standalone stage file count differs from manifest.' }
+  foreach ($file in $actual) {
+    $relative=$file.FullName.Substring($projectRoot.TrimEnd('\').Length+1).Replace('\','/')
+    if ($relative -ceq 'application-stage-manifest.json') { continue }
+    if (-not $expected.ContainsKey($relative)) { throw 'Unmanifested standalone stage file.' }
+    $record=$expected[$relative]
+    if ($record.path -cne $relative -or $file.Length -ne [long]$record.bytes -or (Get-Sha256ForFile $file.FullName) -cne $record.sha256) { throw ('Standalone stage file differs from manifest: '+$relative) }
+  }
+  $runtimeLockPath=Join-Path $projectRoot 'packaging/windows/runtime-lock.json'
+  if ((Get-Sha256ForFile $runtimeLockPath) -cne (Get-Sha256ForFile (Join-Path $checkoutRoot 'packaging/windows/runtime-lock.json'))) { throw 'Standalone runtime lock differs from the reviewed checkout.' }
+  $lock=Get-Content -LiteralPath $runtimeLockPath -Raw | ConvertFrom-Json
   if ($lock.runtime.nodeExeSha256 -cnotmatch '^[a-f0-9]{64}$' -or (Get-Sha256ForFile $node) -cne $lock.runtime.nodeExeSha256) { throw 'Standalone Reader runtime hash differs from the pinned runtime.' }
   $signature=Get-AuthenticodeSignature -LiteralPath $node
   if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate) { throw 'Standalone Reader requires the trusted timestamped upstream Node executable.' }
@@ -86,7 +127,7 @@ try {
   if ($Standalone) {
     $manifestPath=Join-Path $stagePath 'participant-package-manifest.json'
     $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($manifest.standalone -ne $true -or $null -ne $manifest.eventCode -or $null -ne $manifest.gatewayUrl -or $null -ne $manifest.signedUpdateKeyId -or $manifest.initialSnapshotIncluded -ne $false -or $manifest.productionQualified -ne $false -or $manifest.productionRelease -ne $false) { throw 'Standalone Reader manifest must remain unconfigured and unqualified.' }
+    if ($manifest.sourceStageManifestSha256 -cne $stagePin -or (Get-Sha256ForFile $stageManifestPath) -cne $stagePin -or $manifest.standalone -ne $true -or $null -ne $manifest.eventCode -or $null -ne $manifest.gatewayUrl -or $null -ne $manifest.signedUpdateKeyId -or $manifest.initialSnapshotIncluded -ne $false -or $manifest.productionQualified -ne $false -or $manifest.productionRelease -ne $false) { throw 'Standalone Reader manifest must remain unconfigured and unqualified.' }
     $zip=[IO.Compression.ZipFile]::OpenRead($archivePath)
     try {
       $entry=$zip.GetEntry('participant-package-manifest.json')
