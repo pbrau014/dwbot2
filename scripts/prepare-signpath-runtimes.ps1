@@ -41,9 +41,16 @@ try {
   Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt.sig') -OutFile $signedChecksums
   Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt') -OutFile $verifiedChecksums
   if ((Get-Item -LiteralPath $signedChecksums).Length -gt 1MB -or (Get-Item -LiteralPath $verifiedChecksums).Length -gt 1MB) { throw 'Unexpectedly large Node checksum or signature file.' }
-  # gpgv verifies the exact detached signature against only the pinned upstream keyring.
-  $verification=@(& $gpgv --homedir $gpgHome --keyring $keyring --status-fd 1 $signedChecksums $verifiedChecksums 2>&1)
-  $verifyExit=$LASTEXITCODE
+  # Use gpgv's isolated default keyring and relative paths, compatible with both
+  # native Windows GnuPG and the MSYS build supplied by Git for Windows.
+  $trustedKeyring=Join-Path $gpgHome 'trustedkeys.kbx'
+  Copy-Item -LiteralPath $keyring -Destination $trustedKeyring -ErrorAction Stop
+  if ((Get-FileHash -LiteralPath $trustedKeyring -Algorithm SHA256).Hash.ToLowerInvariant() -cne $keyringSha256) { throw 'Isolated Node verification keyring differs from its pinned source.' }
+  Push-Location -LiteralPath $gpgHome
+  try {
+    $verification=@(& $gpgv --homedir . --status-fd 1 ../SHASUMS256.txt.sig ../SHASUMS256.verified.txt 2>&1)
+    $verifyExit=$LASTEXITCODE
+  } finally { Pop-Location }
   $statusLines=@($verification | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\[GNUPG:\]' })
   $valid=@($statusLines | Where-Object { $_ -cmatch '^\[GNUPG:\] VALIDSIG [A-F0-9]{40,64} ' })
   if ($verifyExit -ne 0 -or $valid.Count -ne 1 -or @($statusLines | Where-Object { $_ -match '^\[GNUPG:\] (BADSIG|ERRSIG|NO_PUBKEY|REVKEYSIG|EXPKEYSIG|EXPSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED)( |$)' }).Count -ne 0 -or -not (Test-Path -LiteralPath $verifiedChecksums -PathType Leaf)) { $diagnostics=(@($verification | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
