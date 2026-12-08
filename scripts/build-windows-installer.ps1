@@ -61,9 +61,9 @@ function Assert-EmbeddedPayload([string]$Archive,[object]$Manifest,[string]$Mani
 }
 function Assert-RegularTree([string]$Root){
   $item=Get-Item -LiteralPath $Root -Force
-  if(-not $item.PSIsContainer){ throw 'Expected a directory.' }
+  if($item -isnot [IO.DirectoryInfo] -or -not $item.Exists){ throw 'Expected an existing directory.' }
   for($parent=$item; $null -ne $parent; $parent=$parent.Parent){
-    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing paths may not use linked directories.' }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('Signing paths may not use linked directories: '+$parent.FullName) }
   }
   foreach($child in Get-ChildItem -LiteralPath $Root -Recurse -Force){
     if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing inputs may not contain links.' }
@@ -319,7 +319,8 @@ if($ReconcileExternalSigning){
   if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'Reconciliation requires a new output directory.' }
   $outputParent=Split-Path -Parent $out
   for($parent=(Get-Item -LiteralPath $outputParent -Force); $null -ne $parent; $parent=$parent.Parent){
-    if(-not $parent.PSIsContainer -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Output parent must be an existing non-linked directory.' }
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists){ throw ('Output parent must be an existing directory: '+$parent.FullName) }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('Output parent may not be a linked directory: '+$parent.FullName) }
   }
   $originalManifestPath=Join-Path $original 'signing-input-manifest.json'
   $returnedManifestPath=Join-Path $returned 'signing-input-manifest.json'
@@ -456,7 +457,8 @@ if($externalInstaller){
   }
   if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'External installer output must be a new directory.' }
   for($parent=(Get-Item -LiteralPath (Split-Path -Parent $out) -Force); $null -ne $parent; $parent=$parent.Parent){
-    if(-not $parent.PSIsContainer -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'External installer output parent must be an existing non-linked directory.' }
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists){ throw ('External installer output parent must be an existing directory: '+$parent.FullName) }
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw ('External installer output parent may not be a linked directory: '+$parent.FullName) }
   }
 }
 if([string]::IsNullOrWhiteSpace($CompilerPath)){
