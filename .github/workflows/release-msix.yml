@@ -1,0 +1,161 @@
+name: MSIX development candidate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release/0.1.14-msix-identity
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: msix-development-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage-windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      stage-sha256: ${{ steps.stage-pin.outputs.sha256 }}
+      artifact-id: ${{ steps.stage-upload.outputs.artifact-id }}
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Set up pinned Python build host
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.15.2
+
+      - name: Install locked Node dependencies
+        run: npm ci
+
+      - name: Prepare pinned test runtimes
+        shell: pwsh
+        run: |
+          ./scripts/prepare-signpath-runtimes.ps1
+          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci" -RequireVerifiedNodeShasums
+          $dist = Join-Path $PWD 'packaging/windows/dist'
+          $runtime = Join-Path $dist 'runtime-root-ci'
+          $readerTestRoot = Join-Path $dist 'application-stage-r103'
+          $replayTestRoot = Join-Path $dist 'application-stage-final-candidate'
+          foreach ($target in @($readerTestRoot, $replayTestRoot)) {
+            if (Test-Path -LiteralPath $target) { throw 'Refusing to overwrite an existing regression runtime directory.' }
+            New-Item -ItemType Directory -Path $target | Out-Null
+          }
+          Copy-Item -LiteralPath (Join-Path $runtime 'node') -Destination $readerTestRoot -Recurse -ErrorAction Stop
+          Copy-Item -LiteralPath (Join-Path $runtime 'python') -Destination $replayTestRoot -Recurse -ErrorAction Stop
+
+      - name: Run repository test suite
+        shell: pwsh
+        run: |
+          # Resolve the runner's Local AppData path before creating isolated test storage.
+          # Do not use RUNNER_TEMP: it may be on a different volume outside LOCALAPPDATA.
+          $localAppData = node -e "process.stdout.write(require('node:fs').realpathSync.native(process.env.LOCALAPPDATA))"
+          if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathFullyQualified($localAppData)) { throw 'Could not resolve runner LOCALAPPDATA.' }
+          $testTemp = Join-Path $localAppData "dwbot-regression-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (Test-Path -LiteralPath $testTemp) { throw 'Refusing to reuse an existing regression profile.' }
+          New-Item -ItemType Directory -Path $testTemp -ErrorAction Stop | Out-Null
+          $env:TEMP = $testTemp
+          $env:TMP = $testTemp
+          npm.cmd test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare application stage
+        shell: pwsh
+        run: |
+          node ./scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
+      - name: Pin and check the canonical stage
+        id: stage-pin
+        shell: bash
+        run: |
+          node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; import {createHash} from "node:crypto"; import path from "node:path"; import {verifyCanonicalApplicationStage} from "./scripts/lib/msix-stage.mjs"; const root=path.resolve("packaging/windows/dist/application-stage-ci"); const digest=createHash("sha256").update(readFileSync(path.join(root,"application-stage-manifest.json"))).digest("hex"); const stage=await verifyCanonicalApplicationStage({root,expectedManifestSha256:digest,expectedSourceRevision:process.env.GITHUB_SHA}); if(!stage.files.some(f=>f.path==="src/runtime/msix-startup-preference.mjs")) throw new Error("Missing MSIX runtime adapter"); for(const f of stage.files) if(f.path.split("/").some(part=>part.startsWith(".")) && f.path!=="node_modules/.package-lock.json") throw new Error("Unexpected hidden stage file"); appendFileSync(process.env.GITHUB_OUTPUT,"sha256="+digest+"\n"); console.log(JSON.stringify({sourceRevision:stage.sourceRevision,manifestSha256:digest,files:stage.files.length}));'
+      - name: Transfer canonical stage for gated MSIX development
+        id: stage-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix-canonical-stage-${{ github.sha }}-${{ github.run_attempt }}
+          path: packaging/windows/dist/application-stage-ci
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  linux-preflight:
+    needs: stage-windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - name: Install locked Node dependencies
+        run: npm ci
+      - name: Retrieve the exact Windows stage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.stage-windows.outputs.artifact-id }}
+          path: packaging/windows/dist/application-stage-ci
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Validate MSIX source and assets on Linux
+        shell: bash
+        env:
+          STAGE_PIN: ${{ needs.stage-windows.outputs.stage-sha256 }}
+        run: |
+          node --input-type=module -e 'import path from "node:path"; import {buildMsix,parseMsixArgs} from "./scripts/build-msix.mjs"; const args=parseMsixArgs(["--mode=dev","--validate-only","--stage="+path.resolve("packaging/windows/dist/application-stage-ci"),"--stage-sha256="+process.env.STAGE_PIN,"--source-revision="+process.env.GITHUB_SHA]); const receipt=await buildMsix(args); if(receipt.status!=="preflight-only"||receipt.pinnedToolVersionsMatch!==true||receipt.brandingFiles.length!==7||receipt.productionQualified!==false) throw new Error("MSIX preflight gate failed"); console.log(JSON.stringify(receipt));'
+
+  windows-msix:
+    needs: [stage-windows, linux-preflight]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - name: Install locked Node dependencies
+        run: npm ci
+      - name: Retrieve the exact verified Windows stage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.stage-windows.outputs.artifact-id }}
+          path: packaging/windows/dist/application-stage-ci
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Compile and reconcile unsigned development MSIX
+        shell: bash
+        env:
+          STAGE_PIN: ${{ needs.stage-windows.outputs.stage-sha256 }}
+        run: |
+          node --input-type=module -e 'import path from "node:path"; import {buildMsix,parseMsixArgs} from "./scripts/build-msix.mjs"; const args=parseMsixArgs(["--mode=dev","--stage="+path.resolve("packaging/windows/dist/application-stage-ci"),"--stage-sha256="+process.env.STAGE_PIN,"--source-revision="+process.env.GITHUB_SHA,"--output="+path.resolve("packaging/windows/dist/msix-dev-ci"),"--sdk-version=10.0.26100.0"]); try { const receipt=await buildMsix(args); if(receipt.status!=="dev-unsigned"||receipt.windowsSdkValidated!==true||receipt.signedForDevelopment!==false||receipt.productionQualified!==false) throw new Error("Unexpected candidate status"); console.log(JSON.stringify({status:receipt.status,package:receipt.package,sourceRevision:receipt.sourceRevision})); } catch(error) { for(const value of [error.stdout,error.stderr]) if(typeof value==="string"&&value) console.error(value.slice(-4000)); throw error; }'
+      - name: Upload unsigned development package and build receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dwbot-msix-dev-unsigned-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            packaging/windows/dist/msix-dev-ci/*.msix
+            packaging/windows/dist/msix-dev-ci/MSIX-BUILD-RECEIPT.json
+          if-no-files-found: error
+          retention-days: 7
