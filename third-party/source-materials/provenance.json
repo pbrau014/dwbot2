@@ -1,0 +1,360 @@
+{
+  "schemaVersion": 1,
+  "applicationVersion": "0.1.14",
+  "status": "incomplete",
+  "completeCorrespondingSource": false,
+  "publicSourceUrlVerified": false,
+  "legalReviewVerified": false,
+  "observedHistoricalStage": {
+    "workflowRunId": 47998613420,
+    "artifactId": 16141566107,
+    "sourceRevision": "fb257914af6f4244a11053b9606822f5fac42c37",
+    "artifactSha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+    "manifestSha256": "08466b99a9dc2f0b56cc61a040a5b10a94c9163459013cf906d495bf01405332",
+    "fileCount": 1092
+  },
+  "verifiedUpstreamFiles": [
+    {
+      "path": "licenses/APACHE-2.0.txt",
+      "bytes": 10273,
+      "gitBlobSha1": "37ec93a14fdcd0d6e525d97c0cfa6b314eaa98d8",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/GPL-2.0.txt",
+      "bytes": 18002,
+      "gitBlobSha1": "623b6258a134210f0b0ada106fdaab7f0370d9c5",
+      "upstreamRepository": "gcc-mirror/gcc",
+      "upstreamRevision": "releases/gcc-15.2.0",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/GPL-3.0.txt",
+      "bytes": 35147,
+      "gitBlobSha1": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "upstreamRepository": "gcc-mirror/gcc",
+      "upstreamRevision": "releases/gcc-15.2.0",
+      "upstreamPath": "COPYING3"
+    },
+    {
+      "path": "licenses/LGPL-2.1.txt",
+      "bytes": 26527,
+      "gitBlobSha1": "2d2d780e6014b850ca3b8437452e24eba5f96508",
+      "upstreamRepository": "gcc-mirror/gcc",
+      "upstreamRevision": "releases/gcc-15.2.0",
+      "upstreamPath": "COPYING.LIB"
+    },
+    {
+      "path": "licenses/LGPL-3.0.txt",
+      "bytes": 7639,
+      "gitBlobSha1": "fc8a5de7edf437cdc98a216370faf7c757279bcb",
+      "upstreamRepository": "gcc-mirror/gcc",
+      "upstreamRevision": "releases/gcc-15.2.0",
+      "upstreamPath": "COPYING3.LIB"
+    },
+    {
+      "path": "licenses/LIBVIPS-LICENSE.txt",
+      "bytes": 26530,
+      "gitBlobSha1": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+      "upstreamRepository": "libvips/libvips",
+      "upstreamRevision": "24ad4d042940e6bf99a68871ba886ca8847c9c82",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/MPL-1.1.txt",
+      "bytes": 23669,
+      "gitBlobSha1": "e1c842828c91cbb27e0345a0d3154ee0d3745a66",
+      "upstreamRepository": "spdx/license-list-data",
+      "upstreamRevision": "v3.27.0",
+      "upstreamPath": "text/MPL-1.1.txt"
+    },
+    {
+      "path": "licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md",
+      "bytes": 4230,
+      "gitBlobSha1": "e6e343ff638ba6d444e1b5b2d66098bf0e9df098",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "THIRD-PARTY-NOTICES.md"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/README.md",
+      "bytes": 11708,
+      "gitBlobSha1": "59c33817fe5dd86e03c737dbbe1b558e024f4df9",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "README.md"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build.sh",
+      "bytes": 7471,
+      "gitBlobSha1": "b10ea5320d61fdddebadad48ff8c6d92ff8dabc8",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build.sh"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/overrides.mk",
+      "bytes": 29781,
+      "gitBlobSha1": "e25d7d0749f63dae8b55b950ccb52bd51d5d00f0",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/overrides.mk"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/cairo-1-fixes.patch",
+      "bytes": 20050,
+      "gitBlobSha1": "172107ef9e17ada418d00d6e59be1871fae6d7d6",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/cairo-1-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/glib-2-dllexport-static.patch",
+      "bytes": 1193,
+      "gitBlobSha1": "38082c754bc21ba56c0c9091ca46fcfd4c4d9580",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/glib-2-dllexport-static.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/glib-2-fixes.patch",
+      "bytes": 2146,
+      "gitBlobSha1": "a02495f59795240fbd37098adc9db5e9a59b5732",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/glib-2-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/glib-2-without-gregex.patch",
+      "bytes": 7759,
+      "gitBlobSha1": "28767b95c99d1384ab9c418b04558810a3bb140d",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/glib-2-without-gregex.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/glib-2-without-win32appinfo.patch",
+      "bytes": 1146,
+      "gitBlobSha1": "aa2efde0116dc94816a5f7119101b0ff758e6fc7",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/glib-2-without-win32appinfo.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/librsvg-2-fixes.patch",
+      "bytes": 10985,
+      "gitBlobSha1": "b6198863040510ee1301b430c35a11454fd4d4c4",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/librsvg-2-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/plugins/web-deps/vips-web.mk",
+      "bytes": 2664,
+      "gitBlobSha1": "d99478a7068bdffec782722c321caa1166952290",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/plugins/web-deps/vips-web.mk"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/container/Dockerfile",
+      "bytes": 925,
+      "gitBlobSha1": "f43bec7e043a04136195f29e3ab4bafc7c00a765",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "container/Dockerfile"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/container/base.Dockerfile",
+      "bytes": 854,
+      "gitBlobSha1": "0aae35f1fd60e5d3136b2440187b22214e35bfff",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "container/base.Dockerfile"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/LICENSE.txt",
+      "bytes": 1507,
+      "gitBlobSha1": "0bdf03913ffdfd09be5a524c9303bd54a132d450",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": "LICENSE.txt"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/LICENSES.txt",
+      "bytes": 6221,
+      "gitBlobSha1": "fa56d69c930f414ac6d01a4a65c4e20e2d8540ab",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": "LICENSES.txt"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/buildlibxml.py",
+      "bytes": 27132,
+      "gitBlobSha1": "d17641c44df5f7e47093d3e3251210a6dec8164c",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": "buildlibxml.py"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/upstream-wheels.yml",
+      "bytes": 8988,
+      "gitBlobSha1": "1039cdaf22a6f77e3fbae1d22e8a50ada589fe3e",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": ".github/workflows/wheels.yml"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/LICENSE",
+      "bytes": 11357,
+      "gitBlobSha1": "8dada3edaf50dbc082c9a125058f25def75e625a",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/README.md",
+      "bytes": 1998,
+      "gitBlobSha1": "6676201c9a8b14ddea13daa765fd64772a2a3b20",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "README.md"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/build.sh",
+      "bytes": 2804,
+      "gitBlobSha1": "eca5b7f015d8234e1ffd8c5c769cca937ae0b41a",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "build.sh"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/build/win.sh",
+      "bytes": 1262,
+      "gitBlobSha1": "a92043f73d342c76722065378a9f800b1769414f",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "build/win.sh"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/populate-npm-workspace.sh",
+      "bytes": 2628,
+      "gitBlobSha1": "6073203d28eb1a395f83e554c6cda426d5975d11",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "populate-npm-workspace.sh"
+    },
+    {
+      "path": "third-party/source-materials/sharp-libvips-1.3.4/versions.properties",
+      "bytes": 594,
+      "gitBlobSha1": "c1fbc154d9ea9fece19f3a08a335709c18b3ca5e",
+      "upstreamRepository": "lovell/sharp-libvips",
+      "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "upstreamPath": "versions.properties"
+    }
+  ],
+  "sourceArchiveCandidates": [
+    {
+      "repository": "lovell/sharp",
+      "revision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "sourceUrl": "https://github.com/lovell/sharp/archive/51a990faa26ade5586a4934ac9673c98d8893326.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "lovell/sharp-libvips",
+      "revision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
+      "sourceUrl": "https://github.com/lovell/sharp-libvips/archive/ebb95f8add54eee8bed840e3fb587e4cbec857d7.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "libvips/build-win64-mxe",
+      "revision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "sourceUrl": "https://github.com/libvips/build-win64-mxe/archive/ef19ca09af2453d127453d677c849ccb37cf5694.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "libvips/libvips",
+      "revision": "24ad4d042940e6bf99a68871ba886ca8847c9c82",
+      "sourceUrl": "https://github.com/libvips/libvips/archive/24ad4d042940e6bf99a68871ba886ca8847c9c82.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "kleisauke/mxe",
+      "revision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+      "sourceUrl": "https://github.com/kleisauke/mxe/archive/c36160b231e66e1cbe032ed54aef7617e8b259da.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "lxml/lxml",
+      "revision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "sourceUrl": "https://github.com/lxml/lxml/archive/3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "nodejs/node",
+      "revision": "e9c277643b0249c50f6e6de5413be8a88ea11b6a",
+      "sourceUrl": "https://github.com/nodejs/node/archive/e9c277643b0249c50f6e6de5413be8a88ea11b6a.tar.gz",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "repository": "python/cpython",
+      "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+      "sourceUrl": "https://github.com/python/cpython/archive/5e58eaad7c58df58dfa8ea549c87996e01dd1077.tar.gz",
+      "archiveDownloadedAndVerified": false
+    }
+  ],
+  "upstreamRecipeArchivePins": [
+    {
+      "name": "libvips-8.18.7.tar.xz",
+      "url": "https://github.com/libvips/libvips/releases/download/v8.18.7/vips-8.18.7.tar.xz",
+      "sha256": "5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "cairo-1.18.6.tar.xz",
+      "url": "https://cairographics.org/releases/cairo-1.18.6.tar.xz",
+      "sha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "librsvg-2.63.2.tar.xz",
+      "url": "https://download.gnome.org/sources/librsvg/2.63/librsvg-2.63.2.tar.xz",
+      "sha256": "852b18e1a00b8605528825a27dc7748bff2a5dd254028f59dc22a34ea57e81b6",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "libiconv-1.18.tar.gz",
+      "url": "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz",
+      "sha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "libxml2-2.14.6.tar.xz",
+      "url": "https://download.gnome.org/sources/libxml2/2.14/libxml2-2.14.6.tar.xz",
+      "sha256": "7ce458a0affeb83f0b55f1f4f9e0e55735dbfc1a9de124ee86fb4a66b597203a",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "libxslt-1.1.43.tar.xz",
+      "url": "https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.43.tar.xz",
+      "sha256": "5a3d6b383ca5afc235b171118e90f5ff6aa27e9fea3303065231a6d403f0183a",
+      "archiveDownloadedAndVerified": false
+    },
+    {
+      "name": "zlib-1.3.2.tar.gz",
+      "url": "https://zlib.net/zlib-1.3.2.tar.gz",
+      "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+      "archiveDownloadedAndVerified": false
+    }
+  ],
+  "openItems": [
+    "Obtain and independently verify complete source archives, all applicable patches, build toolchain and transitive Rust/native dependencies for the exact redistributed binaries.",
+    "Reconcile historical archive against a fresh canonical build and determine exact lxml wheel native linkage.",
+    "Collect complete per-component copyright and license notices, including AOM patent terms and all native dependencies.",
+    "Verify LGPL replacement/relinking and any necessary installation-information path for EXE, portable, Reader and MSIX packages.",
+    "Publish complete corresponding source through a durable public location and independently verify its availability.",
+    "Confirm publisher privacy contact and approved public privacy URL."
+  ]
+}
