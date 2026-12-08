@@ -139,7 +139,7 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
       if (typeof record.path !== 'string' || expected.has(record.path.toLowerCase()) || !/^[a-f0-9]{64}$/.test(record.sha256) || !Number.isSafeInteger(record.bytes) || record.bytes < 0) throw new Error('Invalid standalone stage inventory.');
       expected.set(record.path.toLowerCase(), record);
     }
-    const required = ['packaging/windows/runtime-lock.json', 'node/node.exe', 'node/dwbot-node-runtime-manifest.json', 'node/LICENSE', 'LICENSE'];
+    const required = ['packaging/windows/runtime-lock.json', 'node/node.exe', 'node/dwbot-node-runtime-manifest.json', 'node/LICENSE', 'LICENSE', 'PRIVACY.md', 'CODE_SIGNING_POLICY.md'];
     for (const relative of required) {
       const record = expected.get(relative.toLowerCase());
       const file = path.join(project, ...relative.split('/'));
@@ -188,7 +188,7 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
         const expected = sourceRecords.get('src/'+record.path);
         if (!expected || expected.bytes !== record.bytes || expected.sha256 !== record.sha256) throw new Error('Standalone Reader source differs from staged inventory: '+record.path);
       }
-      for (const relative of ['LICENSE', 'node/LICENSE']) {
+      for (const relative of ['LICENSE', 'node/LICENSE', 'PRIVACY.md', 'CODE_SIGNING_POLICY.md']) {
         const destination = path.join(temporary, ...relative.split('/'));
         await mkdir(path.dirname(destination), { recursive: true });
         await cp(path.join(project, ...relative.split('/')), destination, { errorOnExist: true, force: false });
@@ -202,6 +202,21 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
     const stylesheet = (await readFile(path.join(viewerDirectory, 'viewer.css'), 'utf8')).replace(/\r\n?/g, '\n');
     await writeFile(viewerPath, template.replace(stylesheetLink, () => `<style id="reader-package-style">${stylesheet}</style>`), 'utf8');
     await copyRegularTree(nodePath, path.join(temporary, 'node', 'node.exe'), 'node/node.exe');
+    if (!standalone) {
+      // Include the actual redistributable runtime's notices in event-specific exports too.
+      // A genuine Windows PE executable must carry the upstream and DWBOT licenses.
+      const windowsExecutable = (await readFile(nodePath)).subarray(0, 2).equals(Buffer.from('MZ'));
+      for (const [source, relative] of [
+        [path.join(project, 'LICENSE'), 'LICENSE'],
+        [path.join(path.dirname(nodePath), 'LICENSE'), 'node/LICENSE'],
+        [path.join(project, 'PRIVACY.md'), 'PRIVACY.md'],
+        [path.join(project, 'CODE_SIGNING_POLICY.md'), 'CODE_SIGNING_POLICY.md'],
+      ]) {
+        const info = await lstat(source).catch(error => { if (error.code !== 'ENOENT') throw error; return null; });
+        if (!info && windowsExecutable && (relative === 'LICENSE' || relative === 'node/LICENSE' || relative === 'PRIVACY.md')) throw new Error('Required participant redistribution notice is missing: '+relative);
+        if (info) await copyRegularTree(source, path.join(temporary, ...relative.split('/')), relative);
+      }
+    }
     if (standalone) {
       await writeFile(path.join(temporary, 'participant-config.json'), '{"standalone":true}\n', { flag: 'wx' });
     } else {
@@ -247,7 +262,7 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
     const files = await inventory(temporary);
     if (standalone) {
       const expected = new Map(standaloneStage.files.map(record => [record.path, record]));
-      for (const relative of ['node/node.exe', 'node/LICENSE', 'LICENSE']) {
+      for (const relative of ['node/node.exe', 'node/LICENSE', 'LICENSE', 'PRIVACY.md', 'CODE_SIGNING_POLICY.md']) {
         const copied = files.find(record => record.path === relative);
         const original = expected.get(relative);
         if (!copied || copied.bytes !== original.bytes || copied.sha256 !== original.sha256) throw new Error('Standalone Reader copied file differs from staged inventory: '+relative);
