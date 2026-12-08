@@ -210,6 +210,17 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     const productionBuildGuards = await applyProductionRuntimeGuards(temporary);
     await copyRuntimeDependencies(path.join(project, 'node_modules'), path.join(temporary, 'node_modules'));
     for (const relative of ['LICENSE', 'PRIVACY.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json', 'scripts/launch-location.ps1']) await copyFile(project, temporary, relative);
+    // Include redistribution notices whenever the reviewed Windows native package is bundled.
+    const nativePackage = await lstat(path.join(temporary, 'node_modules', '@img', 'sharp-win32-x64', 'package.json')).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (nativePackage) {
+      for (const relative of [
+        'CODE_SIGNING_POLICY.md', 'licenses/GPL-3.0-only.txt', 'licenses/LGPL-3.0-only.txt',
+        'licenses/MPL-1.1.txt', 'licenses/sharp-libvips-THIRD-PARTY-NOTICES.md', 'licenses/CORRESPONDING-SOURCE.md',
+      ]) await copyFile(project, temporary, relative);
+    }
     const releaseNotes = await lstat(path.join(project, 'RELEASE_NOTES.md')).catch(error => {
       if (error.code !== 'ENOENT') throw error;
       return null;
