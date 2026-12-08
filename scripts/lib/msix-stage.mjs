@@ -3,6 +3,8 @@ import { constants, createReadStream } from 'node:fs';
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { MSIX_LAUNCH_CONTRACT, MSIX_REQUIRED_ASSETS, renderMsixManifest } from './msix-manifest.mjs';
+import { assertMsixPng } from './msix-assets.mjs';
+import { assertX64ConsoleExecutable } from './msix-launchers.mjs';
 
 const STAGE_MANIFEST = 'application-stage-manifest.json';
 const MAX_FILES = 10000;
@@ -120,6 +122,15 @@ function overlaps(a, b) {
   return a === b || a.startsWith(b + path.sep) || b.startsWith(a + path.sep);
 }
 
+async function verifyOverlayFormats(root) {
+  for (const asset of MSIX_REQUIRED_ASSETS) {
+    assertMsixPng(await readBounded(root, asset.path), asset);
+  }
+  for (const filename of [MSIX_LAUNCH_CONTRACT.administrator.executable, MSIX_LAUNCH_CONTRACT.reader.executable, 'DWBOTStartupTask.exe']) {
+    assertX64ConsoleExecutable(await readBounded(root, filename, 16 * 1024 * 1024));
+  }
+}
+
 // Assemble an intermediate payload only. Store compliance, PNG/PE validation,
 // SDK packaging and signing are separate gates; this function never qualifies a release.
 export async function stageMsixPayload({ canonicalRoot, expectedManifestSha256, expectedSourceRevision, overlayRoot, overlayFiles, outputDirectory, mode, env = process.env } = {}) {
@@ -128,6 +139,7 @@ export async function stageMsixPayload({ canonicalRoot, expectedManifestSha256, 
   const overlay = await physicalDirectory(overlayRoot);
   const extras = await verifyMsixInventory({ root: overlay, files: overlayFiles });
   if (JSON.stringify(extras.map(row => row.path)) !== JSON.stringify(OVERLAY) || extras.some(row => !row.bytes)) throw new Error('The launcher and visual-asset overlay must match the exact MSIX contract.');
+  await verifyOverlayFormats(overlay);
   if (typeof outputDirectory !== 'string' || !path.isAbsolute(outputDirectory)) throw new Error('An absolute new MSIX output directory is required.');
   const output = path.resolve(outputDirectory);
   await physicalDirectory(path.dirname(output));
@@ -148,6 +160,7 @@ export async function stageMsixPayload({ canonicalRoot, expectedManifestSha256, 
     }
     for (const [relative, bytes] of generated) await writeFile(path.join(output, relative), bytes, { flag: 'wx' });
     const reconciled = await verifyMsixInventory({ root: output, files });
+    await verifyOverlayFormats(output);
     await verifyMsixInventory({ root: canonical.root, files: canonical.files });
     await verifyMsixInventory({ root: overlay, files: extras });
     completed = true;
