@@ -819,10 +819,27 @@ internal static class DWBOTBootstrapper {
     $bootstrapperSource=[regex]::Replace($bootstrapperSource,$testArgumentBlockPattern,'')
     if($bootstrapperSource -match 'DWBOT_INSTALL_TEST|DWBOT-Install-Test-|TestRegistrySoftwareRoot|TestDesktopPath|TestAutoStartChoice|SkipFirstLaunch'){ throw 'Production bootstrapper transformation left a test-only installer control in the EXE.' }
   }
-  Set-Content -LiteralPath $source -Value $bootstrapperSource -Encoding ASCII
   $packageJson=Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json
   $version=([string]$packageJson.version) -replace '[^A-Za-z0-9._-]',''
   if(-not $version){ throw 'The staged application version is invalid.' }
+  if($productionShape){
+    if([string]$packageJson.version -cnotmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$'){ throw 'Production installer metadata requires a canonical numeric release version.' }
+    $parts=@($version.Split('.') | ForEach-Object { [int]$_ })
+    if(@($parts | Where-Object { $_ -gt 65534 }).Count -ne 0){ throw 'Production installer version exceeds the Windows metadata field limits.' }
+    $versionQuad=$version+'.0'
+    $assemblyMetadata=@(
+      '[assembly: AssemblyTitle("DWBOT Setup")]'
+      '[assembly: AssemblyProduct("DWBOT")]'
+      '[assembly: AssemblyDescription("DWBOT tournament management installer")]'
+      ('[assembly: AssemblyVersion("'+$versionQuad+'")]')
+      ('[assembly: AssemblyFileVersion("'+$versionQuad+'")]')
+      ('[assembly: AssemblyInformationalVersion("'+$version+'")]')
+    ) -join [Environment]::NewLine
+    $anchor='internal static class DWBOTBootstrapper {'
+    if([regex]::Matches($bootstrapperSource,[regex]::Escape($anchor)).Count -ne 1){ throw 'Production installer assembly metadata insertion point is ambiguous.' }
+    $bootstrapperSource=$bootstrapperSource.Replace($anchor,($assemblyMetadata+[Environment]::NewLine+[Environment]::NewLine+$anchor))
+  }
+  Set-Content -LiteralPath $source -Value $bootstrapperSource -Encoding ASCII
   $baseName='DWBOT-Setup-'+$version+$(if($Release){'-x64'}elseif($AssembleExternalInstaller){'-external-signing-input-x64'}elseif($PreviewExternalInstaller){'-external-preview-x64'}else{'-dev-x64'})
   $suffix=if(Test-Path -LiteralPath (Join-Path $out ($baseName+'.exe'))){ '-'+(Get-Date -Format 'yyyyMMdd-HHmmss') }else{''}
   $exe=Join-Path $out ($baseName+$suffix+'.exe')
@@ -838,6 +855,12 @@ internal static class DWBOTBootstrapper {
   if($externalInstaller){
     $layout=Get-PeSigningLayout ([IO.File]::ReadAllBytes($exe))
     if($layout.certificateSize -ne 0 -or (Get-AuthenticodeSignature -LiteralPath $exe).Status -ne 'NotSigned'){ throw 'External installer compiler output must be an unsigned x64 PE.' }
+  }
+  if($productionShape){
+    $versionInfo=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+    if($versionInfo.ProductName -cne 'DWBOT' -or $versionInfo.ProductVersion -cne $version -or
+       $versionInfo.FileMajorPart -ne $parts[0] -or $versionInfo.FileMinorPart -ne $parts[1] -or
+       $versionInfo.FileBuildPart -ne $parts[2] -or $versionInfo.FilePrivatePart -ne 0){ throw 'Compiled installer product metadata does not match the staged release version.' }
   }
   if($Release){ Invoke-ReleaseSign $exe $script:signerArguments }
   $setupHash=Get-Sha256 $exe
@@ -861,6 +884,9 @@ internal static class DWBOTBootstrapper {
     shipCatalogState=$manifest.shipCatalogState
     limitations=$(if($Release){@('Signed release candidate; Smart App Control acceptance is not guaranteed by signing alone.','A successful package build does not establish installation or first-run behavior; verify this exact package on a clean Windows 11 enforcement-mode VM.','No automatic updater is implemented; distribute signed full installers using an authenticated release channel.','Clean-machine install, upgrade, restore, and full uninstall verification remain required.','Ship mapping remains unavailable until an authorized exact-build local catalog is configured.')}else{@('Unsigned; not a production release.','A successful package build does not establish installation or first-run behavior; consult dated installation evidence for this exact package.','Clean-machine install, upgrade, restore, and full uninstall verification remain required.','Ship mapping remains unavailable until an authorized exact-build local catalog is configured.')})
   }
+  if($productionShape){
+    $releaseManifest['productMetadata']=[ordered]@{productName=$versionInfo.ProductName;productVersion=$versionInfo.ProductVersion;fileVersion=$versionInfo.FileVersion}
+  }
   if($externalInstaller){
     $releaseManifest['productionQualified']=$false
     $releaseManifest['externalSigningMode']=if($AssembleExternalInstaller){'reconciled-first-party'}else{'unsigned-preview'}
@@ -873,7 +899,7 @@ internal static class DWBOTBootstrapper {
   }
   Set-Content -LiteralPath $releasePath -Value ($releaseManifest|ConvertTo-Json -Depth 8) -Encoding UTF8
   $completed=$true
-  [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath);ManifestSha256=(Get-Sha256 $releasePath)} | ConvertTo-Json -Compress
+  [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath);ManifestSha256=(Get-Sha256 $releasePath);ProductMetadata=$releaseManifest['productMetadata']} | ConvertTo-Json -Compress
 } finally {
   if(-not $completed){ foreach($partial in @($exe,$releasePath,$reconciliationSidecar)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
   $rootFull=[IO.Path]::GetFullPath($out).TrimEnd('\')+'\'
