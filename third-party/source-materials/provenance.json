@@ -356,5 +356,27 @@
     "Verify LGPL replacement/relinking and any necessary installation-information path for EXE, portable, Reader and MSIX packages.",
     "Publish complete corresponding source through a durable public location and independently verify its availability.",
     "Confirm publisher privacy contact and approved public privacy URL."
-  ]
+  ],
+  "historicalRuntimeLicenseEvidence": [
+    {
+      "path": "node/LICENSE",
+      "bytes": 159309,
+      "sha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9",
+      "gitBlobSha1": "0497953b6df591e3228c9dc8fa4ed325b96b6fc9",
+      "normalizedLfGitBlobSha1": "fc7b8c7d2111e12c10dca5b54e8ded99f6bf1d56",
+      "sourceTreeMatchAfterLineEndingNormalization": true
+    },
+    {
+      "path": "python/LICENSE.txt",
+      "bytes": 35407,
+      "sha256": "935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68",
+      "gitBlobSha1": "628eeb27a6aeb4eb9d20102f9fb96ff452ff84c1",
+      "sourceTreeMatchAfterLineEndingNormalization": false
+    }
+  ],
+  "historicalStageReconciliation": {
+    "fileCount": 1092,
+    "hashMismatches": 0,
+    "scope": "historical application-stage files only; not the current MSIX stage"
+  }
 }

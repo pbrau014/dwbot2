@@ -28,7 +28,7 @@ Do not enter participant or event information unless you have permission to proc
 
 ## Retention and deletion
 
-Event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Requested participant roster exports are saved to Desktop, then Documents, with `%LOCALAPPDATA%\DWBOT\Exports` as the fallback when Windows blocks the first locations. Backups are retained according to the local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
+For the existing unpackaged installer, event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Microsoft Store MSIX app reset or uninstall may delete package-managed or virtualized data; persistence of the DWBOT database, WAL, evidence, logs, and backups across MSIX reset or uninstall has not yet been verified. Before resetting, uninstalling, or changing distribution channels, close DWBOT cleanly and use its backup/export functions to save a recoverable copy in a user-controlled location outside the package-managed data directories. Verify that the backup can be restored before removing the installation. Requested participant roster exports are saved to Desktop, then Documents, with `%LOCALAPPDATA%\DWBOT\Exports` as the fallback when Windows blocks the first locations. Backups are retained according to the local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
 
 ## Security and access
 
@@ -37,3 +37,9 @@ Use a password-protected Windows account, keep Windows and DWBOT updated, restri
 ## Contact and release review
 
 The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. Before public release, confirm the monitored privacy/support contact, public privacy-policy URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.
+
+**Public privacy policy:** [USER-SUPPLIED: approved public HTTPS privacy-policy URL]
+
+**Monitored privacy/support contact:** [USER-SUPPLIED: monitored privacy/support contact]
+
+**Applicable publisher legal entity and jurisdiction:** [USER-SUPPLIED: confirmed publisher legal details]

@@ -236,6 +236,14 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     for (const name of CONFIG_FILES) await copyFile(project, temporary, `config/${name}`);
     await copyRegularTree(path.join(runtime, 'node'), path.join(temporary, 'node'));
     await copyRegularTree(path.join(runtime, 'python'), path.join(temporary, 'python'));
+    // Use the exact notices shipped with the cryptographically pinned runtime
+    // distributions, including bundled-library notices absent from source-tree LICENSE files.
+    if (complianceInputs.every(Boolean)) {
+      for (const [source, destination] of [['node/LICENSE', 'licenses/NODEJS-LICENSE.txt'], ['python/LICENSE.txt', 'licenses/PYTHON-LICENSE.txt']]) {
+        await requireRegularFile(path.join(temporary, source), 'bundled runtime license');
+        await cp(path.join(temporary, source), path.join(temporary, destination), { errorOnExist: true, force: false });
+      }
+    }
     // pip creates a console-script EXE bound to the build host's Python.
     // DWBOT invokes its own bridge with the staged Python executable instead.
     await rm(path.join(temporary, 'python', 'Lib', 'site-packages', 'bin', 'wowsreplay.exe'), { force: true });

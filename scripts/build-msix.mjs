@@ -13,7 +13,7 @@ import { stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory 
 
 const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const DIGEST = /^[a-f0-9]{64}$/;
-const LICENSES = ['LGPL-2.1', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'APACHE-2.0', 'MPL-1.1', 'LIBVIPS-LICENSE'];
+const LICENSES = ['LGPL-2.1', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'APACHE-2.0', 'MPL-1.1', 'LIBVIPS-LICENSE', 'NODEJS-LICENSE', 'PYTHON-LICENSE'];
 const PROVENANCE = 'third-party/source-materials/provenance.json';
 const FOOTPRINT = ['AppxBlockMap.xml', '[Content_Types].xml'];
 const TEXT = /(?:\.(?:xml|json|js|mjs|cjs|ts|cts|mts|py|pyx|pxd|pxi|sql|html|css|md|txt|rst|ps1|cmd|h|cc|gyp|xsl|rng|bnf|_pth|typed)$|(?:^|\/)(?:LICENSE[^/]*|NOTICE[^/]*|README[^/]*|METADATA|RECORD|WHEEL|COPYING[^/]*))$/i;
@@ -62,6 +62,10 @@ export async function verifyProductionInputs(canonical, env = process.env) {
     'licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md', ...LICENSES.map(name => 'licenses/' + name + '.txt')];
   const byPath = new Map(canonical.files.map(row => [row.path, row]));
   for (const relative of required) if (!byPath.get(relative)?.bytes) throw new Error('Production compliance file missing or empty: ' + relative);
+  for (const [original, alias] of [['node/LICENSE', 'licenses/NODEJS-LICENSE.txt'], ['python/LICENSE.txt', 'licenses/PYTHON-LICENSE.txt']]) {
+    const left = byPath.get(original), right = byPath.get(alias);
+    if (!left || !right || left.bytes !== right.bytes || left.sha256 !== right.sha256) throw new Error('Bundled runtime license alias differs from original: ' + alias);
+  }
   let notices, privacy, provenance;
   for (const row of canonical.files) {
     if (!TEXT.test(row.path) && !required.includes(row.path)) continue;
