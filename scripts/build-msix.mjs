@@ -13,7 +13,8 @@ import { stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory 
 
 const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const DIGEST = /^[a-f0-9]{64}$/;
-const LICENSES = ['LGPL-2.1', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'APACHE-2.0', 'NODEJS-LICENSE', 'PYTHON-LICENSE'];
+const LICENSES = ['LGPL-2.1', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'APACHE-2.0', 'MPL-1.1', 'LIBVIPS-LICENSE'];
+const PROVENANCE = 'third-party/source-materials/provenance.json';
 const FOOTPRINT = ['AppxBlockMap.xml', '[Content_Types].xml'];
 const TEXT = /(?:\.(?:xml|json|js|mjs|cjs|ts|cts|mts|py|pyx|pxd|pxi|sql|html|css|md|txt|rst|ps1|cmd|h|cc|gyp|xsl|rng|bnf|_pth|typed)$|(?:^|\/)(?:LICENSE[^/]*|NOTICE[^/]*|README[^/]*|METADATA|RECORD|WHEEL|COPYING[^/]*))$/i;
 
@@ -57,19 +58,33 @@ async function readText(root, row) {
 export async function verifyProductionInputs(canonical, env = process.env) {
   const privacyUrl = publicHttps(env.DWBOT_MSIX_PRIVACY_URL, 'Public privacy URL');
   const sourceUrl = publicHttps(env.DWBOT_MSIX_SOURCE_URL, 'Corresponding-source URL');
-  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', ...LICENSES.map(name => 'licenses/' + name + '.txt')];
+  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', PROVENANCE, 'node/LICENSE', 'python/LICENSE.txt',
+    'licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md', ...LICENSES.map(name => 'licenses/' + name + '.txt')];
   const byPath = new Map(canonical.files.map(row => [row.path, row]));
   for (const relative of required) if (!byPath.get(relative)?.bytes) throw new Error('Production compliance file missing or empty: ' + relative);
-  let notices;
+  let notices, privacy, provenance;
   for (const row of canonical.files) {
     if (!TEXT.test(row.path) && !required.includes(row.path)) continue;
     const content = await readText(canonical.root, row);
     assertNoUnresolvedInputs(content, row.path);
     if (required.includes(row.path) && !content.trim()) throw new Error('Empty production compliance file: ' + row.path);
     if (row.path === 'THIRD-PARTY-NOTICES.md') notices = content;
+    if (row.path === 'PRIVACY.md') privacy = content;
+    if (row.path === PROVENANCE) provenance = JSON.parse(content);
+    if (['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', PROVENANCE].includes(row.path)) {
+      const original = await readFile(path.join(canonical.root, row.path));
+      if (!Buffer.from(content, 'utf8').equals(original)) throw new Error('Publisher compliance material must be UTF-8 without BOM: ' + row.path);
+    }
   }
   if (!notices.includes(sourceUrl)) throw new Error('Corresponding-source URL must appear in third-party notices.');
-  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, legalReviewVerified: false });
+  if (!privacy.includes(privacyUrl)) throw new Error('Public privacy URL must appear in the privacy notice.');
+  if (provenance?.schemaVersion !== 1 || provenance.applicationVersion !== canonical.applicationVersion ||
+      provenance.completeCorrespondingSource !== true || provenance.publicSourceUrlVerified !== true ||
+      provenance.legalReviewVerified !== true || provenance.publicSourceUrl !== sourceUrl ||
+      provenance.publicPrivacyUrl !== privacyUrl || !Array.isArray(provenance.openItems) || provenance.openItems.length !== 0) {
+    throw new Error('Corresponding-source collection and legal release review are incomplete.');
+  }
+  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, legalReviewVerified: true });
 }
 
 function run(executable, args, cwd) {

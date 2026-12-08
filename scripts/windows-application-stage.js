@@ -215,6 +215,20 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       return null;
     });
     if (releaseNotes) await copyFile(project, temporary, 'RELEASE_NOTES.md');
+    // Ship the approved third-party notices in every distribution built from this stage.
+    // Older isolated fixtures without compliance materials retain their original layout.
+    const compliancePaths = ['THIRD-PARTY-NOTICES.md', 'third-party/source-materials/provenance.json', 'licenses'];
+    const complianceInputs = await Promise.all(compliancePaths.map(relative => lstat(path.join(project, relative)).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    })));
+    if (complianceInputs.some(Boolean)) {
+      if (complianceInputs.some((info, index) => !info || info.isSymbolicLink() || (index === 2 ? !info.isDirectory() : !info.isFile()))) {
+        throw new Error('Third-party compliance materials must be present as a complete regular-file set.');
+      }
+      for (const relative of compliancePaths.slice(0, 2)) await copyFile(project, temporary, relative);
+      await copyRegularTree(path.join(project, 'licenses'), path.join(temporary, 'licenses'), 'licenses');
+    }
     // The installed organizer exports signed participant packages locally.
     // Include only these public build tools, never development/live helper scripts.
     for (const relative of ['scripts/build-participant-viewer-package.ps1', 'scripts/participant-viewer-package.js',
