@@ -239,7 +239,8 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       '$process.Dispose()',
       '',
     ].join('\r\n');
-    await writeFile(path.join(temporary, 'launch-dwbot.ps1'), hiddenLauncher, 'utf8');
+    // Windows PowerShell 5.1 needs a BOM to interpret non-ASCII UTF-8 source reliably.
+    await writeFile(path.join(temporary, 'launch-dwbot.ps1'), '\uFEFF' + hiddenLauncher, 'utf8');
     const stageReadme = [
       '# DWBOT Windows application stage',
       '',
