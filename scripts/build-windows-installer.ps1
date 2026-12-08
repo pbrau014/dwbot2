@@ -3,6 +3,7 @@ param(
   [string]$OutputDirectory='',
   [string]$CompilerPath='',
   [switch]$Release,
+  [switch]$PrepareExternalSigning,
   [string]$SignToolPath='',
   [string]$CertificateThumbprint='',
   [ValidateSet('CurrentUser','LocalMachine')][string]$CertificateStoreLocation='CurrentUser',
@@ -11,6 +12,7 @@ param(
   [string]$TimestampUrl='http://timestamp.digicert.com'
 )
 $ErrorActionPreference='Stop'
+if($PrepareExternalSigning -and ($Release -or [string]::IsNullOrWhiteSpace($OutputDirectory))){ throw 'External signing preparation requires its own explicit output directory and cannot be combined with -Release.' }
 function Get-Sha256([string]$Path){
   $stream=[IO.File]::OpenRead($Path)
   try { $sha=[Security.Cryptography.SHA256]::Create(); try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() } }
@@ -41,7 +43,7 @@ param(
   [Parameter(Mandatory=$true)][string]$LogPath
 )
 '@
-  $installText=[regex]::Replace($installText,'(?ms)^param\(\r?\n.*?^\)\r?\n',$installParamReplacement)
+  $installText=[regex]::Replace($installText,'(?ms)^param\(\r?\n.*?^\)\r?\n',($installParamReplacement+"`r`n"))
   $installText=[regex]::Replace($installText,'(?ms)^\$registrySoftwareRoot=''HKCU:\\Software''\r?\nif\(\$TestRegistrySoftwareRoot\)\{.*?^\$desktopPath=if\(\$TestDesktopPath\).*?\r?\n',"`$registrySoftwareRoot='HKCU:\Software'`r`n`$desktopPath=[Environment]::GetFolderPath('Desktop')`r`n")
   $installText=$installText.Replace('if(-not $SkipFirstLaunch){','if($true){')
   if($installText -match 'TestRegistrySoftwareRoot|TestDesktopPath|TestAutoStartChoice|SkipFirstLaunch'){ throw 'Production installer transformation left a test-only parameter in the install script.' }
@@ -57,6 +59,12 @@ param(
   $uninstallOut=Join-Path $WorkDirectory 'uninstall-dwbot.release.ps1'
   Set-Content -LiteralPath $installOut -Value $installText -Encoding UTF8
   Set-Content -LiteralPath $uninstallOut -Value $uninstallText -Encoding UTF8
+  foreach($scriptPath in @($installOut,$uninstallOut)){
+    $tokens=$null
+    $parseErrors=$null
+    $null=[System.Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$tokens,[ref]$parseErrors)
+    if($parseErrors.Count -gt 0){ throw ('Production installer support script failed PowerShell parsing: '+(Split-Path -Leaf $scriptPath)) }
+  }
   return @($installOut,$uninstallOut)
 }
 $script:signtool=''
@@ -136,6 +144,73 @@ if($Release){
 $installScript=Join-Path $projectRoot 'packaging\windows\install-dwbot.ps1'
 $uninstallScript=Join-Path $projectRoot 'packaging\windows\uninstall-dwbot.ps1'
 foreach($required in @($installScript,$uninstallScript)){ if(-not (Test-Path -LiteralPath $required -PathType Leaf)){ throw 'An installer support script is missing.' } }
+if($PrepareExternalSigning){
+  if($manifest.signed -ne $false -or $manifest.productionBuildGuards.syntheticTestModeEnabled -ne $false){
+    throw 'External signing preparation requires the original unsigned, production-guarded application stage.'
+  }
+  $stagePrefix=$stage.TrimEnd('\')+'\'
+  if($out.Equals($stage,[StringComparison]::OrdinalIgnoreCase) -or $out.StartsWith($stagePrefix,[StringComparison]::OrdinalIgnoreCase) -or
+      $out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){
+    throw 'External signing output must be a new directory outside the application stage.'
+  }
+  $outputParent=Split-Path -Parent $out
+  if(-not (Test-Path -LiteralPath $outputParent -PathType Container)){ throw 'External signing output parent must already exist.' }
+  New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
+  $prepared=$false
+  try {
+    $reviewPath=Join-Path $out 'foundation-review.json'
+    & (Join-Path $PSScriptRoot 'inventory-binaries.ps1') -Root $stage -OutputPath $reviewPath -FoundationReview | Out-Null
+    $review=(Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json).foundationReview
+    if($review.upstreamNativeIntegrityVerified -ne $true -or $review.generatedLauncherNotApproved.Count -ne 0 -or $review.firstPartySigningTargets.Count -ne 6){
+      throw 'Application stage did not satisfy the Foundation signing-input policy.'
+    }
+    Remove-Item -LiteralPath $reviewPath -Force
+    $signingFiles=New-Object 'System.Collections.Generic.List[object]'
+    foreach($relative in $review.firstPartySigningTargets){
+      $entry=@($manifest.files | Where-Object { $_.path -ceq $relative })
+      if($entry.Count -ne 1){ throw 'A first-party signing target does not have an exact manifest entry.' }
+      $sourcePath=Join-Path $stage $relative
+      $artifactRelative='application-stage-ci/'+$relative
+      $destinationPath=Join-Path $out $artifactRelative
+      New-Item -ItemType Directory -Path (Split-Path -Parent $destinationPath) -Force | Out-Null
+      Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -ErrorAction Stop
+      $hash=Get-Sha256 $destinationPath
+      $size=(Get-Item -LiteralPath $destinationPath).Length
+      if($hash -cne $entry[0].sha256 -or [long]$size -ne [long]$entry[0].bytes){ throw 'A signing input changed during preparation.' }
+      if((Get-AuthenticodeSignature -LiteralPath $destinationPath).Status -ne 'NotSigned'){ throw 'A first-party signing input is not unsigned.' }
+      $signingFiles.Add([ordered]@{path=$artifactRelative; kind='application-script'; bytes=[long]$size; sha256=$hash})
+    }
+    $supportDirectory=Join-Path $out 'installer-support'
+    New-Item -ItemType Directory -Path $supportDirectory | Out-Null
+    $supportScripts=New-ProductionInstallerScripts $installScript $uninstallScript $supportDirectory
+    foreach($scriptPath in $supportScripts){
+      if((Get-AuthenticodeSignature -LiteralPath $scriptPath).Status -ne 'NotSigned'){ throw 'A generated installer support script is not unsigned.' }
+      $signingFiles.Add([ordered]@{
+        path='installer-support/'+(Split-Path -Leaf $scriptPath)
+        kind='installer-support-script'
+        bytes=[long](Get-Item -LiteralPath $scriptPath).Length
+        sha256=(Get-Sha256 $scriptPath)
+      })
+    }
+    if($signingFiles.Count -ne 8){ throw 'The signing input must contain exactly eight first-party scripts.' }
+    $signingManifest=[ordered]@{
+      schemaVersion=1
+      packageKind='unsigned-external-signing-input'
+      productionSigningAuthorized=$false
+      sourceRevision=$manifest.sourceRevision
+      sourceStageManifestSha256=(Get-Sha256 $manifestPath)
+      upstreamNativeInventorySha256=$review.upstreamNativeInventorySha256
+      files=$signingFiles.ToArray()
+    }
+    $signingManifestPath=Join-Path $out 'signing-input-manifest.json'
+    [IO.File]::WriteAllText($signingManifestPath,($signingManifest | ConvertTo-Json -Depth 10)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $prepared=$true
+    [pscustomobject]@{PackageKind=$signingManifest.packageKind;SigningTargets=$signingFiles.Count;ManifestSha256=(Get-Sha256 $signingManifestPath);ProductionSigningAuthorized=$false} | ConvertTo-Json -Compress
+  } finally {
+    if(-not $prepared -and (Test-Path -LiteralPath $out -PathType Container)){ Remove-Item -LiteralPath $out -Recurse -Force }
+  }
+  return
+}
 if([string]::IsNullOrWhiteSpace($CompilerPath)){
   $CompilerPath=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 }

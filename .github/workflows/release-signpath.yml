@@ -82,6 +82,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/signing-input -PrepareExternalSigning
           # Allow only reviewed hidden dependency metadata in the public upload.
           $dist = (Resolve-Path -LiteralPath './packaging/windows/dist').Path
           $allowedHidden = @(
@@ -92,7 +93,7 @@ jobs:
             'application-stage-ci/node_modules/tr46/lib/.gitkeep'
             'application-stage-ci/node_modules/zlibjs/bin/.gitkeep'
           )
-          foreach ($folder in @('application-stage-ci', 'candidate')) {
+          foreach ($folder in @('application-stage-ci', 'candidate', 'signing-input')) {
             foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $dist $folder) -File -Force -Recurse -ErrorAction Stop)) {
               $relative = [IO.Path]::GetRelativePath($dist, $file.FullName).Replace('\', '/')
               if ($relative -match '(^|/)\.' -and $allowedHidden -cnotcontains $relative) {
@@ -123,6 +124,7 @@ jobs:
             packaging/windows/dist/application-stage-ci
             packaging/windows/dist/application-stage-ci.signing-inventory.json
             packaging/windows/dist/candidate
+            packaging/windows/dist/signing-input
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14
@@ -131,4 +133,5 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Unsigned candidate uploaded as ${{ steps.unsigned_candidate.outputs['artifact-id'] }}"
-          Write-Host 'No signing request is submitted by this preparatory workflow. Complete SIGNPATH_SETUP.md and configure the approved project policy before signing.'
+          Write-Host 'First-party signing input is included in the signing-input directory of the candidate artifact.'
+          Write-Host 'No signing request is submitted by this preparatory workflow. Production signing requires an approved SignPath project and signing policy.'
