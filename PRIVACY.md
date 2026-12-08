@@ -1,7 +1,10 @@
 # DWBOT privacy notice
 
-**Version:** 0.1.12 pre-release source
-**Last reviewed:** 2026-12-01
+**Version:** 0.1.14 pre-release source
+**Last reviewed:** 2026-12-08
+**Microsoft Store publisher display name:** dwbot
+**Store product:** [DWBOT](https://apps.microsoft.com/detail/9NSSNWPV16DV) (9NSSNWPV16DV)
+**Store package:** `dwbot.dwbot`
 
 This notice describes the DWBOT Windows local client based on its current source and packaging configuration. It must be reviewed with the release owner and updated with a support contact and applicable legal entity before public distribution.
 
@@ -9,7 +12,7 @@ This notice describes the DWBOT Windows local client based on its current source
 
 DWBOT stores the information an organizer or participant enters or imports to operate an event. Depending on enabled features, this can include event and tournament settings, participant names and game/Discord identifiers, schedules, submitted results, score inputs and calculations, review and correction history, screenshots or other evidence, application logs, and local backups. The application also stores operational state needed to resume work.
 
-By default, program files are installed under `%LOCALAPPDATA%\Programs\DWBOT`. The local database and evidence are stored under `%LOCALAPPDATA%\DWBOT\data`. Runtime startup logs are stored under `%LOCALAPPDATA%\DWBOT\data\logs`, capped at 5 MiB per file with up to three files per stream. Installer transcripts are stored separately under `%LOCALAPPDATA%\DWBOT\logs` and may include local paths or setup error details. Rolling backups are stored separately under `%LOCALAPPDATA%\DWBOT\backups`. Exports are created only when an organizer requests an export. The organizer web interface binds to the local loopback address and opens in the default browser. Normal installation and use do not require administrator privileges.
+The existing EXE installer defaults to `%LOCALAPPDATA%\Programs\DWBOT`; portable copies run from their extracted location. The planned Microsoft Store MSIX installation uses a Windows-managed program directory. The local database and evidence are stored under `%LOCALAPPDATA%\DWBOT\data`. Runtime startup logs are stored under `%LOCALAPPDATA%\DWBOT\data\logs`, capped at 5 MiB per file with up to three files per stream. Installer transcripts are stored separately under `%LOCALAPPDATA%\DWBOT\logs` and may include local paths or setup error details. Rolling backups are stored separately under `%LOCALAPPDATA%\DWBOT\backups`. Exports are created only when an organizer requests an export. The organizer web interface binds to the local loopback address and opens in the default browser. Normal installation and use do not require administrator privileges.
 
 Credentials used by configured integrations are stored through Windows Credential Manager. They are not intended to be written into application configuration files or included in backups. **DWBOT data and backup files are not encrypted by the application.** Protect the Windows account and backup locations accordingly. A person with access to the Windows profile or an exported backup may be able to read its contents.
 
@@ -33,4 +36,4 @@ Use a password-protected Windows account, keep Windows and DWBOT updated, restri
 
 ## Contact and release review
 
-Before public release, the publisher must add a monitored privacy/support contact and confirm the applicable retention, jurisdiction, and legal-entity details. No contact information has been invented in this repository.
+The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. Before public release, confirm the monitored privacy/support contact, public privacy-policy URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.

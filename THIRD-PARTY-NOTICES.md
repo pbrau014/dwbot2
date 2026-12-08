@@ -1,0 +1,59 @@
+# DWBOT third-party notices — 0.1.14 compliance review
+
+**Publisher display name:** dwbot
+**Microsoft Store product:** https://apps.microsoft.com/detail/9NSSNWPV16DV (9NSSNWPV16DV)
+**Store package identity:** dwbot.dwbot
+**Status:** INCOMPLETE — not approved for production redistribution. The public corresponding-source location has not yet been supplied or verified.
+
+DWBOT includes separately licensed third-party software. The DWBOT project license does not replace the licenses or copyrights of these components. Preserve the original notices distributed with each runtime and dependency. The files under `licenses/` provide additional license texts; the runtime payload retains its original component license files.
+
+## Windows image-processing stack
+
+The historical verified Windows application stage includes Sharp 0.35.5 and @img/sharp-win32-x64 0.35.5 (Apache-2.0 and LGPL-3.0-or-later for the native package). The Sharp libvips 1.3.4 Windows build recipe selects the libvips 8.18.7 static-web Windows archive. This recipe is evidence of intended upstream provenance; exact native binary correspondence still requires verification.
+
+The upstream native notice is preserved verbatim in `licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md`. The libvips license is in `licenses/LIBVIPS-LICENSE.txt`. GPL and LGPL texts and MPL 1.1 are in `licenses/`.
+
+| Component | Version | Upstream license identification |
+|---|---|---|
+| aom | 3.15.1 | BSD-2-Clause and AOM Patent License 1.0 |
+| libarchive | 3.8.9 | BSD-2-Clause |
+| cairo | 1.18.6 | MPL-1.1 |
+| cgif | 0.5.4 | MIT |
+| libexif | 0.6.26 | LGPLv3 |
+| expat | 2.8.5 | MIT |
+| libffi | 3.8.0 | MIT |
+| fontconfig | 2.18.3 | fontconfig license |
+| freetype | 2.14.3 | FreeType License |
+| fribidi | 1.0.17 | LGPLv3 |
+| glib | 2.90.0 | LGPLv3 |
+| harfbuzz | 14.5.0 | MIT |
+| libheif | 1.23.5 | LGPLv3 |
+| highway | 1.4.0 | BSD-3-Clause |
+| libimagequant | 2.4.1 | BSD-2-Clause, upstream fork |
+| lcms | 2.19.1 | MIT |
+| mozjpeg | 0826579 | zlib, IJG and BSD-3-Clause |
+| pango | 1.58.2 | LGPLv3 |
+| pixman | 0.46.4 | MIT |
+| libpng | 1.6.58 | libpng license |
+| proxy-libintl | 0.5 | LGPLv3 |
+| librsvg | 2.63.2 | LGPLv3 |
+| libtiff | 4.7.2 | libtiff license |
+| libultrahdr | 2.0.2 | MIT |
+| libvips | 8.18.7 | LGPLv3 |
+| libwebp | 1.6.0 | BSD-3-Clause |
+| libxml2 | 2.15.4 | MIT |
+| zlib-ng | 2.3.3 | zlib-ng license |
+
+The exact copyright notices, additional transitive dependencies and applicable license versions must be reconciled against the final staged binary set. This table does not replace those notices.
+
+## Other bundled runtimes and dependencies
+
+The historical application stage includes Node.js 26.13.1, CPython 3.15.2, Construct 2.10.70, lxml 6.1.3, PyCryptodome 4.4.0, wows-replay-parser 0.1.4, @img/colour 1.1.0, detect-libc 2.1.2 and semver 7.8.5. Preserve the original Node.js and Python runtime licenses and each installed package's original license notices. Versions must be reconciled again after any runtime security update.
+
+The lxml wheel notices identify GNU libiconv under LGPL 2.1. The lxml 6.1.3 upstream wheel workflow specifies libiconv 1.18, libxml2 2.14.6, libxslt 1.1.43 and zlib 1.3.2. Those build inputs are not yet independently reconciled with the actual wheel binaries. This is a distinct corresponding-source and relinking review item.
+
+## Corresponding source and modification rights
+
+Original upstream sources and build materials are identified in `third-party/source-materials/provenance.json`. The repository currently preserves selected exact upstream build recipes and patches, not a complete corresponding-source archive. Source archives, distribution-specific copyright notices, relevant transitive source inputs, and materials needed to rebuild or relink the covered libraries must be collected and verified before production redistribution. The public corresponding-source location must be confirmed and added here before release.
+
+DWBOT must not impose restrictions inconsistent with applicable open-source licenses, including the rights to modify covered libraries and reverse engineer the combined work for debugging such modifications where required. A suitable replacement or relinking path and any required installation information must be established for each distribution, including the Store-signed MSIX. The MSIX signature does not itself establish license compliance.
