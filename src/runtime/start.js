@@ -7,6 +7,7 @@ import { getOwnerBuild, requestOwnerInterfaceActivation } from './owner-interfac
 import { setupRotatingConsoleLogs } from './console-log-setup.js';
 import { assertSyntheticTestDataDirectory } from './synthetic-test-mode.js';
 import { superviseOwner } from './owner-watchdog.js';
+import { createMsixStartupPreference } from './msix-startup-preference.mjs';
 
 const originalStdoutWrite = process.stdout.write.bind(process.stdout);
 const originalStderrWrite = process.stderr.write.bind(process.stderr);
@@ -67,6 +68,7 @@ async function startNewOwnerInstance(ownerBuild) {
         onPublicationStall: () => { if (process.connected) process.send('worker-stalled', () => {}); },
         publicationCredentialStore: credentialStore,
         credentialStore,
+        ...(Object.keys(process.env).some(key => /^DWBOT_MSIX_/i.test(key)) ? { windowsStartupPreference: createMsixStartupPreference() } : {}),
         openOwnerInterface: (url) => openDefaultBrowser(url),
         requestOwnerShutdown: () => { setImmediate(() => { void stop(); }); },
       });
