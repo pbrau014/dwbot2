@@ -654,8 +654,10 @@ internal static class DWBOTBootstrapper {
 '@
   if($productionShape){
     $bootstrapperSource=$bootstrapperSource.Replace('string testRegistryRoot = Environment.GetEnvironmentVariable("DWBOT_INSTALL_TEST_REGISTRY_ROOT");','string testRegistryRoot = null;')
-    $bootstrapperSource=[regex]::Replace($bootstrapperSource,'(?s)\s*if \(!String\.IsNullOrWhiteSpace\(testRegistryRoot\)\) \{.*?\n      \}\n      info\.UseShellExecute = false;',"`r`n      info.UseShellExecute = false;")
-    if($bootstrapperSource -match 'DWBOT_INSTALL_TEST|DWBOT-Install-Test-|TestDesktopPath|SkipFirstLaunch'){ throw 'Production bootstrapper transformation left a test-only installer control in the EXE.' }
+    $testArgumentBlockPattern='(?ms)^      if \(!String\.IsNullOrWhiteSpace\(testRegistryRoot\)\) \{\r?\n.*?^      \}\r?\n(?=      info\.UseShellExecute = false;)'
+    if([regex]::Matches($bootstrapperSource,$testArgumentBlockPattern).Count -ne 1){ throw 'Expected exactly one installer test argument block.' }
+    $bootstrapperSource=[regex]::Replace($bootstrapperSource,$testArgumentBlockPattern,'')
+    if($bootstrapperSource -match 'DWBOT_INSTALL_TEST|DWBOT-Install-Test-|TestRegistrySoftwareRoot|TestDesktopPath|TestAutoStartChoice|SkipFirstLaunch'){ throw 'Production bootstrapper transformation left a test-only installer control in the EXE.' }
   }
   Set-Content -LiteralPath $source -Value $bootstrapperSource -Encoding ASCII
   $packageJson=Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json
