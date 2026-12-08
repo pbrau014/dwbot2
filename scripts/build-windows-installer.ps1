@@ -4,6 +4,11 @@ param(
   [string]$CompilerPath='',
   [switch]$Release,
   [switch]$PrepareExternalSigning,
+  [switch]$ReconcileExternalSigning,
+  [string]$UnsignedSigningInput='',
+  [string]$SignedSigningInput='',
+  [string]$ExpectedSigningInputManifestSha256='',
+  [string]$ExpectedSignerCertificateSha256='',
   [string]$SignToolPath='',
   [string]$CertificateThumbprint='',
   [ValidateSet('CurrentUser','LocalMachine')][string]$CertificateStoreLocation='CurrentUser',
@@ -13,10 +18,53 @@ param(
 )
 $ErrorActionPreference='Stop'
 if($PrepareExternalSigning -and ($Release -or [string]::IsNullOrWhiteSpace($OutputDirectory))){ throw 'External signing preparation requires its own explicit output directory and cannot be combined with -Release.' }
+if($ReconcileExternalSigning -and ($Release -or $PrepareExternalSigning -or [string]::IsNullOrWhiteSpace($OutputDirectory))){
+  throw 'Reconciliation requires a separate output directory and cannot build a release.'
+}
+if(-not $ReconcileExternalSigning -and ($UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256 -or $ExpectedSignerCertificateSha256)){
+  throw 'Reconciliation parameters require -ReconcileExternalSigning.'
+}
 function Get-Sha256([string]$Path){
   $stream=[IO.File]::OpenRead($Path)
   try { $sha=[Security.Cryptography.SHA256]::Create(); try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() } }
   finally { $stream.Dispose() }
+}
+function Assert-RegularTree([string]$Root){
+  $item=Get-Item -LiteralPath $Root -Force
+  if(-not $item.PSIsContainer){ throw 'Expected a directory.' }
+  for($parent=$item; $null -ne $parent; $parent=$parent.Parent){
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing paths may not use linked directories.' }
+  }
+  foreach($child in Get-ChildItem -LiteralPath $Root -Recurse -Force){
+    if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing inputs may not contain links.' }
+  }
+}
+function Assert-SigningScript([string]$UnsignedPath,[string]$SignedPath,[string]$CertificateHash,[string]$Verifier){
+  if((Get-Item -LiteralPath $SignedPath).Length -gt 4MB){ throw 'Signed script exceeds reconciliation size limit.' }
+  $utf8=[Text.UTF8Encoding]::new($false,$true)
+  $unsignedText=$utf8.GetString([IO.File]::ReadAllBytes($UnsignedPath))
+  $signedText=$utf8.GetString([IO.File]::ReadAllBytes($SignedPath))
+  $blocks=[regex]::Matches($signedText,'(?m)^# SIG # Begin signature block\r?\n(?:# [A-Za-z0-9+/=]+\r?\n)+# SIG # End signature block(?:\r?\n)?\z')
+  if($blocks.Count -ne 1 -or $unsignedText -match '(?m)^# SIG # (?:Begin|End) signature block\r?$'){ throw 'Expected one final Authenticode block and an unsigned original.' }
+  $prefix=$signedText.Substring(0,$blocks[0].Index)
+  $lf=[string][char]10
+  $crlf=([string][char]13)+$lf
+  if(-not ($prefix -ceq $unsignedText -or $prefix -ceq ($unsignedText+$crlf) -or $prefix -ceq ($unsignedText+$lf))){
+    throw ('Signed script content differs from its original: '+(Split-Path -Leaf $SignedPath))
+  }
+  $signature=Get-AuthenticodeSignature -LiteralPath $SignedPath
+  if($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate){ throw 'Expected a trusted, timestamped Authenticode signature.' }
+  $algorithm=[Security.Cryptography.SHA256]::Create()
+  try { $actual=([BitConverter]::ToString($algorithm.ComputeHash($signature.SignerCertificate.RawData))).Replace('-','').ToLowerInvariant() }
+  finally { $algorithm.Dispose() }
+  if($actual -cne $CertificateHash){ throw 'External signer certificate differs from the independently supplied SHA-256 pin.' }
+  if(-not ($signature.SignerCertificate.EnhancedKeyUsageList | Where-Object { [string]$_.ObjectId -eq '1.3.6.1.5.5.7.3.3' })){ throw 'External signer lacks Code Signing EKU.' }
+  $verification=& $Verifier verify /pa /v $SignedPath 2>&1
+  if($LASTEXITCODE -ne 0){ throw ('External signature verification failed: '+($verification -join ' ')) }
+  $tokens=$null
+  $parseErrors=$null
+  $null=[System.Management.Automation.Language.Parser]::ParseFile($SignedPath,[ref]$tokens,[ref]$parseErrors)
+  if($parseErrors.Count -gt 0){ throw 'Signed script failed syntax parsing.' }
 }
 function Invoke-ReleaseSign([string]$Path,[string[]]$SignerArguments){
   for($attempt=0;$attempt -lt 4;$attempt++){
@@ -208,6 +256,139 @@ if($PrepareExternalSigning){
     [pscustomobject]@{PackageKind=$signingManifest.packageKind;SigningTargets=$signingFiles.Count;ManifestSha256=(Get-Sha256 $signingManifestPath);ProductionSigningAuthorized=$false} | ConvertTo-Json -Compress
   } finally {
     if(-not $prepared -and (Test-Path -LiteralPath $out -PathType Container)){ Remove-Item -LiteralPath $out -Recurse -Force }
+  }
+  return
+}
+if($ReconcileExternalSigning){
+  if($manifest.signed -ne $false -or $manifest.productionBuildGuards.syntheticTestModeEnabled -ne $false){ throw 'Reconciliation requires the original unsigned production-guarded stage.' }
+  $inputHash=$ExpectedSigningInputManifestSha256.ToLowerInvariant()
+  $certificateHash=$ExpectedSignerCertificateSha256.ToLowerInvariant()
+  if($inputHash -cnotmatch '^[a-f0-9]{64}$' -or $certificateHash -cnotmatch '^[a-f0-9]{64}$'){ throw 'Supply independent SHA-256 pins for the original signing-input manifest and signer certificate.' }
+  if([string]::IsNullOrWhiteSpace($UnsignedSigningInput) -or [string]::IsNullOrWhiteSpace($SignedSigningInput)){ throw 'Supply both original and returned signing-input directories.' }
+  $original=[IO.Path]::GetFullPath($UnsignedSigningInput)
+  $returned=[IO.Path]::GetFullPath($SignedSigningInput)
+  $roots=@($stage,$original,$returned,$out)
+  for($i=0;$i -lt $roots.Count;$i++){
+    for($j=$i+1;$j -lt $roots.Count;$j++){
+      $a=$roots[$i].TrimEnd('\')
+      $b=$roots[$j].TrimEnd('\')
+      if($a.Equals($b,[StringComparison]::OrdinalIgnoreCase) -or $a.StartsWith($b+'\',[StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a+'\',[StringComparison]::OrdinalIgnoreCase)){ throw 'Stage, signing inputs and output must be separate non-overlapping directories.' }
+    }
+  }
+  foreach($root in @($stage,$original,$returned)){ Assert-RegularTree $root }
+  if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'Reconciliation requires a new output directory.' }
+  $outputParent=Split-Path -Parent $out
+  for($parent=(Get-Item -LiteralPath $outputParent -Force); $null -ne $parent; $parent=$parent.Parent){
+    if(-not $parent.PSIsContainer -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Output parent must be an existing non-linked directory.' }
+  }
+  $originalManifestPath=Join-Path $original 'signing-input-manifest.json'
+  $returnedManifestPath=Join-Path $returned 'signing-input-manifest.json'
+  if((Get-Sha256 $originalManifestPath) -cne $inputHash -or (Get-Sha256 $returnedManifestPath) -cne $inputHash){ throw 'Signing-input manifest differs from independent CI digest.' }
+  $signingManifest=Get-Content -LiteralPath $originalManifestPath -Raw | ConvertFrom-Json
+  if($signingManifest.schemaVersion -ne 1 -or $signingManifest.packageKind -cne 'unsigned-external-signing-input' -or $signingManifest.productionSigningAuthorized -ne $false -or
+     $signingManifest.sourceStageManifestSha256 -cne (Get-Sha256 $manifestPath) -or
+     ($signingManifest.sourceRevision | ConvertTo-Json -Depth 10 -Compress) -cne ($manifest.sourceRevision | ConvertTo-Json -Depth 10 -Compress)){ throw 'Signing input does not belong to this stage and source revision.' }
+  $targets=@(
+    'application-stage-ci/launch-dwbot.ps1'
+    'application-stage-ci/scripts/build-participant-viewer-package.ps1'
+    'application-stage-ci/scripts/launch-location.ps1'
+    'application-stage-ci/scripts/verify-participant-viewer-package.ps1'
+    'application-stage-ci/src/runtime/windows-credential-helper.ps1'
+    'application-stage-ci/src/runtime/windows-sleep-guard.ps1'
+    'installer-support/install-dwbot.release.ps1'
+    'installer-support/uninstall-dwbot.release.ps1'
+  )
+  if($signingManifest.files.Count -ne $targets.Count){ throw 'Signing manifest must identify eight scripts.' }
+  $expectedPaths=@($targets)+@('signing-input-manifest.json')
+  foreach($root in @($original,$returned)){
+    $files=@(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
+    if($files.Count -ne $expectedPaths.Count){ throw 'Signing input contains missing or unexpected files.' }
+    foreach($file in $files){
+      $relative=$file.FullName.Substring($root.TrimEnd('\').Length+1).Replace('\','/')
+      if($expectedPaths -cnotcontains $relative){ throw 'Signing input contains an unexpected path.' }
+    }
+  }
+  if([string]::IsNullOrWhiteSpace($SignToolPath)){
+    $found=Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if($found){ $SignToolPath=$found.Source }
+  }
+  if([string]::IsNullOrWhiteSpace($SignToolPath) -or -not (Test-Path -LiteralPath $SignToolPath -PathType Leaf)){ throw 'Reconciliation requires Windows SDK SignTool.' }
+  $verifier=[IO.Path]::GetFullPath($SignToolPath)
+  New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
+  $reconciled=$false
+  try{
+    $reviewPath=Join-Path $out 'foundation-review.json'
+    & (Join-Path $PSScriptRoot 'inventory-binaries.ps1') -Root $stage -OutputPath $reviewPath -FoundationReview | Out-Null
+    $review=(Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json).foundationReview
+    if($review.upstreamNativeIntegrityVerified -ne $true -or $review.upstreamNativeInventorySha256 -cne $signingManifest.upstreamNativeInventorySha256 -or $review.generatedLauncherNotApproved.Count -ne 0){ throw 'Original upstream inventory failed reconciliation.' }
+    Remove-Item -LiteralPath $reviewPath -Force
+    $newStage=Join-Path $out 'application-stage-ci'
+    New-Item -ItemType Directory -Path $newStage | Out-Null
+    $signedRecords=New-Object 'System.Collections.Generic.List[object]'
+    foreach($relative in $targets){
+      $entries=@($signingManifest.files | Where-Object { $_.path -ceq $relative })
+      if($entries.Count -ne 1){ throw 'A signing target is missing or duplicated.' }
+      $entry=$entries[0]
+      $unsignedPath=Join-Path $original $relative
+      $signedPath=Join-Path $returned $relative
+      if((Get-Sha256 $unsignedPath) -cne $entry.sha256 -or [long](Get-Item -LiteralPath $unsignedPath).Length -ne [long]$entry.bytes){ throw 'Original signing input no longer matches its manifest.' }
+      if((Get-AuthenticodeSignature -LiteralPath $unsignedPath).Status -ne 'NotSigned'){ throw 'Original signing input is not unsigned.' }
+      if($relative.StartsWith('application-stage-ci/',[StringComparison]::Ordinal)){
+        $stageRelative=$relative.Substring('application-stage-ci/'.Length)
+        $stageEntries=@($manifest.files | Where-Object { $_.path -ceq $stageRelative })
+        if($entry.kind -cne 'application-script' -or $stageEntries.Count -ne 1 -or $stageEntries[0].sha256 -cne $entry.sha256 -or [long]$stageEntries[0].bytes -ne [long]$entry.bytes){ throw 'Application signing input differs from stage manifest.' }
+      } elseif($entry.kind -cne 'installer-support-script'){ throw 'Installer support signing input has the wrong kind.' }
+      $destination=Join-Path $out $relative
+      New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+      Copy-Item -LiteralPath $signedPath -Destination $destination -ErrorAction Stop
+      Assert-SigningScript $unsignedPath $destination $certificateHash $verifier
+      $signedRecords.Add([ordered]@{path=$relative;unsignedSha256=$entry.sha256;sha256=(Get-Sha256 $destination);bytes=[long](Get-Item -LiteralPath $destination).Length})
+    }
+    foreach($entry in $manifest.files){
+      $relative=[string]$entry.path
+      $artifactRelative='application-stage-ci/'+$relative
+      $destination=Join-Path $newStage $relative
+      if($targets -ccontains $artifactRelative){
+        $record=@($signedRecords | Where-Object { $_.path -ceq $artifactRelative })[0]
+        if((Get-Sha256 $destination) -cne $record.sha256){ throw 'Reconciled signing target changed.' }
+        $entry.sha256=$record.sha256
+        $entry.bytes=$record.bytes
+      }else{
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $stage $relative) -Destination $destination -ErrorAction Stop
+        if((Get-Sha256 $destination) -cne $entry.sha256 -or [long](Get-Item -LiteralPath $destination).Length -ne [long]$entry.bytes){ throw 'Non-signing file changed during reconciliation.' }
+      }
+    }
+    $manifest.signed=$true
+    $manifest | Add-Member -NotePropertyName signing -NotePropertyValue ([ordered]@{
+      channel='external-reconciled-review';productionQualified=$false
+      reconciledAt=[DateTime]::UtcNow.ToString('o')
+      signerCertificateSha256=$certificateHash
+      originalSigningInputManifestSha256=$inputHash
+      originalStageManifestSha256=$signingManifest.sourceStageManifestSha256
+      upstreamNativeInventorySha256=$review.upstreamNativeInventorySha256
+      signedFiles=6;thirdPartyUnsignedFilesArePublisherSigned=$false
+    }) -Force
+    $newManifestPath=Join-Path $newStage 'application-stage-manifest.json'
+    [IO.File]::WriteAllText($newManifestPath,($manifest | ConvertTo-Json -Depth 20)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    & (Join-Path $PSScriptRoot 'inventory-binaries.ps1') -Root $newStage -OutputPath $reviewPath -FoundationReview | Out-Null
+    $newReview=(Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json).foundationReview
+    if($newReview.upstreamNativeIntegrityVerified -ne $true -or $newReview.upstreamNativeInventorySha256 -cne $review.upstreamNativeInventorySha256){ throw 'Reconciled upstream inventory verification failed.' }
+    Remove-Item -LiteralPath $reviewPath -Force
+    $result=[ordered]@{
+      schemaVersion=1;packageKind='reconciled-external-signing-review';productionQualified=$false
+      originalSigningInputManifestSha256=$inputHash
+      originalStageManifestSha256=$signingManifest.sourceStageManifestSha256
+      reconciledStageManifestSha256=(Get-Sha256 $newManifestPath)
+      signerCertificateSha256=$certificateHash
+      upstreamNativeInventorySha256=$newReview.upstreamNativeInventorySha256
+      files=$signedRecords.ToArray()
+    }
+    [IO.File]::WriteAllText((Join-Path $out 'reconciliation-manifest.json'),($result | ConvertTo-Json -Depth 12)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $reconciled=$true
+    $result | ConvertTo-Json -Depth 12 -Compress
+  }finally{
+    if(-not $reconciled -and (Test-Path -LiteralPath $out -PathType Container)){ Remove-Item -LiteralPath $out -Recurse -Force }
   }
   return
 }
