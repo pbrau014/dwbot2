@@ -96,11 +96,6 @@ jobs:
           $dist = (Resolve-Path -LiteralPath './packaging/windows/dist').Path
           $allowedHidden = @(
             'application-stage-ci/node_modules/.package-lock.json'
-            'application-stage-ci/node_modules/bmp-js/.npmignore'
-            'application-stage-ci/node_modules/is-url/.travis.yml'
-            'application-stage-ci/node_modules/tr46/.npmignore'
-            'application-stage-ci/node_modules/tr46/lib/.gitkeep'
-            'application-stage-ci/node_modules/zlibjs/bin/.gitkeep'
           )
           foreach ($folder in @('application-stage-ci', 'candidate', 'signing-input')) {
             foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $dist $folder) -File -Force -Recurse -ErrorAction Stop)) {
