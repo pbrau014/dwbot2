@@ -14,6 +14,49 @@ New-Item -ItemType Directory -Path $work | Out-Null
 $createdNode = $false
 $createdPython = $false
 try {
+  $pin=$lock.runtime.releaseSigningKeyring
+  if ($pin.repository -cne 'nodejs/release-keys' -or $pin.path -cne 'gpg/pubring.kbx' -or
+      $pin.commit -cnotmatch '^[a-f0-9]{40}$' -or $pin.gitBlobSha1 -cnotmatch '^[a-f0-9]{40}$' -or
+      [long]$pin.bytes -lt 1 -or [long]$pin.bytes -gt 4MB) { throw 'Invalid official Node release-keyring pin.' }
+  $version=[string]$lock.runtime.version
+  if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid pinned Node release version.' }
+  $releaseBase='https://nodejs.org/dist/v'+$version
+  $archiveName='node-v'+$version+'-win-x64.zip'
+  if ($lock.runtime.packageUrl -cne ($releaseBase+'/'+$archiveName)) { throw 'Node runtime URL does not match the official pinned release.' }
+  $git=Get-Command git.exe -ErrorAction Stop
+  $gpgCommand=Get-Command gpg.exe -ErrorAction SilentlyContinue
+  $gpg=if ($gpgCommand) { $gpgCommand.Source } else { Join-Path (Split-Path -Parent (Split-Path -Parent $git.Source)) 'usr/bin/gpg.exe' }
+  if (-not (Test-Path -LiteralPath $gpg -PathType Leaf)) { throw 'GnuPG is required to verify the official Node release signature.' }
+  $keyring=Join-Path $work 'nodejs-release-keyring.kbx'
+  $signedChecksums=Join-Path $work 'SHASUMS256.txt.asc'
+  $verifiedChecksums=Join-Path $work 'SHASUMS256.verified.txt'
+  $gpgHome=Join-Path $work 'gnupg'
+  New-Item -ItemType Directory -Path $gpgHome -ErrorAction Stop | Out-Null
+  Invoke-WebRequest -Uri ('https://raw.githubusercontent.com/nodejs/release-keys/'+$pin.commit+'/gpg/pubring.kbx') -OutFile $keyring
+  $actualBlob=((& $git.Source hash-object --no-filters -- $keyring) -join '').Trim()
+  if ($LASTEXITCODE -ne 0 -or $actualBlob -cne $pin.gitBlobSha1 -or (Get-Item -LiteralPath $keyring).Length -ne [long]$pin.bytes) { throw 'Node release keyring differs from its pinned upstream Git blob.' }
+  $keyringSha256=(Get-FileHash -LiteralPath $keyring -Algorithm SHA256).Hash.ToLowerInvariant()
+  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt.asc') -OutFile $signedChecksums
+  if ((Get-Item -LiteralPath $signedChecksums).Length -gt 1MB) { throw 'Unexpectedly large Node signed checksum file.' }
+  $verification=@(& $gpg --no-options --homedir $gpgHome --no-default-keyring --keyring $keyring --batch --no-tty --no-auto-key-retrieve --auto-key-locate local --trust-model always --status-fd 1 --output $verifiedChecksums --decrypt $signedChecksums 2>&1)
+  $verifyExit=$LASTEXITCODE
+  $statusLines=@($verification | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\[GNUPG:\]' })
+  $valid=@($statusLines | Where-Object { $_ -cmatch '^\[GNUPG:\] VALIDSIG [A-F0-9]{40,64} ' })
+  if ($verifyExit -ne 0 -or $valid.Count -ne 1 -or @($statusLines | Where-Object { $_ -match '^\[GNUPG:\] (BADSIG|ERRSIG|NO_PUBKEY|REVKEYSIG|EXPKEYSIG|EXPSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED)( |$)' }).Count -ne 0 -or -not (Test-Path -LiteralPath $verifiedChecksums -PathType Leaf)) { throw 'Official Node release checksum signature could not be verified against the pinned keyring.' }
+  $signingFingerprint=([regex]::Match($valid[0],'^\[GNUPG:\] VALIDSIG ([A-F0-9]{40,64}) ')).Groups[1].Value
+  $checksums=Get-Content -LiteralPath $verifiedChecksums
+  foreach ($target in @(@{name=$archiveName;hash=[string]$lock.runtime.archiveSha256FromOfficialSignedShasums},@{name='win-x64/node.exe';hash=[string]$lock.runtime.nodeExeSha256})) {
+    $pattern='^([a-f0-9]{64})  '+[regex]::Escape($target.name)+'$'
+    $matched=@($checksums | Where-Object { $_ -cmatch $pattern })
+    if ($matched.Count -ne 1 -or ([regex]::Match($matched[0],$pattern)).Groups[1].Value -cne $target.hash) { throw ('Verified Node release checksum differs from runtime lock: '+$target.name) }
+  }
+  $shasumsEvidence=[ordered]@{
+    keyringCommit=$pin.commit;keyringGitBlobSha1=$pin.gitBlobSha1;keyringSha256=$keyringSha256
+    signedChecksumsSha256=(Get-FileHash -LiteralPath $signedChecksums -Algorithm SHA256).Hash.ToLowerInvariant()
+    verifiedChecksumsSha256=(Get-FileHash -LiteralPath $verifiedChecksums -Algorithm SHA256).Hash.ToLowerInvariant()
+    signerFingerprint=$signingFingerprint
+  }
+  Write-Output ('Official Node release checksum signature verified; signer='+$signingFingerprint+'; keyring='+$pin.commit)
   $archive = Join-Path $work 'node-runtime.zip'
   Invoke-WebRequest -Uri ([string]$lock.runtime.packageUrl) -OutFile $archive
   $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -37,7 +80,8 @@ try {
       architecture = [string]$lock.runtime.architecture
       sha256 = [string]$lock.runtime.archiveSha256FromOfficialSignedShasums
       nodeExeSha256 = $nodeHash
-      officialShasumsSignatureIndependentlyVerified = [bool]$lock.runtime.officialShasumsSignatureIndependentlyVerified
+      officialShasumsSignatureIndependentlyVerified = $true
+      shasumsVerification = $shasumsEvidence
     }
     sqlite = [ordered]@{ engineVersion = [string]$lock.sqlite.engineVersion }
   }
