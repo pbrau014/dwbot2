@@ -39,17 +39,25 @@ function Assert-RegularTree([string]$Root){
     if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing inputs may not contain links.' }
   }
 }
-function Assert-SigningScript([string]$UnsignedPath,[string]$SignedPath,[string]$CertificateHash,[string]$Verifier){
+function Assert-SigningScript([string]$UnsignedPath,[string]$SignedPath,[string]$UnsignedHash,[string]$CertificateHash,[string]$Verifier){
   if((Get-Item -LiteralPath $SignedPath).Length -gt 4MB){ throw 'Signed script exceeds reconciliation size limit.' }
   $utf8=[Text.UTF8Encoding]::new($false,$true)
-  $unsignedText=$utf8.GetString([IO.File]::ReadAllBytes($UnsignedPath))
-  $signedText=$utf8.GetString([IO.File]::ReadAllBytes($SignedPath))
+  $unsignedBytes=[IO.File]::ReadAllBytes($UnsignedPath)
+  $signedBytes=[IO.File]::ReadAllBytes($SignedPath)
+  $contentHasher=[Security.Cryptography.SHA256]::Create()
+  try {
+    $actualUnsignedHash=([BitConverter]::ToString($contentHasher.ComputeHash($unsignedBytes))).Replace('-','').ToLowerInvariant()
+    $originalSignedHash=([BitConverter]::ToString($contentHasher.ComputeHash($signedBytes))).Replace('-','').ToLowerInvariant()
+  } finally { $contentHasher.Dispose() }
+  if($actualUnsignedHash -cne $UnsignedHash){ throw 'Unsigned script bytes no longer match their pinned digest.' }
+  $unsignedText=$utf8.GetString($unsignedBytes)
+  $signedText=$utf8.GetString($signedBytes)
   $blocks=[regex]::Matches($signedText,'(?m)^# SIG # Begin signature block\r?\n(?:# [A-Za-z0-9+/=]+\r?\n)+# SIG # End signature block(?:\r?\n)?\z')
   if($blocks.Count -ne 1 -or $unsignedText -match '(?m)^# SIG # (?:Begin|End) signature block\r?$'){ throw 'Expected one final Authenticode block and an unsigned original.' }
   $prefix=$signedText.Substring(0,$blocks[0].Index)
   $lf=[string][char]10
   $crlf=([string][char]13)+$lf
-  if(-not ($prefix -ceq $unsignedText -or $prefix -ceq ($unsignedText+$crlf) -or $prefix -ceq ($unsignedText+$lf))){
+  if(-not ($prefix.Equals($unsignedText,[StringComparison]::Ordinal) -or $prefix.Equals(($unsignedText+$crlf),[StringComparison]::Ordinal) -or $prefix.Equals(($unsignedText+$lf),[StringComparison]::Ordinal))){
     throw ('Signed script content differs from its original: '+(Split-Path -Leaf $SignedPath))
   }
   $signature=Get-AuthenticodeSignature -LiteralPath $SignedPath
@@ -65,6 +73,8 @@ function Assert-SigningScript([string]$UnsignedPath,[string]$SignedPath,[string]
   $parseErrors=$null
   $null=[System.Management.Automation.Language.Parser]::ParseFile($SignedPath,[ref]$tokens,[ref]$parseErrors)
   if($parseErrors.Count -gt 0){ throw 'Signed script failed syntax parsing.' }
+  if((Get-Sha256 $SignedPath) -cne $originalSignedHash){ throw 'Signed script bytes changed during signature verification.' }
+  return $originalSignedHash
 }
 function Invoke-ReleaseSign([string]$Path,[string[]]$SignerArguments){
   for($attempt=0;$attempt -lt 4;$attempt++){
@@ -341,8 +351,8 @@ if($ReconcileExternalSigning){
       $destination=Join-Path $out $relative
       New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
       Copy-Item -LiteralPath $signedPath -Destination $destination -ErrorAction Stop
-      Assert-SigningScript $unsignedPath $destination $certificateHash $verifier
-      $signedRecords.Add([ordered]@{path=$relative;unsignedSha256=$entry.sha256;sha256=(Get-Sha256 $destination);bytes=[long](Get-Item -LiteralPath $destination).Length})
+      $verifiedHash=Assert-SigningScript $unsignedPath $destination $entry.sha256 $certificateHash $verifier
+      $signedRecords.Add([ordered]@{path=$relative;unsignedSha256=$entry.sha256;sha256=$verifiedHash;bytes=[long](Get-Item -LiteralPath $destination).Length})
     }
     foreach($entry in $manifest.files){
       $relative=[string]$entry.path
@@ -375,6 +385,10 @@ if($ReconcileExternalSigning){
     $newReview=(Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json).foundationReview
     if($newReview.upstreamNativeIntegrityVerified -ne $true -or $newReview.upstreamNativeInventorySha256 -cne $review.upstreamNativeInventorySha256){ throw 'Reconciled upstream inventory verification failed.' }
     Remove-Item -LiteralPath $reviewPath -Force
+    foreach($record in $signedRecords){
+      $verifiedPath=Join-Path $out $record.path
+      if((Get-Sha256 $verifiedPath) -cne $record.sha256 -or [long](Get-Item -LiteralPath $verifiedPath).Length -ne [long]$record.bytes){ throw 'Verified signed bytes changed before final reconciliation.' }
+    }
     $result=[ordered]@{
       schemaVersion=1;packageKind='reconciled-external-signing-review';productionQualified=$false
       originalSigningInputManifestSha256=$inputHash
