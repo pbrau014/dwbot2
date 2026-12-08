@@ -7,6 +7,10 @@ param(
   [switch]$ReconcileExternalSigning,
   [switch]$AssembleExternalInstaller,
   [switch]$PreviewExternalInstaller,
+  [switch]$FinalizeExternalInstaller,
+  [string]$UnsignedInstallerPath='',
+  [string]$SignedInstallerPath='',
+  [string]$ExpectedInstallerManifestSha256='',
   [string]$UnsignedSigningInput='',
   [string]$SignedSigningInput='',
   [string]$ExpectedSigningInputManifestSha256='',
@@ -28,13 +32,74 @@ if($AssembleExternalInstaller -or $PreviewExternalInstaller){
     throw 'External installer assembly and preview require a separate explicit output directory and cannot be combined with other build modes.'
   }
 }
-if(-not ($ReconcileExternalSigning -or $AssembleExternalInstaller) -and ($UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256 -or $ExpectedSignerCertificateSha256)){
-  throw 'Reconciliation parameters require -ReconcileExternalSigning or -AssembleExternalInstaller.'
+if($FinalizeExternalInstaller){
+  if($Release -or $PrepareExternalSigning -or $ReconcileExternalSigning -or $AssembleExternalInstaller -or $PreviewExternalInstaller -or
+      [string]::IsNullOrWhiteSpace($OutputDirectory) -or $UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256){
+    throw 'Finalization requires its own explicit output directory and cannot be combined with other build or reconciliation modes.'
+  }
+}elseif($UnsignedInstallerPath -or $SignedInstallerPath -or $ExpectedInstallerManifestSha256){
+  throw 'Installer finalization parameters require -FinalizeExternalInstaller.'
+}
+if(-not ($ReconcileExternalSigning -or $AssembleExternalInstaller -or $FinalizeExternalInstaller) -and ($UnsignedSigningInput -or $SignedSigningInput -or $ExpectedSigningInputManifestSha256 -or $ExpectedSignerCertificateSha256)){
+  throw 'Reconciliation parameters require -ReconcileExternalSigning or -AssembleExternalInstaller; signer pin is also accepted for finalization.'
 }
 function Get-Sha256([string]$Path){
   $stream=[IO.File]::OpenRead($Path)
   try { $sha=[Security.Cryptography.SHA256]::Create(); try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() } }
   finally { $stream.Dispose() }
+}
+function Get-PeSigningLayout([byte[]]$Bytes){
+  if($Bytes.Length -lt 512 -or [BitConverter]::ToUInt16($Bytes,0) -ne 0x5a4d){ throw 'Expected a Windows PE installer.' }
+  $pe=[long][BitConverter]::ToUInt32($Bytes,60)
+  if($pe -lt 64 -or $pe+24 -gt $Bytes.Length -or [BitConverter]::ToUInt32($Bytes,[int]$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($Bytes,[int]($pe+4)) -ne 0x8664){ throw 'Expected a valid x64 PE header.' }
+  $optional=$pe+24
+  $optionalSize=[BitConverter]::ToUInt16($Bytes,[int]($pe+20))
+  if($optionalSize -lt 152 -or $optional+$optionalSize -gt $Bytes.Length -or [BitConverter]::ToUInt16($Bytes,[int]$optional) -ne 0x20b -or [BitConverter]::ToUInt32($Bytes,[int]($optional+108)) -lt 5){ throw 'PE32+ signing directory is absent or malformed.' }
+  $security=[int]($optional+144)
+  $offset=[long][BitConverter]::ToUInt32($Bytes,$security)
+  $size=[long][BitConverter]::ToUInt32($Bytes,($security+4))
+  if(($offset -eq 0) -ne ($size -eq 0)){ throw 'Inconsistent PE certificate table.' }
+  if($size -ne 0){
+    if($offset % 8 -ne 0 -or $size -lt 8 -or $size % 8 -ne 0 -or $offset -lt $optional+$optionalSize -or $offset+$size -ne $Bytes.Length){ throw 'Invalid appended PE certificate table.' }
+    $length=[long][BitConverter]::ToUInt32($Bytes,[int]$offset)
+    if($length -lt 8 -or $length -gt $size -or $size-$length -gt 7 -or [BitConverter]::ToUInt16($Bytes,[int]($offset+4)) -ne 0x200 -or [BitConverter]::ToUInt16($Bytes,[int]($offset+6)) -ne 2){ throw 'Expected one PKCS#7 WIN_CERTIFICATE entry.' }
+    for($i=$offset+$length;$i -lt $Bytes.Length;$i++){ if($Bytes[[int]$i] -ne 0){ throw 'Nonzero certificate alignment padding.' } }
+  }
+  return [pscustomobject]@{checksum=[int]($optional+64);security=$security;certificateOffset=$offset;certificateSize=$size}
+}
+function Assert-RegularSigningFile([string]$Path){
+  $item=Get-Item -LiteralPath $Path -Force
+  if($item -isnot [IO.FileInfo] -or -not $item.Exists -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing input must be an existing non-linked file.' }
+  for($parent=$item.Directory;$null -ne $parent;$parent=$parent.Parent){
+    if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Signing input may not have linked directory ancestors.' }
+  }
+  return $item
+}
+function Assert-InstallerSigningBytes([string]$UnsignedPath,[string]$SignedPath,[string]$UnsignedHash){
+  $unsignedFile=Assert-RegularSigningFile $UnsignedPath
+  $signedFile=Assert-RegularSigningFile $SignedPath
+  if($unsignedFile.Length -gt 512MB -or $signedFile.Length -gt 513MB){ throw 'Installer exceeds signing comparison size limit.' }
+  $unsigned=[IO.File]::ReadAllBytes($unsignedFile.FullName)
+  $signed=[IO.File]::ReadAllBytes($signedFile.FullName)
+  $algorithm=[Security.Cryptography.SHA256]::Create()
+  try{
+    $actual=([BitConverter]::ToString($algorithm.ComputeHash($unsigned))).Replace('-','').ToLowerInvariant()
+    if($actual -cne $UnsignedHash){ throw 'Unsigned installer differs from its independently pinned manifest.' }
+    $signedHash=([BitConverter]::ToString($algorithm.ComputeHash($signed))).Replace('-','').ToLowerInvariant()
+    $a=Get-PeSigningLayout $unsigned
+    $b=Get-PeSigningLayout $signed
+    if($a.certificateSize -ne 0 -or $b.certificateSize -eq 0 -or $a.checksum -ne $b.checksum -or $a.security -ne $b.security -or
+        $b.certificateOffset -lt $unsigned.Length -or $b.certificateOffset-$unsigned.Length -gt 7 -or $b.certificateSize -gt 1MB){ throw 'Unexpected PE signing transformation.' }
+    for($i=$unsigned.Length;$i -lt $b.certificateOffset;$i++){ if($signed[$i] -ne 0){ throw 'Nonzero padding preceding installer signature.' } }
+    [Array]::Clear($unsigned,$a.checksum,4)
+    [Array]::Clear($signed,$b.checksum,4)
+    [Array]::Clear($unsigned,$a.security,8)
+    [Array]::Clear($signed,$b.security,8)
+    $originalDigest=([BitConverter]::ToString($algorithm.ComputeHash($unsigned))).Replace('-','').ToLowerInvariant()
+    $returnedDigest=([BitConverter]::ToString($algorithm.ComputeHash($signed,0,$unsigned.Length))).Replace('-','').ToLowerInvariant()
+    if($originalDigest -cne $returnedDigest){ throw 'Installer code or embedded resources changed during signing.' }
+    return $signedHash
+  }finally{ $algorithm.Dispose() }
 }
 function Assert-EmbeddedPayload([string]$Archive,[object]$Manifest,[string]$ManifestHash){
   $expected=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -437,6 +502,89 @@ if($ReconcileExternalSigning){
   }
   return
 }
+if($FinalizeExternalInstaller){
+  $manifestPin=$ExpectedInstallerManifestSha256.ToLowerInvariant()
+  $certificatePin=$ExpectedSignerCertificateSha256.ToLowerInvariant()
+  if($manifestPin -cnotmatch '^[a-f0-9]{64}$' -or $certificatePin -cnotmatch '^[a-f0-9]{64}$' -or
+      [string]::IsNullOrWhiteSpace($UnsignedInstallerPath) -or [string]::IsNullOrWhiteSpace($SignedInstallerPath)){ throw 'Supply original and returned installers and independently obtained manifest and signer certificate SHA-256 pins.' }
+  if($manifest.signed -ne $false -or $manifest.productionBuildGuards.syntheticTestModeEnabled -ne $false){ throw 'Finalization requires the original unsigned production-guarded stage.' }
+  Assert-RegularTree $stage
+  $unsignedFile=Assert-RegularSigningFile ([IO.Path]::GetFullPath($UnsignedInstallerPath))
+  $signedFile=Assert-RegularSigningFile ([IO.Path]::GetFullPath($SignedInstallerPath))
+  $original=$unsignedFile.FullName
+  $returned=$signedFile.FullName
+  if($original.Equals($returned,[StringComparison]::OrdinalIgnoreCase) -or $unsignedFile.Extension -ne '.exe' -or $signedFile.Extension -ne '.exe'){ throw 'Original and returned installers must be distinct EXE files.' }
+  $originalManifest=(Assert-RegularSigningFile ($original+'.manifest.json')).FullName
+  if((Get-Sha256 $originalManifest) -cne $manifestPin){ throw 'Installer manifest differs from the independent assembly digest.' }
+  $build=Get-Content -LiteralPath $originalManifest -Raw | ConvertFrom-Json
+  if($build.schemaVersion -ne 1 -or $build.packageKind -cne 'unsigned-external-installer-signing-input' -or $build.externalSigningMode -cne 'reconciled-first-party' -or
+      $build.signed -ne $false -or $build.productionQualified -ne $false -or $build.productionRelease -ne $false -or
+      $build.installer -cne $unsignedFile.Name -or [long]$build.installerBytes -ne $unsignedFile.Length -or $build.installerSha256 -cnotmatch '^[a-f0-9]{64}$' -or
+      $build.originalStageManifestSha256 -cne (Get-Sha256 $manifestPath) -or $build.signerCertificateSha256 -cne $certificatePin -or
+      ($build.sourceRevision | ConvertTo-Json -Depth 10 -Compress) -cne ($manifest.sourceRevision | ConvertTo-Json -Depth 10 -Compress)){ throw 'Installer manifest is not the expected reconciled assembly for this source stage.' }
+  $evidence=(Assert-RegularSigningFile ($original+'.reconciliation.json')).FullName
+  if($build.reconciliationManifest -cne (Split-Path -Leaf $evidence) -or (Get-Sha256 $evidence) -cne $build.reconciliationManifestSha256){ throw 'Reconciliation evidence differs from the assembly manifest.' }
+  $reconciliation=Get-Content -LiteralPath $evidence -Raw | ConvertFrom-Json
+  if($reconciliation.schemaVersion -ne 1 -or $reconciliation.packageKind -cne 'reconciled-external-signing-review' -or $reconciliation.productionQualified -ne $false -or
+      $reconciliation.signerCertificateSha256 -cne $certificatePin -or $reconciliation.originalStageManifestSha256 -cne $build.originalStageManifestSha256 -or
+      $reconciliation.originalSigningInputManifestSha256 -cne $build.originalSigningInputManifestSha256 -or $reconciliation.reconciledStageManifestSha256 -cne $build.sourceStageManifestSha256 -or
+      $reconciliation.files.Count -ne 8){ throw 'Installer reconciliation evidence is inconsistent.' }
+  foreach($name in @('install','uninstall')){
+    $record=@($reconciliation.files | Where-Object { $_.path -ceq ('installer-support/'+$name+'-dwbot.release.ps1') })
+    $property=$name+'ScriptSha256'
+    if($record.Count -ne 1 -or $record[0].sha256 -cne $build.$property){ throw 'Embedded support script digest does not match reconciliation.' }
+  }
+  if([string]::IsNullOrWhiteSpace($SignToolPath)){
+    $found=Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if($found){ $SignToolPath=$found.Source }
+  }
+  if([string]::IsNullOrWhiteSpace($SignToolPath) -or -not (Test-Path -LiteralPath $SignToolPath -PathType Leaf)){ throw 'Finalization requires Windows SDK SignTool.' }
+  $verifier=[IO.Path]::GetFullPath($SignToolPath)
+  if((Get-AuthenticodeSignature -LiteralPath $original).Status -ne 'NotSigned'){ throw 'Original installer must be unsigned.' }
+  if($out -eq [IO.Path]::GetPathRoot($out) -or (Test-Path -LiteralPath $out)){ throw 'Finalization requires a new output directory.' }
+  if($out.StartsWith($stage.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)){ throw 'Finalization may not write inside the application stage.' }
+  for($parent=(Get-Item -LiteralPath (Split-Path -Parent $out) -Force);$null -ne $parent;$parent=$parent.Parent){
+    if($parent -isnot [IO.DirectoryInfo] -or -not $parent.Exists -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'Finalization output requires an existing non-linked parent directory.' }
+  }
+  $version=([string](Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json).version)
+  if($version -cnotmatch '^[0-9]+[.][0-9]+[.][0-9]+(?:[-.][A-Za-z0-9.-]+)?$'){ throw 'Invalid staged version.' }
+  New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
+  $finalized=$false
+  try{
+    $destination=Join-Path $out ('DWBOT-Setup-'+$version+'-x64.exe')
+    Copy-Item -LiteralPath $returned -Destination $destination -ErrorAction Stop
+    $signedHash=Assert-InstallerSigningBytes $original $destination $build.installerSha256
+    $signature=Get-AuthenticodeSignature -LiteralPath $destination
+    if($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate -or
+        $signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer){ throw 'Expected a trusted, timestamped, non-self-issued installer signature.' }
+    $algorithm=[Security.Cryptography.SHA256]::Create()
+    try{ $actualPin=([BitConverter]::ToString($algorithm.ComputeHash($signature.SignerCertificate.RawData))).Replace('-','').ToLowerInvariant() }finally{ $algorithm.Dispose() }
+    if($actualPin -cne $certificatePin -or -not ($signature.SignerCertificate.EnhancedKeyUsageList | Where-Object { [string]$_.ObjectId -eq '1.3.6.1.5.5.7.3.3' })){ throw 'Installer certificate differs from the expected code-signing certificate.' }
+    $verification=& $verifier verify /pa /all /v /tw $destination 2>&1
+    if($LASTEXITCODE -ne 0){ throw ('Final installer signature verification failed: '+($verification -join ' ')) }
+    if((Get-Sha256 $destination) -cne $signedHash -or (Get-Sha256 $returned) -cne $signedHash -or (Get-Sha256 $originalManifest) -cne $manifestPin -or (Get-Sha256 $original) -cne $build.installerSha256){ throw 'Installer or pinned inputs changed during finalization.' }
+    Copy-Item -LiteralPath $originalManifest -Destination ($destination+'.unsigned-manifest.json') -ErrorAction Stop
+    Copy-Item -LiteralPath $evidence -Destination ($destination+'.reconciliation.json') -ErrorAction Stop
+    if((Get-Sha256 ($destination+'.unsigned-manifest.json')) -cne $manifestPin -or (Get-Sha256 ($destination+'.reconciliation.json')) -cne $build.reconciliationManifestSha256){ throw 'Finalization evidence changed during copy.' }
+    $result=[ordered]@{
+      schemaVersion=1;packageKind='verified-external-signed-installer-candidate';verifiedAt=[DateTime]::UtcNow.ToString('o')
+      installer=(Split-Path -Leaf $destination);installerBytes=(Get-Item -LiteralPath $destination).Length;installerSha256=$signedHash
+      signed=$true;productionQualified=$false;productionRelease=$false;signatureVerified=$true;installerContentPreserved=$true
+      signerCertificateSha256=$actualPin;signerSubject=$signature.SignerCertificate.Subject;timestampSignerSubject=$signature.TimeStamperCertificate.Subject
+      unsignedInstallerSha256=$build.installerSha256;unsignedInstallerManifestSha256=$manifestPin
+      originalStageManifestSha256=$build.originalStageManifestSha256;reconciledStageManifestSha256=$build.sourceStageManifestSha256
+      reconciliationManifestSha256=$build.reconciliationManifestSha256;sourceRevision=$build.sourceRevision
+      payloadZipSha256=$build.payloadZipSha256;installScriptSha256=$build.installScriptSha256;uninstallScriptSha256=$build.uninstallScriptSha256
+      limitations=@('Production authorization, approved distribution policy and clean-machine acceptance remain mandatory.')
+    }
+    [IO.File]::WriteAllText(($destination+'.manifest.json'),($result | ConvertTo-Json -Depth 12)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $finalized=$true
+    $result | ConvertTo-Json -Depth 12 -Compress
+  }finally{
+    if(-not $finalized -and (Test-Path -LiteralPath $out -PathType Container)){ Remove-Item -LiteralPath $out -Recurse -Force }
+  }
+  return
+}
 $externalInstaller=$AssembleExternalInstaller -or $PreviewExternalInstaller
 $productionShape=$Release -or $externalInstaller
 $originalStage=$stage
@@ -675,6 +823,10 @@ internal static class DWBOTBootstrapper {
   $compilerTarget=if($productionShape){'winexe'}else{'exe'}
   $compilerOutput=& $compiler /nologo /optimize+ "/target:$compilerTarget" /platform:x64 /reference:System.Windows.Forms.dll "/out:$exe" "/resource:$payload,DWBOT.ApplicationPayload.zip" "/resource:$packagedInstallScript,DWBOT.install-dwbot.ps1" "/resource:$packagedUninstallScript,DWBOT.uninstall-dwbot.ps1" $source 2>&1
   if($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)){ throw ('The local .NET Framework compiler failed: '+($compilerOutput -join ' ')) }
+  if($externalInstaller){
+    $layout=Get-PeSigningLayout ([IO.File]::ReadAllBytes($exe))
+    if($layout.certificateSize -ne 0 -or (Get-AuthenticodeSignature -LiteralPath $exe).Status -ne 'NotSigned'){ throw 'External installer compiler output must be an unsigned x64 PE.' }
+  }
   if($Release){ Invoke-ReleaseSign $exe $script:signerArguments }
   $setupHash=Get-Sha256 $exe
   $packageKind=if($Release){'signed-release-candidate'}elseif($AssembleExternalInstaller){'unsigned-external-installer-signing-input'}elseif($PreviewExternalInstaller){'unsigned-external-installer-preview'}else{'unsigned-development-installer'}
@@ -709,7 +861,7 @@ internal static class DWBOTBootstrapper {
   }
   Set-Content -LiteralPath $releasePath -Value ($releaseManifest|ConvertTo-Json -Depth 8) -Encoding UTF8
   $completed=$true
-  [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath)} | ConvertTo-Json -Compress
+  [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath);ManifestSha256=(Get-Sha256 $releasePath)} | ConvertTo-Json -Compress
 } finally {
   if(-not $completed){ foreach($partial in @($exe,$releasePath,$reconciliationSidecar)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
   $rootFull=[IO.Path]::GetFullPath($out).TrimEnd('\')+'\'
