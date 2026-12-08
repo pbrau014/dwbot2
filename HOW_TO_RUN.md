@@ -6,10 +6,27 @@
 
 If DWBOT warns that it is running from a temporary folder, choose **No**, extract the complete ZIP to a permanent folder, and launch it there. Choose **Yes** only if you understand Windows may clear the temporary copy. The warning does not remove Windows security metadata from downloaded files.
 
+## Verify the distribution before opening it
+
+Use the official [DWBOT GitHub Releases page](https://github.com/pbrau014/dwbot2/releases) for approved public releases. Compare the ZIP's SHA-256 against the independently published value using Windows PowerShell:
+
+```powershell
+Get-FileHash -LiteralPath 'C:\path\to\DWBOT-Portable.zip' -Algorithm SHA256
+```
+
+A ZIP checksum verifies integrity against a trusted published digest; it is not an Authenticode publisher signature. The archive contains BUILD_INFO.json, PORTABLE-MANIFEST.json and app/application-stage-manifest.json. These identify the build revision, package kind and qualification status. A preview or candidate marked productionQualified: false or productionRelease: false is not an approved public release.
+
 ## Windows security notices
 
-This is a local development package signed with a self-signed certificate. The included `dev-signing.cer` is public-only; it does not contain the signing private key and does not make this publisher trusted on another PC. Do not import this development certificate into Root or Trusted People on a user's PC. Importing a self-signed root weakens local trust and does not guarantee Smart App Control approval.
+- Unsigned previews contain no production publisher signature and are intended only for controlled review.
+- Locally self-signed development packages may include dev-signing.cer. This public certificate is not an approved public publisher identity. Do not import a development certificate into Root or Trusted People to run DWBOT.
+- Externally signed review candidates preserve existing upstream signatures and use reconciled signatures on approved first-party scripts. They are not automatically qualified for public distribution.
+- A valid signature does not establish acceptance by Windows Defender, SmartScreen or Smart App Control. Do not disable security controls or bypass organizational policies. If Windows blocks the software, contact the maintainer for an approved compatible distribution.
 
-If Microsoft Defender SmartScreen shows a warning and offers **More info → Run anyway**, that option applies only to that SmartScreen reputation warning and may be unavailable under your organization's policy. Smart App Control has no per-app bypass. It may block this package because a local self-signed certificate is not a publicly trusted publisher identity. Do not disable Smart App Control to run this development build.
+DWBOT's [code signing policy](https://github.com/pbrau014/dwbot2/blob/main/CODE_SIGNING_POLICY.md) describes the release authorization requirements. The current 0.1.14 previews have not completed trusted production signing or clean-machine Windows 11 Smart App Control enforcement acceptance.
 
-This ZIP has not been tested on a clean Windows 11 Smart App Control Enforcement VM and is not a production release. Its signatures are trusted only on the developer profile where the self-signed certificate was installed.
+## Licenses, source and removal
+
+The application is licensed under Apache-2.0; bundled libraries retain their individual licenses. The app folder contains the component notices and corresponding-source record. See the release's source downloads and license information before redistribution.
+
+Close DWBOT before removing the extracted portable application folder. Removing program files does not delete local tournament records, backups, participant Reader records or browser storage. Keep any required backups and use the application or the documented Windows data removal options before deleting those records. See PRIVACY.md for data locations and privacy information.
