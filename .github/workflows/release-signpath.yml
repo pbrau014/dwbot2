@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/prepare-signpath-runtimes.ps1
-          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci"
+          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci" -RequireVerifiedNodeShasums
           $dist = Join-Path $PWD 'packaging/windows/dist'
           $runtime = Join-Path $dist 'runtime-root-ci'
           $readerTestRoot = Join-Path $dist 'application-stage-r103'
