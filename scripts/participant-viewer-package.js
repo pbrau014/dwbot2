@@ -245,6 +245,14 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
     ].join('\r\n');
     await writeFile(path.join(temporary, 'README.txt'), readme, { flag: 'wx' });
     const files = await inventory(temporary);
+    if (standalone) {
+      const expected = new Map(standaloneStage.files.map(record => [record.path, record]));
+      for (const relative of ['node/node.exe', 'node/LICENSE', 'LICENSE']) {
+        const copied = files.find(record => record.path === relative);
+        const original = expected.get(relative);
+        if (!copied || copied.bytes !== original.bytes || copied.sha256 !== original.sha256) throw new Error('Standalone Reader copied file differs from staged inventory: '+relative);
+      }
+    }
     const sourceHash = createHash('sha256').update(files.filter((file) => file.path.startsWith('src/')).map((file) => `${file.path}\0${file.sha256}\n`).join('')).digest('hex');
     const manifest = {
       schemaVersion: 1,
@@ -259,7 +267,7 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
       signedUpdateKeyId: snapshotKeyId,
       initialSnapshotIncluded: Boolean(initialSnapshotEnvelope),
       sourceBundleSha256: sourceHash,
-      ...(standalone ? { standalone: true, sourceRevision: standaloneStage.sourceRevision, productionQualified: false, productionRelease: false, nodePublisherSignaturePreserved: true, sourceStageManifestSha256: createHash('sha256').update(await readFile(path.join(project, 'application-stage-manifest.json'))).digest('hex') } : {}),
+      ...(standalone ? { standalone: true, sourceRevision: standaloneStage.sourceRevision, productionQualified: false, productionRelease: false, nodeRuntimeBytesPreserved: true, sourceStageManifestSha256: createHash('sha256').update(await readFile(path.join(project, 'application-stage-manifest.json'))).digest('hex') } : {}),
       botTokenIncluded: false,
       oneUseAccessCodeIncluded: false,
       privateSigningKeyIncluded: false,
