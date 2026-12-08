@@ -28,11 +28,38 @@ function Get-FileSha256([string]$Path) {
   } finally { $stream.Dispose() }
 }
 
+if ($FoundationReview) {
+  $rootItem=Get-Item -LiteralPath $rootPath -Force
+  for ($parent=$rootItem; $null -ne $parent; $parent=$parent.Parent) {
+    if (($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Foundation review root may not use linked directories.' }
+  }
+  foreach ($item in Get-ChildItem -LiteralPath $rootPath -Recurse -Force) {
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Foundation review may not contain linked files or directories.' }
+  }
+}
+function Test-PeFile([string]$Path) {
+  $stream=[IO.File]::OpenRead($Path)
+  try {
+    if ($stream.Length -lt 64) { return $false }
+    $reader=[IO.BinaryReader]::new($stream)
+    try {
+      if ($reader.ReadUInt16() -ne 0x5a4d) { return $false }
+      $stream.Position=60
+      $offset=[long]$reader.ReadUInt32()
+      if ($offset -lt 64 -or $offset+24 -gt $stream.Length) { return $false }
+      $stream.Position=$offset
+      return ($reader.ReadUInt32() -eq 0x4550)
+    } finally { $reader.Dispose() }
+  } finally { $stream.Dispose() }
+}
 $files = New-Object 'System.Collections.Generic.List[object]'
 Get-ChildItem -LiteralPath $rootPath -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
   $file = $_
   $extension = $file.Extension.ToLowerInvariant()
   $nativeAuditOnly = $FoundationReview -and ($nativeAuditExtensions -contains $extension)
+  if ($FoundationReview -and $binaryExtensions -notcontains $extension -and $extension -ne '.node' -and (Test-PeFile $file.FullName)) {
+    throw ('Native PE file has an unclassified extension: '+$file.FullName)
+  }
   if (($binaryExtensions -notcontains $extension) -and ($powershellExtensions -notcontains $extension) -and ($scriptExtensions -notcontains $extension) -and -not $nativeAuditOnly) { return }
   if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Refusing to inventory a linked file: $($file.FullName)" }
   $relative = $file.FullName.Substring($rootPath.TrimEnd('\').Length + 1).Replace('\', '/')
@@ -129,10 +156,10 @@ if ($FoundationReview) {
   finally { $algorithm.Dispose() }
   if ($inventoryHash -cne $lock.sha256) { throw 'Upstream native file paths, sizes or hashes differ from the committed inventory.' }
   $invalidSignatures = @($upstream | Where-Object {
-    $_.authenticodeSupportedByReleasePipeline -and
-    ($_.signatureStatus -notin @('Valid', 'NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject))
+    $_.signatureStatus -notin @('Valid', 'NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject)
   })
   if ($invalidSignatures.Count -gt 0) { throw 'A reviewed upstream binary has an invalid, untrusted or untimestamped signature.' }
+  if (@($firstPartyEntries | Where-Object { $_.signatureStatus -notin @('Valid','NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject) }).Count -gt 0) { throw 'A first-party signing target has an invalid, untrusted or untimestamped signature.' }
   $report['policy'] = 'Foundation review only: sign first-party targets; preserve upstream binaries byte-for-byte. The build-host-bound replay launcher is excluded. This report does not authorize production signing.'
   foreach ($entry in $upstream) {
     if ($entry.classification -eq 'unsigned-third-party-review-and-sign') { $entry.classification = 'unsigned-upstream-preserve' }
