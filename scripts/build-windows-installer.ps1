@@ -469,6 +469,7 @@ $work=Join-Path $out ('.installer-work-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $exe=$null
 $releasePath=$null
+$reconciliationSidecar=$null
 $completed=$false
 $packagedInstallScript=$installScript
 $packagedUninstallScript=$uninstallScript
@@ -662,6 +663,11 @@ internal static class DWBOTBootstrapper {
   $suffix=if(Test-Path -LiteralPath (Join-Path $out ($baseName+'.exe'))){ '-'+(Get-Date -Format 'yyyyMMdd-HHmmss') }else{''}
   $exe=Join-Path $out ($baseName+$suffix+'.exe')
   $releasePath=$exe+'.manifest.json'
+  if($AssembleExternalInstaller){
+    $reconciliationSidecar=$exe+'.reconciliation.json'
+    Copy-Item -LiteralPath $reconciliationPath -Destination $reconciliationSidecar -ErrorAction Stop
+    if((Get-Sha256 $reconciliationSidecar) -cne $reconciliationHash){ throw 'Reconciliation sidecar differs from its verified digest.' }
+  }
   $compilerTarget=if($productionShape){'winexe'}else{'exe'}
   $compilerOutput=& $compiler /nologo /optimize+ "/target:$compilerTarget" /platform:x64 /reference:System.Windows.Forms.dll "/out:$exe" "/resource:$payload,DWBOT.ApplicationPayload.zip" "/resource:$packagedInstallScript,DWBOT.install-dwbot.ps1" "/resource:$packagedUninstallScript,DWBOT.uninstall-dwbot.ps1" $source 2>&1
   if($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)){ throw ('The local .NET Framework compiler failed: '+($compilerOutput -join ' ')) }
@@ -691,6 +697,7 @@ internal static class DWBOTBootstrapper {
     $releaseManifest['productionQualified']=$false
     $releaseManifest['externalSigningMode']=if($AssembleExternalInstaller){'reconciled-first-party'}else{'unsigned-preview'}
     $releaseManifest['reconciliationManifestSha256']=$reconciliationHash
+    $releaseManifest['reconciliationManifest']=if($AssembleExternalInstaller){Split-Path -Leaf $reconciliationSidecar}else{$null}
     $releaseManifest['originalStageManifestSha256']=Get-Sha256 (Join-Path $originalStage 'application-stage-manifest.json')
     $releaseManifest['signerCertificateSha256']=if($AssembleExternalInstaller){$ExpectedSignerCertificateSha256.ToLowerInvariant()}else{$null}
     $releaseManifest['originalSigningInputManifestSha256']=if($AssembleExternalInstaller){$ExpectedSigningInputManifestSha256.ToLowerInvariant()}else{$null}
@@ -700,7 +707,7 @@ internal static class DWBOTBootstrapper {
   $completed=$true
   [pscustomobject]@{PackageKind=$packageKind;Signed=[bool]$Release;Installer=(Split-Path -Leaf $exe);Sha256=$setupHash;Bytes=(Get-Item -LiteralPath $exe).Length;PayloadSha256=$payloadHash;Manifest=(Split-Path -Leaf $releasePath)} | ConvertTo-Json -Compress
 } finally {
-  if(-not $completed){ foreach($partial in @($exe,$releasePath)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
+  if(-not $completed){ foreach($partial in @($exe,$releasePath,$reconciliationSidecar)){ if($partial -and (Test-Path -LiteralPath $partial -PathType Leaf)){ Remove-Item -LiteralPath $partial -Force } } }
   $rootFull=[IO.Path]::GetFullPath($out).TrimEnd('\')+'\'
   $workFull=[IO.Path]::GetFullPath($work)
   if($workFull.StartsWith($rootFull,[StringComparison]::OrdinalIgnoreCase) -and [IO.Path]::GetFileName($workFull).StartsWith('.installer-work-')){
