@@ -3156,6 +3156,47 @@
           },
           "distributionRelinkingVerified": false,
           "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48415938836,
+          "rebuildJobId": 148706723367,
+          "replacementJobId": 148727310406,
+          "labArtifact": {
+            "id": 16342587061,
+            "bytes": 8248990,
+            "sha256": "17a2a6316042fe34c46f9000b7b35ffe77fd1859659edbbce915ce56a7a6f556",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
         }
       ]
     }
@@ -3907,29 +3948,29 @@
       }
     },
     "latestSuccessfulIntegratedWindows": {
-      "sourceRevision": "b542ca57e6bfe447080e3686f9476cd13debfb60",
-      "workflowRunId": 48406508666,
-      "jobId": 148674797065,
+      "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
+      "workflowRunId": 48415938829,
+      "jobId": 148703895874,
       "nodeVersion": "26.15.0",
       "windowsRegression": {
         "passed": 1270,
         "failed": 0,
         "skipped": 42,
-        "durationMs": 820531.3016
+        "durationMs": 795499.4765
       },
-      "canonicalFiles": 1173,
+      "canonicalFiles": 1189,
       "brandingFiles": 7,
-      "payloadFiles": 1185,
+      "payloadFiles": 1201,
       "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
-      "bytes": 75608599,
-      "sha256": "de5d98f6d4d65ae520156b8f5cab391038bf1b7daefdcc4cf9cee2a78c902e17",
+      "bytes": 75653141,
+      "sha256": "d3144aebba5aeccc7e0bada4e0771d8fd775d56fdfd5166acd83492006fe23c9",
       "windowsSdkValidated": true,
       "signedForDevelopment": false,
       "uploaded": false,
       "productionQualified": false
     },
     "nextFunctionalReplacement": {
-      "status": "Three independent source-rebuilt isolated Windows DLL replacement runs passed with identical original and modified hashes. Distribution-specific installation and relinking remain outstanding.",
+      "status": "Four independent source-rebuilt isolated Windows DLL replacement runs recorded with identical original and modified SHA-256 identities; distribution-specific relinking and installation remain open",
       "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
       "originalInputsPreserved": true,
       "productionQualified": false,
@@ -4054,6 +4095,47 @@
             "id": 16339310681,
             "bytes": 8248991,
             "sha256": "4c7927fe3e4fcdc8ad37da10695c5f373adb56d683ed3614dc758c0407f7a688",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48415938836,
+          "rebuildJobId": 148706723367,
+          "replacementJobId": 148727310406,
+          "labArtifact": {
+            "id": 16342587061,
+            "bytes": 8248990,
+            "sha256": "17a2a6316042fe34c46f9000b7b35ffe77fd1859659edbbce915ce56a7a6f556",
             "ciUploadAndRedownloadDigestMatched": true,
             "localSandboxZipRehashed": false
           },
@@ -4648,7 +4730,82 @@
       },
       "windowsLxmlCandidateVersionsMatched": true,
       "cpythonOpenSslSqliteMpdecimalVersionsMatched": true,
-      "exactZlibNgSourceVersionProven": false
+      "exactZlibNgSourceVersionProven": false,
+      "latestPassingReceipt": {
+        "check": "windows-runtime-native-versions",
+        "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
+        "pythonVersion": [
+          3,
+          15,
+          2
+        ],
+        "etreePath": "packaging/windows/dist/runtime-root-ci/python/Lib/site-packages/lxml/etree.cp315-win_amd64.pyd",
+        "objectifyPath": "packaging/windows/dist/runtime-root-ci/python/Lib/site-packages/lxml/objectify.cp315-win_amd64.pyd",
+        "lxmlVersion": [
+          6,
+          1,
+          3,
+          0
+        ],
+        "xmlRuntimeVersion": [
+          2,
+          11,
+          9
+        ],
+        "xmlCompiledVersion": [
+          2,
+          11,
+          9
+        ],
+        "xsltRuntimeVersion": [
+          1,
+          1,
+          45
+        ],
+        "xsltCompiledVersion": [
+          1,
+          1,
+          45
+        ],
+        "xmlFeatures": [
+          "catalog",
+          "ftp",
+          "html",
+          "http",
+          "iconv",
+          "regexp",
+          "schematron",
+          "xmlschema",
+          "xpath",
+          "zlib"
+        ],
+        "xmlCompiledFeatures": [
+          "catalog",
+          "ftp",
+          "html",
+          "http",
+          "iconv",
+          "regexp",
+          "schematron",
+          "xmlschema",
+          "xpath",
+          "zlib"
+        ],
+        "cpythonLibraries": {
+          "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+          "sqlite": "3.53.4",
+          "zlibCompiled": "1.3.1.zlib-ng",
+          "zlibRuntime": "1.3.1.zlib-ng",
+          "mpdecimal": "4.0.0"
+        },
+        "loadedExtensionHashesVerified": true,
+        "actualWheelCorrespondenceVerified": false,
+        "staticLinkageProven": false,
+        "productionQualified": false,
+        "isolatedProfileRemoved": true,
+        "workflowRunId": 48415938829,
+        "jobId": 148703895874
+      }
     },
     "priorSuccessfulIntegratedWindowsAtOriginalRebuild": {
       "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
@@ -4685,10 +4842,11 @@
       "functionalReplacementPassingRuns": [
         48396091161,
         48402701379,
-        48405867098
+        48405867098,
+        48415938836
       ],
       "functionalModifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
-      "successfulImageExecutions": 198,
+      "successfulImageExecutions": 264,
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
       "productionQualified": false
@@ -4705,6 +4863,163 @@
       "finding": "Reader builder selects local source closure, browser resources and pinned Node executable rather than copying full application stage. Standalone branch copies Node and application licenses; event-specific branch requires separate notice-packaging reconciliation. No Sharp or Python copy in reviewed Reader builder. Actual artifacts and installation/relinking acceptance remain unverified.",
       "finalDistributionContentsVerified": false,
       "readerLibvipsApplicabilityClosed": false,
+      "productionQualified": false
+    },
+    "toolchainSourceAcquisition": {
+      "status": "Exact original recipe pins identified; CI byte acquisition pending",
+      "recipeRepository": "kleisauke/mxe",
+      "recipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+      "recipeTreeSha1": "628d4ca9b4f4ad45863bb35842134bb3eae1db50",
+      "recipeSnapshotSha256": "a975bf92f71718837e0c8fe6ea2399c9e2e6b9600d3c8971d20f9d34dd9f9304",
+      "observedBuildJobId": 148669354884,
+      "archivePins": [
+        {
+          "packageName": "mingw-w64",
+          "version": "57b5950",
+          "filename": "mingw-w64-mingw-w64-57b5950.tar.gz",
+          "sha256": "7362a2dc2d289dde4617e21e5d7a006c87c19e80793c8928a794b654ed6e2bcd",
+          "recipePath": "plugins/llvm-mingw/overrides.mk",
+          "urls": [
+            "https://github.com/mingw-w64/mingw-w64/tarball/57b5950/mingw-w64-mingw-w64-57b5950.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "ccache",
+          "version": "3.6",
+          "filename": "ccache-3.6.tar.xz",
+          "sha256": "a6b129576328fcefad00cb72035bc87bc98b6a76aec0f4b59bed76d67a399b1f",
+          "recipePath": "src/ccache.mk",
+          "urls": [
+            "https://www.samba.org/ftp/ccache/ccache-3.6.tar.xz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "llvm-mingw",
+          "version": "20260922",
+          "filename": "llvm-mingw-20260922.tar.gz",
+          "sha256": "9e430702df67673bb9632253d3f63868e1c13d15ef21deb350b953282b767627",
+          "recipePath": "plugins/llvm-mingw/llvm-mingw.mk",
+          "urls": [
+            "https://github.com/mstorsjo/llvm-mingw/archive/20260922.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "cmake",
+          "version": "3.31.12",
+          "filename": "cmake-3.31.12.tar.gz",
+          "sha256": "5f3fd5a54dfa65602bdbed64f981a72673cc19f2d304cc2955cf0dfa0cfd8272",
+          "recipePath": "src/cmake.mk",
+          "urls": [
+            "https://www.cmake.org/files/v3.31/cmake-3.31.12.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "llvm",
+          "version": "23.1.2",
+          "filename": "llvm-project-23.1.2.src.tar.xz",
+          "sha256": "c98bbef08a2b4c2613cd50e9aa9ae7b69b1fe6c16b2c40373bc0ab6116fdf78a",
+          "recipePath": "src/llvm.mk",
+          "urls": [
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.2/llvm-project-23.1.2.src.tar.xz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "pkgconf",
+          "version": "da179fd",
+          "filename": "pkgconf-da179fd.tar.gz",
+          "sha256": "91b2e5d7ce06583d5920c373b61d7d6554cd085cbd61ed176c7ff7ff3032523d",
+          "recipePath": "src/pkgconf.mk",
+          "urls": [
+            "https://github.com/pkgconf/pkgconf/tarball/da179fd/pkgconf-da179fd.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "libtool",
+          "version": "2.6.2",
+          "filename": "libtool-2.6.2.tar.xz",
+          "sha256": "2ef1067c16c97db930fd740cc9bc3d3ba9a583804ae5ac42cc3e8719e49e191e",
+          "recipePath": "src/libtool.mk",
+          "urls": [
+            "https://ftp.gnu.org/gnu/libtool/libtool-2.6.2.tar.xz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "ninja",
+          "version": "1.13.2",
+          "filename": "ninja-1.13.2.tar.gz",
+          "sha256": "974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17",
+          "recipePath": "src/ninja.mk",
+          "urls": [
+            "https://github.com/ninja-build/ninja/archive/v1.13.2.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "meson",
+          "version": "1.12.0",
+          "filename": "meson-1.12.0.tar.gz",
+          "sha256": "88afe0c20e52030218924ac37d0c81c59b4b5f3ae3752c8c6d7470c7d365886c",
+          "recipePath": "src/meson.mk",
+          "urls": [
+            "https://github.com/mesonbuild/meson/releases/download/1.12.0/meson-1.12.0.tar.gz",
+            "https://github.com/mesonbuild/meson/archive/1.12.0.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "rust",
+          "version": "nightly-2026-09-24",
+          "filename": "rustc-nightly-src.tar.xz",
+          "sha256": "f2c139528ba025f1141935df4f634e18db614b9b3b1cf2ea59e3675a6ade89f3",
+          "recipePath": "plugins/llvm-mingw/rust.mk",
+          "urls": [
+            "https://static.rust-lang.org/dist/2026-09-24/rustc-nightly-src.tar.xz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "cargo-c",
+          "version": "0.10.25",
+          "filename": "cargo-c-0.10.25.tar.gz",
+          "sha256": "8054b12ae8b64259e7b63e40368406dd6b6510d5d92b658152b361c5d816a5de",
+          "recipePath": "plugins/llvm-mingw/cargo-c.mk",
+          "urls": [
+            "https://github.com/lu-zero/cargo-c/archive/v0.10.25.tar.gz"
+          ],
+          "archiveDownloadedAndVerified": false
+        },
+        {
+          "packageName": "nasm",
+          "version": "3.02",
+          "filename": "nasm-3.02.tar.xz",
+          "sha256": "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d",
+          "recipePath": "src/nasm.mk",
+          "urls": [
+            "https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz",
+            "https://fossies.org/linux/misc/nasm-3.02.tar.xz"
+          ],
+          "archiveDownloadedAndVerified": false
+        }
+      ],
+      "cargoCReleaseLock": {
+        "filename": "cargo-c-0.10.25-Cargo.lock",
+        "url": "https://github.com/lu-zero/cargo-c/releases/download/v0.10.25/Cargo.lock",
+        "bytes": 104708,
+        "sha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+        "upstreamReleaseId": 376437450,
+        "upstreamAssetId": 529281920,
+        "downloadedAndVerified": false
+      },
+      "scope": "Twelve exact archive names observed in maintainer-recipe CI build logs, including general build tools. Original 32 native and 357 Rust archive sets remain unchanged. Separate toolchain evidence; no assumption that every tool is legally required corresponding source or distributed. Compiler bootstrap inputs, cargo-c transitive build dependencies and final compiled applicability remain open.",
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
       "productionQualified": false
     }
   }

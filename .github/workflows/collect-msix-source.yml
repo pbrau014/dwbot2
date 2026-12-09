@@ -412,3 +412,70 @@ jobs:
           path: ${{ runner.temp }}/dwbot-repository-snapshots
           if-no-files-found: error
           retention-days: 14
+
+  collect-pinned-build-toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Collect checksum-pinned build inputs separately from redistributed-library sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import concurrent.futures, hashlib, json, os, pathlib, re, subprocess, tomllib, urllib.parse
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'dwbot-build-toolchain'
+          root.mkdir()
+          raw=pathlib.Path('third-party/source-materials/provenance.json').read_bytes()
+          review=json.loads(raw)['msixReadinessReview']['toolchainSourceAcquisition']
+          assert review['recipeRevision']=='c36160b231e66e1cbe032ed54aef7617e8b259da'
+          pins=review['archivePins']
+          assert len(pins)==12 and len({x['filename'] for x in pins})==12
+          allowed={'github.com','www.samba.org','www.cmake.org','ftp.gnu.org','static.rust-lang.org','www.nasm.us','fossies.org'}
+          def download(name,expected,urls,max_bytes,expected_size=None):
+              assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]+',name) and re.fullmatch(r'[a-f0-9]{64}',expected)
+              target=root/name
+              assert not target.exists()
+              errors=[]
+              for url in urls:
+                  parsed=urllib.parse.urlsplit(url)
+                  assert parsed.scheme=='https' and parsed.netloc in allowed and not parsed.query and not parsed.fragment
+                  try:
+                      subprocess.run(['curl','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--retry','2','--max-time','600','--max-filesize',str(max_bytes),'--output',str(target),url],check=True,timeout=660)
+                      size=target.stat().st_size
+                      assert 0<size<=max_bytes and (expected_size is None or size==expected_size)
+                      with target.open('rb') as f: actual=hashlib.file_digest(f,'sha256').hexdigest()
+                      if actual!=expected: raise ValueError('Pinned SHA-256 mismatch')
+                      return {'filename':name,'url':url,'bytes':size,'sha256':actual,'pinnedSha256Matched':True}
+                  except (subprocess.SubprocessError,OSError,ValueError,AssertionError) as exc:
+                      target.unlink(missing_ok=True)
+                      errors.append(type(exc).__name__)
+              raise RuntimeError(name+': all pinned download candidates failed: '+','.join(errors))
+          def collect(row):
+              result=download(row['filename'],row['sha256'],row['urls'],768*1024*1024)
+              result.update(package=row['packageName'],version=row['version'],recipePath=row['recipePath'])
+              print(json.dumps(result),flush=True)
+              return result
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              results=list(pool.map(collect,pins))
+          lock=review['cargoCReleaseLock']
+          lock_receipt=download(lock['filename'],lock['sha256'],[lock['url']],1024*1024,lock['bytes'])
+          cargo=tomllib.loads((root/lock['filename']).read_text(encoding='utf-8'))
+          registry=[x for x in cargo['package'] if str(x.get('source','')).startswith('registry+')]
+          assert all(re.fullmatch(r'[a-f0-9]{64}',x['checksum']) for x in registry)
+          lock_receipt['registryPackageCount']=len(registry)
+          lock_receipt['nonRegistrySourcePackages']=[{'name':x['name'],'version':x['version'],'source':x['source']} for x in cargo['package'] if x.get('source') and not x['source'].startswith('registry+')]
+          lock_receipt['transitiveArchivesCollected']=False
+          receipt={'sourceRevision':os.environ['GITHUB_SHA'],'ledgerSha256':hashlib.sha256(raw).hexdigest(),'recipeRevision':review['recipeRevision'],'archives':results,'cargoCReleaseLock':lock_receipt,'toolchainArchiveCount':len(results),'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          (root/'TOOLCHAIN-SOURCE-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps({'toolchainArchivesVerified':len(results),'cargoCReleaseLockVerified':True,'cargoCRegistryPackages':len(registry),'completeCorrespondingSource':False}),flush=True)
+          PY
+      - name: Retain verified toolchain source evidence (not a production release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-build-toolchain-sources-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-build-toolchain
+          if-no-files-found: error
+          retention-days: 14
