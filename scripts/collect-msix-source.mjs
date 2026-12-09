@@ -10,7 +10,7 @@ const ledgerPath = fileURLToPath(new URL('../third-party/source-materials/proven
 const MAX_BYTES = 512 * 1024 * 1024;
 
 function validatePin(pin) {
-  if (!pin || typeof pin.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,150}\.tar\.(?:gz|xz|bz2)$/.test(pin.name) ||
+  if (!pin || typeof pin.name !== 'string' || !(/^[A-Za-z0-9][A-Za-z0-9._-]{1,150}\.tar\.(?:gz|xz|bz2)$/.test(pin.name) || /^[A-Za-z0-9][A-Za-z0-9._+-]{1,150}\.crate$/.test(pin.name)) ||
       typeof pin.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(pin.sha256)) throw new Error('Invalid upstream source archive pin.');
   const url = new URL(pin.url);
   if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Source archive pin must be HTTPS.');
@@ -45,15 +45,44 @@ async function download(pin, directory) {
   return { name: pin.name, upstreamUrl: pin.url, bytes, sha256: digest };
 }
 
-export async function collectPinnedSources(outputDirectory) {
+function rustPins(lockBytes, evidence) {
+  const expected = 'c78cf09e12e2a998a5ffdb4528772f95b414d73c';
+  const blob = createHash('sha1').update('blob ' + lockBytes.length + '\0').update(lockBytes).digest('hex');
+  if (blob !== expected || evidence?.cargoLockGitBlobSha1 !== expected || evidence.registryPackagesWithSha256 !== 357) throw new Error('Unexpected librsvg Cargo lock identity.');
+  const lock = new TextDecoder('utf-8', { fatal: true }).decode(lockBytes);
+  const [header, ...blocks] = lock.split(/^\[\[package\]\]\s*$/m);
+  if (!/^version = 4$/m.test(header) || blocks.length !== 366) throw new Error('Unexpected Cargo lock format or package count.');
+  const pins = [];
+  for (const block of blocks) {
+    const field = key => {
+      const matches = [...block.matchAll(new RegExp('^' + key + ' = "([^"\\r\\n]+)"$', 'gm'))];
+      if (matches.length > 1) throw new Error('Duplicate Cargo lock field: ' + key);
+      return matches[0]?.[1];
+    };
+    const name = field('name'), version = field('version'), source = field('source'), sha256 = field('checksum');
+    if (!name || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name) || !version || !/^[0-9][A-Za-z0-9.+-]*$/.test(version)) throw new Error('Invalid Cargo package identifier.');
+    if (!source) {
+      if (sha256 || /^source\s*=/m.test(block)) throw new Error('Invalid local Cargo package source.');
+      continue;
+    }
+    if (source !== 'registry+https://github.com/rust-lang/crates.io-index' || !/^[a-f0-9]{64}$/.test(sha256 ?? '')) throw new Error('Unsupported or unpinned Cargo source: ' + name);
+    const filename = name + '-' + version + '.crate';
+    pins.push({ name: filename, url: 'https://static.crates.io/crates/' + name + '/' + encodeURIComponent(filename), sha256 });
+  }
+  if (pins.length !== 357) throw new Error('Incomplete Cargo registry inventory.');
+  return pins;
+}
+
+export async function collectPinnedSources(outputDirectory, { rust = false } = {}) {
   if (typeof outputDirectory !== 'string' || !path.isAbsolute(outputDirectory)) throw new Error('An absolute new source archive output directory is required.');
   const output = path.resolve(outputDirectory), parent = path.dirname(output);
   const info = await lstat(parent);
   if (output === parent || !info.isDirectory() || info.isSymbolicLink() || path.normalize(await realpath(parent)) !== parent) throw new Error('Physical source archive output parent required.');
   const ledgerBytes = await readFile(ledgerPath);
   const ledger = JSON.parse(ledgerBytes.toString('utf8'));
-  const pins = ledger.upstreamRecipeArchivePins;
-  if (!Array.isArray(pins) || !pins.length || pins.length > 100 || new Set(pins.map(pin => pin.name.toLowerCase())).size !== pins.length) throw new Error('Invalid or duplicate upstream source archive pins.');
+  const lockBytes = rust ? await readFile(fileURLToPath(new URL('../third-party/source-materials/librsvg-2.63.2/Cargo.lock', import.meta.url))) : null;
+  const pins = rust ? rustPins(lockBytes, ledger.rustSourceEvidence) : ledger.upstreamRecipeArchivePins;
+  if (!Array.isArray(pins) || !pins.length || pins.length > (rust ? 357 : 100) || new Set(pins.map(pin => pin.name.toLowerCase())).size !== pins.length) throw new Error('Invalid or duplicate upstream source archive pins.');
   for (const pin of pins) validatePin(pin);
   await mkdir(output, { mode: 0o700 });
   let completed = false;
@@ -63,7 +92,8 @@ export async function collectPinnedSources(outputDirectory) {
       verified.push(await download(pin, output));
       console.log('Verified source archive: ' + pin.name);
     }
-    const receipt = { schemaVersion: 1, sourceRevision: process.env.GITHUB_SHA ?? null, provenanceLedgerSha256: createHash('sha256').update(ledgerBytes).digest('hex'), files: verified, completeCorrespondingSource: false, legalReviewVerified: false };
+    if (rust) await writeFile(path.join(output, 'Cargo.lock'), lockBytes, { flag: 'wx' });
+    const receipt = { schemaVersion: 1, collection: rust ? 'librsvg-registry-crates' : 'native-recipe-archives', ...(rust ? { cargoLockSha256: createHash('sha256').update(lockBytes).digest('hex') } : {}), sourceRevision: process.env.GITHUB_SHA ?? null, provenanceLedgerSha256: createHash('sha256').update(ledgerBytes).digest('hex'), files: verified, completeCorrespondingSource: false, legalReviewVerified: false };
     await writeFile(path.join(output, 'SOURCE-COLLECTION-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
     return receipt;
@@ -72,8 +102,9 @@ export async function collectPinnedSources(outputDirectory) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv.length !== 3 || !process.argv[2].startsWith('--output=')) throw new Error('Use --output=<absolute-new-directory>.');
-    const result = await collectPinnedSources(process.argv[2].slice('--output='.length));
+    const rust = process.argv[3] === '--rust';
+    if (process.argv.length !== (rust ? 4 : 3) || !process.argv[2].startsWith('--output=')) throw new Error('Use --output=<absolute-new-directory> [--rust].');
+    const result = await collectPinnedSources(process.argv[2].slice('--output='.length), { rust });
     console.log(JSON.stringify({ archiveCount: result.files.length, completeCorrespondingSource: false }));
   } catch (error) {
     console.error('Source collection rejected: ' + String(error?.message ?? 'Unknown error'));
