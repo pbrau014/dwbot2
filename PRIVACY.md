@@ -6,7 +6,7 @@
 **Store product:** [DWBOT](https://apps.microsoft.com/detail/9NSSNWPV16DV) (9NSSNWPV16DV)
 **Store package:** `dwbot.dwbot`
 
-This notice describes the DWBOT Windows local client based on its current source and packaging configuration. It must be reviewed with the release owner and updated with a support contact and applicable legal entity before public distribution.
+This notice describes the DWBOT Windows local client based on its current source and packaging configuration. The publisher has designated the contact below for privacy and technical support. Applicable publisher legal details and MSIX data handling remain subject to release review before public distribution.
 
 ## Information DWBOT stores
 
@@ -36,10 +36,10 @@ Use a password-protected Windows account, keep Windows and DWBOT updated, restri
 
 ## Contact and release review
 
-The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. Before public release, confirm the monitored privacy/support contact, public privacy-policy URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.
+The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. For privacy questions, requests concerning personal information, or technical support, email dwbot.support@gmail.com. Do not include passwords, bot tokens, or private event records in an initial message. Before public release, verify the updated notice at its public URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.
 
-**Public privacy policy:** [USER-SUPPLIED: approved public HTTPS privacy-policy URL]
+**Public privacy policy:** https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md (canonical publication location; this updated revision is not yet merged to main)
 
-**Monitored privacy/support contact:** [USER-SUPPLIED: monitored privacy/support contact]
+**Monitored privacy/support contact:** [dwbot.support@gmail.com](mailto:dwbot.support@gmail.com)
 
 **Applicable publisher legal entity and jurisdiction:** [USER-SUPPLIED: confirmed publisher legal details]
