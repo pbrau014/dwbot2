@@ -243,6 +243,55 @@ async function verifyLinkage() {
     zlib: /^(?:lib)?z(?:lib)?(?:[-_.]|\d)/i
   }).map(([family, regex]) => [family, { observedDynamicImports: [...new Set(allImports.filter(x => regex.test(x)))].sort(),
     staticLinkageProven: false }]));
+  assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Runtime version probe requires isolated CI inputs');
+  const local = await realpath(process.env.LOCALAPPDATA);
+  assert(path.isAbsolute(local));
+  const probe = await mkdtemp(path.join(local, 'dwbot-lxml-versions-'));
+  let runtimeEvidence;
+  try {
+    const temp = path.join(probe, 'Temp');
+    const roaming = path.join(probe, 'Roaming');
+    await mkdir(temp);
+    await mkdir(roaming);
+    const systemRoot = await realpath(process.env.SystemRoot);
+    const python = path.join(root, ...runtime.split('/'), 'python', 'python.exe');
+    const code = [
+      'import json, sys, ssl, sqlite3, zlib, decimal',
+      'from lxml import etree, objectify',
+      'print(json.dumps({"pythonExecutable":sys.executable,"pythonVersion":list(sys.version_info[:3]),"etreePath":etree.__file__,"objectifyPath":objectify.__file__,"lxmlVersion":list(etree.LXML_VERSION),"xmlRuntimeVersion":list(etree.LIBXML_VERSION),"xmlCompiledVersion":list(etree.LIBXML_COMPILED_VERSION),"xsltRuntimeVersion":list(etree.LIBXSLT_VERSION),"xsltCompiledVersion":list(etree.LIBXSLT_COMPILED_VERSION),"xmlFeatures":sorted(getattr(etree,"LIBXML_FEATURES",())),"xmlCompiledFeatures":sorted(getattr(etree,"LIBXML_COMPILED_FEATURES",())),"cpythonLibraries":{"openssl":ssl.OPENSSL_VERSION,"sqlite":sqlite3.sqlite_version,"zlibCompiled":zlib.ZLIB_VERSION,"zlibRuntime":zlib.ZLIB_RUNTIME_VERSION,"mpdecimal":decimal.__libmpdec_version__}},ensure_ascii=True))'
+    ].join('\n');
+    const { stdout } = await promisify(execFile)(python, ['-I', '-B', '-c', code], {
+      cwd: probe, windowsHide: true, timeout: 30000, maxBuffer: 65536, encoding: 'utf8',
+      env: { SystemRoot: systemRoot, WINDIR: systemRoot,
+        Path: path.join(systemRoot, 'System32') + ';' + systemRoot,
+        TEMP: temp, TMP: temp, LOCALAPPDATA: probe, APPDATA: roaming, USERPROFILE: probe, HOME: probe }
+    });
+    const observed = JSON.parse(stdout.trim());
+    assert.equal(canonical(await realpath(observed.pythonExecutable)), canonical(python));
+    assert.equal(observed.pythonVersion.join('.'), lock.replayParser.python.version);
+    assert.equal(observed.lxmlVersion.slice(0, 3).join('.'), lxmlVersion);
+    for (const [module, reported] of [['etree', observed.etreePath], ['objectify', observed.objectifyPath]]) {
+      assert(path.isAbsolute(reported), 'Expected an absolute loaded extension path');
+      const absolute = await realpath(reported);
+      const relative = path.relative(root, absolute).split(path.sep).join('/');
+      const item = nativeEvidence.find(e => e.file.toLowerCase() === relative.toLowerCase());
+      assert(item && path.basename(relative).toLowerCase().startsWith(module + '.'), 'Loaded lxml extension escaped exact verified inputs');
+      assert.equal(sha256(await regular(item.file)), item.sha256, 'Loaded extension checksum changed');
+      observed[module + 'Path'] = item.file;
+    }
+    for (const key of ['xmlRuntimeVersion', 'xmlCompiledVersion', 'xsltRuntimeVersion', 'xsltCompiledVersion']) {
+      assert(Array.isArray(observed[key]) && observed[key].length === 3 &&
+        observed[key].every(value => Number.isSafeInteger(value) && value >= 0), 'Invalid native version tuple: ' + key);
+    }
+    for (const value of Object.values(observed.cpythonLibraries)) assert(typeof value === 'string' && value.length > 0);
+    delete observed.pythonExecutable;
+    runtimeEvidence = { ...observed, loadedExtensionHashesVerified: true,
+      actualWheelCorrespondenceVerified: false, staticLinkageProven: false, productionQualified: false };
+  } finally {
+    await rm(probe, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  console.log(JSON.stringify({ check: 'windows-runtime-native-versions', sourceRevision: process.env.GITHUB_SHA ?? null,
+    ...runtimeEvidence, isolatedProfileRemoved: true }));
   console.log(JSON.stringify({ check: 'windows-pe-linkage', sourceRevision: process.env.GITHUB_SHA ?? null,
     scope: 'locked npm CI install and verified runtime-root inputs, not a final distribution',
     sharp: { version: packageInfo.version, addon: addons[0], addonSha256: sha256(addonBytes),

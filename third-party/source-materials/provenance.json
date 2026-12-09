@@ -2891,7 +2891,7 @@
       "reader": false,
       "msix": false
     },
-    "instructionsStatus": "Source-grounded rebuilding and replacement sequence recorded in THIRD-PARTY-NOTICES.md; native build, ABI checks, modified-library execution and installation acceptance have not run.",
+    "instructionsStatus": "Original libvips DLL reproduced bit-for-bit and source-modified DLL executed successfully using isolated runtime inputs. Distribution-specific relinking/installation and exact lxml wheel correspondence remain outstanding.",
     "automatedVerification": {
       "module": "scripts/verify-msix-linkage.mjs",
       "workflow": ".github/workflows/release-msix.yml",
@@ -3029,6 +3029,47 @@
         "functionalSourceModificationVerified": false,
         "productionQualified": false,
         "completeCorrespondingSource": false
+      },
+      "latestFunctionalSourceReplacementReceipt": {
+        "check": "windows-isolated-dll-replacement",
+        "sourceRevision": "8f265a99ca904a2a1385d9384059482f75a27ec0",
+        "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+        "variantKind": "source-rebuilt version-string function variant",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+        "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+        "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+        "matchingImportSymbols": 95,
+        "loadedOriginalAndVariantPathsVerified": true,
+        "imageCasesPerRun": 22,
+        "imageExecutions": 66,
+        "negativeInputChecksPerRun": 2,
+        "matchingImageOutputs": true,
+        "originalInventoryRejectedVariant": true,
+        "originalInventoryRestored": true,
+        "originalInputsUnchanged": true,
+        "inventoryFiles": 125,
+        "sourceRebuildVerified": true,
+        "functionalSourceModificationVerified": true,
+        "markerBefore": "8.18.7",
+        "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+        "markerRestored": "8.18.7",
+        "productionQualified": false,
+        "completeCorrespondingSource": false,
+        "isolatedCopyRemoved": true,
+        "workflowRunId": 48396091161,
+        "rebuildJobId": 148635177780,
+        "replacementJobId": 148664494846,
+        "labArtifact": {
+          "id": 16336015992,
+          "bytes": 8248991,
+          "sha256": "28dd3231363ee32381aa0f95c7f10ad9720cea5122c55e0a1d9f9123fbd74efe",
+          "ciUploadAndRedownloadDigestMatched": true,
+          "localSandboxZipRehashed": false
+        },
+        "distributionRelinkingVerified": false,
+        "legalReviewVerified": false
       }
     }
   },
@@ -3617,10 +3658,51 @@
       "productionQualified": false
     },
     "nextFunctionalReplacement": {
-      "status": "CI-only source modification and execution pending",
+      "status": "Passed source-rebuilt isolated Windows library replacement; distribution-specific installation and relinking remain outstanding",
       "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
       "originalInputsPreserved": true,
-      "productionQualified": false
+      "productionQualified": false,
+      "receipt": {
+        "check": "windows-isolated-dll-replacement",
+        "sourceRevision": "8f265a99ca904a2a1385d9384059482f75a27ec0",
+        "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+        "variantKind": "source-rebuilt version-string function variant",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+        "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+        "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+        "matchingImportSymbols": 95,
+        "loadedOriginalAndVariantPathsVerified": true,
+        "imageCasesPerRun": 22,
+        "imageExecutions": 66,
+        "negativeInputChecksPerRun": 2,
+        "matchingImageOutputs": true,
+        "originalInventoryRejectedVariant": true,
+        "originalInventoryRestored": true,
+        "originalInputsUnchanged": true,
+        "inventoryFiles": 125,
+        "sourceRebuildVerified": true,
+        "functionalSourceModificationVerified": true,
+        "markerBefore": "8.18.7",
+        "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+        "markerRestored": "8.18.7",
+        "productionQualified": false,
+        "completeCorrespondingSource": false,
+        "isolatedCopyRemoved": true,
+        "workflowRunId": 48396091161,
+        "rebuildJobId": 148635177780,
+        "replacementJobId": 148664494846,
+        "labArtifact": {
+          "id": 16336015992,
+          "bytes": 8248991,
+          "sha256": "28dd3231363ee32381aa0f95c7f10ad9720cea5122c55e0a1d9f9123fbd74efe",
+          "ciUploadAndRedownloadDigestMatched": true,
+          "localSandboxZipRehashed": false
+        },
+        "distributionRelinkingVerified": false,
+        "legalReviewVerified": false
+      }
     },
     "independentlyDownloadedLatestSourceEvidence": {
       "sourceRevision": "8f265a99ca904a2a1385d9384059482f75a27ec0",
@@ -3751,7 +3833,18 @@
           "expectedGitTreeSha1": "933e65e88f0a28f9bcbc8abe5a4c12e3f618c043",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/05301997b2f9590f49c672cf3dfd3d3dfa7ad521.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-05301997b2f9590f49c672cf3dfd3d3dfa7ad521.tar.gz",
+            "bytes": 817240,
+            "sha256": "0017518be46a74c42c384c2468817818dc14230eb397cc44cbec8eca49c86039",
+            "trackedBlobsVerified": 56,
+            "gitTreeSha1": "933e65e88f0a28f9bcbc8abe5a4c12e3f618c043",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3760,7 +3853,18 @@
           "expectedGitTreeSha1": "dba0e3bd6143ae50d7017850345f7053775c6677",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/73b247f34ef3ae1859b8c2c34d321d34ebc5db15.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-73b247f34ef3ae1859b8c2c34d321d34ebc5db15.tar.gz",
+            "bytes": 1376038,
+            "sha256": "a18e62be35ff1da7c89f70db372aacc8124cec74463f7fe07149f5cddc18d81c",
+            "trackedBlobsVerified": 433,
+            "gitTreeSha1": "dba0e3bd6143ae50d7017850345f7053775c6677",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3769,7 +3873,18 @@
           "expectedGitTreeSha1": "218cf1783eae052d06108c7ee27762346f2c6c73",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/9781f5eb703412922b70d69b4f1e10e54e1bd303.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-9781f5eb703412922b70d69b4f1e10e54e1bd303.tar.gz",
+            "bytes": 53483463,
+            "sha256": "50ad0c39fa602965d63de789276d229e58238641b62978620990dce89bac7b01",
+            "trackedBlobsVerified": 5779,
+            "gitTreeSha1": "218cf1783eae052d06108c7ee27762346f2c6c73",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3778,7 +3893,18 @@
           "expectedGitTreeSha1": "447f3e53865ab61c11b25209e6f5f8fcd62bab80",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/f048e6a40879da9828ca2cf3b260f3e0a26117fb.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-f048e6a40879da9828ca2cf3b260f3e0a26117fb.tar.gz",
+            "bytes": 2946637,
+            "sha256": "60df61a24e28296b704b4de286739787c622882d9407b98e9c49e2226f5debe1",
+            "trackedBlobsVerified": 5,
+            "gitTreeSha1": "447f3e53865ab61c11b25209e6f5f8fcd62bab80",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3787,7 +3913,18 @@
           "expectedGitTreeSha1": "1ecd3b3fb74d2b6c93f384b553a6023a88e0de34",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/48316ec025c1ebe500854c332be0a12c640c7301.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-48316ec025c1ebe500854c332be0a12c640c7301.tar.gz",
+            "bytes": 319520,
+            "sha256": "e8f7989a39085dfaee00efe17bcfc0893f6bcd81bb0f35e4e62e6e9e2c2e526b",
+            "trackedBlobsVerified": 142,
+            "gitTreeSha1": "1ecd3b3fb74d2b6c93f384b553a6023a88e0de34",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3796,7 +3933,18 @@
           "expectedGitTreeSha1": "365fd3f7eaf56fee1625ff6ec9e4bea5ea033f3c",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/665d407bd6bc941944db2152e4b5dca388ea586e.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-665d407bd6bc941944db2152e4b5dca388ea586e.tar.gz",
+            "bytes": 589571,
+            "sha256": "1e904012b31d76fa96d072369b5413b5fc515d97e4ee0927221142f773dd81b7",
+            "trackedBlobsVerified": 203,
+            "gitTreeSha1": "365fd3f7eaf56fee1625ff6ec9e4bea5ea033f3c",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3805,7 +3953,18 @@
           "expectedGitTreeSha1": "897870eecd4dd0e8cc94db018ddb09bc01348671",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/a502e047655c31db29601def76ad6539acacf43d.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-a502e047655c31db29601def76ad6539acacf43d.tar.gz",
+            "bytes": 2417853,
+            "sha256": "f0546d4b4389ad0229a42ffa150ca5ff5cf777fd6e97d5714c4b9c2dd5bec25e",
+            "trackedBlobsVerified": 330,
+            "gitTreeSha1": "897870eecd4dd0e8cc94db018ddb09bc01348671",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "python/cpython-source-deps",
@@ -3814,7 +3973,18 @@
           "expectedGitTreeSha1": "65df13bfb803791fd5d2073f3ce86a8743dd05ff",
           "sourceUrl": "https://github.com/python/cpython-source-deps/archive/eef946ae8cf1591c0e5cc5f43486210768647c2e.tar.gz",
           "scope": "CPython 3.15.2 PCbuild external source reference; final runtime correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "python-cpython-source-deps-eef946ae8cf1591c0e5cc5f43486210768647c2e.tar.gz",
+            "bytes": 2439949,
+            "sha256": "b24001e624455b3c02204444f830cc83ad406b419bef9ac647046d3104a4d307",
+            "trackedBlobsVerified": 628,
+            "gitTreeSha1": "65df13bfb803791fd5d2073f3ce86a8743dd05ff",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "lxml/libxml2-win-binaries",
@@ -3823,7 +3993,23 @@
           "expectedGitTreeSha1": "e9a9ba494ec3e7a5d4d095baf90bd91ebc24df8b",
           "sourceUrl": "https://github.com/lxml/libxml2-win-binaries/archive/4e8ae01f61145dc823ce2ae1d79f06241b7b46de.tar.gz",
           "scope": "Historical Windows lxml native build candidate; exact locked wheel correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "lxml-libxml2-win-binaries-4e8ae01f61145dc823ce2ae1d79f06241b7b46de.tar.gz",
+            "bytes": 4262,
+            "sha256": "c84734df555698885056a9826be9de4856e888832d093521783d54b2efe8651c",
+            "trackedBlobsVerified": 8,
+            "gitTreeSha1": "e9a9ba494ec3e7a5d4d095baf90bd91ebc24df8b",
+            "gitlinks": {
+              "libiconv": "880a1fa8b5581e37e136a7b051947d3ea39097b6",
+              "libxml2": "bb84678855e3407fc88180295c992f9c984e28e0",
+              "libxslt": "c0076eaa6e0d1f99e01107e8db225a308eb1e543",
+              "zlib": "0089522e62e6b5d4950e62bd20f0cb06a9288413"
+            },
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "winlibs/libiconv",
@@ -3832,7 +4018,18 @@
           "expectedGitTreeSha1": "f096bd9001ab8c45014314b4e6ad68d13604cf7f",
           "sourceUrl": "https://github.com/winlibs/libiconv/archive/880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
           "scope": "Historical Windows lxml native build candidate; exact locked wheel correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+            "bytes": 5261246,
+            "sha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+            "trackedBlobsVerified": 1076,
+            "gitTreeSha1": "f096bd9001ab8c45014314b4e6ad68d13604cf7f",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "winlibs/libxml2",
@@ -3841,7 +4038,18 @@
           "expectedGitTreeSha1": "acdaeb738d89cf119baf3471a31d09a37dece217",
           "sourceUrl": "https://github.com/winlibs/libxml2/archive/bb84678855e3407fc88180295c992f9c984e28e0.tar.gz",
           "scope": "Historical Windows lxml native build candidate; exact locked wheel correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "winlibs-libxml2-bb84678855e3407fc88180295c992f9c984e28e0.tar.gz",
+            "bytes": 4212541,
+            "sha256": "199031bd1d286b952ad13cd30d8fce384f599b22fbcba0e353a30cdb4c308df1",
+            "trackedBlobsVerified": 4039,
+            "gitTreeSha1": "acdaeb738d89cf119baf3471a31d09a37dece217",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "winlibs/libxslt",
@@ -3850,7 +4058,18 @@
           "expectedGitTreeSha1": "f04e9da8185899ee8744669ca3ae8fffed67471c",
           "sourceUrl": "https://github.com/winlibs/libxslt/archive/c0076eaa6e0d1f99e01107e8db225a308eb1e543.tar.gz",
           "scope": "Historical Windows lxml native build candidate; exact locked wheel correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543.tar.gz",
+            "bytes": 2700181,
+            "sha256": "99713284e069bcbd253eb0b418c7ef6f3e7323cfa05a65e0d8b15cb3f9333deb",
+            "trackedBlobsVerified": 2215,
+            "gitTreeSha1": "f04e9da8185899ee8744669ca3ae8fffed67471c",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "repository": "winlibs/zlib",
@@ -3859,7 +4078,18 @@
           "expectedGitTreeSha1": "ca6a36c9b4ddee7c66a5d582672b0dbbea9383f0",
           "sourceUrl": "https://github.com/winlibs/zlib/archive/0089522e62e6b5d4950e62bd20f0cb06a9288413.tar.gz",
           "scope": "Historical Windows lxml native build candidate; exact locked wheel correspondence pending",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "winlibs-zlib-0089522e62e6b5d4950e62bd20f0cb06a9288413.tar.gz",
+            "bytes": 1556085,
+            "sha256": "20e379a6394b8375eb56a44d2fb932d8f97e776e8f380f41821cd19ef22f8a7a",
+            "trackedBlobsVerified": 254,
+            "gitTreeSha1": "ca6a36c9b4ddee7c66a5d582672b0dbbea9383f0",
+            "gitlinks": {},
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         }
       ],
       "pythonSourceDistributions": [
@@ -3869,7 +4099,17 @@
           "filename": "construct-2.10.70.tar.gz",
           "sha256": "4d2472f9684731e58cc9c56c463be63baa1447d674e0d66aeb5627b22f512c29",
           "pypiRelease": "https://pypi.org/project/construct/2.10.70/",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "construct-2.10.70.tar.gz",
+            "bytes": 86337,
+            "sha256": "4d2472f9684731e58cc9c56c463be63baa1447d674e0d66aeb5627b22f512c29",
+            "url": "https://files.pythonhosted.org/packages/02/77/8c84b98eca70d245a2a956452f21d57930d22ab88cbeed9290ca630cf03f/construct-2.10.70.tar.gz",
+            "archiveEntries": 32,
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "project": "lxml",
@@ -3877,7 +4117,17 @@
           "filename": "lxml-6.1.3.tar.gz",
           "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
           "pypiRelease": "https://pypi.org/project/lxml/6.1.3/",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "lxml-6.1.3.tar.gz",
+            "bytes": 4211198,
+            "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+            "url": "https://files.pythonhosted.org/packages/23/ad/28ecd7cb894d172f3c9c80a075eeeb2017ac62e3632cee05a5f9493547eb/lxml-6.1.3.tar.gz",
+            "archiveEntries": 508,
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "project": "pycryptodome",
@@ -3885,7 +4135,17 @@
           "filename": "pycryptodome-4.4.0.tar.gz",
           "sha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
           "pypiRelease": "https://pypi.org/project/pycryptodome/4.4.0/",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "pycryptodome-4.4.0.tar.gz",
+            "bytes": 1825611,
+            "sha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+            "url": "https://files.pythonhosted.org/packages/51/f2/ccbeb91d186b2323fc99986499d2da3caab2151b1c2fb2ef74f7488d8934/pycryptodome-4.4.0.tar.gz",
+            "archiveEntries": 670,
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         },
         {
           "project": "wows-replay-parser",
@@ -3893,7 +4153,17 @@
           "filename": "wows_replay_parser-0.1.4.tar.gz",
           "sha256": "5cf2476d6c64666077dc62141efc5bdf43630ee8d780df94eeaa6740afaa04fc",
           "pypiRelease": "https://pypi.org/project/wows-replay-parser/0.1.4/",
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "filename": "wows_replay_parser-0.1.4.tar.gz",
+            "bytes": 259648,
+            "sha256": "5cf2476d6c64666077dc62141efc5bdf43630ee8d780df94eeaa6740afaa04fc",
+            "url": "https://files.pythonhosted.org/packages/5c/fa/5e3dbb3389a1d7f108aded8f5f136ae5b5c484f97c5f3a79b96b090f359c/wows_replay_parser-0.1.4.tar.gz",
+            "archiveEntries": 84,
+            "artifactId": 16335292252,
+            "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+            "localSandboxZipRehashed": false
+          }
         }
       ],
       "cpythonBinaryDependencyReferences": [
@@ -3912,12 +4182,32 @@
       ],
       "sourceSnapshotsExpected": 13,
       "pythonSourceArchivesExpected": 4,
-      "collectionVerified": false,
+      "collectionVerified": true,
       "lxmlActualWheelLinkageVerified": false,
       "cpythonRedistributedBinaryCorrespondenceVerified": false,
       "scope": "Additional source candidates. Collect exact tracked source and PyPI release archives; do not conflate candidate acquisition with proof of wheel or binary correspondence.",
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
+      "productionQualified": false,
+      "successfulReceipt": {
+        "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+        "workflowRunId": 48405867098,
+        "jobId": 148667828135,
+        "artifactId": 16335292252,
+        "bytes": 464865615,
+        "sha256": "6558b056d438a40e660ec209a70e9eacb9c568a1c89fbd11371643bf559f16f3",
+        "repositorySnapshotsVerified": 21,
+        "trackedGitBlobsVerified": 76853,
+        "pythonSourceDistributionsVerified": 4,
+        "officialNodeSourceVerified": true,
+        "windowsLxmlGitlinksMatchedToSeparateSnapshots": true,
+        "localSandboxZipRehashed": false
+      }
+    },
+    "nextLxmlRuntimeEvidence": {
+      "status": "Pending CI execution",
+      "scope": "Import exact installed lxml extensions using the pinned embedded Python runtime under a disposable LOCALAPPDATA profile. Observe compiled and runtime libxml2/libxslt versions and CPython bundled runtime library versions without asserting unsupported static linkage or binary correspondence.",
+      "actualWheelCorrespondenceVerified": false,
       "productionQualified": false
     }
   }
