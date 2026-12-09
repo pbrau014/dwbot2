@@ -3,7 +3,7 @@
 **Publisher display name:** dwbot
 **Microsoft Store product:** https://apps.microsoft.com/detail/9NSSNWPV16DV (9NSSNWPV16DV)
 **Store package identity:** dwbot.dwbot
-**Status:** INCOMPLETE — not approved for production redistribution. The public corresponding-source location has not yet been supplied or verified.
+**Status:** INCOMPLETE — not approved for production redistribution. A dedicated public source-release destination has been selected, but the release and complete corresponding-source materials have not yet been published or verified.
 
 DWBOT includes separately licensed third-party software. The DWBOT project license does not replace the licenses or copyrights of these components. Preserve the original notices distributed with each runtime and dependency. The files under `licenses/` provide additional license texts; the runtime payload retains its original component license files.
 
@@ -54,8 +54,10 @@ The lxml wheel notices identify GNU libiconv under LGPL 2.1. The lxml 6.1.3 upst
 
 ## Corresponding source and modification rights
 
-Original upstream sources and build materials are identified in `third-party/source-materials/provenance.json`. The repository currently preserves selected exact upstream build recipes and patches, not a complete corresponding-source archive. Source archives, distribution-specific copyright notices, relevant transitive source inputs, and materials needed to rebuild or relink the covered libraries must be collected and verified before production redistribution. **Corresponding source:** [USER-SUPPLIED: approved public HTTPS corresponding-source download URL]
+Original upstream sources and build materials are identified in `third-party/source-materials/provenance.json`. The repository currently preserves selected exact upstream build recipes and patches, not a complete corresponding-source archive. Source archives, distribution-specific copyright notices, relevant transitive source inputs, and materials needed to rebuild or relink the covered libraries must be collected and verified before production redistribution. **Planned corresponding-source release:** https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14 (not yet available; not an operative source offer). Production redistribution remains blocked until complete, verified source and applicable rebuilding/relinking materials are available at no charge.
 
-The public corresponding-source location must be confirmed and verified before release. The canonical stage also includes exact copies of the distributed Node.js and CPython license files under `licenses/NODEJS-LICENSE.txt` and `licenses/PYTHON-LICENSE.txt`; the build rejects a mismatch against the original runtime license files.
+**Source and licensing questions:** [dwbot.support@gmail.com](mailto:dwbot.support@gmail.com).
+
+The public corresponding-source release, its actual downloadable archive assets and their SHA-256 digests must be verified before release. The URL alone is not evidence of compliance. The canonical stage also includes exact copies of the distributed Node.js and CPython license files under `licenses/NODEJS-LICENSE.txt` and `licenses/PYTHON-LICENSE.txt`; the build rejects a mismatch against the original runtime license files.
 
 DWBOT must not impose restrictions inconsistent with applicable open-source licenses, including the rights to modify covered libraries and reverse engineer the combined work for debugging such modifications where required. A suitable replacement or relinking path and any required installation information must be established for each distribution, including the Store-signed MSIX. The MSIX signature does not itself establish license compliance.
