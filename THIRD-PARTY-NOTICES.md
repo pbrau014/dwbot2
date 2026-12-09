@@ -28,7 +28,7 @@ The upstream native notice is preserved verbatim in `licenses/SHARP-LIBVIPS-UPST
 | glib | 2.90.0 | LGPLv3 |
 | harfbuzz | 14.5.0 | MIT |
 | libheif | 1.23.5 | LGPLv3 |
-| highway | 1.4.0 | BSD-3-Clause |
+| highway | 1.4.0 | Apache-2.0 OR BSD-3-Clause; specific file under CC0-1.0 |
 | libimagequant | 2.4.1 | BSD-2-Clause, upstream fork |
 | lcms | 2.19.1 | MIT |
 | mozjpeg | 0826579 | zlib, IJG and BSD-3-Clause |
@@ -86,3 +86,7 @@ The collection at revision `0c7ccfc049cb16992ac439a1e251fbdb89662a81` verified a
 ## Exact libimagequant fork materials
 
 The copyright notices of the locked Lovell BSD-2-Clause libimagequant 2.4.1 fork are preserved in `licenses/LIBIMAGEQUANT-COPYRIGHT.txt`, with its original Meson configuration in `third-party/source-materials/libimagequant-2.4.1/meson.build`. Both correspond to upstream commit `9c6eca0f62c9fe63650c1f15e527bc94b280f4d2`. These exact files supplement, but do not substitute for, the original pinned source archive or final binary-to-source correspondence. The latest verified collection still contains only 30 of 32 native archives; complete corresponding-source and relinking acceptance remain outstanding.
+
+## Additional release-tag license texts
+
+Original release-tag license files are preserved under `licenses/`: `HARFBUZZ-COPYING.txt` (14.5.0), `LIBHEIF-COPYING.txt` (1.23.5), `LIBEXIF-COPYING.txt` (0.6.26), and `HIGHWAY-LICENSE.txt` (1.4.0). The exact tag commit and Git blob identities are recorded in the provenance ledger. HarfBuzz identifies additional subdirectory licenses; libheif distinguishes the library from sample applications and wrappers. Highway's original license text identifies dual licensing and an additional CC0 file. The retained libexif text is LGPL 2.1; applicable later-version election and individual source notices must be reconciled with the final binary. These top-level files do not establish complete per-file notice coverage or binary correspondence.

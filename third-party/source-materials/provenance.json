@@ -437,6 +437,38 @@
       "upstreamRepository": "kleisauke/mxe",
       "upstreamRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamPath": "Makefile"
+    },
+    {
+      "path": "licenses/HARFBUZZ-COPYING.txt",
+      "bytes": 1971,
+      "gitBlobSha1": "1dd917e9f2e72167de69e3b5dadbc4e7db417da1",
+      "upstreamRepository": "harfbuzz/harfbuzz",
+      "upstreamRevision": "863d3f7787c6df18d20e4535c5906bf3eb803bd5",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LIBHEIF-COPYING.txt",
+      "bytes": 44366,
+      "gitBlobSha1": "f80407e7d5827a93d97767679d3521991e62d8cb",
+      "upstreamRepository": "strukturag/libheif",
+      "upstreamRevision": "413e2a87e6a70b3eccc3a3adc5801179dd2d9e00",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LIBEXIF-COPYING.txt",
+      "bytes": 26434,
+      "gitBlobSha1": "602bfc94635ddf8f1bf2b00419a85ead645a5b67",
+      "upstreamRepository": "libexif/libexif",
+      "upstreamRevision": "b2edc5a8adf4d1b79ce9413a9c9d8f3ab871c082",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/HIGHWAY-LICENSE.txt",
+      "bytes": 20785,
+      "gitBlobSha1": "1af4f15ca709c0e74e610c09fe91022f354aea58",
+      "upstreamRepository": "google/highway",
+      "upstreamRevision": "2607d3b5b0113992fe84d3848859eae13b3b52c1",
+      "upstreamPath": "LICENSE"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1035,6 +1067,21 @@
       "expiresAtUtc": "2026-12-23T03:47:28Z",
       "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and GitHub artifact digest reconciliation; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "maintainerRequestCheckpointReceipt": {
+      "sourceRevision": "6f601fb636f1c7da97d122697d07e5201bebe38d",
+      "workflowRunId": 48225832057,
+      "workflowJobId": 148037170148,
+      "artifactId": 16247217681,
+      "artifactBytes": 38459140,
+      "artifactSha256": "d40d13c1ab32702b7a3fdaa4d420d8cad737d40512bb9ea65ed6d0f3648e1db4",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T04:06:17Z",
+      "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and artifact upload digest matches metadata; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1357,8 +1404,27 @@
       "cacheDirectory": "/usr/local/mxe/pkg",
       "finding": "Both Dockerfiles use a BuildKit cache mount for MXE downloads. The mount is not part of the ordinary final image layers; availability of the historical cache is not established.",
       "maintainerContactUrl": "https://github.com/libvips/build-win64-mxe/issues",
-      "requestSent": false,
+      "requestSent": true,
       "alternateArchivePolicy": "No original pin replacement or recompression is approved. Request original cached files and verify both SHA-256 digests."
+    },
+    "maintainerRequest": {
+      "url": "https://github.com/libvips/build-win64-mxe/issues/109",
+      "createdAtUtc": "2026-12-09T04:07:52Z",
+      "stateAtReview": "open",
+      "commentsAtReview": 0,
+      "requestBodyMatched": true,
+      "submissionPerformedInThisBatch": false,
+      "relatedRebuildEvidence": [
+        {
+          "url": "https://github.com/libvips/build-win64-mxe/issues/101#issuecomment-5857459576",
+          "scope": "8.18.6: maintainer describes local reproducible build and pinning the base image tag to the last base Dockerfile commit; not yet verified for 8.18.7."
+        },
+        {
+          "url": "https://github.com/libvips/build-win64-mxe/issues/105#issuecomment-6382618996",
+          "scope": "8.18.3: maintainer identifies alternate original libimagequant archive https://0f.nl/libimagequant-2.4.1.tar.gz with SHA-256 da531249038e17f0674cef6e5d4100e43bf8cdfb4f330bc2a590bff50cd91913; this differs from the required 8.18.7 recipe pin and is not approved as a substitute."
+        }
+      ],
+      "followupPolicy": "Use the existing issue; no duplicate maintainer requests."
     }
   },
   "nativeCacheRecoveryCheckpoint": {
@@ -1420,5 +1486,65 @@
       "failed": 0,
       "skipped": 42
     }
+  },
+  "nativeMaintainerRequestCheckpoint": {
+    "sourceRevision": "6f601fb636f1c7da97d122697d07e5201bebe38d",
+    "workflowRunId": 48225832057,
+    "workflowJobId": 148037168127,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "failedArchiveCount": 2,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2",
+      "freetype-2.14.3.tar.xz",
+      "harfbuzz-14.5.0.tar.xz",
+      "lcms2-2.19.1.tar.gz",
+      "libpng-1.6.58.tar.xz",
+      "pixman-0.46.4.tar.gz",
+      "tiff-4.7.2.tar.xz",
+      "libwebp-1.6.0.tar.gz",
+      "libxml2-2.15.4.tar.xz",
+      "libaom-3.15.1.tar.gz",
+      "cgif-0.5.4.tar.gz",
+      "highway-1.4.0.tar.gz",
+      "uhdr-2.0.2.tar.gz",
+      "mozjpeg-0826579.tar.gz",
+      "proxy-libintl-0.5.tar.gz",
+      "zlib-ng-2.3.3.tar.gz"
+    ],
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "Source RPM and Nix cache HTTP 404; GitLab sign-in redirect checksum rejected",
+        "observedRejectedSha256": "84a3a6abc6bd070848823f6e82e0bf6e08d4b7f4df06093aeee0af3ec0b4282f"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "Legacy GitHub tarball SHA-256 mismatch; Nix cache HTTP 404",
+        "observedRejectedSha256": "3426ff70d20362032b7db2611a21e0400ba40eb35f4a4550a2ad1544b1589aae"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48225832086,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    },
+    "completeCorrespondingSource": false
   }
 }
