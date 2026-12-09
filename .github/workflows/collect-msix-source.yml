@@ -280,7 +280,7 @@ jobs:
 
   collect-repository-snapshots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -296,8 +296,13 @@ jobs:
           ledger_path=pathlib.Path('third-party/source-materials/provenance.json')
           raw=ledger_path.read_bytes()
           ledger=json.loads(raw)
-          candidates=ledger['sourceArchiveCandidates']
-          assert len(candidates)==8 and len({c['repository'] for c in candidates})==8
+          original_candidates=ledger['sourceArchiveCandidates']
+          extra=ledger['msixReadinessReview']['runtimeDependencySourceAcquisition']
+          extra_candidates=extra['sourceCandidates']
+          assert len(original_candidates)==8 and len({c['repository'] for c in original_candidates})==8
+          assert len(extra_candidates)==13
+          candidates=original_candidates+extra_candidates
+          assert len({(c['repository'],c['revision']) for c in candidates})==21
           env={**os.environ,'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','GIT_TERMINAL_PROMPT':'0'}
           def git(repo,*args,capture=False):
               return subprocess.run(['git','-C',str(repo),*args],env=env,check=True,stdout=subprocess.PIPE if capture else subprocess.DEVNULL,timeout=900).stdout
@@ -309,7 +314,7 @@ jobs:
                   name,rev,tree=row['repository'],row['revision'],row['expectedGitTreeSha1']
                   assert re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',name) and re.fullmatch(r'[a-f0-9]{40}',rev) and re.fullmatch(r'[a-f0-9]{40}',tree)
                   slug=name.replace('/','-')
-                  repo=pathlib.Path(scratch)/slug
+                  repo=pathlib.Path(scratch)/(slug+'-'+rev)
                   repo.mkdir()
                   git(repo,'init','--bare','--quiet')
                   git(repo,'fetch','--quiet','--no-tags','--depth=1','https://github.com/'+name+'.git',rev)
@@ -372,9 +377,33 @@ jobs:
           assert node['officialSourceArchiveUrl']==url and node['officialSourceArchiveSha256']==expected
           subprocess.run(['curl','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--retry','2','--max-time','600','--max-filesize','536870912','--output',str(source),url],check=True,timeout=900)
           assert 0<source.stat().st_size<=512*1024*1024 and digest(source)==expected
-          receipt={'sourceRevision':os.environ['GITHUB_SHA'],'ledgerSha256':hashlib.sha256(raw).hexdigest(),'repositorySnapshots':results,'officialNodeSource':{'filename':source.name,'url':url,'bytes':source.stat().st_size,'sha256':expected,'previouslyAuthenticatedPinMatched':True},'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          official_node={'filename':source.name,'url':url,'bytes':source.stat().st_size,'sha256':expected,'previouslyAuthenticatedPinMatched':True}
+          from urllib.parse import urlsplit
+          python_sources=[]
+          python_pins=extra['pythonSourceDistributions']
+          assert len(python_pins)==4 and len({x['filename'] for x in python_pins})==4
+          for row in python_pins:
+              project,version,filename,expected=row['project'],row['version'],row['filename'],row['sha256']
+              assert re.fullmatch(r'[a-z][a-z0-9-]+',project) and re.fullmatch(r'\d+\.\d+\.\d+',version)
+              assert filename==project.replace('-','_')+'-'+version+'.tar.gz' and re.fullmatch(r'[a-f0-9]{64}',expected)
+              target=root/filename
+              assert not target.exists()
+              metadata=subprocess.check_output(['curl','--fail','--silent','--show-error','--proto','=https','--retry','2','--max-time','60','--max-filesize','8388608','https://pypi.org/pypi/'+project+'/'+version+'/json'],timeout=90)
+              matches=[x for x in json.loads(metadata)['urls'] if x['filename']==filename and x['packagetype']=='sdist']
+              assert len(matches)==1 and matches[0]['digests']['sha256']==expected
+              download=matches[0]['url']
+              endpoint=urlsplit(download)
+              assert endpoint.scheme=='https' and endpoint.netloc=='files.pythonhosted.org' and endpoint.path.rsplit('/',1)[-1]==filename
+              subprocess.run(['curl','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--retry','2','--max-time','180','--max-filesize','67108864','--output',str(target),download],check=True,timeout=240)
+              assert 0<target.stat().st_size<=64*1024*1024 and target.stat().st_size==matches[0]['size'] and digest(target)==expected,filename
+              with tarfile.open(target,'r|gz') as archive:
+                  members=sum(1 for member in archive)
+              assert members>0
+              python_sources.append({'project':project,'version':version,'filename':filename,'url':download,'sha256':expected,'bytes':target.stat().st_size,'archiveEntries':members,'publishedSha256Matched':True})
+              print(json.dumps(python_sources[-1]),flush=True)
+          receipt={'sourceRevision':os.environ['GITHUB_SHA'],'ledgerSha256':hashlib.sha256(raw).hexdigest(),'repositorySnapshots':results,'officialNodeSource':official_node,'pythonSourceDistributions':python_sources,'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           (root/'REPOSITORY-SOURCE-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
-          print(json.dumps({'repositorySnapshotsVerified':len(results),'officialNodeSourceVerified':True,'completeCorrespondingSource':False}),flush=True)
+          print(json.dumps({'repositorySnapshotsVerified':len(results),'officialNodeSourceVerified':True,'pythonSourceDistributionsVerified':len(python_sources),'completeCorrespondingSource':False}),flush=True)
           PY
       - name: Retain verified repository snapshots and source receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
