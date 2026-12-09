@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
       - name: Install source RPM extraction tool (no package installation from downloaded sources)
         run: |
           sudo apt-get update -qq
@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
       - name: Collect all pinned librsvg registry source crates
         run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-rust" --rust --notice-output="$RUNNER_TEMP/dwbot-rust-notices"
       - name: Upload verified partial Rust source collection

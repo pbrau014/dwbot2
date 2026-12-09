@@ -2645,8 +2645,8 @@
   },
   "nodeSecurityReview": {
     "reviewDate": "2026-12-09",
-    "pinnedVersion": "26.13.1",
-    "pinnedSecurityReleaseDate": "2026-11-10",
+    "pinnedVersion": "26.15.0",
+    "pinnedSecurityReleaseDate": "2026-12-09",
     "latestConfirmedLts": "26.15.0",
     "latestConfirmedLtsDate": "2026-12-09",
     "announcementUrl": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
@@ -2654,7 +2654,7 @@
     "announcedHighestSeverity": "HIGH",
     "fixedDecemberVersionConfirmed": true,
     "productionSecurityAcceptance": false,
-    "decision": "Authenticate published checksums with existing pinned official release keyring and independently verify Windows ZIP, extracted node.exe, source tarball and license identities in separate CI job before changing runtime locks. Keep production freeze blocked.",
+    "decision": "Candidate independently authenticated in workflow 48359454353; update exact ZIP and embedded executable pins together with the separately authenticated standalone executable checksum. Windows executable validation, regression, staging and production acceptance remain required.",
     "officialIndexUrl": "https://nodejs.org/dist/index.json",
     "officialDistributionIndexDate": "2026-12-07",
     "releaseAnnouncementUrl": "https://nodejs.org/en/blog/release/v26.15.0/",
@@ -2691,16 +2691,32 @@
       "expectedModuleAbi": "147",
       "expectedSqliteVersion": "3.54.1",
       "windowsZipSha256": "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53",
-      "nodeExeSha256": "833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588",
+      "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
       "sourceTarGzSha256": "8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c",
       "windowsMsiSha256": "602cbdabc96eee5791ce5240c335d93932787ce746d35a48016ac16ddd734ca4",
       "signedShasumsPublished": true,
-      "signatureIndependentlyVerified": false,
-      "archiveBytesVerified": false,
-      "executableBytesVerified": false,
-      "sourceBytesVerified": false,
-      "runtimePinsUpdated": false
-    }
+      "signatureIndependentlyVerified": true,
+      "archiveBytesVerified": true,
+      "executableBytesVerified": true,
+      "sourceBytesVerified": true,
+      "runtimePinsUpdated": true,
+      "standaloneNodeExeSha256": "833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588",
+      "independentVerification": {
+        "workflowRunId": 48359454353,
+        "jobId": 148501641349,
+        "sourceRevision": "8d437b7a73d79896f6a54891eb0a9209828ac270",
+        "signerFingerprint": "5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+        "verifiedChecksumsSha256": "0a5106b8a9598fabcc280d53757553ed0f5168f26b61b93a08ccb74f32a67d38",
+        "signedChecksumsSha256": "9702ee5c631ac24f73543aae03a6a774f74df34b9758f8111a1d43b0381d5aa5",
+        "sourceArchiveSha256": "8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c",
+        "zipNodeExeBytes": 99943752,
+        "standaloneNodeExeBytes": 99895112,
+        "windowsLicenseSha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9",
+        "sourceSqliteVersion": "3.54.1",
+        "windowsExecutableRun": false
+      }
+    },
+    "previousPinnedVersion": "26.13.1"
   },
   "relinkingReview": {
     "sharp": {
@@ -3261,6 +3277,32 @@
       "nativeNoticeErrors": 0,
       "rustNoticeFiles": 1030,
       "rustNoticeErrors": 0
+    },
+    "latestIndependentBatch": {
+      "sourceRevision": "ba1ccd25cfc3b47c22c56d626efe50af7899af7d",
+      "nativeRunId": 48355542793,
+      "nativeJobId": 148487613822,
+      "verifiedNative": 31,
+      "expectedNative": 32,
+      "verifiedRust": 357,
+      "remainingArchive": "fontconfig-2.18.3.tar.bz2",
+      "libimagequantOriginalArchiveVerified": true,
+      "completeNativeSourceArtifactUploaded": false,
+      "windowsRunId": 48355542636,
+      "windowsJobId": 148487614666,
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42
+      },
+      "canonicalStageFiles": 1173,
+      "brandingFiles": 7,
+      "preflightPassed": true,
+      "msixPackExecuted": false,
+      "compileFailure": "Missing .NET Framework Facades/System.Runtime.dll at runtime directory",
+      "correctionRevision": "8d437b7a73d79896f6a54891eb0a9209828ac270",
+      "windowsLifecycleVerified": false,
+      "certificationPassed": false
     }
   }
 }

@@ -57,7 +57,7 @@ try {
     throw ('Official Node release checksum signature verification failed (exit '+$verifyExit+'). GnuPG output: '+$diagnostics.Substring(0,[Math]::Min(4000,$diagnostics.Length))) }
   $signingFingerprint=([regex]::Match($valid[0],'^\[GNUPG:\] VALIDSIG ([A-F0-9]{40,64}) ')).Groups[1].Value
   $checksums=Get-Content -LiteralPath $verifiedChecksums
-  foreach ($target in @(@{name=$archiveName;hash=[string]$lock.runtime.archiveSha256FromOfficialSignedShasums},@{name='win-x64/node.exe';hash=[string]$lock.runtime.nodeExeSha256})) {
+  foreach ($target in @(@{name=$archiveName;hash=[string]$lock.runtime.archiveSha256FromOfficialSignedShasums},@{name='win-x64/node.exe';hash=[string]$lock.runtime.standaloneNodeExeSha256FromOfficialSignedShasums})) {
     $pattern='^([a-f0-9]{64})  '+[regex]::Escape($target.name)+'$'
     $matched=@($checksums | Where-Object { $_ -cmatch $pattern })
     if ($matched.Count -ne 1 -or ([regex]::Match($matched[0],$pattern)).Groups[1].Value -cne $target.hash) { throw ('Verified Node release checksum differs from runtime lock: '+$target.name) }
@@ -68,6 +68,8 @@ try {
     verifiedChecksumsSha256=(Get-FileHash -LiteralPath $verifiedChecksums -Algorithm SHA256).Hash.ToLowerInvariant()
     signerFingerprint=$signingFingerprint
   }
+  $candidate=$lock.runtime.independentCandidateVerification
+  if ($signingFingerprint -cne [string]$candidate.signerFingerprint -or $shasumsEvidence.signedChecksumsSha256 -cne [string]$candidate.signedChecksumsSha256 -or $shasumsEvidence.verifiedChecksumsSha256 -cne [string]$candidate.verifiedChecksumsSha256) { throw 'Node release signature evidence differs from the authenticated candidate.' }
   Write-Output ('Official Node release checksum signature verified; signer='+$signingFingerprint+'; keyring='+$pin.commit)
   $archive = Join-Path $work 'node-runtime.zip'
   Invoke-WebRequest -Uri ([string]$lock.runtime.packageUrl) -OutFile $archive
