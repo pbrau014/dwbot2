@@ -563,6 +563,294 @@
       "upstreamRepository": "lovell/sharp",
       "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
       "upstreamPath": "npm/win32-x64/package.json"
+    },
+    {
+      "path": "licenses/LIBFFI-LICENSE.txt",
+      "bytes": 1132,
+      "gitBlobSha1": "90a8b230284e5cfbf02cbed3431116922bd84663",
+      "upstreamRepository": "libffi/libffi",
+      "upstreamRevision": "12ffd1f9dc56fcea79d2f742f424301ae668d663",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/LIBARCHIVE-COPYING.txt",
+      "bytes": 3089,
+      "gitBlobSha1": "9d0bcf81ff613bf5f36d71983b75e20cd0f69213",
+      "upstreamRepository": "libarchive/libarchive",
+      "upstreamRevision": "27cbc7827172698143e440801fc0ba39ccb4f1f5",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LCMS-LICENSE.txt",
+      "bytes": 1080,
+      "gitBlobSha1": "85480b50b0c5860b541dc3b0032084c55ca91dcd",
+      "upstreamRepository": "mm2/Little-CMS",
+      "upstreamRevision": "21c582a594fe5279f90c0b93437c398f93bf62b0",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/LIBPNG-LICENSE.txt",
+      "bytes": 5345,
+      "gitBlobSha1": "1b765ae9f96abea77d3d9a88c543e3b5f4725813",
+      "upstreamRepository": "pnggroup/libpng",
+      "upstreamRevision": "3061454d980de7d53608f594194cfac722721d2a",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/LIBWEBP-COPYING.txt",
+      "bytes": 1496,
+      "gitBlobSha1": "7a6f99547d4d6b4c5e6d5321acfaeba313e08de3",
+      "upstreamRepository": "webmproject/libwebp",
+      "upstreamRevision": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LIBWEBP-PATENTS.txt",
+      "bytes": 1436,
+      "gitBlobSha1": "caedf607e95ae4c3dc84d057fddcc301cd0e4863",
+      "upstreamRepository": "webmproject/libwebp",
+      "upstreamRevision": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+      "upstreamPath": "PATENTS"
+    },
+    {
+      "path": "licenses/ZLIB-LICENSE.txt",
+      "bytes": 1002,
+      "gitBlobSha1": "b7a69d058e616651eae27b3f90c0b7fd36c099b2",
+      "upstreamRepository": "madler/zlib",
+      "upstreamRevision": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/ZLIB-NG-LICENSE.txt",
+      "bytes": 867,
+      "gitBlobSha1": "e866d7ac18620a2229727e3a0512ab688176cbd8",
+      "upstreamRepository": "zlib-ng/zlib-ng",
+      "upstreamRevision": "12731092979c6d07f42da27da673a9f6c7b13586",
+      "upstreamPath": "LICENSE.md"
+    },
+    {
+      "path": "licenses/CGIF-LICENSE.txt",
+      "bytes": 1099,
+      "gitBlobSha1": "752e9cbd026d24ab7c3eb917b493bb91d0e35e9a",
+      "upstreamRepository": "dloebl/cgif",
+      "upstreamRevision": "2dfb49c22fbe3894e46731f7e3b6ffa84311e44e",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/LIBULTRAHDR-LICENSE.txt",
+      "bytes": 12566,
+      "gitBlobSha1": "1299fcf3566f2c1f1912218f7e6ac8db325f16c1",
+      "upstreamRepository": "google/libultrahdr",
+      "upstreamRevision": "e5f5a022fe96fc4dc2ee35c19f733a50df807abe",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/MOZJPEG-LICENSE.txt",
+      "bytes": 5620,
+      "gitBlobSha1": "a785258bcdaeb20de639c6a060a7e3d5df17ae8f",
+      "upstreamRepository": "mozilla/mozjpeg",
+      "upstreamRevision": "08265790774cd0714832c9e675522acbe5581437",
+      "upstreamPath": "LICENSE.md"
+    },
+    {
+      "path": "licenses/MOZJPEG-README-IJG.txt",
+      "bytes": 12715,
+      "gitBlobSha1": "1be35958cffeed8fe9637ac0cfca64aa9a48437b",
+      "upstreamRepository": "mozilla/mozjpeg",
+      "upstreamRevision": "08265790774cd0714832c9e675522acbe5581437",
+      "upstreamPath": "README.ijg"
+    },
+    {
+      "path": "licenses/FREETYPE-FTL.txt",
+      "bytes": 6743,
+      "gitBlobSha1": "b9e8cbd66ffff526113350953f4a2f4252a92f49",
+      "upstreamRepository": "libsdl-org/freetype",
+      "upstreamRevision": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
+      "upstreamPath": "docs/FTL.TXT"
+    },
+    {
+      "path": "licenses/FREETYPE-GPLv2.txt",
+      "bytes": 17994,
+      "gitBlobSha1": "b2fe7b6af3535ebc1e018dd2fe6c993330c031fa",
+      "upstreamRepository": "libsdl-org/freetype",
+      "upstreamRevision": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
+      "upstreamPath": "docs/GPLv2.TXT"
+    },
+    {
+      "path": "licenses/PANGO-COPYING.txt",
+      "bytes": 25292,
+      "gitBlobSha1": "bf50f20de6ef55b52fe7832d3a4ed05f0c69d452",
+      "upstreamRepository": "GNOME/pango",
+      "upstreamRevision": "d360f14004e4a4824f2352f6e2722016f9a51dd6",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LIBXML2-2.14.6-COPYRIGHT.txt",
+      "bytes": 1314,
+      "gitBlobSha1": "8c0b7c15dd9b66501511f5971ec9cae971997a0d",
+      "upstreamRepository": "GNOME/libxml2",
+      "upstreamRevision": "d23960a130c5bb82779c9405fbbf85e65fb3c57c",
+      "upstreamPath": "Copyright"
+    },
+    {
+      "path": "licenses/LIBXML2-2.15.4-COPYRIGHT.txt",
+      "bytes": 1314,
+      "gitBlobSha1": "8c0b7c15dd9b66501511f5971ec9cae971997a0d",
+      "upstreamRepository": "GNOME/libxml2",
+      "upstreamRevision": "96498992efa48d52b0e8b83058bd88dbdaf153c1",
+      "upstreamPath": "Copyright"
+    },
+    {
+      "path": "licenses/LIBXSLT-COPYRIGHT.txt",
+      "bytes": 2968,
+      "gitBlobSha1": "627eeff982f41b08a90a0ae6d30c16a193e44cef",
+      "upstreamRepository": "GNOME/libxslt",
+      "upstreamRevision": "71be7a32637760d769b193d95e0c745ecb86b679",
+      "upstreamPath": "Copyright"
+    },
+    {
+      "path": "licenses/FRIBIDI-COPYING.txt",
+      "bytes": 26419,
+      "gitBlobSha1": "f6683e74e0f0130f246dbf7054f4cacc88ca84b0",
+      "upstreamRepository": "fribidi/fribidi",
+      "upstreamRevision": "b93119f5fdc7ea47672cc304c1455ffa6dfe7536",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/LIBTIFF-LICENSE.txt",
+      "bytes": 2416,
+      "gitBlobSha1": "12d5ef231021c5da19f3b5af44192fb6f4184542",
+      "upstreamRepository": "libsdl-org/libtiff",
+      "upstreamRevision": "d01a94be176f5f6a87f7ee1c0b32e65416aa2b4d",
+      "upstreamPath": "LICENSE.md"
+    },
+    {
+      "path": "licenses/COLOUR-LICENSE.txt",
+      "bytes": 4433,
+      "gitBlobSha1": "292c550d50e848801e5347e13231152d431e2b7f",
+      "upstreamRepository": "lovell/colour",
+      "upstreamRevision": "179fa91fbdb8786b661f6bfb2b6de2885d4860f8",
+      "upstreamPath": "LICENSE.md"
+    },
+    {
+      "path": "licenses/FONTCONFIG-COPYING.txt",
+      "bytes": 8616,
+      "gitBlobSha1": "cd5fca1a03b03a815bfb8c4e8ea40a022b38507d",
+      "upstreamRepository": "arthenica/fontconfig",
+      "upstreamRevision": "0f236723a3c26bd9745e32ba2b3ee21e5f809295",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/WOWS-REPLAY-PARSER-LICENSE.txt",
+      "bytes": 10838,
+      "gitBlobSha1": "b84dd8977e1c85683ae988ea766044d4782d674a",
+      "upstreamRepository": "toalba/wows-replay-parser",
+      "upstreamRevision": "b67f694f0b808dec8d1438d80334aa656e8cac03",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/NODEJS-UPSTREAM-LICENSE.txt",
+      "bytes": 156386,
+      "gitBlobSha1": "fc7b8c7d2111e12c10dca5b54e8ded99f6bf1d56",
+      "upstreamRepository": "nodejs/node",
+      "upstreamRevision": "e9c277643b0249c50f6e6de5413be8a88ea11b6a",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/CPYTHON-UPSTREAM-LICENSE.txt",
+      "bytes": 13804,
+      "gitBlobSha1": "20cf39097c68baa17cc566b64e76d34ebf034044",
+      "upstreamRepository": "python/cpython",
+      "upstreamRevision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/GLIB-AFL-2.0.txt",
+      "bytes": 8987,
+      "gitBlobSha1": "f3bd601b346645cfc456a9cf1043841080e0cb89",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/AFL-2.0.txt"
+    },
+    {
+      "path": "licenses/GLIB-Apache-2.0.txt",
+      "bytes": 10280,
+      "gitBlobSha1": "137069b823873b8bcf42979bcf8e9371052d26a2",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/Apache-2.0.txt"
+    },
+    {
+      "path": "licenses/GLIB-CC-BY-SA-3.0.txt",
+      "bytes": 22240,
+      "gitBlobSha1": "604209a804632b6e5274005a22293976d07c3099",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/CC-BY-SA-3.0.txt"
+    },
+    {
+      "path": "licenses/GLIB-CC0-1.0.txt",
+      "bytes": 7048,
+      "gitBlobSha1": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/CC0-1.0.txt"
+    },
+    {
+      "path": "licenses/GLIB-GPL-2.0-or-later.txt",
+      "bytes": 17337,
+      "gitBlobSha1": "17cb286430a4d8094e473d06bd7f50f40438ddba",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/GPL-2.0-or-later.txt"
+    },
+    {
+      "path": "licenses/GLIB-LGPL-2.1-only.txt",
+      "bytes": 25967,
+      "gitBlobSha1": "c9aa53018e7609d2481f8c617a23276cbdfd81ee",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/LGPL-2.1-only.txt"
+    },
+    {
+      "path": "licenses/GLIB-LGPL-2.1-or-later.txt",
+      "bytes": 25967,
+      "gitBlobSha1": "c9aa53018e7609d2481f8c617a23276cbdfd81ee",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/LGPL-2.1-or-later.txt"
+    },
+    {
+      "path": "licenses/GLIB-LLVM-exception.txt",
+      "bytes": 919,
+      "gitBlobSha1": "fa4b725a0ee50ef723ce5292865e54de7b0bfca4",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/LLVM-exception.txt"
+    },
+    {
+      "path": "licenses/GLIB-LicenseRef-old-glib-tests.txt",
+      "bytes": 841,
+      "gitBlobSha1": "d78b44306d8d5966923f643f1d576be233b00661",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/LicenseRef-old-glib-tests.txt"
+    },
+    {
+      "path": "licenses/GLIB-MIT.txt",
+      "bytes": 1078,
+      "gitBlobSha1": "2071b23b0e08594ea6bc99ac71129ef992abf498",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/MIT.txt"
+    },
+    {
+      "path": "licenses/GLIB-MPL-1.1.txt",
+      "bytes": 23669,
+      "gitBlobSha1": "e1c842828c91cbb27e0345a0d3154ee0d3745a66",
+      "upstreamRepository": "GNOME/glib",
+      "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
+      "upstreamPath": "LICENSES/MPL-1.1.txt"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1191,6 +1479,19 @@
       "expiresAtUtc": "2026-12-23T04:23:09Z",
       "verificationScope": "CI per-archive pinned SHA-256, exact lock inventory reconciliation, artifact metadata digest equals upload log; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "consolidationReceipt": {
+      "sourceRevision": "7d8d7b449930f98005057bd4a8400d7b4f893231",
+      "workflowRunId": 48230498581,
+      "workflowJobId": 148052815486,
+      "artifactId": 16249732638,
+      "artifactBytes": 38459140,
+      "artifactSha256": "1cbc99eebd3546d607a4da07b30350ddb20da153bfb774d900de2da71e373de7",
+      "archiveCount": 357,
+      "failedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T04:42:42Z",
+      "verificationScope": "CI aggregate pinned archive SHA-256 summary and GitHub upload digest matched metadata. ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1719,7 +2020,7 @@
   "nodeSecurityReview": {
     "reviewDate": "2026-12-08",
     "pinnedVersion": "26.13.1",
-    "pinnedSecurityReleaseDate": "2026-11-11",
+    "pinnedSecurityReleaseDate": "2026-11-10",
     "latestConfirmedLts": "26.14.0",
     "latestConfirmedLtsDate": "2026-11-30",
     "announcementUrl": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
@@ -1727,7 +2028,8 @@
     "announcedHighestSeverity": "HIGH",
     "fixedDecemberVersionConfirmed": false,
     "productionSecurityAcceptance": false,
-    "decision": "Retain existing development runtime; assess December release, verify official signed checksums and update all applicable runtime pins, source provenance and license evidence before production freeze. Rerun Windows regression and fresh canonical stage."
+    "decision": "Retain existing development runtime; assess December release, verify official signed checksums and update all applicable runtime pins, source provenance and license evidence before production freeze. Rerun Windows regression and fresh canonical stage.",
+    "officialIndexUrl": "https://nodejs.org/dist/index.json"
   },
   "relinkingReview": {
     "sharp": {
@@ -1753,6 +2055,71 @@
       "reader": false,
       "msix": false
     },
-    "instructionsStatus": "Source-grounded rebuilding and replacement sequence recorded in THIRD-PARTY-NOTICES.md; native build, ABI checks, modified-library execution and installation acceptance have not run."
+    "instructionsStatus": "Source-grounded rebuilding and replacement sequence recorded in THIRD-PARTY-NOTICES.md; native build, ABI checks, modified-library execution and installation acceptance have not run.",
+    "automatedVerification": {
+      "module": "scripts/verify-msix-linkage.mjs",
+      "workflow": ".github/workflows/release-msix.yml",
+      "sourceCheck": "--source-only",
+      "windowsCheck": "--windows-inputs",
+      "scope": "Actual npm CI native package and cryptographically checked prepared runtime-root inputs; not final distribution. Static PE import and export inspection, wheel metadata/ABI and native import inventory. Absence of a DLL import is not proof of static linkage.",
+      "executionVerified": false,
+      "modifiedLibraryExecutionVerified": false,
+      "productionQualified": false
+    }
+  },
+  "executionPolicy": {
+    "scope": "DWBOT source-compliance and remaining release tasks",
+    "mode": "consolidated autonomous batches",
+    "verify": "Use read-only pinned-input checks and GitHub Actions on branch push; preserve exact GitHub readback and all original checksum gates.",
+    "ownerGates": [
+      "External upstream original source availability or official security release publication",
+      "Owner-only public release asset upload",
+      "Final merge, production version tag/freeze and Partner Center submission"
+    ],
+    "status": "Continue all safely independent tasks before pausing; no claims of completed runtime or legal acceptance without evidence."
+  },
+  "nativeConsolidationCheckpoint": {
+    "sourceRevision": "7d8d7b449930f98005057bd4a8400d7b4f893231",
+    "workflowRunId": 48230498581,
+    "workflowJobId": 148052815131,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "failedArchiveCount": 2,
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "RPM and Nix HTTP 404; GitLab sign-in redirect rejected",
+        "observedRejectedSha256": "d1670399d024726d5bc4f7c5a90f5d8e87d03efaf735e77d767944b1b5f8651b"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "Legacy GitHub archive checksum mismatch; Nix cache HTTP 404",
+        "observedRejectedSha256": "3426ff70d20362032b7db2611a21e0400ba40eb35f4a4550a2ad1544b1589aae"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48230498526,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    },
+    "completeCorrespondingSource": false
+  },
+  "licenseCollectionReview": {
+    "additionalReleaseTagFiles": 36,
+    "verifiedUpstreamFileCount": 104,
+    "coverageComplete": false,
+    "remainingTopLevelOrArchiveSpecificNotices": [
+      "cairo 1.18.6",
+      "pixman 0.46.4",
+      "GNU libiconv 1.18",
+      "proxy-libintl 0.5",
+      "libnsgif as vendored in libvips",
+      "all additional component/source-specific and Rust crate notices"
+    ],
+    "archiveNoticeEvidence": "Separate CI extraction of named notices from individually SHA-256 verified native archives; deliberately partial even when all native archives pass. Commit and reconcile extracted bytes after artifact verification.",
+    "mirrorLicenseCaveat": "Fontconfig, FreeType and TIFF tag mirror file identities do not by themselves establish the exact release archive or final binary correspondence.",
+    "runtimeLicenseCaveat": "Source-tree Node and CPython LICENSE files supplement, do not replace, original exact runtime distribution license files."
   }
 }

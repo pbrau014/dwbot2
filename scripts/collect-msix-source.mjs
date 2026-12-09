@@ -91,11 +91,63 @@ function rustPins(lockBytes, evidence) {
   return pins;
 }
 
-export async function collectPinnedSources(outputDirectory, { rust = false } = {}) {
+async function collectArchiveNotices(archive, item, noticeRoot) {
+  const entries = [], errors = [];
+  const signal = AbortSignal.timeout(120000);
+  const target = path.join(noticeRoot, item.name);
+  try {
+    const { stdout } = await execFileAsync('bsdtar', ['-tf', archive], {
+      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 30000, signal
+    });
+    const members = stdout.split(/\r?\n/).filter(Boolean);
+    const counts = new Map();
+    for (const name of members) counts.set(name, (counts.get(name) ?? 0) + 1);
+    const candidates = members.filter(name => {
+      if (name.endsWith('/')) return false;
+      const parts = name.replace(/^\.\//, '').split('/');
+      if (parts.some(part => !/^[A-Za-z0-9_+. -]+$/.test(part) || part === '.' || part === '..')) return false;
+      const leaf = parts.at(-1);
+      return /^(?:copying|licen[cs]e|copyright|notice|patents?|authors)(?:[._-].*)?$/i.test(leaf) ||
+        /^readme\.ijg$/i.test(leaf) ||
+        (parts.slice(0, -1).some(p => /^(?:licenses|licences)$/i.test(p)) && /\.(?:txt|md|rst)$/i.test(leaf));
+    });
+    await mkdir(target, { mode: 0o700 });
+    if (candidates.length > 512) errors.push('Notice inventory exceeds 512 candidates; remaining entries not collected.');
+    let total = 0;
+    for (const [index, member] of candidates.slice(0, 512).entries()) {
+      if (signal.aborted || total >= 32 * 1024 * 1024) { errors.push('Notice collection time or aggregate size limit reached.'); break; }
+      if (counts.get(member) !== 1) { errors.push('Duplicate archive member: ' + member); continue; }
+      const leaf = path.posix.basename(member).replace(/[^A-Za-z0-9_.+-]/g, '_').slice(0, 100);
+      const name = String(index + 1).padStart(4, '0') + '-' + leaf;
+      const file = path.join(target, name);
+      try {
+        const { stdout: bytes } = await execFileAsync('bsdtar', ['-xOf', archive, '--', member], {
+          encoding: 'buffer', maxBuffer: 4 * 1024 * 1024, timeout: 15000, signal
+        });
+        if (!bytes.length || bytes.length > 32 * 1024 * 1024 - total) throw new Error('Empty or oversized notice');
+        await writeFile(file, bytes, { flag: 'wx', mode: 0o600 });
+        total += bytes.length;
+        entries.push({ member, path: item.name + '/' + name, bytes: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex') });
+      } catch (error) {
+        await rm(file, { force: true });
+        errors.push(member + ': ' + String(error?.code ?? error?.name ?? 'extraction failed'));
+      }
+    }
+    if (!candidates.length) errors.push('No recognized named notice members; manual inspection required.');
+  } catch (error) {
+    errors.push('Notice inventory failed: ' + String(error?.code ?? error?.name ?? 'unknown'));
+  }
+  return { archive: item.name, archiveSha256: item.sha256, archiveBytes: item.bytes, entries, errors };
+}
+
+export async function collectPinnedSources(outputDirectory, { rust = false, noticeDirectory = null } = {}) {
   if (typeof outputDirectory !== 'string' || !path.isAbsolute(outputDirectory)) throw new Error('An absolute new source archive output directory is required.');
   const output = path.resolve(outputDirectory), parent = path.dirname(output);
   const info = await lstat(parent);
   if (output === parent || !info.isDirectory() || info.isSymbolicLink() || path.normalize(await realpath(parent)) !== parent) throw new Error('Physical source archive output parent required.');
+  const noticeOutput = noticeDirectory === null ? null : path.resolve(noticeDirectory);
+  if (noticeOutput && (rust || !path.isAbsolute(noticeDirectory) || path.dirname(noticeOutput) !== parent || noticeOutput === output || noticeOutput === parent)) throw new Error('Notice output must be a new sibling of the native source output.');
   const ledgerBytes = await readFile(ledgerPath);
   const ledger = JSON.parse(ledgerBytes.toString('utf8'));
   const lockBytes = rust ? await readFile(fileURLToPath(new URL('../third-party/source-materials/librsvg-2.63.2/Cargo.lock', import.meta.url))) : null;
@@ -113,9 +165,11 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
     }
   }
   await mkdir(output, { mode: 0o700 });
-  let completed = false;
+  let completed = false, noticeCreated = false, noticeCompleted = false;
   try {
+    if (noticeOutput) { await mkdir(noticeOutput, { mode: 0o700 }); noticeCreated = true; }
     const results = new Array(pins.length);
+    const noticeResults = new Array(pins.length);
     let cursor = 0;
     async function worker() {
       for (;;) {
@@ -140,26 +194,38 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
           }
         }
         console.log(JSON.stringify({ sourceArchive: pin.name, verified: Boolean(results[index]), attempts }));
+        if (noticeOutput && results[index]) noticeResults[index] = await collectArchiveNotices(path.join(output, pin.name), results[index], noticeOutput);
       }
     }
     await Promise.all(Array.from({ length: rust ? 1 : Math.min(4, pins.length) }, () => worker()));
     const verified = results.filter(Boolean);
     const failures = pins.filter((_, index) => !results[index]).map(pin => pin.name);
     console.log(JSON.stringify({ attemptedArchiveCount: pins.length, verifiedArchiveCount: verified.length, failedArchiveCount: failures.length, failedArchives: failures }));
+    if (noticeOutput) {
+      const receipt = { schemaVersion: 1, collection: 'partial-native-notices', sourceRevision: process.env.GITHUB_SHA ?? null, provenanceLedgerSha256: createHash('sha256').update(ledgerBytes).digest('hex'), verifiedArchiveCount: verified.length, failedArchives: failures, archives: noticeResults.filter(Boolean), completeCopyrightCoverage: false, completeCorrespondingSource: false, legalReviewVerified: false };
+      await writeFile(path.join(noticeOutput, 'NOTICE-COLLECTION-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
+      noticeCompleted = true;
+      console.log(JSON.stringify({ noticeArchiveCount: receipt.archives.length, noticeFileCount: receipt.archives.reduce((n, a) => n + a.entries.length, 0), noticeErrorCount: receipt.archives.reduce((n, a) => n + a.errors.length, 0), completeCopyrightCoverage: false }));
+    }
     if (failures.length) throw new Error('Source collection failed for ' + failures.length + '/' + pins.length + ' archives: ' + failures.join(', '));
     if (rust) await writeFile(path.join(output, 'Cargo.lock'), lockBytes, { flag: 'wx' });
     const receipt = { schemaVersion: 1, collection: rust ? 'librsvg-registry-crates' : 'native-recipe-archives', ...(rust ? { cargoLockSha256: createHash('sha256').update(lockBytes).digest('hex') } : {}), sourceRevision: process.env.GITHUB_SHA ?? null, provenanceLedgerSha256: createHash('sha256').update(ledgerBytes).digest('hex'), files: verified, completeCorrespondingSource: false, legalReviewVerified: false };
     await writeFile(path.join(output, 'SOURCE-COLLECTION-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
     return receipt;
-  } finally { if (!completed) await rm(output, { recursive: true, force: true }); }
+  } finally {
+    if (!completed) await rm(output, { recursive: true, force: true });
+    if (noticeCreated && !noticeCompleted) await rm(noticeOutput, { recursive: true, force: true });
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const rust = process.argv[3] === '--rust';
-    if (process.argv.length !== (rust ? 4 : 3) || !process.argv[2].startsWith('--output=')) throw new Error('Use --output=<absolute-new-directory> [--rust].');
-    const result = await collectPinnedSources(process.argv[2].slice('--output='.length), { rust });
+    const [output, option, ...extra] = process.argv.slice(2);
+    const rust = option === '--rust';
+    const noticeDirectory = option?.startsWith('--notice-output=') ? option.slice('--notice-output='.length) : null;
+    if (!output?.startsWith('--output=') || extra.length || (option && !rust && !noticeDirectory)) throw new Error('Use --output=<absolute-new-directory> [--rust | --notice-output=<absolute-new-sibling>].');
+    const result = await collectPinnedSources(output.slice('--output='.length), { rust, noticeDirectory });
     console.log(JSON.stringify({ archiveCount: result.files.length, completeCorrespondingSource: false }));
   } catch (error) {
     console.error('Source collection rejected: ' + String(error?.message ?? 'Unknown error'));

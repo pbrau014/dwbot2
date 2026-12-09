@@ -30,13 +30,22 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libarchive-tools
       - name: Collect independently pinned upstream source archives
-        run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-source"
+        run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-source" --notice-output="$RUNNER_TEMP/dwbot-native-notices"
       - name: Upload partial source collection and verification receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dwbot-partial-source-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dwbot-pinned-source
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload separate partial notice evidence (not a source release)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-partial-native-notices-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-native-notices
+          if-no-files-found: warn
           retention-days: 14
 
   collect-pinned-rust:
