@@ -277,3 +277,109 @@ jobs:
           $env:DWBOT_RELINK_PYTHON = (Get-Command python.exe -ErrorAction Stop).Source
           node scripts/verify-msix-linkage.mjs --windows-replacement
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  collect-repository-snapshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Collect pinned upstream Git snapshots and authenticate every tracked source member
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, tarfile, tempfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'dwbot-repository-snapshots'
+          root.mkdir()
+          ledger_path=pathlib.Path('third-party/source-materials/provenance.json')
+          raw=ledger_path.read_bytes()
+          ledger=json.loads(raw)
+          candidates=ledger['sourceArchiveCandidates']
+          assert len(candidates)==8 and len({c['repository'] for c in candidates})==8
+          env={**os.environ,'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','GIT_TERMINAL_PROMPT':'0'}
+          def git(repo,*args,capture=False):
+              return subprocess.run(['git','-C',str(repo),*args],env=env,check=True,stdout=subprocess.PIPE if capture else subprocess.DEVNULL,timeout=900).stdout
+          def digest(file):
+              with file.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+          results=[]
+          with tempfile.TemporaryDirectory(prefix='dwbot-source-git-',dir=os.environ['RUNNER_TEMP']) as scratch:
+              for row in candidates:
+                  name,rev,tree=row['repository'],row['revision'],row['expectedGitTreeSha1']
+                  assert re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',name) and re.fullmatch(r'[a-f0-9]{40}',rev) and re.fullmatch(r'[a-f0-9]{40}',tree)
+                  slug=name.replace('/','-')
+                  repo=pathlib.Path(scratch)/slug
+                  repo.mkdir()
+                  git(repo,'init','--bare','--quiet')
+                  git(repo,'fetch','--quiet','--no-tags','--depth=1','https://github.com/'+name+'.git',rev)
+                  assert git(repo,'rev-parse','FETCH_HEAD',capture=True).decode().strip()==rev
+                  assert git(repo,'rev-parse',rev+'^{tree}',capture=True).decode().strip()==tree
+                  git(repo,'fsck','--full','--no-reflogs',rev)
+                  entries={}
+                  submodules={}
+                  for entry in git(repo,'ls-tree','-rz','--full-tree',rev,capture=True).split(b'\0'):
+                      if not entry: continue
+                      header,filename=entry.split(b'\t',1)
+                      mode,kind,sha=header.decode('ascii').split()
+                      key=filename.decode('utf-8','surrogateescape')
+                      assert key not in entries and key not in submodules and all(part not in ('','.','..') for part in key.split('/'))
+                      if mode=='160000':
+                          assert kind=='commit'
+                          submodules[key]=sha
+                      else:
+                          assert mode in ('100644','100755','120000') and kind=='blob'
+                          entries[key]=(mode,sha)
+                  (repo/'info'/'attributes').write_text('* -export-ignore -export-subst\n',encoding='ascii')
+                  prefix=slug+'-'+rev+'/'
+                  file=root/(prefix[:-1]+'.tar.gz')
+                  git(repo,'archive','--format=tar.gz','--prefix='+prefix,'--output='+str(file),rev)
+                  assert 0<file.stat().st_size<=512*1024*1024
+                  seen=set()
+                  with tarfile.open(file,'r|gz') as archive:
+                      for member in archive:
+                          if member.isdir():
+                              assert member.name==prefix[:-1] or member.name.startswith(prefix)
+                              continue
+                          assert member.name.startswith(prefix)
+                          key=member.name[len(prefix):]
+                          assert key in entries and key not in seen
+                          mode,expected=entries[key]
+                          if mode=='120000':
+                              assert member.issym()
+                              value=member.linkname.encode('utf-8','surrogateescape')
+                              actual=hashlib.sha1(b'blob '+str(len(value)).encode()+b'\0'+value).hexdigest()
+                          else:
+                              assert member.isfile() and bool(member.mode&0o111)==(mode=='100755')
+                              h=hashlib.sha1(b'blob '+str(member.size).encode()+b'\0')
+                              f=archive.extractfile(member)
+                              assert f is not None
+                              for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+                              actual=h.hexdigest()
+                          assert actual==expected,(name,key)
+                          seen.add(key)
+                  assert seen==set(entries),(name,'Missing tracked Git blobs',len(set(entries)-seen))
+                  result={'repository':name,'revision':rev,'gitTreeSha1':tree,'archive':file.name,'bytes':file.stat().st_size,'sha256':digest(file),'trackedBlobsVerified':len(seen),'gitlinks':submodules,'gitlinkContentsIncluded':False,'completeCorrespondingSource':False}
+                  results.append(result)
+                  print(json.dumps(result),flush=True)
+                  subprocess.run(['rm','-rf','--',str(repo)],check=True)
+          node=next(c for c in candidates if c['repository']=='nodejs/node')
+          version=ledger['nodeSecurityReview']['candidate']['version']
+          assert re.fullmatch(r'\d+\.\d+\.\d+',version)
+          source=root/('node-v'+version+'.tar.gz')
+          expected=ledger['nodeSecurityReview']['candidate']['sourceTarGzSha256']
+          url='https://nodejs.org/dist/v'+version+'/'+source.name
+          assert node['officialSourceArchiveUrl']==url and node['officialSourceArchiveSha256']==expected
+          subprocess.run(['curl','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--retry','2','--max-time','600','--max-filesize','536870912','--output',str(source),url],check=True,timeout=900)
+          assert 0<source.stat().st_size<=512*1024*1024 and digest(source)==expected
+          receipt={'sourceRevision':os.environ['GITHUB_SHA'],'ledgerSha256':hashlib.sha256(raw).hexdigest(),'repositorySnapshots':results,'officialNodeSource':{'filename':source.name,'url':url,'bytes':source.stat().st_size,'sha256':expected,'previouslyAuthenticatedPinMatched':True},'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          (root/'REPOSITORY-SOURCE-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps({'repositorySnapshotsVerified':len(results),'officialNodeSourceVerified':True,'completeCorrespondingSource':False}),flush=True)
+          PY
+      - name: Retain verified repository snapshots and source receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-repository-source-snapshots-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-repository-snapshots
+          if-no-files-found: error
+          retention-days: 14

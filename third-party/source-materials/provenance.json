@@ -983,49 +983,68 @@
       "repository": "lovell/sharp",
       "revision": "51a990faa26ade5586a4934ac9673c98d8893326",
       "sourceUrl": "https://github.com/lovell/sharp/archive/51a990faa26ade5586a4934ac9673c98d8893326.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "c98519e59223785122f8cb4016fa55f3f17a29b8",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "lovell/sharp-libvips",
       "revision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
       "sourceUrl": "https://github.com/lovell/sharp-libvips/archive/ebb95f8add54eee8bed840e3fb587e4cbec857d7.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "fbab6e23a0fd10b108e47997f40d9d4113b4a1a4",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "libvips/build-win64-mxe",
       "revision": "ef19ca09af2453d127453d677c849ccb37cf5694",
       "sourceUrl": "https://github.com/libvips/build-win64-mxe/archive/ef19ca09af2453d127453d677c849ccb37cf5694.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "14a4c725580e1c63aa405967ad1621a12d13b720",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "libvips/libvips",
       "revision": "24ad4d042940e6bf99a68871ba886ca8847c9c82",
       "sourceUrl": "https://github.com/libvips/libvips/archive/24ad4d042940e6bf99a68871ba886ca8847c9c82.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "42c14202403e6ad4a836e651442e6cdb8cb40340",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "kleisauke/mxe",
       "revision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "sourceUrl": "https://github.com/kleisauke/mxe/archive/c36160b231e66e1cbe032ed54aef7617e8b259da.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "628d4ca9b4f4ad45863bb35842134bb3eae1db50",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "lxml/lxml",
       "revision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
       "sourceUrl": "https://github.com/lxml/lxml/archive/3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "e668fbb95711fa8b5f5138be99206c80f6126eac",
+      "upstreamCommitIdentityVerified": true
     },
     {
       "repository": "nodejs/node",
-      "revision": "e9c277643b0249c50f6e6de5413be8a88ea11b6a",
-      "sourceUrl": "https://github.com/nodejs/node/archive/e9c277643b0249c50f6e6de5413be8a88ea11b6a.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "revision": "d818f1a89471e73fe9d139b743784b7a9d24224c",
+      "sourceUrl": "https://github.com/nodejs/node/archive/d818f1a89471e73fe9d139b743784b7a9d24224c.tar.gz",
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "0d7ab31b9ab40e81653a8cc5305abedc3ea79c48",
+      "upstreamCommitIdentityVerified": true,
+      "previousRevision": "e9c277643b0249c50f6e6de5413be8a88ea11b6a",
+      "officialSourceArchiveUrl": "https://nodejs.org/dist/v26.15.0/node-v26.15.0.tar.gz",
+      "officialSourceArchiveSha256": "8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c"
     },
     {
       "repository": "python/cpython",
       "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
       "sourceUrl": "https://github.com/python/cpython/archive/5e58eaad7c58df58dfa8ea549c87996e01dd1077.tar.gz",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "expectedGitTreeSha1": "dd16465b91a6d7da5fb5ea3bc5be7558585b9b34",
+      "upstreamCommitIdentityVerified": true
     }
   ],
   "upstreamRecipeArchivePins": [
@@ -3513,6 +3532,99 @@
       "status": "CI-only source modification and execution pending",
       "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
       "originalInputsPreserved": true,
+      "productionQualified": false
+    },
+    "independentlyDownloadedLatestSourceEvidence": {
+      "sourceRevision": "8f265a99ca904a2a1385d9384059482f75a27ec0",
+      "workflowRunId": 48396091161,
+      "reconciliationJobId": 148634924510,
+      "artifactId": 16332415442,
+      "artifactBytes": 193092475,
+      "artifactSha256": "857fd7a0e8f62970a58d00c146ddc1564cadf980affc11d9671261d94c4e64f5",
+      "localSandboxZipRehashed": true,
+      "zipEntries": 393,
+      "verifiedNativeAgainstCiReceipt": 32,
+      "verifiedRustAgainstCiReceiptAndLockedCargo": 357,
+      "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "duplicateZipPaths": 0,
+      "noticeEvidence": {
+        "native": {
+          "artifactId": 16332300480,
+          "sha256": "abb61e4015fc8e4504beb67ba56c8a8a0908dbb2b824a332b37d11d1b98ad00f",
+          "verifiedOriginalMemberFiles": 136,
+          "linkedNoticeContents": 9,
+          "reviewRequired": 1
+        },
+        "rust": {
+          "artifactId": 16331066099,
+          "sha256": "772cb00b2a9985c800a660a2a57d573510ab2cead31234a448d19a3af8380c83",
+          "verifiedOriginalMemberFiles": 1030,
+          "reviewRequired": 11
+        },
+        "originalMemberContentMismatches": 0,
+        "allNoticePathsReconciled": true,
+        "cairoOriginalLgplAndMplPresent": true,
+        "aomOriginalLicenseAndPatentTermsPresent": true,
+        "pixmanOriginalAuthorsEmpty": true,
+        "rustDeclaredLicenses": [
+          [
+            "anes-0.1.6",
+            "MIT OR Apache-2.0"
+          ],
+          [
+            "block-0.1.6",
+            "MIT"
+          ],
+          [
+            "defmt-parser-1.0.0",
+            "MIT OR Apache-2.0"
+          ],
+          [
+            "difflib-0.4.0",
+            "MIT"
+          ],
+          [
+            "malloc_buf-0.0.6",
+            "MIT"
+          ],
+          [
+            "mutants-0.0.4",
+            "MIT"
+          ],
+          [
+            "objc-foundation-0.1.1",
+            "MIT"
+          ],
+          [
+            "objc_id-0.1.1",
+            "MIT"
+          ],
+          [
+            "selectors-0.40.0",
+            "MPL-2.0"
+          ],
+          [
+            "winapi-i686-pc-windows-gnu-0.4.0",
+            "MIT/Apache-2.0"
+          ],
+          [
+            "winapi-x86_64-pc-windows-gnu-0.4.0",
+            "MIT/Apache-2.0"
+          ]
+        ],
+        "compiledDependencyApplicabilityVerified": false,
+        "completeCopyrightCoverage": false
+      },
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
+    "additionalRepositorySnapshotCollection": {
+      "expectedRepositorySnapshots": 8,
+      "allCommitTreeIdentitiesVerified": true,
+      "nodeCandidateSynchronized": true,
+      "collectionVerified": false,
+      "scope": "Exact tracked Git source snapshot bytes and file modes independently checked against pinned Git tree; submodule gitlinks explicitly inventoried and require separate applicability review. Official authenticated Node source archive additionally retained. Not a legal completeness determination.",
       "productionQualified": false
     }
   }
