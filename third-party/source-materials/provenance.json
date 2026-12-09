@@ -936,6 +936,38 @@
       "upstreamRepository": "GNOME/librsvg",
       "upstreamRevision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
       "upstreamPath": "librsvg-rebind/LICENSE"
+    },
+    {
+      "path": "third-party/source-materials/rust-attribution/block-0.1.6/Cargo.toml",
+      "bytes": 531,
+      "gitBlobSha1": "f414e7ef2458b35fd72cebc3014ab4a977808aa3",
+      "upstreamRepository": "SSheldon/rust-block",
+      "upstreamRevision": "47178790cfc9d4a8b092051d8b413b78bd31254a",
+      "upstreamPath": "Cargo.toml"
+    },
+    {
+      "path": "third-party/source-materials/rust-attribution/malloc_buf-0.0.6/Cargo.toml",
+      "bytes": 323,
+      "gitBlobSha1": "90e1270e6bf68f9ee3aa2f394426f69051ae62a8",
+      "upstreamRepository": "SSheldon/malloc_buf",
+      "upstreamRevision": "a7811e5f4c6f9685dd57ad9bfe34e9bf6b0ba4f9",
+      "upstreamPath": "Cargo.toml"
+    },
+    {
+      "path": "third-party/source-materials/rust-attribution/objc-foundation-0.1.1/Cargo.toml",
+      "bytes": 446,
+      "gitBlobSha1": "82562fc1b81726d1264ecf2dc86e0f6db2a6a862",
+      "upstreamRepository": "SSheldon/rust-objc-foundation",
+      "upstreamRevision": "0c157a59b7931430ed5ac7839381470b0c516d3c",
+      "upstreamPath": "Cargo.toml"
+    },
+    {
+      "path": "third-party/source-materials/rust-attribution/objc_id-0.1.1/Cargo.toml",
+      "bytes": 400,
+      "gitBlobSha1": "4f5966c28537ae63754790f33979e1696f441f12",
+      "upstreamRepository": "SSheldon/rust-objc-id",
+      "upstreamRevision": "6527cdf28fef2b155c67c1681f548ecfd794003c",
+      "upstreamPath": "Cargo.toml"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1643,7 +1675,55 @@
         ],
         "retainedLicenseFiles": [],
         "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
-        "fullNoticeAvailable": false
+        "fullNoticeAvailable": false,
+        "attributionInvestigationStatus": "completed-documented-absence",
+        "exactCargoMetadata": {
+          "member": "block-0.1.6/Cargo.toml",
+          "sha256": "24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719",
+          "gitBlobSha1": "f414e7ef2458b35fd72cebc3014ab4a977808aa3",
+          "package": {
+            "name": "block",
+            "version": "0.1.6",
+            "authors": [
+              "Steven Sheldon"
+            ],
+            "license": "MIT",
+            "description": "Rust interface for Apple's C language extension of blocks.",
+            "repository": "http://github.com/SSheldon/rust-block",
+            "documentation": "http://ssheldon.github.io/rust-objc/block/",
+            "keywords": [
+              "blocks",
+              "osx",
+              "ios",
+              "objective-c"
+            ],
+            "readme": "README.md",
+            "exclude": [
+              ".gitignore",
+              ".travis.yml",
+              "travis_install.sh",
+              "travis_test.sh",
+              "tests-ios/**"
+            ]
+          },
+          "dependencies": {},
+          "devDependencies": {
+            "objc_test_utils": {
+              "version": "0.0",
+              "path": "test_utils"
+            }
+          }
+        },
+        "upstreamManifestEvidence": {
+          "path": "third-party/source-materials/rust-attribution/block-0.1.6/Cargo.toml",
+          "gitBlobSha1": "f414e7ef2458b35fd72cebc3014ab4a977808aa3",
+          "recursiveTreeComplete": true,
+          "upstreamBlobCount": 13,
+          "packagedRegularFileCount": 4,
+          "matchScope": "All four packaged files match upstream blobs.",
+          "separateCopyrightOrLicenseFileFound": false
+        },
+        "noticeReviewDisposition": "Attribution and license identification documented. Original complete copyright notice not supplied; no invented statement or legal acceptance."
       },
       {
         "name": "defmt-parser-1.0.0.crate",
@@ -1698,7 +1778,40 @@
         ],
         "retainedLicenseFiles": [],
         "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
-        "fullNoticeAvailable": false
+        "fullNoticeAvailable": false,
+        "attributionInvestigationStatus": "completed-documented-absence",
+        "exactCargoMetadata": {
+          "member": "malloc_buf-0.0.6/Cargo.toml",
+          "sha256": "d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661",
+          "gitBlobSha1": "cfb0c082d87488dc110624a324636deeac8e2677",
+          "package": {
+            "name": "malloc_buf",
+            "version": "0.0.6",
+            "authors": [
+              "Steven Sheldon"
+            ],
+            "license": "MIT",
+            "description": "Structs for handling malloc'd memory passed to Rust.",
+            "repository": "https://github.com/SSheldon/malloc_buf",
+            "documentation": "http://ssheldon.github.io/malloc_buf/malloc_buf/",
+            "exclude": [
+              ".gitignore"
+            ]
+          },
+          "dependencies": {
+            "libc": ">= 0.1, < 0.3"
+          }
+        },
+        "upstreamManifestEvidence": {
+          "path": "third-party/source-materials/rust-attribution/malloc_buf-0.0.6/Cargo.toml",
+          "gitBlobSha1": "90e1270e6bf68f9ee3aa2f394426f69051ae62a8",
+          "recursiveTreeComplete": true,
+          "upstreamBlobCount": 3,
+          "packagedRegularFileCount": 2,
+          "matchScope": "src/lib.rs matches upstream blob. Published manifest differs from Git manifest; both declare the same author, name, version, license and libc dependency. Packaged manifest also declares exclusion of .gitignore.",
+          "separateCopyrightOrLicenseFileFound": false
+        },
+        "noticeReviewDisposition": "Attribution and license identification documented. Original complete copyright notice not supplied; no invented statement or legal acceptance."
       },
       {
         "name": "mutants-0.0.4.crate",
@@ -1730,7 +1843,49 @@
         ],
         "retainedLicenseFiles": [],
         "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
-        "fullNoticeAvailable": false
+        "fullNoticeAvailable": false,
+        "attributionInvestigationStatus": "completed-documented-absence",
+        "exactCargoMetadata": {
+          "member": "objc-foundation-0.1.1/Cargo.toml",
+          "sha256": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8",
+          "gitBlobSha1": "82562fc1b81726d1264ecf2dc86e0f6db2a6a862",
+          "package": {
+            "name": "objc-foundation",
+            "version": "0.1.1",
+            "authors": [
+              "Steven Sheldon"
+            ],
+            "license": "MIT",
+            "description": "Rust wrapper for Objective-C's Foundation framework.",
+            "repository": "http://github.com/SSheldon/rust-objc-foundation",
+            "documentation": "http://ssheldon.github.io/rust-objc/objc_foundation/",
+            "keywords": [
+              "objective-c",
+              "osx",
+              "ios",
+              "cocoa",
+              "uikit"
+            ],
+            "exclude": [
+              ".gitignore"
+            ]
+          },
+          "dependencies": {
+            "block": "0.1",
+            "objc": "0.2",
+            "objc_id": "0.1"
+          }
+        },
+        "upstreamManifestEvidence": {
+          "path": "third-party/source-materials/rust-attribution/objc-foundation-0.1.1/Cargo.toml",
+          "gitBlobSha1": "82562fc1b81726d1264ecf2dc86e0f6db2a6a862",
+          "recursiveTreeComplete": true,
+          "upstreamBlobCount": 13,
+          "packagedRegularFileCount": 12,
+          "matchScope": "All 12 packaged files match upstream blobs.",
+          "separateCopyrightOrLicenseFileFound": false
+        },
+        "noticeReviewDisposition": "Attribution and license identification documented. Original complete copyright notice not supplied; no invented statement or legal acceptance."
       },
       {
         "name": "objc_id-0.1.1.crate",
@@ -1745,7 +1900,48 @@
         ],
         "retainedLicenseFiles": [],
         "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
-        "fullNoticeAvailable": false
+        "fullNoticeAvailable": false,
+        "attributionInvestigationStatus": "completed-documented-absence",
+        "exactCargoMetadata": {
+          "member": "objc_id-0.1.1/Cargo.toml",
+          "sha256": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd",
+          "gitBlobSha1": "86eef1d6484e79280464dfdcdd6dcd3c0b418918",
+          "package": {
+            "name": "objc_id",
+            "version": "0.1.1",
+            "authors": [
+              "Steven Sheldon"
+            ],
+            "license": "MIT",
+            "description": "Rust smart pointers for Objective-C reference counting.",
+            "repository": "http://github.com/SSheldon/rust-objc-id",
+            "documentation": "http://ssheldon.github.io/rust-objc/objc_id/",
+            "keywords": [
+              "objective-c",
+              "osx",
+              "ios"
+            ],
+            "readme": "README.md",
+            "exclude": [
+              ".gitignore"
+            ]
+          },
+          "dependencies": {
+            "objc": {
+              "version": "0.2.4"
+            }
+          }
+        },
+        "upstreamManifestEvidence": {
+          "path": "third-party/source-materials/rust-attribution/objc_id-0.1.1/Cargo.toml",
+          "gitBlobSha1": "4f5966c28537ae63754790f33979e1696f441f12",
+          "recursiveTreeComplete": true,
+          "upstreamBlobCount": 5,
+          "packagedRegularFileCount": 5,
+          "matchScope": "Cargo.toml.orig and all three source/README files match upstream blobs; generated Cargo.toml has distinct identity.",
+          "separateCopyrightOrLicenseFileFound": false
+        },
+        "noticeReviewDisposition": "Attribution and license identification documented. Original complete copyright notice not supplied; no invented statement or legal acceptance."
       },
       {
         "name": "selectors-0.40.0.crate",
@@ -1857,6 +2053,24 @@
       "checksumMismatches": 0,
       "zipSha256IndependentlyVerified": true,
       "expiresAtUtc": "2026-12-23T05:44:25Z",
+      "completeCorrespondingSource": false
+    },
+    "attributionSourceArtifactReceipt": {
+      "sourceRevision": "efba8a5a60c6262b778207c32dfbbe8567c7083f",
+      "workflowRunId": 48240994027,
+      "workflowJobId": 148087731155,
+      "artifactId": 16253938536,
+      "artifactBytes": 38459141,
+      "artifactSha256": "13ce5aa9811141bf0069f960294b0528ae725154c97214cc2c354e52ecd110fa",
+      "receiptSha256": "6b59575ceb5edcdf6e11b27fcbdd9a8163c89ae14efa615f2673541d5e67baff",
+      "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "archiveCount": 357,
+      "independentlyRehashedArchives": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "checksumMismatches": 0,
+      "zipSha256IndependentlyVerified": true,
+      "expiresAtUtc": "2026-12-23T06:06:09Z",
       "completeCorrespondingSource": false
     }
   },
@@ -2507,6 +2721,22 @@
         },
         "modifiedLibraryExecutionVerified": false,
         "productionQualified": false
+      },
+      "replacementRunBaseline": {
+        "sourceRevision": "efba8a5a60c6262b778207c32dfbbe8567c7083f",
+        "workflowRunId": 48240994099,
+        "sourceJobId": 148087731427,
+        "windowsJobId": 148087730994,
+        "sourceConclusion": "success",
+        "windowsConclusion": "success",
+        "verifiedUpstreamFiles": 114,
+        "verifiedArchiveNoticeFiles": 7,
+        "windowsRegression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42,
+          "durationMs": 681629.1304
+        }
       }
     },
     "modifiedLibraryExecutionProbe": {
@@ -2515,9 +2745,35 @@
       "scope": "GitHub Actions Windows x64; disposable LOCALAPPDATA subset of verified Windows runtime inputs and actual DWBOT image-transformer source. Exercise separate child processes with original, non-code COFF timestamp variant and restored libvips DLL. Observe loaded absolute module paths and hashes, PE imports/exports, deterministic image-processing results and unchanged original inventory rejection/restoration. No production image/OCR hold change.",
       "variantKind": "Deliberate non-code PE metadata change to a copy of the exact locked DLL, not a source rebuild or functionally modified LGPL library.",
       "expectedSourceRebuildVerified": false,
-      "executionVerified": false,
+      "executionVerified": true,
       "modifiedLibraryExecutionVerified": false,
-      "productionQualified": false
+      "productionQualified": false,
+      "passingReceipt": {
+        "sourceRevision": "efba8a5a60c6262b778207c32dfbbe8567c7083f",
+        "workflowRunId": 48240994099,
+        "workflowJobId": 148087730994,
+        "conclusion": "success",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "variantDllSha256": "2db227ec8c98de3f7be25461cf0be7c9352588454c966fd9629ca6dcea3b847f",
+        "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+        "nodeExeSha256": "f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb",
+        "matchingImportSymbols": 95,
+        "loadedOriginalAndVariantPathsVerified": true,
+        "imageCasesPerRun": 22,
+        "imageExecutions": 66,
+        "negativeInputChecksPerRun": 2,
+        "matchingImageOutputs": true,
+        "originalInventoryRejectedVariant": true,
+        "originalInventoryRestored": true,
+        "originalInputsUnchanged": true,
+        "inventoryFiles": 125,
+        "isolatedCopyRemoved": true,
+        "sourceRebuildVerified": false,
+        "functionalSourceModificationVerified": false,
+        "productionQualified": false,
+        "completeCorrespondingSource": false
+      }
     }
   },
   "executionPolicy": {
@@ -2561,11 +2817,10 @@
   },
   "licenseCollectionReview": {
     "additionalReleaseTagFiles": 36,
-    "verifiedUpstreamFileCount": 114,
+    "verifiedUpstreamFileCount": 118,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
       "Cairo full original LGPL/MPL and auxiliary notice files in verified artifact, not all committed",
-      "Resolve ten missing/failed notice extractions",
       "All per-file and Rust crate notices; reconcile actual compiled features and final distributed binary set"
     ],
     "archiveNoticeEvidence": "Separate CI extraction of named notices from individually SHA-256 verified native archives; deliberately partial even when all native archives pass. Commit and reconcile extracted bytes after artifact verification.",
@@ -2596,7 +2851,20 @@
       "malloc_buf-0.0.6",
       "objc-foundation-0.1.1",
       "objc_id-0.1.1"
-    ]
+    ],
+    "rustAttributionClosure": {
+      "investigationComplete": true,
+      "documentedRecords": 4,
+      "unidentifiedRecords": 0,
+      "missingOriginalFullNoticeRecords": [
+        "block-0.1.6",
+        "malloc_buf-0.0.6",
+        "objc-foundation-0.1.1",
+        "objc_id-0.1.1"
+      ],
+      "sourceArtifactId": 16253938536,
+      "scope": "All packaged regular files and complete immutable upstream tree filenames inspected; exact packaged Cargo metadata and upstream manifests retained. Author metadata is not a copyright ownership determination. Legal review and compiled-feature applicability remain outstanding."
+    }
   },
   "verifiedArchiveNoticeFiles": [
     {
@@ -2743,6 +3011,23 @@
       "zipSha256IndependentlyVerified": true,
       "expiresAtUtc": "2026-12-23T05:44:40Z",
       "verificationScope": "Native notice ZIP and every member independently hashed against receipt; all 30 archive receipt checksums match original pins. Full native archive bytes are not present in this artifact.",
+      "completeCopyrightCoverage": false
+    },
+    "replacementRunCollection": {
+      "sourceRevision": "efba8a5a60c6262b778207c32dfbbe8567c7083f",
+      "workflowRunId": 48240994027,
+      "workflowJobId": 148087730714,
+      "verifiedArchiveCount": 30,
+      "failedArchives": [
+        "fontconfig-2.18.3.tar.bz2",
+        "libimagequant-2.4.1.tar.gz"
+      ],
+      "noticeFileCount": 133,
+      "noticeErrorCount": 0,
+      "noticeReviewCount": 1,
+      "artifactId": 16253543868,
+      "artifactSha256": "30a54a7e1a405f9d5e3a4d1112bbafb61bcc0458142771f0a170a45267c19add",
+      "verificationScope": "CI upload digest and GitHub metadata match; this new notice ZIP was not independently downloaded in this batch.",
       "completeCopyrightCoverage": false
     }
   }
