@@ -261,6 +261,86 @@
       "upstreamRepository": "GNOME/librsvg",
       "upstreamRevision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
       "upstreamPath": "Cargo.lock"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/aom-3-fixes.patch",
+      "bytes": 1522,
+      "gitBlobSha1": "3c1727dccde3a251548596cb9a19c0d333707473",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/aom-3-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/fontconfig-2-fixes.patch",
+      "bytes": 2312,
+      "gitBlobSha1": "097056e3c17b09a4c481046610fec83e7cdbabb8",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/fontconfig-2-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/libheif-1-fixes.patch",
+      "bytes": 1289,
+      "gitBlobSha1": "d4580ec108a7d8b3230c0ce73522f3beaefc50aa",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/libheif-1-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/libxml2-2-fixes.patch",
+      "bytes": 994,
+      "gitBlobSha1": "c400b0acd4226fa6423c0d206f4209c43c710d88",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/libxml2-2-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/uhdr-1-fixes.patch",
+      "bytes": 6224,
+      "gitBlobSha1": "6c1b14f35f63631aa7d2d312f1e96c6bbfd639fc",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/uhdr-1-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/patches/zlib-1-fixes.patch",
+      "bytes": 1596,
+      "gitBlobSha1": "d83809bfe97a18405d34af4f1249a446ef94a859",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/patches/zlib-1-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/plugins/mozjpeg/patches/mozjpeg-4-fixes.patch",
+      "bytes": 2420,
+      "gitBlobSha1": "a468c42be922c95cd6512f5e031ceda485812ec1",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/plugins/mozjpeg/patches/mozjpeg-4-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/plugins/mozjpeg/patches/mozjpeg-4-pr-453.patch",
+      "bytes": 7615,
+      "gitBlobSha1": "aca5f7f2f6c691db1369fc86c01d01022e07b8ba",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/plugins/mozjpeg/patches/mozjpeg-4-pr-453.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/plugins/proxy-libintl/patches/proxy-libintl-1-fixes.patch",
+      "bytes": 782,
+      "gitBlobSha1": "fac0c5b1dd83bcdfbbb866d4a1b04a89193eda3b",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/plugins/proxy-libintl/patches/proxy-libintl-1-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/plugins/zlib-ng/patches/zlib-ng-2-fixes.patch",
+      "bytes": 1031,
+      "gitBlobSha1": "d3fe8107dbf81dd82b36d96517d4633e046e9b43",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/plugins/zlib-ng/patches/zlib-ng-2-fixes.patch"
     }
   ],
   "sourceArchiveCandidates": [
@@ -671,5 +751,15 @@
     "releaseTarballLockReconciled": false,
     "actualWindowsBuildFeaturesReconciled": false,
     "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components."
+  },
+  "fontconfigRetryEvidence": {
+    "sourceRevision": "a150851d1eea497f74da8916d0fa6d795c92737a",
+    "workflowRunId": 48200120750,
+    "workflowJobId": 147949994772,
+    "verifiedArchiveCount": 15,
+    "failedArchive": "fontconfig-2.18.3.tar.bz2",
+    "httpStatus": 406,
+    "artifactUploaded": false,
+    "notReachedCount": 16
   }
 }
