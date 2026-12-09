@@ -69,7 +69,7 @@ async function verifySource() {
     assert.equal(e.archive, source.verifiedArchive.filename);
     assert.equal(e.archiveSha256, source.verifiedArchive.sha256);
     assert.equal(e.artifactId, source.verifiedArchive.artifactId);
-    assert(e.archiveMember.startsWith(e.archive.replace(/\\.tar\\.gz$/, '') + '/') && e.archiveMember.split('/').every(p => p && p !== '.' && p !== '..'));
+    assert(e.archive.endsWith('.tar.gz') && e.archiveMember.startsWith(e.archive.slice(0, -7) + '/') && e.archiveMember.split('/').every(p => p && p !== '.' && p !== '..'), 'Invalid runtime source archive member: ' + e.path);
     assert(e.path.startsWith('licenses/'));
     const bytes = await regular(e.path);
     assert.equal(bytes.length, e.bytes, 'Runtime notice byte count: ' + e.path);

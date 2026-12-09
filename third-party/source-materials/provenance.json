@@ -5145,6 +5145,62 @@
         "registryPackageCount": 410,
         "completeCorrespondingSource": false,
         "legalReviewVerified": false
+      },
+      "cargoCVendoredSourceReconciliation": {
+        "status": "199 additional locked package identities have exact vendored package checksum declarations and verified file manifests within independently rehashed Rust compiler source; 79 unmatched registry identities remain for original archive acquisition",
+        "sourceArtifactId": 16343504134,
+        "sourceArchive": "rustc-nightly-src.tar.xz",
+        "sourceArchiveSha256": "f2c139528ba025f1141935df4f634e18db614b9b3b1cf2ea59e3675a6ade89f3",
+        "cargoCLockSha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+        "originalLibrsvgLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+        "totalLockedRegistryIdentities": 410,
+        "originalArchiveOverlap": 132,
+        "originalOverlapIdentitySha256": "535f5eee369e6c4a263f095a8f7a6b2a07261625f79c78caea283f30ba062f41",
+        "additionalVerifiedVendoredIdentities": 199,
+        "vendoredIdentitySha256": "517f3557453d230deb96cc3b8dee402c518a36f458dff9cf62c4cebe03d90a97",
+        "verifiedVendorRegularFiles": 12360,
+        "unlistedVendorRegularFiles": 0,
+        "manifestOrFileMismatches": 0,
+        "unmatchedRegistryIdentities": 79,
+        "unmatchedIdentitySha256": "f46d565ef0df91996b812600dd047a0ed40d3e1bebc425bfbbe2ae26760f3914",
+        "identityEncoding": "UTF-8 compact JSON array of [name,version,checksum] rows sorted by name and version, no trailing newline",
+        "vendoredOriginalCompressedCrateBytesVerified": false,
+        "unmatchedArchiveAcquisitionVerified": false,
+        "compiledDependencyApplicabilityVerified": false,
+        "productionQualified": false
+      },
+      "rustBootstrapSourceEvidence": {
+        "stage0Member": "rustc-nightly-src/src/stage0",
+        "bytes": 75643,
+        "sha256": "960197f9f1c3929b815c76fb34aef300571f734204d7cb61bcf3559baa4624b9",
+        "compilerChannel": "beta",
+        "compilerDate": "2026-08-30",
+        "compilerCommit": "cbae9b4cae2b108f6a3d18cfe6075714bb739463",
+        "compilerChannelManifestSha256": "1612da194f5a1c699d7a20519341ed9aa62e29f28bf3f303ab6801e8e266b103",
+        "linuxHostBootstrapPins": [
+          {
+            "filename": "rustc-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "sha256": "66764b74fe55573ea5884ac7ac98fd7e5bff95f4ee0f389e3f5ee07eb75e1623",
+            "url": "https://static.rust-lang.org/dist/2026-08-30/rustc-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "downloadedAndVerified": false
+          },
+          {
+            "filename": "rust-std-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "sha256": "1ec3eb585a38de48d12e05f78c82394493c9c640f8c6fdf487cc8c29ca88742d",
+            "url": "https://static.rust-lang.org/dist/2026-08-30/rust-std-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "downloadedAndVerified": false
+          },
+          {
+            "filename": "cargo-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "sha256": "62bcbf31738317455017be5dadb592ce9a6b937bf61303c30c56d4f6d8f1ac3c",
+            "url": "https://static.rust-lang.org/dist/2026-08-30/cargo-beta-x86_64-unknown-linux-gnu.tar.xz",
+            "downloadedAndVerified": false
+          }
+        ],
+        "vendorDirectoriesWithChecksumManifest": 1894,
+        "vendorDirectoriesWithOriginalPackageChecksum": 1893,
+        "scope": "Exact source-archive bootstrap manifest observation, not proof of historical host downloads or legal obligation to redistribute general compiler binaries",
+        "bootstrapClosureVerified": false
       }
     },
     "verifiedRuntimeSourceNotices": [
@@ -5352,6 +5408,16 @@
         "gitBlobSha1": "b84dd8977e1c85683ae988ea766044d4782d674a",
         "artifactId": 16335292252
       }
-    ]
+    ],
+    "runtimeNoticeVerifierCorrection": {
+      "failedWorkflowRunId": 48425615779,
+      "failedJobId": 148741340288,
+      "failedRevision": "2edd65e59a74c3b9abcfb7e08c4c9fff8ef7f357",
+      "failure": "Over-escaped archive extension regex prevented otherwise valid tar.gz member prefixes matching",
+      "actualOriginalMemberPathsRechecked": 17,
+      "allOriginalMemberLengthsSha256AndGitBlobIdentitiesMatched": true,
+      "correctedExpression": "Require .tar.gz suffix, derive archive root by removing exactly seven suffix characters, then retain existing member path component validation",
+      "ciCorrectionVerified": false
+    }
   }
 }
