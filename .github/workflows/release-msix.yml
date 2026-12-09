@@ -94,6 +94,10 @@ jobs:
         if: github.ref == 'refs/heads/release/0.1.14-source-compliance'
         run: node scripts/verify-msix-linkage.mjs --windows-inputs
 
+      - name: Verify isolated DLL replacement, image processing and integrity rejection
+        if: github.ref == 'refs/heads/release/0.1.14-source-compliance'
+        run: node scripts/verify-msix-linkage.mjs --windows-replacement
+
       - name: Prepare application stage
         if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         shell: pwsh

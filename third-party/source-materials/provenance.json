@@ -1817,6 +1817,47 @@
       "checksumMismatches": 0,
       "expiresAtUtc": "2026-12-23T05:21:21Z",
       "completeCorrespondingSource": false
+    },
+    "noticeArtifactIndependentReceipt": {
+      "sourceRevision": "c890ef8424bffc34bee5fb242aa788a4c47288bb",
+      "workflowRunId": 48238251404,
+      "workflowJobId": 148078612704,
+      "artifactId": 16251789833,
+      "artifactBytes": 1848282,
+      "artifactSha256": "67e3505da1bfd525ea4f4de900585563b1feeff0894d1a31798620182a303840",
+      "receiptSha256": "d23a49973cf111d78a0bb11f432fdb8ec5ffa60725fb4d1a755f65226bc643ad",
+      "provenanceLedgerSha256": "59cdd4a1bd0349c308dba2052be63f44015ce8d5e204031513e9e80395988603",
+      "archiveCount": 357,
+      "noticeFileCount": 1030,
+      "namedNoticeCount": 641,
+      "metadataOrSourceFileCount": 389,
+      "noticeErrorCount": 0,
+      "noticeReviewCount": 11,
+      "independentlyRehashedNoticeFiles": 1030,
+      "noticeFilesMatchedOriginalCrateBytes": 1030,
+      "noticeHashMismatches": 0,
+      "zipSha256IndependentlyVerified": true,
+      "expiresAtUtc": "2026-12-23T05:44:25Z",
+      "completeCopyrightCoverage": false
+    },
+    "sourceArtifactIndependentReceipt": {
+      "sourceRevision": "c890ef8424bffc34bee5fb242aa788a4c47288bb",
+      "workflowRunId": 48238251404,
+      "workflowJobId": 148078612704,
+      "artifactId": 16254025042,
+      "artifactBytes": 38459140,
+      "artifactSha256": "9783182a31fdd35de4b6b25e6a539d5e2cdcd195f5bd20e9792d4c7bde1442e8",
+      "receiptSha256": "5d2be330927fbc63f1d0b5d20e23d0e7b298b972630975d7fc60cbeccb6f6479",
+      "provenanceLedgerSha256": "59cdd4a1bd0349c308dba2052be63f44015ce8d5e204031513e9e80395988603",
+      "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "archiveCount": 357,
+      "independentlyRehashedArchives": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "checksumMismatches": 0,
+      "zipSha256IndependentlyVerified": true,
+      "expiresAtUtc": "2026-12-23T05:44:25Z",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -2435,7 +2476,48 @@
         },
         "modifiedLibraryExecutionVerified": false,
         "productionQualified": false
+      },
+      "latestPassingReceipt": {
+        "sourceRevision": "c890ef8424bffc34bee5fb242aa788a4c47288bb",
+        "workflowRunId": 48238252155,
+        "sourceJobId": 148078616209,
+        "windowsJobId": 148078615704,
+        "sourceConclusion": "success",
+        "windowsConclusion": "success",
+        "verifiedUpstreamFiles": 114,
+        "verifiedArchiveNoticeFiles": 7,
+        "sharp": {
+          "version": "0.35.5",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "libvipsSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "dynamicImportVerified": true,
+          "matchingImportSymbols": 95
+        },
+        "lxml": {
+          "version": "6.1.3",
+          "nativeExtensionCount": 7,
+          "observedDynamicImportsForLibxml2LibxsltLibiconvZlib": [],
+          "staticLinkageProven": false
+        },
+        "windowsRegression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42,
+          "durationMs": 705838.9358
+        },
+        "modifiedLibraryExecutionVerified": false,
+        "productionQualified": false
       }
+    },
+    "modifiedLibraryExecutionProbe": {
+      "module": "scripts/verify-msix-linkage.mjs",
+      "mode": "--windows-replacement",
+      "scope": "GitHub Actions Windows x64; disposable LOCALAPPDATA subset of verified Windows runtime inputs and actual DWBOT image-transformer source. Exercise separate child processes with original, non-code COFF timestamp variant and restored libvips DLL. Observe loaded absolute module paths and hashes, PE imports/exports, deterministic image-processing results and unchanged original inventory rejection/restoration. No production image/OCR hold change.",
+      "variantKind": "Deliberate non-code PE metadata change to a copy of the exact locked DLL, not a source rebuild or functionally modified LGPL library.",
+      "expectedSourceRebuildVerified": false,
+      "executionVerified": false,
+      "modifiedLibraryExecutionVerified": false,
+      "productionQualified": false
     }
   },
   "executionPolicy": {
@@ -2504,7 +2586,9 @@
       ],
       "remainingMember": "pixman-0.46.4/AUTHORS",
       "finding": "Nine exact upstream Git entries are symlinks, not regular notice files. Pixman AUTHORS had an empty or oversized extraction; actual archive type and size require metadata inspection. Use read-only Python tarfile member inspection with confined link resolution; record genuine zero-length AUTHORS as original evidence without claiming it supplies copyright.",
-      "executionVerified": false
+      "executionVerified": true,
+      "resolvedLinkCount": 9,
+      "remainingMemberStatus": "Confirmed original zero-length Pixman AUTHORS member; no extraction error. Actual attribution review remains."
     },
     "rustIdentificationCount": 11,
     "rustMissingFullNotice": [
@@ -2631,6 +2715,34 @@
         "libimagequant-2.4.1.tar.gz"
       ],
       "expiresAtUtc": "2026-12-23T05:22:20Z",
+      "completeCopyrightCoverage": false
+    },
+    "resolvedExceptionReceipt": {
+      "sourceRevision": "c890ef8424bffc34bee5fb242aa788a4c47288bb",
+      "workflowRunId": 48238251404,
+      "workflowJobId": 148078613076,
+      "artifactId": 16252716949,
+      "artifactBytes": 452548,
+      "artifactSha256": "57c4271e653bb15646370d5bd2cdd66e6438dfab887189785ffb1e48f41596ef",
+      "receiptSha256": "2e3142c1a9091d06d90e9a04cd03a8e2d23ab05df1f539dcef9f77ed39c1df02",
+      "provenanceLedgerSha256": "59cdd4a1bd0349c308dba2052be63f44015ce8d5e204031513e9e80395988603",
+      "verifiedArchiveCount": 30,
+      "archiveReceiptPinsMatched": 30,
+      "failedArchives": [
+        "fontconfig-2.18.3.tar.bz2",
+        "libimagequant-2.4.1.tar.gz"
+      ],
+      "noticeFileCount": 133,
+      "independentlyRehashedNoticeFiles": 133,
+      "noticeHashMismatches": 0,
+      "noticeErrorCount": 0,
+      "resolvedLinks": 9,
+      "reviewRequired": [
+        "pixman-0.46.4/AUTHORS: original empty file, SHA-256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "zipSha256IndependentlyVerified": true,
+      "expiresAtUtc": "2026-12-23T05:44:40Z",
+      "verificationScope": "Native notice ZIP and every member independently hashed against receipt; all 30 archive receipt checksums match original pins. Full native archive bytes are not present in this artifact.",
       "completeCopyrightCoverage": false
     }
   }

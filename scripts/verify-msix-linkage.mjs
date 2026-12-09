@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { verifyMsixInventory } from './lib/msix-stage.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -250,9 +253,232 @@ async function verifyLinkage() {
     modifiedLibraryExecutionVerified: false, completeCorrespondingSource: false, legalReviewVerified: false }));
 }
 
+// This probe intentionally uses a non-code PE metadata variant, not a source-rebuilt
+// DLL. Never run it against an installed or canonical production package.
+const replacementWorker = String.raw`
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { createSharpImageTransformer } from './src/image/sharp-transformer.js';
+import sharp from 'sharp';
+
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const canonical = value => path.resolve(value).toLowerCase();
+const root = await realpath(process.cwd());
+const loaded = process.report.getReport().sharedObjects;
+const nativeDirectory = path.join(root, 'node_modules', '@img', 'sharp-win32-x64', 'lib');
+async function loadedBinary(name) {
+  const matches = loaded.filter(value => path.basename(value).toLowerCase() === name.toLowerCase());
+  assert.equal(matches.length, 1, 'Expected exactly one loaded module: ' + name);
+  const actual = await realpath(matches[0]);
+  assert.equal(canonical(actual), canonical(await realpath(path.join(nativeDirectory, name))),
+    'Native loader escaped isolated input copy: ' + name);
+  return { path: path.relative(root, actual).split(path.sep).join('/'), sha256: hash(await readFile(actual)) };
+}
+assert.equal(process.platform, 'win32');
+assert.equal(process.arch, 'x64');
+assert.equal(canonical(await realpath(process.execPath)), canonical(await realpath(path.join(root, 'node', 'node.exe'))));
+assert.equal(sharp.versions.sharp, '0.35.5');
+sharp.cache(false);
+sharp.concurrency(1);
+const width = 32, height = 24, pixels = Buffer.alloc(width * height * 3);
+for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+  const i = (y * width + x) * 3;
+  pixels[i] = (x * 7 + y * 3) % 256;
+  pixels[i + 1] = (x * 11 + y * 13) % 256;
+  pixels[i + 2] = (x * 17 + y * 5) % 256;
+}
+const raw = { raw: { width, height, channels: 3 } };
+const png = await sharp(pixels, raw).png().toBuffer();
+const jpeg = await sharp(pixels, raw).jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer();
+const transformer = createSharpImageTransformer();
+const operations = [
+  [{ type: 'auto-orient' }, width, height],
+  [{ type: 'rotate', angle: 90 }, height, width],
+  [{ type: 'rotate', angle: 180 }, width, height],
+  [{ type: 'rotate', angle: 270 }, height, width],
+  [{ type: 'crop', left: 3, top: 4, width: 12, height: 10 }, 12, 10],
+  [{ type: 'resize', width: 16, height: 12, fit: 'fill' }, 16, 12],
+  [{ type: 'greyscale' }, width, height],
+  [{ type: 'contrast', multiplier: 1.2, offset: -10 }, width, height],
+  [{ type: 'normalize', lower: 1, upper: 99 }, width, height],
+  [{ type: 'threshold', threshold: 128 }, width, height],
+  [{ type: 'denoise', size: 3 }, width, height]
+];
+const results = [];
+for (const [format, bytes] of [['png', png], ['jpeg', jpeg]]) {
+  const mediaType = 'image/' + format;
+  for (const [operation, w, h] of operations) {
+    const rendered = await transformer.transform({ bytes, mediaType }, { ...operation, outputFormat: format });
+    assert.equal(rendered.width, w);
+    assert.equal(rendered.height, h);
+    assert.equal(rendered.mediaType, mediaType);
+    assert.equal(rendered.processor, 'sharp');
+    assert.equal(rendered.processorVersion, '0.35.5');
+    const decoded = await sharp(rendered.bytes).raw().toBuffer({ resolveWithObject: true });
+    assert.equal(decoded.info.width, w);
+    assert.equal(decoded.info.height, h);
+    assert(decoded.data.length > 0);
+    if (format === 'png' && operation.type === 'crop') {
+      assert.equal(decoded.info.channels, 3);
+      assert.deepEqual(decoded.data.subarray(0, 3), pixels.subarray((4 * width + 3) * 3, (4 * width + 3) * 3 + 3));
+    }
+    results.push({ format, operation, width: w, height: h, encodedSha256: hash(rendered.bytes),
+      pixelsSha256: hash(decoded.data), parameters: rendered.parameters });
+  }
+}
+await assert.rejects(() => transformer.transform({ bytes: png, mediaType: 'image/png' },
+  { type: 'crop', left: width, top: 0, width: 1, height: 1 }), /outside the supported range/);
+await assert.rejects(() => transformer.transform({ bytes: png, mediaType: 'image/gif' },
+  { type: 'rotate', angle: 90 }), /canonical PNG or JPEG/);
+console.log(JSON.stringify({ nodeVersion: process.version, sharpVersion: sharp.versions.sharp, vipsVersion: sharp.versions.vips,
+  addon: await loadedBinary('sharp-win32-x64-0.35.5.node'), dll: await loadedBinary('libvips-42.dll'),
+  rejectedInvalidInputs: 2, results }));
+`;
+
+async function verifyReplacement() {
+  assert.equal(process.platform, 'win32', 'Windows runner required');
+  assert.equal(process.arch, 'x64');
+  assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Replacement probe is CI-only');
+  const local = await realpath(process.env.LOCALAPPDATA);
+  assert(path.isAbsolute(local));
+  const work = await mkdtemp(path.join(local, 'dwbot-relink-'));
+  const payload = path.join(work, 'payload');
+  const profile = path.join(work, 'profile');
+  const temp = path.join(profile, 'Temp');
+  const nodeSource = 'packaging/windows/dist/runtime-root-ci/node/node.exe';
+  const addonRelative = 'node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64-0.35.5.node';
+  const dllRelative = 'node_modules/@img/sharp-win32-x64/lib/libvips-42.dll';
+  const runtime = await json('packaging/windows/runtime-lock.json');
+  const ledger = await json('third-party/source-materials/provenance.json');
+  const observed = ledger.relinkingReview.automatedVerification.latestPassingReceipt.sharp;
+  const lock = (await json('package-lock.json')).packages;
+  const sources = [];
+  let receipt;
+  try {
+    await mkdir(payload);
+    await mkdir(temp, { recursive: true });
+    await mkdir(path.join(profile, 'Roaming'));
+    async function copyInput(source, destination = source) {
+      const bytes = await regular(source);
+      const file = path.join(payload, ...destination.split('/'));
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, bytes, { flag: 'wx' });
+      sources.push({ source, path: destination, bytes: bytes.length, sha256: sha256(bytes) });
+    }
+    async function copyTree(relative, depth = 0) {
+      assert(depth <= 20 && sources.length < 10000, 'Excessive probe input tree');
+      const absolute = path.join(root, ...relative.split('/'));
+      const info = await lstat(absolute);
+      assert(!info.isSymbolicLink() && canonical(await realpath(absolute)) === canonical(absolute), 'Linked probe input');
+      if (info.isFile()) return copyInput(relative);
+      assert(info.isDirectory(), 'Unexpected probe input type');
+      for (const entry of (await readdir(absolute)).sort()) await copyTree(relative + '/' + entry, depth + 1);
+    }
+    for (const pkg of ['sharp', '@img/sharp-win32-x64', '@img/colour', 'detect-libc', 'semver']) {
+      const prefix = 'node_modules/' + pkg;
+      const metadata = await json(prefix + '/package.json');
+      assert.equal(metadata.version, lock[prefix].version, 'Unexpected package version: ' + pkg);
+      await copyTree(prefix);
+    }
+    await copyInput('package.json');
+    await copyInput('src/image/sharp-transformer.js');
+    await copyInput(nodeSource, 'node/node.exe');
+    const inventory = Object.freeze(sources.map(({ path, bytes, sha256 }) => Object.freeze({ path, bytes, sha256 })));
+    const originalNode = inventory.find(x => x.path === 'node/node.exe');
+    const originalAddon = inventory.find(x => x.path === addonRelative);
+    const originalDll = inventory.find(x => x.path === dllRelative);
+    assert.equal(originalNode.sha256, runtime.runtime.nodeExeSha256);
+    assert.equal(originalAddon.sha256, observed.addonSha256);
+    assert.equal(originalDll.sha256, observed.libvipsSha256);
+    await verifyMsixInventory({ root: payload, files: inventory });
+    const addonPath = path.join(payload, ...addonRelative.split('/'));
+    const dllPath = path.join(payload, ...dllRelative.split('/'));
+    const original = await readFile(dllPath);
+    const addon = inspectPe(await readFile(addonPath), addonRelative);
+    const originalPe = inspectPe(original, dllRelative);
+    const imports = addon.imports.filter(i => i.dll === 'libvips-42.dll').flatMap(i => i.symbols);
+    assert.equal(imports.length, observed.matchingImportSymbols);
+    for (const symbol of imports) assert(symbol.name ? originalPe.exports.has(symbol.name) : originalPe.ordinals.has(symbol.ordinal));
+    const execFileAsync = promisify(execFile);
+    const systemRoot = await realpath(process.env.SystemRoot);
+    const env = { SystemRoot: systemRoot, WINDIR: systemRoot,
+      Path: path.join(systemRoot, 'System32') + ';' + systemRoot,
+      TEMP: temp, TMP: temp, LOCALAPPDATA: profile, APPDATA: path.join(profile, 'Roaming'),
+      USERPROFILE: profile, HOME: profile };
+    async function runWorker(expectedDllSha) {
+      const { stdout } = await execFileAsync(path.join(payload, 'node', 'node.exe'),
+        ['--input-type=module', '--eval', replacementWorker],
+        { cwd: payload, env, windowsHide: true, timeout: 90000, maxBuffer: 1024 * 1024, encoding: 'utf8' });
+      const result = JSON.parse(stdout.trim());
+      assert.equal(result.nodeVersion, 'v' + runtime.runtime.version);
+      assert.equal(result.addon.path.toLowerCase(), addonRelative.toLowerCase());
+      assert.equal(result.addon.sha256, originalAddon.sha256);
+      assert.equal(result.dll.path.toLowerCase(), dllRelative.toLowerCase());
+      assert.equal(result.dll.sha256, expectedDllSha);
+      assert.equal(result.results.length, 22);
+      assert.equal(result.rejectedInvalidInputs, 2);
+      return result;
+    }
+    const baseline = await runWorker(originalDll.sha256);
+    await verifyMsixInventory({ root: payload, files: inventory });
+
+    // The COFF TimeDateStamp is four bytes of non-code metadata. No code, imports,
+    // exports, resource bytes, production manifest, or canonical DLL is rewritten.
+    const variant = Buffer.from(original);
+    const timestampOffset = variant.readUInt32LE(0x3c) + 8;
+    const originalStamp = variant.readUInt32LE(timestampOffset);
+    variant.writeUInt32LE((originalStamp ^ 1) >>> 0, timestampOffset);
+    const variantSha = sha256(variant);
+    assert.notEqual(variantSha, originalDll.sha256);
+    assert.equal(variant.length, original.length);
+    assert.deepEqual(variant.subarray(0, timestampOffset), original.subarray(0, timestampOffset));
+    assert.deepEqual(variant.subarray(timestampOffset + 4), original.subarray(timestampOffset + 4));
+    const variantPe = inspectPe(variant, 'disposable metadata variant');
+    assert.deepEqual(variantPe, originalPe, 'PE import/export structure changed');
+    const labInventory = inventory.map(row => row.path === dllRelative ? { ...row, sha256: variantSha } : row);
+    await writeFile(dllPath, variant, { flag: 'w' });
+    await assert.rejects(() => verifyMsixInventory({ root: payload, files: inventory }),
+      error => String(error?.message).includes('SHA-256 mismatch: ' + dllRelative),
+      'Original inventory must reject a changed DLL');
+    // Separate laboratory inventory only; never overwrite or regenerate the original.
+    await verifyMsixInventory({ root: payload, files: labInventory });
+    const swapped = await runWorker(variantSha);
+    assert.deepEqual(swapped.results, baseline.results, 'Replacement image processing differs');
+    assert.equal(swapped.vipsVersion, baseline.vipsVersion);
+    await verifyMsixInventory({ root: payload, files: labInventory });
+
+    await writeFile(dllPath, original, { flag: 'w' });
+    await verifyMsixInventory({ root: payload, files: inventory });
+    const restored = await runWorker(originalDll.sha256);
+    assert.deepEqual(restored, baseline, 'Restored library behavior differs');
+    await verifyMsixInventory({ root: payload, files: inventory });
+    for (const row of sources) {
+      const bytes = await regular(row.source);
+      assert.equal(bytes.length, row.bytes);
+      assert.equal(sha256(bytes), row.sha256, 'Original input changed: ' + row.source);
+    }
+    receipt = { check: 'windows-isolated-dll-replacement', sourceRevision: process.env.GITHUB_SHA ?? null,
+      scope: 'isolated locked-input subset, existing image transformer only; no final distribution or activated held feature',
+      variantKind: 'non-code COFF timestamp metadata change; not source rebuilt',
+      originalDllSha256: originalDll.sha256, variantDllSha256: variantSha, restoredDllSha256: restored.dll.sha256,
+      addonSha256: originalAddon.sha256, nodeExeSha256: originalNode.sha256, matchingImportSymbols: imports.length,
+      loadedOriginalAndVariantPathsVerified: true, imageCasesPerRun: baseline.results.length,
+      imageExecutions: baseline.results.length * 3, negativeInputChecksPerRun: baseline.rejectedInvalidInputs,
+      matchingImageOutputs: true, originalInventoryRejectedVariant: true, originalInventoryRestored: true,
+      originalInputsUnchanged: true, inventoryFiles: inventory.length, sourceRebuildVerified: false,
+      functionalSourceModificationVerified: false, productionQualified: false, completeCorrespondingSource: false };
+  } finally {
+    await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  console.log(JSON.stringify({ ...receipt, isolatedCopyRemoved: true }));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  assert(args.length === 1 && ['--source-only', '--windows-inputs'].includes(args[0]), 'Expected --source-only or --windows-inputs');
+  assert(args.length === 1 && ['--source-only', '--windows-inputs', '--windows-replacement'].includes(args[0]), 'Expected --source-only, --windows-inputs or --windows-replacement');
   if (args[0] === '--source-only') await verifySource();
-  else await verifyLinkage();
+  else if (args[0] === '--windows-inputs') await verifyLinkage();
+  else await verifyReplacement();
 }
