@@ -389,6 +389,22 @@
       "upstreamRepository": "libvips/build-win64-mxe",
       "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
       "upstreamPath": "build/vips.mk"
+    },
+    {
+      "path": "licenses/LIBIMAGEQUANT-COPYRIGHT.txt",
+      "bytes": 1851,
+      "gitBlobSha1": "98de36b4d2678a2d9ae426033b14b8a012960c28",
+      "upstreamRepository": "lovell/libimagequant",
+      "upstreamRevision": "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2",
+      "upstreamPath": "COPYRIGHT"
+    },
+    {
+      "path": "third-party/source-materials/libimagequant-2.4.1/meson.build",
+      "bytes": 1246,
+      "gitBlobSha1": "775da5585e355389707c236db952b30f870f1300",
+      "upstreamRepository": "lovell/libimagequant",
+      "upstreamRevision": "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2",
+      "upstreamPath": "meson.build"
     }
   ],
   "sourceArchiveCandidates": [
@@ -550,7 +566,7 @@
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Unverified candidate content-addressed Nix source cache and upstream generic package endpoint for exact .tar.bz2. The published release .tar.xz is not interchangeable. Openmamba source RPM lists the required basename, but its embedded archive has not been recovered or hashed.",
+      "downloadEndpointStatus": "Openmamba source RPM lists the exact .tar.bz2 member; candidate extraction to stdout with original compressed-byte SHA-256 verification. RPM is never installed or executed. Exact member bytes not yet verified.",
       "alternateUrls": [
         "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.3/fontconfig-2.18.3.tar.bz2"
       ],
@@ -568,7 +584,8 @@
           ],
           "downloadEndpointStatus": "Candidate checksum-addressed cache using locked MXE Makefile MIRROR_SITES convention; actual archive availability and compressed-byte SHA-256 still require CI. Historical freedesktop release directory does not list this archive."
         }
-      ]
+      ],
+      "sourceRpmUrl": "https://cdn.openmamba.org/pub/openmamba/base/SRPMS.base/fontconfig-2.18.3-1mamba.src.rpm"
     },
     {
       "name": "freetype-2.14.3.tar.xz",
@@ -936,6 +953,21 @@
       "expiresAtUtc": "2026-12-23T02:52:08Z",
       "verificationScope": "CI aggregate SHA-256 verification summary and GitHub artifact metadata digest reconciliation; archive not independently downloaded or hashed in this review.",
       "completeCorrespondingSource": false
+    },
+    "latestVerifiedCollectionReceipt": {
+      "sourceRevision": "63560d0c103acf9a221ba86442812f61cca09824",
+      "workflowRunId": 48218921496,
+      "workflowJobId": 148013774299,
+      "artifactId": 16244961554,
+      "artifactBytes": 38459139,
+      "artifactSha256": "0ea1bff6095447d1d93b343e50b716e4e8c0e7e412b98d937fb6f6b5252a4774",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T03:11:17Z",
+      "verificationScope": "CI per-archive SHA-256, exact lock inventory reconciliation and GitHub upload digest metadata; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1137,5 +1169,31 @@
       "failed": 0,
       "skipped": 42
     }
+  },
+  "nativeRecoveryAttempt": {
+    "sourceRevision": "63560d0c103acf9a221ba86442812f61cca09824",
+    "workflowRunId": 48218921496,
+    "workflowJobId": 148013773820,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "failedArchiveCount": 2,
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "Nix cache HTTP 404; GitLab sign-in redirect HTTP 200 rejected by original SHA-256"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "GitHub legacy tag archive HTTP 200 SHA-256 mismatch; Nix alternate was not attempted"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48218921392,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    },
+    "completeCorrespondingSource": false
   }
 }

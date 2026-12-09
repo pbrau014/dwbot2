@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createWriteStream } from 'node:fs';
 import { lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { Readable, Transform } from 'node:stream';
@@ -8,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ledgerPath = fileURLToPath(new URL('../third-party/source-materials/provenance.json', import.meta.url));
 const MAX_BYTES = 512 * 1024 * 1024;
+const execFileAsync = promisify(execFile);
 
 function validatePin(pin) {
   if (!pin || typeof pin.name !== 'string' || !(/^[A-Za-z0-9][A-Za-z0-9._-]{1,150}\.tar\.(?:gz|xz|bz2)$/.test(pin.name) || /^[A-Za-z0-9][A-Za-z0-9._+-]{1,150}\.crate$/.test(pin.name)) ||
@@ -35,16 +38,27 @@ async function download(pin, directory, requestUrl, report) {
     if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Unsafe source archive redirect.');
   }
   if (!response.ok || !response.body) { await response.body?.cancel(); throw new Error('Source archive HTTP status ' + response.status + ': ' + pin.name); }
+  const isSourceRpm = requestUrl === pin.sourceRpmUrl;
+  const archivePath = path.join(directory, pin.name);
   const hash = createHash('sha256');
   let bytes = 0;
   const counter = new Transform({ transform(chunk, encoding, callback) {
     bytes += chunk.length;
-    if (bytes > MAX_BYTES) return callback(new Error('Source archive size limit exceeded.'));
+    if (bytes > (isSourceRpm ? 16 * 1024 * 1024 : MAX_BYTES)) return callback(new Error('Source archive size limit exceeded.'));
     hash.update(chunk);
     callback(null, chunk);
   } });
-  await pipeline(Readable.fromWeb(response.body), counter, createWriteStream(path.join(directory, pin.name), { flags: 'wx', mode: 0o600 }), { signal });
-  const digest = hash.digest('hex');
+  await pipeline(Readable.fromWeb(response.body), counter, createWriteStream(archivePath, { flags: 'wx', mode: 0o600 }), { signal });
+  let digest = hash.digest('hex');
+  if (isSourceRpm) {
+    const { stdout } = await execFileAsync('bsdtar', ['-xOf', archivePath, '--', pin.name], { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024, timeout: 30000 });
+    bytes = stdout.length;
+    digest = createHash('sha256').update(stdout).digest('hex');
+    report.observedSha256 = digest;
+    if (!bytes || digest !== pin.sha256) throw new Error('Source RPM member SHA-256 mismatch: ' + pin.name);
+    await writeFile(archivePath, stdout, { flag: 'w' });
+  }
+  report.observedSha256 = digest;
   if (!bytes || digest !== pin.sha256) throw new Error('Source archive SHA-256 mismatch: ' + pin.name);
   return { name: pin.name, upstreamUrl: requestUrl, bytes, sha256: digest };
 }
@@ -89,6 +103,10 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
   if (!Array.isArray(pins) || !pins.length || pins.length > (rust ? 357 : 100) || new Set(pins.map(pin => pin.name.toLowerCase())).size !== pins.length) throw new Error('Invalid or duplicate upstream source archive pins.');
   for (const pin of pins) {
     validatePin(pin);
+    if (pin.sourceRpmUrl !== undefined) {
+      if (rust || pin.name !== 'fontconfig-2.18.3.tar.bz2' || pin.sourceRpmUrl === pin.url || (pin.alternateUrls ?? []).includes(pin.sourceRpmUrl)) throw new Error('Invalid source RPM recovery configuration.');
+      validatePin({ ...pin, url: pin.sourceRpmUrl });
+    }
     if (pin.alternateUrls !== undefined) {
       if (!Array.isArray(pin.alternateUrls) || pin.alternateUrls.length > 3 || new Set([pin.url, ...pin.alternateUrls]).size !== pin.alternateUrls.length + 1) throw new Error('Invalid alternate source URLs: ' + pin.name);
       for (const url of pin.alternateUrls) validatePin({ ...pin, url });
@@ -105,7 +123,7 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
         if (index >= pins.length) return;
         const pin = pins[index];
         const attempts = [];
-        for (const url of [pin.url, ...(pin.alternateUrls ?? [])]) {
+        for (const url of [...(pin.sourceRpmUrl ? [pin.sourceRpmUrl] : []), pin.url, ...(pin.alternateUrls ?? [])]) {
           const report = { url, httpStatus: null, finalUrl: null };
           attempts.push(report);
           try {
@@ -118,8 +136,7 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
             report.result = 'failed';
             report.error = String(error?.message ?? 'Unknown error').replace(/https?:\/\/[^\s]+/gi, '[redacted-url]');
             await rm(path.join(output, pin.name), { force: true });
-            // Retry another pinned endpoint only after transport/HTTP failure, never after a hash mismatch.
-            if (report.httpStatus !== null && report.httpStatus >= 200 && report.httpStatus < 300) break;
+            // Every rejected response is removed; every alternative must satisfy the same original SHA-256.
           }
         }
         console.log(JSON.stringify({ sourceArchive: pin.name, verified: Boolean(results[index]), attempts }));

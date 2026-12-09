@@ -82,3 +82,7 @@ The following additional files are preserved byte-for-byte at the upstream revis
 - librsvg 2.63.2: `licenses/LIBRSVG-COPYING.LIB.txt` (original LGPL 2.1 license text from the locked upstream revision; retain applicable later-version terms where elected).
 
 The collection at revision `0c7ccfc049cb16992ac439a1e251fbdb89662a81` verified all 357 Cargo registry archives and 30 of 32 native recipe archives. Fontconfig and libimagequant remain unavailable as verified pinned archives. The Rust artifact is partial source material, not a complete corresponding-source distribution. These build files do not replace the complete application and dependency source trees, native object materials where necessary, original per-component notices, or evidence of successful rebuilding, relinking and installation. All remain subject to the final distribution-specific acceptance review.
+
+## Exact libimagequant fork materials
+
+The copyright notices of the locked Lovell BSD-2-Clause libimagequant 2.4.1 fork are preserved in `licenses/LIBIMAGEQUANT-COPYRIGHT.txt`, with its original Meson configuration in `third-party/source-materials/libimagequant-2.4.1/meson.build`. Both correspond to upstream commit `9c6eca0f62c9fe63650c1f15e527bc94b280f4d2`. These exact files supplement, but do not substitute for, the original pinned source archive or final binary-to-source correspondence. The latest verified collection still contains only 30 of 32 native archives; complete corresponding-source and relinking acceptance remain outstanding.
