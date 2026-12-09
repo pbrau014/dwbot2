@@ -71,3 +71,14 @@ For LGPL-covered components in the native image stack, preserve the exact source
 The applicable terms must permit user modifications and debugging of those modifications as required by LGPLv2.1 section 6 and LGPLv3 section 4. Under LGPLv3 section 4(e), installation information is required where the conditions in GPLv3 section 6 apply. Review the actual distribution and applicable obligations. For signed MSIX, do not modify the installed protected package directory or claim a modified package retains the Store signature. Verify a lawful, usable replacement or relinking and execution path for each distribution before release. An unpackaged build is a candidate, not a demonstrated MSIX compliance solution.
 
 License texts: https://www.gnu.org/licenses/lgpl-3.0.html and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The current materials are incomplete and do not constitute a completed legal review.
+
+## Retained exact upstream rebuilding inputs
+
+The following additional files are preserved byte-for-byte at the upstream revisions in the source ledger:
+
+- Sharp 0.35.5: `third-party/source-materials/sharp-0.35.5/src/binding.gyp` and `package.json` (upstream build configuration and native addon linking).
+- lxml 6.1.3: `third-party/source-materials/lxml-6.1.3/setup.py` and `setupinfo.py` (extension build and native library configuration).
+- libvips 8.18.7: `third-party/source-materials/build-win64-mxe-8.18.7/build/vips.mk` (upstream build recipe, used together with the retained container, plugins and patches).
+- librsvg 2.63.2: `licenses/LIBRSVG-COPYING.LIB.txt` (original LGPL 2.1 license text from the locked upstream revision; retain applicable later-version terms where elected).
+
+The collection at revision `0c7ccfc049cb16992ac439a1e251fbdb89662a81` verified all 357 Cargo registry archives and 30 of 32 native recipe archives. Fontconfig and libimagequant remain unavailable as verified pinned archives. The Rust artifact is partial source material, not a complete corresponding-source distribution. These build files do not replace the complete application and dependency source trees, native object materials where necessary, original per-component notices, or evidence of successful rebuilding, relinking and installation. All remain subject to the final distribution-specific acceptance review.

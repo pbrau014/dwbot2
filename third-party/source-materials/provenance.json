@@ -341,6 +341,54 @@
       "upstreamRepository": "libvips/build-win64-mxe",
       "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
       "upstreamPath": "build/plugins/zlib-ng/patches/zlib-ng-2-fixes.patch"
+    },
+    {
+      "path": "third-party/source-materials/sharp-0.35.5/src/binding.gyp",
+      "bytes": 10818,
+      "gitBlobSha1": "71b2c92f00fd4b028fb4cb05221102af88862192",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "src/binding.gyp"
+    },
+    {
+      "path": "third-party/source-materials/sharp-0.35.5/package.json",
+      "bytes": 8115,
+      "gitBlobSha1": "64daa849bbf8c35c881a20787ae506eb4eac4fb9",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "package.json"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/setup.py",
+      "bytes": 9256,
+      "gitBlobSha1": "16acc8ab0fad0a3375a710c7b64402e01102bc3d",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": "setup.py"
+    },
+    {
+      "path": "third-party/source-materials/lxml-6.1.3/setupinfo.py",
+      "bytes": 20318,
+      "gitBlobSha1": "6417fb9d0e52c789a8c9174594420427a22ca495",
+      "upstreamRepository": "lxml/lxml",
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "upstreamPath": "setupinfo.py"
+    },
+    {
+      "path": "licenses/LIBRSVG-COPYING.LIB.txt",
+      "bytes": 26530,
+      "gitBlobSha1": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+      "upstreamRepository": "GNOME/librsvg",
+      "upstreamRevision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
+      "upstreamPath": "COPYING.LIB"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/vips.mk",
+      "bytes": 1189,
+      "gitBlobSha1": "cfb0098181e98a8bd36a4dcea87beee2196b2bdb",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/vips.mk"
     }
   ],
   "sourceArchiveCandidates": [
@@ -832,6 +880,21 @@
       "expiresAtUtc": "2026-12-23T01:48:19Z",
       "verificationScope": "CI per-archive SHA-256 and exact lock inventory reconciliation; GitHub artifact metadata digest matched upload log; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "latestReconfirmedReceipt": {
+      "sourceRevision": "0c7ccfc049cb16992ac439a1e251fbdb89662a81",
+      "workflowRunId": 48213389305,
+      "workflowJobId": 147995032476,
+      "artifactId": 16241687123,
+      "artifactBytes": 38459140,
+      "artifactSha256": "8e17ea4739496f296984415adcc98e415abaea8783ac667e56abf6371032bab9",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T02:29:17Z",
+      "verificationScope": "CI per-archive pinned SHA-256 verification and exact Cargo.lock name reconciliation; GitHub upload digest matches artifact metadata. ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -945,5 +1008,63 @@
       "failed": 0,
       "skipped": 42
     }
+  },
+  "nativeLatestCollectionAttempt": {
+    "sourceRevision": "0c7ccfc049cb16992ac439a1e251fbdb89662a81",
+    "workflowRunId": 48213389305,
+    "workflowJobId": 147995031941,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "failedArchiveCount": 2,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2",
+      "freetype-2.14.3.tar.xz",
+      "harfbuzz-14.5.0.tar.xz",
+      "lcms2-2.19.1.tar.gz",
+      "libpng-1.6.58.tar.xz",
+      "pixman-0.46.4.tar.gz",
+      "tiff-4.7.2.tar.xz",
+      "libwebp-1.6.0.tar.gz",
+      "libxml2-2.15.4.tar.xz",
+      "libaom-3.15.1.tar.gz",
+      "cgif-0.5.4.tar.gz",
+      "highway-1.4.0.tar.gz",
+      "uhdr-2.0.2.tar.gz",
+      "mozjpeg-0826579.tar.gz",
+      "proxy-libintl-0.5.tar.gz",
+      "zlib-ng-2.3.3.tar.gz"
+    ],
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "MXE cache HTTP 404; GitLab API sign-in redirect HTTP 200, rejected by SHA-256"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "MXE cache HTTP 404; upstream commit archive HTTP 200, SHA-256 mismatch"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48213389331,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    },
+    "completeCorrespondingSource": false
   }
 }
