@@ -1141,8 +1141,9 @@
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Maintainer provided exact original compressed archive SHA-256 and download URL in https://github.com/libvips/build-win64-mxe/issues/109#issuecomment-7546196315; independent collection still required.",
+      "downloadEndpointStatus": "Owner downloaded the original GitLab archive; independently hashed the supplied bytes and matched the original recipe pin. Public recovery asset is pending owner upload and independent CI retrieval; it is not a complete corresponding-source release.",
       "alternateUrls": [
+        "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.tar.bz2",
         "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
       ],
       "previousDownloadEndpoints": {
@@ -1167,7 +1168,33 @@
           "downloadEndpointStatus": "Openmamba source RPM lists the exact .tar.bz2 member; candidate extraction to stdout with original compressed-byte SHA-256 verification. RPM is never installed or executed. Exact member bytes not yet verified.",
           "sourceRpmUrl": "https://cdn.openmamba.org/pub/openmamba/base/SRPMS.base/fontconfig-2.18.3-1mamba.src.rpm"
         }
-      ]
+      ],
+      "independentOwnerArchiveVerification": {
+        "verificationDateUtc": "2026-12-09",
+        "scope": "Owner browser download supplied to independent sandbox; no archive member executed and no assertion of CI retrieval.",
+        "bytes": 544066,
+        "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+        "gitBlobSha1": "c0ce450b8ec789702411cdee8e3d367d55e89804",
+        "archiveEntries": 745,
+        "archiveBytesIndependentlyVerified": true,
+        "notice": {
+          "archiveMember": "fontconfig-2.18.3/COPYING",
+          "repositoryPath": "licenses/FONTCONFIG-COPYING.txt",
+          "bytes": 8616,
+          "sha256": "51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067",
+          "gitBlobSha1": "cd5fca1a03b03a815bfb8c4e8ea40a022b38507d",
+          "existingRepositoryBlobMatched": true
+        },
+        "recoveryAsset": {
+          "tag": "third-party-source-inputs-0.1.14",
+          "filename": "fontconfig-2.18.3.tar.bz2",
+          "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.tar.bz2",
+          "publicationVerified": false,
+          "ciDownloadVerified": false,
+          "immutableReleaseVerified": false,
+          "completeCorrespondingSource": false
+        }
+      }
     },
     {
       "name": "freetype-2.14.3.tar.xz",
@@ -3351,6 +3378,49 @@
       "libiconvFailure": "Transport fetch failed; prior exact checksum verification passed",
       "fontconfigFailure": "GitLab sign-in redirect rejected; NixOS cache 404",
       "completeArtifact": false
+    },
+    "latestCompletedUpgradedRuntime": {
+      "sourceRevision": "04791ada9ceb949e08b29400e61569ca897f1478",
+      "workflowRunId": 48366193217,
+      "jobId": 148525702260,
+      "nodeVersion": "26.15.0",
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42,
+        "durationMs": 848095.3344
+      },
+      "canonicalFiles": 1173,
+      "brandingFiles": 7,
+      "payloadFiles": 1185,
+      "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
+      "bytes": 75599755,
+      "sha256": "0571bdd400dd06f6df96e3d593752ad75ddf1279f0daaf15be724337a0a8664e",
+      "windowsSdkValidated": true,
+      "signedForDevelopment": false,
+      "uploaded": false,
+      "productionQualified": false
+    },
+    "latestSourceRecovery": {
+      "sourceRevision": "04791ada9ceb949e08b29400e61569ca897f1478",
+      "workflowRunId": 48366193199,
+      "nativeJobId": 148525701616,
+      "rustJobId": 148525702530,
+      "verifiedNativeInCi": 31,
+      "verifiedRustInCi": 357,
+      "libiconvRecovered": true,
+      "failedArchives": [
+        "fontconfig-2.18.3.tar.bz2"
+      ],
+      "historicalBaseImageDigest": "ghcr.io/libvips/build-win64-mxe@sha256:306f986a3e9daea18a03f30694a9843524e2ccdf90a0b5833cb51120186375bd",
+      "historicalBaseImageArchivePresent": false,
+      "ownerSuppliedFontconfigIndependentlyVerified": true,
+      "cumulativeVerifiedNative": 32,
+      "cumulativeVerifiedRust": 357,
+      "combinedArtifactVerified": false,
+      "independentRebuildVerified": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false
     }
   }
 }

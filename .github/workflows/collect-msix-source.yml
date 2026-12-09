@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: |
           python3 -I - <<'PY'
-          import hashlib, json, os, pathlib, tomllib
+          import hashlib, json, os, pathlib, tarfile, tomllib
           root=pathlib.Path(os.environ['RUNNER_TEMP'])/'dwbot-combined-source'
           ledger_path=pathlib.Path('third-party/source-materials/provenance.json')
           ledger=json.loads(ledger_path.read_bytes())
@@ -137,6 +137,12 @@ jobs:
                   assert file.is_file() and not file.is_symlink() and 0<file.stat().st_size<=512*1024*1024
                   with file.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest, filename
           assert (root/'rust'/'Cargo.lock').read_bytes()==cargo
+          with tarfile.open(root/'native'/'fontconfig-2.18.3.tar.bz2','r:bz2') as archive:
+              member=archive.getmember('fontconfig-2.18.3/COPYING')
+              assert member.isfile() and member.size==8616
+              notice=archive.extractfile(member).read()
+          assert hashlib.sha256(notice).hexdigest()=='51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067'
+          assert notice==pathlib.Path('licenses/FONTCONFIG-COPYING.txt').read_bytes()
           result={'sourceRevision':os.environ['GITHUB_SHA'],'nativeVerified':32,'rustVerified':357,'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           (root/'COMBINED-ARCHIVE-RECEIPT.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
           print(json.dumps(result))
@@ -168,9 +174,9 @@ jobs:
           git checkout --detach ef19ca09af2453d127453d677c849ccb37cf5694
           test "$(git log -1 --pretty=%ct)" = 1790422492
           test "$(git rev-list -1 HEAD -- container/base.Dockerfile)" = d75909568436607fbfd73ca8da400a5553926281
-          docker pull --platform linux/amd64 ghcr.io/libvips/build-win64-mxe:sha-d759095
-          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/libvips/build-win64-mxe:sha-d759095)
-          [[ "$digest" =~ ^ghcr\.io/libvips/build-win64-mxe@sha256:[a-f0-9]{64}$ ]]
+          digest=ghcr.io/libvips/build-win64-mxe@sha256:306f986a3e9daea18a03f30694a9843524e2ccdf90a0b5833cb51120186375bd
+          docker pull --platform linux/amd64 "$digest"
+          test "$(docker image inspect --format '{{index .RepoDigests 0}}' "$digest")" = "$digest"
           echo "Rebuild base image digest: $digest"
           sed -i "s|ghcr.io/libvips/build-win64-mxe:latest|$digest|" build.sh
           grep -F "image=\"$digest\"" build.sh
