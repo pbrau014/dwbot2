@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
-import { verifyMsixInventory } from './lib/msix-stage.mjs';
+import { verifyMsixInventory, verifyCanonicalApplicationStage } from './lib/msix-stage.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -406,7 +406,7 @@ console.log(JSON.stringify({ nodeVersion: process.version, sharpVersion: sharp.v
   rejectedInvalidInputs: 2, results }));
 `;
 
-async function verifyReplacement() {
+async function verifyReplacement({ sourcePrefix = '', sourceInventory = null, distributionScope = null } = {}) {
   assert.equal(process.platform, 'win32', 'Windows runner required');
   assert.equal(process.arch, 'x64');
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Replacement probe is CI-only');
@@ -416,7 +416,9 @@ async function verifyReplacement() {
   const payload = path.join(work, 'payload');
   const profile = path.join(work, 'profile');
   const temp = path.join(profile, 'Temp');
-  const nodeSource = 'packaging/windows/dist/runtime-root-ci/node/node.exe';
+  const fromSource = relative => sourcePrefix ? sourcePrefix + '/' + relative : relative;
+  const nodeSource = sourcePrefix ? fromSource('node/node.exe') : 'packaging/windows/dist/runtime-root-ci/node/node.exe';
+  assert(Boolean(sourcePrefix) === Boolean(sourceInventory));
   const addonRelative = 'node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64-0.35.5.node';
   const dllRelative = 'node_modules/@img/sharp-win32-x64/lib/libvips-42.dll';
   const runtime = await json('packaging/windows/runtime-lock.json');
@@ -431,6 +433,10 @@ async function verifyReplacement() {
     await mkdir(path.join(profile, 'Roaming'));
     async function copyInput(source, destination = source) {
       const bytes = await regular(source);
+      if (sourceInventory) {
+        const expected = sourceInventory.get(destination);
+        assert(expected && expected.bytes === bytes.length && expected.sha256 === sha256(bytes), 'Distribution input differs from verified inventory: ' + destination);
+      }
       const file = path.join(payload, ...destination.split('/'));
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, bytes, { flag: 'wx' });
@@ -438,21 +444,22 @@ async function verifyReplacement() {
     }
     async function copyTree(relative, depth = 0) {
       assert(depth <= 20 && sources.length < 10000, 'Excessive probe input tree');
-      const absolute = path.join(root, ...relative.split('/'));
+      const source = fromSource(relative);
+      const absolute = path.join(root, ...source.split('/'));
       const info = await lstat(absolute);
       assert(!info.isSymbolicLink() && canonical(await realpath(absolute)) === canonical(absolute), 'Linked probe input');
-      if (info.isFile()) return copyInput(relative);
+      if (info.isFile()) return copyInput(source, relative);
       assert(info.isDirectory(), 'Unexpected probe input type');
       for (const entry of (await readdir(absolute)).sort()) await copyTree(relative + '/' + entry, depth + 1);
     }
     for (const pkg of ['sharp', '@img/sharp-win32-x64', '@img/colour', 'detect-libc', 'semver']) {
       const prefix = 'node_modules/' + pkg;
-      const metadata = await json(prefix + '/package.json');
+      const metadata = await json(fromSource(prefix + '/package.json'));
       assert.equal(metadata.version, lock[prefix].version, 'Unexpected package version: ' + pkg);
       await copyTree(prefix);
     }
-    await copyInput('package.json');
-    await copyInput('src/image/sharp-transformer.js');
+    await copyInput(fromSource('package.json'), 'package.json');
+    await copyInput(fromSource('src/image/sharp-transformer.js'), 'src/image/sharp-transformer.js');
     await copyInput(nodeSource, 'node/node.exe');
     const inventory = Object.freeze(sources.map(({ path, bytes, sha256 }) => Object.freeze({ path, bytes, sha256 })));
     const originalNode = inventory.find(x => x.path === 'node/node.exe');
@@ -557,7 +564,7 @@ async function verifyReplacement() {
       assert.equal(sha256(bytes), row.sha256, 'Original input changed: ' + row.source);
     }
     receipt = { check: 'windows-isolated-dll-replacement', sourceRevision: process.env.GITHUB_SHA ?? null,
-      scope: 'isolated locked-input subset, existing image transformer only; no final distribution or activated held feature',
+      scope: distributionScope ?? 'isolated locked-input subset, existing image transformer only; no final distribution or activated held feature',
       variantKind: sourceBuilt ? 'source-rebuilt version-string function variant' : 'non-code COFF timestamp metadata change; not source rebuilt',
       originalDllSha256: originalDll.sha256, variantDllSha256: variantSha, restoredDllSha256: restored.dll.sha256,
       addonSha256: originalAddon.sha256, nodeExeSha256: originalNode.sha256, matchingImportSymbols: imports.length,
@@ -570,12 +577,73 @@ async function verifyReplacement() {
     await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   console.log(JSON.stringify({ ...receipt, isolatedCopyRemoved: true }));
+  return receipt;
+}
+
+async function verifyDistributionReplacement() {
+  assert.equal(process.platform, 'win32');
+  assert.equal(process.env.GITHUB_ACTIONS, 'true');
+  assert(path.isAbsolute(process.env.DWBOT_RELINK_LAB_DLL ?? ''), 'Source-built replacement required');
+  const stage = path.join(root, 'packaging', 'windows', 'dist', 'application-stage-ci');
+  const stagePin = sha256(await regular('packaging/windows/dist/application-stage-ci/application-stage-manifest.json'));
+  const canonicalStage = await verifyCanonicalApplicationStage({root: stage, expectedManifestSha256: stagePin, expectedSourceRevision: process.env.GITHUB_SHA});
+  const dist = path.dirname(stage);
+  assert.equal(canonical(await realpath(dist)), canonical(dist));
+  const scratch = await mkdtemp(path.join(dist, 'relink-distributions-'));
+  let receipt;
+  try {
+    const { buildMsix, parseMsixArgs } = await import('./build-msix.mjs');
+    const { buildParticipantViewerPackage } = await import('./participant-viewer-package.js');
+    const output = path.join(scratch, 'msix');
+    const built = await buildMsix(parseMsixArgs(['--mode=dev', '--stage='+stage, '--stage-sha256='+stagePin, '--source-revision='+process.env.GITHUB_SHA, '--output='+output, '--sdk-version=10.0.26100.0']));
+    assert(built.status === 'dev-unsigned' && built.windowsSdkValidated && !built.signedForDevelopment && !built.productionQualified);
+    const file = path.join(output, built.package.path);
+    const fileRelative = path.relative(root, file).split(path.sep).join('/');
+    const original = await regular(fileRelative);
+    assert.equal(original.length, built.package.bytes);
+    assert.equal(sha256(original), built.package.sha256);
+    const makeappx = path.join(process.env['ProgramFiles(x86)'], 'Windows Kits', '10', 'bin', built.sdkVersion, 'x64', 'makeappx.exe');
+    assert.equal(sha256(await readFile(makeappx)), built.makeappx.sha256);
+    const unpacked = path.join(scratch, 'unpacked');
+    await promisify(execFile)(makeappx, ['unpack', '/no', '/p', file, '/d', unpacked], {windowsHide:true, timeout:120000,maxBuffer:1024*1024});
+    const prefix = path.relative(root, unpacked).split(path.sep).join('/');
+    const rows = [...built.payloadFiles];
+    for (const footprint of ['AppxBlockMap.xml', '[Content_Types].xml']) {
+      try {
+        const b = await regular(prefix + '/' + footprint);
+        rows.push({path:footprint,bytes:b.length,sha256:sha256(b)});
+      } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    await verifyMsixInventory({root:unpacked,files:rows});
+    const replacement = await verifyReplacement({sourcePrefix:prefix,sourceInventory:new Map(built.payloadFiles.map(row=>[row.path,row])),distributionScope:'Source-modified DLL experiment using verified actual unsigned MSIX payload bytes; disposable subset, no installation or Store qualification'});
+    assert(replacement.functionalSourceModificationVerified && replacement.originalInputsUnchanged);
+    await verifyMsixInventory({root:unpacked,files:rows});
+    assert.equal(sha256(await regular(fileRelative)), built.package.sha256);
+    const reader = await buildParticipantViewerPackage({projectRoot:stage,nodeExePath:path.join(stage,'node','node.exe'),nodeRuntimeManifestPath:path.join(stage,'node','dwbot-node-runtime-manifest.json'),outputRoot:scratch,runtimeRoot:stage,outputPath:path.join(scratch,'participant-viewer-relink-lab'),standalone:true});
+    const manifestRaw = await readFile(path.join(reader.outputPath,'participant-package-manifest.json'));
+    const readerRows = reader.manifest.files;
+    await verifyMsixInventory({root:reader.outputPath,files:[...readerRows,{path:'participant-package-manifest.json',bytes:manifestRaw.length,sha256:sha256(manifestRaw)}]});
+    assert(reader.manifest.standalone && reader.manifest.nodeRuntimeBytesPreserved && !reader.manifest.productionQualified);
+    const nativeFiles = readerRows.filter(row=>/\.(exe|dll|pyd|node)$/i.test(row.path));
+    assert.deepEqual(nativeFiles.map(row=>row.path), ['node/node.exe']);
+    assert(!readerRows.some(row=>/^(python|node_modules)\//i.test(row.path) || /libvips|\/sharp\//i.test(row.path)));
+    const stageRows = new Map(canonicalStage.files.map(row=>[row.path,row]));
+    for (const p of ['node/node.exe','node/LICENSE','LICENSE']) {
+      const copied = readerRows.find(row=>row.path===p);
+      const source = stageRows.get(p);
+      assert(copied && source && copied.sha256===source.sha256 && copied.bytes===source.bytes);
+    }
+    await verifyCanonicalApplicationStage({root:stage,expectedManifestSha256:stagePin,expectedSourceRevision:process.env.GITHUB_SHA});
+    receipt={check:'distribution-relink-laboratory',sourceRevision:process.env.GITHUB_SHA,canonicalStageManifestSha256:stagePin,msixPackage:built.package,msixPayloadFiles:built.payloadFiles.length,msixUnpackedPayloadInventoryRechecked:true,msixSourceModifiedDllExecuted:true,msixOriginalPayloadUnchanged:true,readerFiles:readerRows.length,readerNativeFiles:nativeFiles,readerNodeAndApplicationLicensesMatched:true,readerLibvipsAndLxmlAbsent:true,standaloneReaderOnly:true,eventSpecificReaderAcceptance:false,exeAcceptance:false,portableAcceptance:false,msixInstalledAcceptance:false,productionQualified:false,completeCorrespondingSource:false};
+  } finally { await rm(scratch,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }
+  console.log(JSON.stringify({...receipt,disposablePackagesRemoved:true}));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  assert(args.length === 1 && ['--source-only', '--windows-inputs', '--windows-replacement'].includes(args[0]), 'Expected --source-only, --windows-inputs or --windows-replacement');
+  assert(args.length === 1 && ['--source-only', '--windows-inputs', '--windows-replacement', '--windows-distributions'].includes(args[0]), 'Expected --source-only, --windows-inputs, --windows-replacement or --windows-distributions');
   if (args[0] === '--source-only') await verifySource();
   else if (args[0] === '--windows-inputs') await verifyLinkage();
-  else await verifyReplacement();
+  else if (args[0] === '--windows-replacement') await verifyReplacement();
+  else await verifyDistributionReplacement();
 }

@@ -5147,7 +5147,7 @@
         "legalReviewVerified": false
       },
       "cargoCVendoredSourceReconciliation": {
-        "status": "199 additional locked package identities have exact vendored package checksum declarations and verified file manifests within independently rehashed Rust compiler source; 79 unmatched registry identities remain for original archive acquisition",
+        "status": "All 79 additional original registry archives verified in CI and independently rehashed; 132 exact overlapping original archives and 199 verified vendored trees complete the locked 410-identity source inventory. Original compressed crate identity for vendored entries and compiled applicability remain separate.",
         "sourceArtifactId": 16343504134,
         "sourceArchive": "rustc-nightly-src.tar.xz",
         "sourceArchiveSha256": "f2c139528ba025f1141935df4f634e18db614b9b3b1cf2ea59e3675a6ade89f3",
@@ -5165,9 +5165,22 @@
         "unmatchedIdentitySha256": "f46d565ef0df91996b812600dd047a0ed40d3e1bebc425bfbbe2ae26760f3914",
         "identityEncoding": "UTF-8 compact JSON array of [name,version,checksum] rows sorted by name and version, no trailing newline",
         "vendoredOriginalCompressedCrateBytesVerified": false,
-        "unmatchedArchiveAcquisitionVerified": false,
+        "unmatchedArchiveAcquisitionVerified": true,
         "compiledDependencyApplicabilityVerified": false,
-        "productionQualified": false
+        "productionQualified": false,
+        "additionalRegistryArchiveReceipt": {
+          "sourceRevision": "d8c362095fc64c6f5ffcacc80a13b2ce08a54baf",
+          "workflowRunId": 48428863766,
+          "jobId": 148749714304,
+          "artifactId": 16347385877,
+          "bytes": 16141089,
+          "sha256": "0b16fbf590ca834a803cc3a89a415abe09f9682543703c4b638896a793b29827",
+          "archiveCount": 79,
+          "zipEntries": 80,
+          "localSandboxZipRehashed": true,
+          "allInnerArchiveSha256AndSizesMatched": true
+        },
+        "all410LockedSourceIdentitiesAccountedFor": true
       },
       "rustBootstrapSourceEvidence": {
         "stage0Member": "rustc-nightly-src/src/stage0",
@@ -5417,7 +5430,93 @@
       "actualOriginalMemberPathsRechecked": 17,
       "allOriginalMemberLengthsSha256AndGitBlobIdentitiesMatched": true,
       "correctedExpression": "Require .tar.gz suffix, derive archive root by removing exactly seven suffix characters, then retain existing member path component validation",
-      "ciCorrectionVerified": false
+      "ciCorrectionVerified": true,
+      "passingRunId": 48428863699,
+      "passingJobId": 148751672723,
+      "passingRevision": "d8c362095fc64c6f5ffcacc80a13b2ce08a54baf",
+      "verifiedUpstreamFiles": 119,
+      "verifiedArchiveNoticeFiles": 23,
+      "verifiedRuntimeSourceNoticeMembers": 17
+    },
+    "lxmlStaticRelinkLaboratory": {
+      "status": "Pending Windows CI execution",
+      "historicalReleaseId": 323947479,
+      "historicalReleaseTag": "2026.05.17",
+      "historicalReleasePublishedAt": "2026-05-17T19:07:49Z",
+      "candidateStaticLibraryAssets": [
+        {
+          "library": "iconv",
+          "assetId": 422673223,
+          "filename": "iconv-1.17.1.win64.zip",
+          "bytes": 992481,
+          "sha256": "090225898fc0b37fe1f0d3ecc3938c926de77cd7f8c3636a5c9712b61e7af849",
+          "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/iconv-1.17.1.win64.zip"
+        },
+        {
+          "library": "libxml2",
+          "assetId": 422673222,
+          "filename": "libxml2-2.11.9.win64.zip",
+          "bytes": 3455109,
+          "sha256": "ff23c75d4b3991042f9bbe7fd38ccc50616349a3c1b583c328d996be22e52b64",
+          "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxml2-2.11.9.win64.zip"
+        },
+        {
+          "library": "libxslt",
+          "assetId": 422673224,
+          "filename": "libxslt-1.1.45.win64.zip",
+          "bytes": 461024,
+          "sha256": "e6fcfa1cf6719630e83c39a5448687db65084b0a375af366c9a857b62c3e4bf7",
+          "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxslt-1.1.45.win64.zip"
+        },
+        {
+          "library": "zlib",
+          "assetId": 422673225,
+          "filename": "zlib-1.3.2.win64.zip",
+          "bytes": 206914,
+          "sha256": "e1c1bcaa1dea202057f96614565c5773ee9c9be7033b470f2b746ab8a9070f01",
+          "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/zlib-1.3.2.win64.zip"
+        }
+      ],
+      "lockedOriginalWheel": {
+        "filename": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
+        "sha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "publishedAt": "2026-09-02",
+        "publishedProvenanceAvailable": false
+      },
+      "sourceDistribution": {
+        "filename": "lxml-6.1.3.tar.gz",
+        "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "generatedExtensionCSourcesPresent": 7
+      },
+      "libiconvSource": {
+        "filename": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "sha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "modifiedMember": "source/lib/iconv.c",
+        "originalMemberSha256": "0ec70694fcd1f230020b629a2dc189a5e9bbbc55f6323307f78f8209ae9760d6",
+        "scope": "Recognize laboratory-only DWBOT-LAB-UTF8 encoding alias in iconv_open; ordinary encoding behavior remains unchanged"
+      },
+      "buildHost": {
+        "python": "3.15.2",
+        "setuptoolsVersion": "84.2.1",
+        "setuptoolsWheelSha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+        "windowsSdkVersion": "10.0.26100.0",
+        "source": "candidate reconstruction, not historical compiler identity"
+      },
+      "actualWheelCorrespondenceVerified": false,
+      "sourceModifiedStaticRelinkingVerified": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
+    "distributionRelinkLaboratory": {
+      "status": "Pending Windows CI execution",
+      "scope": "Build a fresh canonical stage and unsigned development MSIX, reconcile every extracted payload byte against the exact build receipt; execute source-modified libvips using a disposable subset of the actual unpacked MSIX payload, restore originals and verify all original payload files; build the existing standalone Reader from the same canonical stage and reconcile its actual runtime inventory and notices. No installed MSIX, signing, EXE or portable distribution acceptance is claimed.",
+      "unsignedMsixPayloadReplacementVerified": false,
+      "standaloneReaderNativeDependencyApplicabilityVerified": false,
+      "exeAcceptance": false,
+      "portableAcceptance": false,
+      "msixInstalledAcceptance": false,
+      "productionQualified": false
     }
   }
 }

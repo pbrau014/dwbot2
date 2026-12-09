@@ -241,7 +241,7 @@ jobs:
   exercise-source-replacement:
     needs: reproduce-libvips
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -276,6 +276,10 @@ jobs:
           if ((Get-FileHash -LiteralPath $env:DWBOT_RELINK_LAB_DLL -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:DWBOT_RELINK_LAB_SHA256) { throw 'Modified DLL checksum mismatch.' }
           $env:DWBOT_RELINK_PYTHON = (Get-Command python.exe -ErrorAction Stop).Source
           node scripts/verify-msix-linkage.mjs --windows-replacement
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-msix-linkage.mjs --windows-distributions
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   collect-repository-snapshots:
@@ -570,5 +574,206 @@ jobs:
         with:
           name: dwbot-cargo-c-additional-registry-sources-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dwbot-cargo-c-registry-sources
+          if-no-files-found: error
+          retention-days: 14
+
+  exercise-lxml-static-relink:
+    needs: collect-repository-snapshots
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: 3.15.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dwbot-repository-source-snapshots-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-lxml-source-inputs
+          digest-mismatch: error
+      - name: Rebuild lxml against verified Windows static inputs and exercise a source-modified libiconv
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          @'
+          import difflib, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request, zipfile
+          from pathlib import Path
+          assert sys.platform == 'win32' and sys.version_info[:3] == (3,15,2) and os.environ['GITHUB_ACTIONS']=='true'
+          repo=Path.cwd()
+          ledger=json.loads((repo/'third-party/source-materials/provenance.json').read_bytes())
+          review=ledger['msixReadinessReview']['lxmlStaticRelinkLaboratory']
+          inputs=Path(os.environ['RUNNER_TEMP'])/'dwbot-lxml-source-inputs'
+          output=Path(os.environ['RUNNER_TEMP'])/'dwbot-lxml-relink-receipt'
+          output.mkdir()
+          def sha(path):
+              with path.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+          def download(url,dest,expected,size=None):
+              assert urllib.parse.urlsplit(url).scheme=='https' and re.fullmatch(r'[a-f0-9]{64}',expected)
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'DWBOT-source-verification'}),timeout=120) as r,dest.open('xb') as f:
+                  assert urllib.parse.urlsplit(r.geturl()).scheme=='https'
+                  total=0
+                  while chunk:=r.read(1024*1024):
+                      total+=len(chunk)
+                      assert total<=64*1024*1024
+                      f.write(chunk)
+              assert total>0 and (size is None or total==size) and sha(dest)==expected,dest.name
+              return dest
+          def pypi(project,version,filename,expected,directory):
+              url='https://pypi.org/pypi/'+project+'/'+version+'/json'
+              with urllib.request.urlopen(url,timeout=60) as response:
+                  meta=json.loads(response.read(8*1024*1024))
+              rows=[x for x in meta['urls'] if x['filename']==filename and x['digests']['sha256']==expected and not x['yanked']]
+              assert len(rows)==1
+              item=rows[0]
+              assert urllib.parse.urlsplit(item['url']).netloc=='files.pythonhosted.org'
+              return download(item['url'],directory/filename,expected,item['size'])
+          def run(args,cwd=None,env=None):
+              r=subprocess.run([str(x) for x in args],cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=1500)
+              if r.returncode:
+                  print(r.stdout[-12000:],flush=True)
+                  raise RuntimeError('Laboratory subprocess failed: '+str(args[0])+' ('+str(r.returncode)+')')
+              return r.stdout
+          def unpack_tar(src,dest,expected):
+              assert sha(src)==expected
+              dest.mkdir()
+              with tarfile.open(src,'r:gz') as t:
+                  members=t.getmembers()
+                  assert all(m.isfile() or m.isdir() for m in members)
+                  assert all(all(p not in ('','.','..') and ':' not in p and '\\' not in p for p in m.name.rstrip('/').split('/')) for m in members)
+                  t.extractall(dest,filter='data')
+              roots=list(dest.iterdir())
+              assert len(roots)==1 and roots[0].is_dir()
+              return roots[0]
+          def unpack_zip(src,dest):
+              dest.mkdir()
+              with zipfile.ZipFile(src) as z:
+                  names=set()
+                  for info in z.infolist():
+                      name=info.filename.rstrip('/')
+                      assert all(p not in ('','.','..') and ':' not in p and '\\' not in p for p in name.split('/')) and name.lower() not in names
+                      assert (info.external_attr>>16)&0o170000 != 0o120000
+                      names.add(name.lower())
+                  z.extractall(dest)
+              roots=list(dest.iterdir())
+              assert len(roots)==1 and roots[0].is_dir()
+              return roots[0]
+          source_pin=review['sourceDistribution']
+          iconv_pin=review['libiconvSource']
+          source_tar=inputs/source_pin['filename']
+          iconv_tar=inputs/iconv_pin['filename']
+          assert sha(source_tar)==source_pin['sha256'] and sha(iconv_tar)==iconv_pin['sha256']
+          original_inputs={source_tar:sha(source_tar),iconv_tar:sha(iconv_tar)}
+          with tempfile.TemporaryDirectory(prefix='dwbot-lxml-',dir=Path(os.environ['LOCALAPPDATA']).resolve()) as temporary:
+              lab=Path(temporary)
+              profile=lab/'profile'
+              profile.mkdir()
+              for name in ['Local','Roaming','Temp']: (profile/name).mkdir()
+              env=dict(os.environ)
+              env.update(LOCALAPPDATA=str(profile/'Local'),APPDATA=str(profile/'Roaming'),USERPROFILE=str(profile),HOME=str(profile),TEMP=str(profile/'Temp'),TMP=str(profile/'Temp'),PYTHONDONTWRITEBYTECODE='1',PIP_DISABLE_PIP_VERSION_CHECK='1')
+              for name in ('STATICBUILD','STATIC','STATIC_DEPS','WITHOUT_CYTHON','WITH_CYTHON','INCLUDE','LIBRARY','CFLAGS','PYTHONPATH','PYTHONHOME'): env.pop(name,None)
+              assets={}
+              asset_receipts=[]
+              for row in review['candidateStaticLibraryAssets']:
+                  file=download(row['url'],lab/row['filename'],row['sha256'],row['bytes'])
+                  location=unpack_zip(file,lab/('archive-'+row['library']))
+                  assert (location/'include').is_dir() and (location/'lib').is_dir()
+                  assets[row['library']]=location
+                  asset_receipts.append({**row,'sha256Verified':True})
+                  original_inputs[file]=row['sha256']
+              wheel_pin=review['lockedOriginalWheel']
+              locked=next(x for x in json.loads((repo/'packaging/windows/runtime-lock.json').read_bytes())['replayParser']['wheels'] if x['file']==wheel_pin['filename'])
+              assert locked['sha256']==wheel_pin['sha256']
+              original_wheel=pypi('lxml','6.1.3',locked['file'],locked['sha256'],lab)
+              original_inputs[original_wheel]=locked['sha256']
+              build_pin=review['buildHost']
+              setuptools=pypi('setuptools',build_pin['setuptoolsVersion'],'setuptools-'+build_pin['setuptoolsVersion']+'-py3-none-any.whl',build_pin['setuptoolsWheelSha256'],lab)
+              run([sys.executable,'-I','-m','venv',lab/'venv'],env=env)
+              python=lab/'venv'/'Scripts'/'python.exe'
+              run([python,'-I','-m','pip','--isolated','install','--no-deps','--no-index',setuptools],env=env)
+              assert run([python,'-I','-c','import setuptools;print(setuptools.__version__)'],env=env).strip()==build_pin['setuptoolsVersion']
+              native=unpack_tar(iconv_tar,lab/'iconv-src',iconv_pin['sha256'])
+              source=native/iconv_pin['modifiedMember']
+              before=source.read_bytes()
+              assert sha(source)==iconv_pin['originalMemberSha256']
+              anchor=b'iconv_t iconv_open (const char* tocode, const char* fromcode)\n{'
+              assert before.count(anchor)==1
+              begin=before.index(anchor)
+              idx=before.index(b'#include "iconv_open1.h"',begin)
+              addition=b'  /* DWBOT laboratory-only encoding alias. */\n  if (strcmp(fromcode, "DWBOT-LAB-UTF8") == 0) fromcode = "UTF-8";\n  if (strcmp(tocode, "DWBOT-LAB-UTF8") == 0) tocode = "UTF-8";\n\n'
+              source.write_bytes(before[:idx]+addition+before[idx:])
+              patch=''.join(difflib.unified_diff(before.decode('utf-8').splitlines(True),source.read_text(encoding='utf-8').splitlines(True),fromfile='a/source/lib/iconv.c',tofile='b/source/lib/iconv.c'))
+              (output/'libiconv-lab.patch').write_text(patch,encoding='utf-8',newline='\n')
+              vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio'/'Installer'/'vswhere.exe'
+              found=run([vswhere,'-latest','-products','*','-requires','Microsoft.Component.MSBuild','-find',r'MSBuild\**\Bin\MSBuild.exe'],env=env).splitlines()
+              assert found
+              msbuild=Path(found[0].strip())
+              project=native/'MSVC17'/'libiconv_static'/'libiconv_static.vcxproj'
+              run([msbuild,project,'/nologo','/m:2','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64','/p:WindowsTargetPlatformVersion='+build_pin['windowsSdkVersion']],cwd=project.parent,env=env)
+              newlib=native/'MSVC17'/'x64'/'lib'/'libiconv_a.lib'
+              assert newlib.is_file()
+              original_lib=assets['iconv']/'lib'/'iconv_a.lib'
+              assert original_lib.is_file() and sha(newlib)!=sha(original_lib)
+              modified_iconv=lab/'modified-iconv'
+              shutil.copytree(assets['iconv'],modified_iconv)
+              shutil.copyfile(newlib,modified_iconv/'lib'/'iconv_a.lib')
+              build_code='import json,os,runpy,sys; sys.path.insert(0,os.getcwd()); import buildlibxml; buildlibxml.download_and_extract_windows_binaries=lambda destdir,arch=None:json.loads(os.environ["DWBOT_VERIFIED_STATIC_DIRS"]); sys.argv=["setup.py","bdist_wheel","--dist-dir",os.environ["DWBOT_WHEEL_OUTPUT"]]; runpy.run_path("setup.py",run_name="__main__")'
+              def build(label,libraries):
+                  project=unpack_tar(source_tar,lab/(label+'-source'),source_pin['sha256'])
+                  assert len(list((project/'src'/'lxml').rglob('*.c')))>=7
+                  wheel_dir=lab/(label+'-wheel')
+                  wheel_dir.mkdir()
+                  flags={**env,'STATIC_DEPS':'true','WITHOUT_CYTHON':'true','DWBOT_VERIFIED_STATIC_DIRS':json.dumps({k:str(v) for k,v in libraries.items()}),'DWBOT_WHEEL_OUTPUT':str(wheel_dir)}
+                  run([python,'-I','-B','-c',build_code],cwd=project,env=flags)
+                  wheels=list(wheel_dir.glob('*.whl'))
+                  assert len(wheels)==1 and wheels[0].name==wheel_pin['filename'],wheels
+                  return wheels[0]
+              baseline=build('baseline',assets)
+              modified=build('modified',{**assets,'iconv':modified_iconv})
+              probe_code='''import hashlib,json,pathlib,sys
+          root=pathlib.Path(sys.argv[1]).resolve()
+          sys.path.insert(0,str(root))
+          from lxml import etree,objectify
+          for module in [etree,objectify]:
+              assert pathlib.Path(module.__file__).resolve().is_relative_to(root)
+          standard=etree.fromstring(b'<?xml version="1.0" encoding="windows-1252"?><root>caf\\xe9</root>')
+          assert standard.text=='caf\\u00e9'
+          xsl=etree.XSLT(etree.XML(b'<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><out><xsl:value-of select="/root"/></out></xsl:template></xsl:stylesheet>'))
+          assert xsl(standard).getroot().text==standard.text
+          assert int(objectify.fromstring(b'<n>42</n>'))==42
+          try:
+              custom=etree.fromstring(b'<?xml version="1.0" encoding="DWBOT-LAB-UTF8"?><root>caf\\xc3\\xa9</root>')
+              marker=custom.text
+          except (etree.XMLSyntaxError,LookupError):
+              marker=None
+          print(json.dumps(dict(lxml=list(etree.LXML_VERSION),xml=list(etree.LIBXML_VERSION),xmlCompiled=list(etree.LIBXML_COMPILED_VERSION),xslt=list(etree.LIBXSLT_VERSION),xsltCompiled=list(etree.LIBXSLT_COMPILED_VERSION),features=sorted(etree.LIBXML_FEATURES),standardText=standard.text,marker=marker,native={str(p.relative_to(root)).replace("\\\\","/"):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*.pyd"))})))'''
+              def probe(label,wheel):
+                  target=lab/(label+'-installed')
+                  run([python,'-I','-m','pip','--isolated','install','--no-deps','--no-index','--target',target,wheel],env=env)
+                  result=json.loads(run([python,'-I','-B','-c',probe_code,target],cwd=profile,env=env))
+                  assert result['lxml'][:3]==[6,1,3] and result['xml']==result['xmlCompiled']==[2,11,9] and result['xslt']==result['xsltCompiled']==[1,1,45]
+                  assert len(result['native'])==7 and 'iconv' in result['features']
+                  return result
+              first=probe('original',original_wheel)
+              base_result=probe('baseline',baseline)
+              variant=probe('modified',modified)
+              restored=probe('restored',original_wheel)
+              assert first==restored and first['marker'] is None and base_result['marker'] is None and variant['marker']=='caf\u00e9'
+              assert first['standardText']==base_result['standardText']==variant['standardText'] and first['features']==base_result['features']==variant['features']
+              assert first['native'].keys()==base_result['native'].keys()==variant['native'].keys()
+              assert any(variant['native'][k]!=base_result['native'][k] for k in variant['native'])
+              for p,digest in original_inputs.items(): assert sha(p)==digest,p
+              receipt={'check':'lxml-source-modified-static-relink','sourceRevision':os.environ['GITHUB_SHA'],'historicalStaticLibraryAssets':asset_receipts,'originalWheelSha256':sha(original_wheel),'baselineWheelSha256':sha(baseline),'modifiedWheelSha256':sha(modified),'originalIconvStaticLibrarySha256':sha(original_lib),'modifiedIconvStaticLibrarySha256':sha(newlib),'originalIconvSourceSha256':iconv_pin['originalMemberSha256'],'modifiedIconvSourceSha256':sha(source),'sourcePatchSha256':sha(output/'libiconv-lab.patch'),'original':first,'baseline':base_result,'modified':variant,'restored':restored,'originalNativeExtensionsBitForBitReproduced':first['native']==base_result['native'],'originalWheelBitForBitReproduced':sha(original_wheel)==sha(baseline),'sourceModifiedStaticRelinkingVerified':True,'originalInputsUnchanged':True,'actualWheelCorrespondenceVerified':first['native']==base_result['native'],'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          receipt['isolatedProfileRemoved']=True
+          (output/'LXML-RELINK-RECEIPT.json').write_text(json.dumps(receipt,indent=2,ensure_ascii=True)+'\n',encoding='utf-8')
+          print(json.dumps(receipt,ensure_ascii=True),flush=True)
+          '@ | python -I -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain lxml reconstruction and laboratory relinking receipt only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-lxml-static-relink-receipt-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-lxml-relink-receipt
           if-no-files-found: error
           retention-days: 14
