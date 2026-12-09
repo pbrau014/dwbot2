@@ -495,14 +495,17 @@
     },
     {
       "name": "fontconfig-2.18.3.tar.bz2",
-      "url": "https://gitlab.freedesktop.org/api/v4/projects/890/repository/archive.tar.bz2?sha=2.18.3",
+      "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
       "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Candidate official repository archive API; original compressed-byte SHA-256 required."
+      "downloadEndpointStatus": "Retry exact recipe archive and repository archive API with explicit binary-compatible HTTP headers; compressed-byte checksum unchanged. No endpoint confirmed successful yet.",
+      "alternateUrls": [
+        "https://gitlab.freedesktop.org/api/v4/projects/890/repository/archive.tar.bz2?sha=2.18.3"
+      ]
     },
     {
       "name": "freetype-2.14.3.tar.xz",
@@ -747,10 +750,25 @@
     "totalLockPackages": 366,
     "registryPackagesWithSha256": 357,
     "gitSourcePackages": 0,
-    "registryArchivesCollected": false,
+    "registryArchivesCollected": true,
     "releaseTarballLockReconciled": false,
     "actualWindowsBuildFeaturesReconciled": false,
-    "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components."
+    "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components.",
+    "collectionReceipt": {
+      "sourceRevision": "a95eb10a8df6cfddd754c712e181f4cd55f47d58",
+      "workflowRunId": 48200826774,
+      "workflowJobId": 147952414549,
+      "artifactId": 16236093440,
+      "artifactBytes": 38459139,
+      "artifactSha256": "f65d68d02577ee9646a31a29b43343c3b82f5c305ad37da0c307654e416590a4",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T00:59:20Z",
+      "verificationScope": "Exact log-name reconciliation against committed Cargo.lock; CI per-archive pinned SHA-256 verification; GitHub upload digest reconciled with artifact metadata. ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
+    }
   },
   "fontconfigRetryEvidence": {
     "sourceRevision": "a150851d1eea497f74da8916d0fa6d795c92737a",
@@ -761,5 +779,21 @@
     "httpStatus": 406,
     "artifactUploaded": false,
     "notReachedCount": 16
+  },
+  "latestCollectionAttempt": {
+    "sourceRevision": "a95eb10a8df6cfddd754c712e181f4cd55f47d58",
+    "workflowRunId": 48200826774,
+    "nativeJobId": 147952414065,
+    "nativeVerifiedArchiveCount": 15,
+    "nativeFailedArchive": "fontconfig-2.18.3.tar.bz2",
+    "httpStatus": 406,
+    "nativeNotReachedCount": 16,
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48200826848,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
   }
 }

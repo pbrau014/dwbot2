@@ -17,18 +17,22 @@ function validatePin(pin) {
   return url;
 }
 
-async function download(pin, directory) {
-  let url = validatePin(pin);
+async function download(pin, directory, requestUrl, report) {
+  let url = validatePin({ ...pin, url: requestUrl });
+  const displayUrl = current => current.href === requestUrl ? requestUrl : current.origin + current.pathname;
+  report.url = requestUrl;
   const signal = AbortSignal.timeout(240000);
   let response;
   for (let redirects = 0; redirects <= 8; redirects++) {
-    response = await fetch(url, { redirect: 'manual', signal, headers: { 'User-Agent': 'DWBOT-source-compliance' } });
+    response = await fetch(url, { redirect: 'manual', signal, headers: pin.name.endsWith('.crate') ? { 'User-Agent': 'DWBOT-source-compliance' } : { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 DWBOT-source-compliance/1.0', Accept: 'application/octet-stream, */*' } });
+    report.httpStatus = response.status;
+    report.finalUrl = displayUrl(url);
     if (![301, 302, 303, 307, 308].includes(response.status)) break;
     const location = response.headers.get('location');
     await response.body?.cancel();
     if (!location || redirects === 8) throw new Error('Invalid source archive redirect.');
     url = new URL(location, url);
-    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Unsafe source archive redirect.');
+    if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Unsafe source archive redirect.');
   }
   if (!response.ok || !response.body) { await response.body?.cancel(); throw new Error('Source archive HTTP status ' + response.status + ': ' + pin.name); }
   const hash = createHash('sha256');
@@ -42,7 +46,7 @@ async function download(pin, directory) {
   await pipeline(Readable.fromWeb(response.body), counter, createWriteStream(path.join(directory, pin.name), { flags: 'wx', mode: 0o600 }), { signal });
   const digest = hash.digest('hex');
   if (!bytes || digest !== pin.sha256) throw new Error('Source archive SHA-256 mismatch: ' + pin.name);
-  return { name: pin.name, upstreamUrl: pin.url, bytes, sha256: digest };
+  return { name: pin.name, upstreamUrl: requestUrl, bytes, sha256: digest };
 }
 
 function rustPins(lockBytes, evidence) {
@@ -83,15 +87,49 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
   const lockBytes = rust ? await readFile(fileURLToPath(new URL('../third-party/source-materials/librsvg-2.63.2/Cargo.lock', import.meta.url))) : null;
   const pins = rust ? rustPins(lockBytes, ledger.rustSourceEvidence) : ledger.upstreamRecipeArchivePins;
   if (!Array.isArray(pins) || !pins.length || pins.length > (rust ? 357 : 100) || new Set(pins.map(pin => pin.name.toLowerCase())).size !== pins.length) throw new Error('Invalid or duplicate upstream source archive pins.');
-  for (const pin of pins) validatePin(pin);
+  for (const pin of pins) {
+    validatePin(pin);
+    if (pin.alternateUrls !== undefined) {
+      if (!Array.isArray(pin.alternateUrls) || pin.alternateUrls.length > 3 || new Set([pin.url, ...pin.alternateUrls]).size !== pin.alternateUrls.length) throw new Error('Invalid alternate source URLs: ' + pin.name);
+      for (const url of pin.alternateUrls) validatePin({ ...pin, url });
+    }
+  }
   await mkdir(output, { mode: 0o700 });
   let completed = false;
   try {
-    const verified = [];
-    for (const pin of pins) {
-      verified.push(await download(pin, output));
-      console.log('Verified source archive: ' + pin.name);
+    const results = new Array(pins.length);
+    let cursor = 0;
+    async function worker() {
+      for (;;) {
+        const index = cursor++;
+        if (index >= pins.length) return;
+        const pin = pins[index];
+        const attempts = [];
+        for (const url of [pin.url, ...(pin.alternateUrls ?? [])]) {
+          const report = { url, httpStatus: null, finalUrl: null };
+          attempts.push(report);
+          try {
+            const item = await download(pin, output, url, report);
+            report.result = 'verified';
+            results[index] = item;
+            console.log('Verified source archive: ' + pin.name);
+            break;
+          } catch (error) {
+            report.result = 'failed';
+            report.error = String(error?.message ?? 'Unknown error').replace(/https?:\/\/[^\s]+/gi, '[redacted-url]');
+            await rm(path.join(output, pin.name), { force: true });
+            // Retry another pinned endpoint only after transport/HTTP failure, never after a hash mismatch.
+            if (report.httpStatus !== null && report.httpStatus >= 200 && report.httpStatus < 300) break;
+          }
+        }
+        console.log(JSON.stringify({ sourceArchive: pin.name, verified: Boolean(results[index]), attempts }));
+      }
     }
+    await Promise.all(Array.from({ length: rust ? 1 : Math.min(4, pins.length) }, () => worker()));
+    const verified = results.filter(Boolean);
+    const failures = pins.filter((_, index) => !results[index]).map(pin => pin.name);
+    console.log(JSON.stringify({ attemptedArchiveCount: pins.length, verifiedArchiveCount: verified.length, failedArchiveCount: failures.length, failedArchives: failures }));
+    if (failures.length) throw new Error('Source collection failed for ' + failures.length + '/' + pins.length + ' archives: ' + failures.join(', '));
     if (rust) await writeFile(path.join(output, 'Cargo.lock'), lockBytes, { flag: 'wx' });
     const receipt = { schemaVersion: 1, collection: rust ? 'librsvg-registry-crates' : 'native-recipe-archives', ...(rust ? { cargoLockSha256: createHash('sha256').update(lockBytes).digest('hex') } : {}), sourceRevision: process.env.GITHUB_SHA ?? null, provenanceLedgerSha256: createHash('sha256').update(ledgerBytes).digest('hex'), files: verified, completeCorrespondingSource: false, legalReviewVerified: false };
     await writeFile(path.join(output, 'SOURCE-COLLECTION-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
