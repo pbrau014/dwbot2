@@ -465,7 +465,8 @@ async function verifyReplacement() {
     const labInventory = inventory.map(row => row.path === dllRelative ? { ...row, bytes: variant.length, sha256: variantSha } : row);
     await writeFile(dllPath, variant, { flag: 'w' });
     await assert.rejects(() => verifyMsixInventory({ root: payload, files: inventory }),
-      error => String(error?.message).includes(dllRelative) && /SHA-256 mismatch|size mismatch|byte count|length mismatch/i.test(String(error?.message)),
+      error => String(error?.message).includes('SHA-256 mismatch: ' + dllRelative) ||
+        String(error?.message) === 'File type or size mismatch: ' + path.basename(dllRelative),
       'Original inventory must reject a changed DLL');
     // Separate laboratory inventory only; never overwrite or regenerate the original.
     await verifyMsixInventory({ root: payload, files: labInventory });
