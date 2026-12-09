@@ -33,6 +33,11 @@ jobs:
           node --check scripts/collect-msix-source.mjs
           node scripts/verify-msix-linkage.mjs --source-only
 
+      - name: Check Store identity and storage manifest contract without building a production package
+        shell: bash
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {renderMsixManifest} from "./scripts/lib/msix-manifest.mjs"; const prod=renderMsixManifest({mode:"prod",env:{},applicationVersion:"0.1.14"}), dev=renderMsixManifest({mode:"dev",env:{},applicationVersion:"0.1.14"}); assert.equal(prod.identity.name,"dwbot.dwbot"); assert.equal(prod.identity.publisher,"CN=05B2F5E6-AC45-4AD0-A80F-D968736A980A"); assert.equal(prod.packageVersion,"1.1.14.0"); assert.equal(dev.identity.name,"DWBOT.DevTest"); assert.notEqual(prod.identity.publisher,dev.identity.publisher); assert(prod.manifest.includes("<desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>")); assert(prod.manifest.includes("Name=\"unvirtualizedResources\"")); for(const name of ["DWBOT","dwbot2"]) assert(prod.manifest.includes("$(KnownFolder:LocalAppData)\\"+name+"</virtualization:ExcludedDirectory>")); assert(!dev.manifest.includes("<desktop6:FileSystemWriteVirtualization>")); assert(!dev.manifest.includes("Name=\"unvirtualizedResources\"")); assert(!dev.manifest.includes("<virtualization:ExcludedDirectory>")); assert(prod.manifest.includes("MinVersion=\"10.0.18362.0\"")); for(const rendered of [prod,dev]) {assert(rendered.manifest.includes("Name=\"runFullTrust\"")); assert(rendered.manifest.includes("Id=\"ParticipantReader\"")); assert(rendered.manifest.includes("TaskId=\"DWBOTStartupTask\" Enabled=\"false\""));} console.log(JSON.stringify({check:"msix-manifest-storage-contract",productionIdentityMatched:true,developmentIdentityIsolated:true,windows10FallbackDeclared:true,windows11ExclusionsDeclared:true,actualPackagedPersistenceVerified:false,restrictedCapabilityApproved:false,productionQualified:false}));'
+
   stage-windows:
     runs-on: windows-2025
     timeout-minutes: 90
@@ -98,17 +103,45 @@ jobs:
         if: github.ref == 'refs/heads/release/0.1.14-source-compliance'
         run: node scripts/verify-msix-linkage.mjs --windows-replacement
 
+      - name: Inspect Windows App Certification Kit host readiness (no install or certification)
+        if: github.ref == 'refs/heads/release/0.1.14-source-compliance'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+          $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+          $admin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          $kits = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\App Certification Kit'
+          $tool = Join-Path $kits 'appcert.exe'
+          $found = Test-Path -LiteralPath $tool -PathType Leaf
+          $version = $null; $digest = $null; $signature = $null
+          if ($found) {
+            $version = (Get-Item -LiteralPath $tool).VersionInfo.FileVersion
+            $digest = (Get-FileHash -LiteralPath $tool -Algorithm SHA256).Hash.ToLowerInvariant()
+            $signature = (Get-AuthenticodeSignature -LiteralPath $tool).Status.ToString()
+          }
+          $client = ($os.ProductType -eq 1 -and [int]$os.BuildNumber -ge 22000)
+          $active = ($session -ne 0 -and [Environment]::UserInteractive)
+          [ordered]@{check='wack-host-readiness';osCaption=$os.Caption;osVersion=$os.Version;productType=$os.ProductType;sessionId=$session;interactive=$active;elevated=$admin;appcertPresent=$found;appcertVersion=$version;appcertSha256=$digest;authenticodeStatus=$signature;windows11Client=$client;hostPrerequisitesObserved=($client -and $active -and $admin -and $found);certificationExecuted=$false;certificationPassed=$false;productionQualified=$false} | ConvertTo-Json -Compress
+
       - name: Prepare application stage
-        if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         shell: pwsh
         run: |
           node ./scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
       - name: Pin and check the canonical stage
-        if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         id: stage-pin
         shell: bash
         run: |
           node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; import {createHash} from "node:crypto"; import path from "node:path"; import {verifyCanonicalApplicationStage} from "./scripts/lib/msix-stage.mjs"; const root=path.resolve("packaging/windows/dist/application-stage-ci"); const digest=createHash("sha256").update(readFileSync(path.join(root,"application-stage-manifest.json"))).digest("hex"); const stage=await verifyCanonicalApplicationStage({root,expectedManifestSha256:digest,expectedSourceRevision:process.env.GITHUB_SHA}); if(!stage.files.some(f=>f.path==="src/runtime/msix-startup-preference.mjs")) throw new Error("Missing MSIX runtime adapter"); for(const f of stage.files) if(f.path.split("/").some(part=>part.startsWith(".")) && f.path!=="node_modules/.package-lock.json") throw new Error("Unexpected hidden stage file"); appendFileSync(process.env.GITHUB_OUTPUT,"sha256="+digest+"\n"); console.log(JSON.stringify({sourceRevision:stage.sourceRevision,manifestSha256:digest,files:stage.files.length}));'
+      - name: Validate and reconcile isolated unsigned MSIX on integrated branch (no upload)
+        if: github.ref == 'refs/heads/release/0.1.14-source-compliance'
+        shell: bash
+        env:
+          STAGE_PIN: ${{ steps.stage-pin.outputs.sha256 }}
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import path from "node:path"; import {buildMsix,parseMsixArgs} from "./scripts/build-msix.mjs"; const base=["--mode=dev","--stage="+path.resolve("packaging/windows/dist/application-stage-ci"),"--stage-sha256="+process.env.STAGE_PIN,"--source-revision="+process.env.GITHUB_SHA]; const pre=await buildMsix(parseMsixArgs([...base,"--validate-only"])); assert.equal(pre.status,"preflight-only"); assert.equal(pre.pinnedToolVersionsMatch,true); assert.equal(pre.brandingFiles.length,7); assert.equal(pre.productionQualified,false); console.log(JSON.stringify({check:"integrated-msix-preflight",sourceRevision:pre.sourceRevision,canonicalFileCount:pre.canonicalFileCount,brandingFiles:pre.brandingFiles.length,pinnedToolVersionsMatch:pre.pinnedToolVersionsMatch,productionQualified:false})); const built=await buildMsix(parseMsixArgs([...base,"--output="+path.resolve("packaging/windows/dist/msix-dev-ci"),"--sdk-version=10.0.26100.0"])); assert.equal(built.status,"dev-unsigned"); assert.equal(built.windowsSdkValidated,true); assert.equal(built.signedForDevelopment,false); assert.equal(built.productionQualified,false); console.log(JSON.stringify({check:"integrated-msix-pack-unpack",sourceRevision:built.sourceRevision,package:built.package,payloadFiles:built.payloadFiles.length,windowsSdkValidated:true,signedForDevelopment:false,productionQualified:false,uploaded:false}));'
+
       - name: Transfer canonical stage for gated MSIX development
         if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         id: stage-upload

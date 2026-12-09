@@ -3030,5 +3030,95 @@
       "verificationScope": "CI upload digest and GitHub metadata match; this new notice ZIP was not independently downloaded in this batch.",
       "completeCopyrightCoverage": false
     }
+  },
+  "msixReadinessReview": {
+    "reviewDate": "2026-12-09",
+    "pr16": {
+      "url": "https://github.com/pbrau014/dwbot2/pull/16",
+      "head": "5bcc450635a14fe5dfb1c8560c736fc2c3e142fc",
+      "draft": true,
+      "workflowRunId": 48145662997,
+      "windowsJobId": 147758830167,
+      "passed": 1269,
+      "failed": 1,
+      "skipped": 42,
+      "failure": "support bundle ZIP diagnostics regression; repaired on descendant source-compliance branch",
+      "canonicalStage": "skipped",
+      "linuxPreflight": "skipped",
+      "windowsPack": "skipped"
+    },
+    "integratedVerification": {
+      "sourceRevision": "e861fad4f5f610d5392ab2b883474ebbdc3cacbc",
+      "workflowRunId": 48243388241,
+      "sourceJobId": 148095745693,
+      "windowsJobId": 148095745329,
+      "sourceConclusion": "success",
+      "windowsConclusion": "success",
+      "upstreamFiles": 125,
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42,
+        "durationMs": 824763.6875
+      },
+      "isolatedReplacement": {
+        "imageExecutions": 66,
+        "matchingImportSymbols": 95,
+        "originalInventoryRejectedVariant": true,
+        "originalInventoryRestored": true,
+        "originalInputsUnchanged": true
+      },
+      "stageAndPackSkipped": true
+    },
+    "sourceCollection": {
+      "workflowRunId": 48243388234,
+      "verifiedNative": 30,
+      "expectedNative": 32,
+      "verifiedRust": 357,
+      "nativeNoticeFiles": 133,
+      "nativeNoticeErrors": 0,
+      "rustNoticeFiles": 1030,
+      "rustNoticeErrors": 0
+    },
+    "storage": {
+      "sourceValidation": "Production launcher uses Windows LocalApplicationData known folder; local-data-path validates local containment and rejects synchronized folders and source checkout. Manifest requests unvirtualizedResources, desktop6 FileSystemWriteVirtualization disabled, and Windows 11 exclusions for LocalAppData/DWBOT and LocalAppData/dwbot2. Dev manifest omits production exclusions; dev launcher uses DWBOT-MSIX-DevTest. Windows Credential Manager target prefix is shared across formats, including dev; dev installation must be isolated to disposable account/VM.",
+      "legacyUninstall": "Separate EXE/PowerShell uninstall supports explicit keep-data/remove-data choices; does not govern MSIX removal.",
+      "microsoftReference": "https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization",
+      "restrictedCapabilityApproved": false,
+      "packagedPersistenceObserved": false,
+      "uninstallReinstallObserved": false,
+      "windows10FallbackObserved": false,
+      "windows11ExclusionsObserved": false,
+      "credentialCoexistenceObserved": false
+    },
+    "wack": {
+      "reference": "https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit",
+      "defaultExecutable": "C:\\Program Files (x86)\\Windows Kits\\10\\App Certification Kit\\appcert.exe",
+      "requiresSupportedWindows11": true,
+      "requiresElevatedActiveSession": true,
+      "command": "appcert.exe test -appxpackagepath <package> -reportoutputpath <report.xml>",
+      "resetCommand": "appcert.exe reset",
+      "toolDiscoveryVerified": false,
+      "certificationExecuted": false,
+      "certificationPassed": false,
+      "hostConstraint": "windows-2025 is a server CI image, not a confirmed supported Windows 11 desktop certification host. Inventory executable, version, signature, OS product type, process session and elevation; no appcert tests or installation on this runner.",
+      "finalReportRequired": true
+    },
+    "nextVerification": {
+      "scope": "Integrated compliance branch only: source-only manifest contract checks, WACK host discovery, fresh local canonical staging, same-run preflight and unsigned dev pack/unpack. No stage/package artifact upload on compliance branch; no production packaging or signing.",
+      "executionVerified": false,
+      "productionQualified": false
+    },
+    "pending": [
+      "Original 32/32 source acquisition",
+      "December Node.js security update assessment",
+      "Complete corresponding source and legal review",
+      "Fresh canonical stage and unsigned development MSIX execution",
+      "Visual branding acceptance",
+      "Supported Windows 10 and 11 disposable packaged storage lifecycle and startup/Reader/credential tests",
+      "Restricted capability approval",
+      "WACK XML report on supported active Windows 11 session",
+      "Production final stage and package revalidation"
+    ]
   }
 }
