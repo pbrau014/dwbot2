@@ -405,6 +405,38 @@
       "upstreamRepository": "lovell/libimagequant",
       "upstreamRevision": "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2",
       "upstreamPath": "meson.build"
+    },
+    {
+      "path": "third-party/source-materials/mxe-c36160b/mxe.github.mk",
+      "bytes": 9215,
+      "gitBlobSha1": "dcbec3169a4921187ca768c2d604e7135bf4582d",
+      "upstreamRepository": "kleisauke/mxe",
+      "upstreamRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+      "upstreamPath": "mxe.github.mk"
+    },
+    {
+      "path": "third-party/source-materials/mxe-c36160b/src/fontconfig.mk",
+      "bytes": 1079,
+      "gitBlobSha1": "e80aad8d1fee108f986f5996c1309c7e648a220d",
+      "upstreamRepository": "kleisauke/mxe",
+      "upstreamRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+      "upstreamPath": "src/fontconfig.mk"
+    },
+    {
+      "path": "third-party/source-materials/build-win64-mxe-8.18.7/build/libimagequant.mk",
+      "bytes": 652,
+      "gitBlobSha1": "b2fdc6b6667760bd87dbe8f660c5a6f7cddd5316",
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamPath": "build/libimagequant.mk"
+    },
+    {
+      "path": "third-party/source-materials/mxe-c36160b/Makefile",
+      "bytes": 49039,
+      "gitBlobSha1": "460b5d927562ae9eb4ea39580aa020bf37269a5a",
+      "upstreamRepository": "kleisauke/mxe",
+      "upstreamRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+      "upstreamPath": "Makefile"
     }
   ],
   "sourceArchiveCandidates": [
@@ -988,6 +1020,21 @@
       "expiresAtUtc": "2026-12-23T03:29:56Z",
       "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and GitHub upload digest matches metadata; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "cacheRecoveryCheckpointReceipt": {
+      "sourceRevision": "988db0c7ced97c1ab742fa531bb14cc03eb0c5af",
+      "workflowRunId": 48223505311,
+      "workflowJobId": 148029338758,
+      "artifactId": 16246127047,
+      "artifactBytes": 38459139,
+      "artifactSha256": "20955c3b7729bb6ee40386e67445ddc1dba02cf846db20c76e1816963317b842",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T03:47:28Z",
+      "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and GitHub artifact digest reconciliation; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1298,6 +1345,80 @@
     ],
     "status": "Exact original compressed bytes not recovered. Seek upstream build-cache copies or other documented archival sources. No replacement checksum or repackaged archive is approved; no complete corresponding-source certification.",
     "openmambaSourceRpmStatus": "Published historical package metadata lists exact member basename, but actual download returned HTTP 404.",
-    "libimagequantSourceStatus": "Tag, commit and legacy API archives have failed original byte checksum. Different ImageOptim or Rust package is not an approved substitute."
+    "libimagequantSourceStatus": "Tag, commit and legacy API archives have failed original byte checksum. Different ImageOptim or Rust package is not an approved substitute.",
+    "cacheLocationEvidence": {
+      "upstreamRepository": "libvips/build-win64-mxe",
+      "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+      "upstreamBuildFiles": [
+        "container/base.Dockerfile",
+        "container/Dockerfile"
+      ],
+      "dockerCacheMountId": "mxe-download",
+      "cacheDirectory": "/usr/local/mxe/pkg",
+      "finding": "Both Dockerfiles use a BuildKit cache mount for MXE downloads. The mount is not part of the ordinary final image layers; availability of the historical cache is not established.",
+      "maintainerContactUrl": "https://github.com/libvips/build-win64-mxe/issues",
+      "requestSent": false,
+      "alternateArchivePolicy": "No original pin replacement or recompression is approved. Request original cached files and verify both SHA-256 digests."
+    }
+  },
+  "nativeCacheRecoveryCheckpoint": {
+    "sourceRevision": "988db0c7ced97c1ab742fa531bb14cc03eb0c5af",
+    "workflowRunId": 48223505311,
+    "workflowJobId": 148029338349,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2",
+      "freetype-2.14.3.tar.xz",
+      "harfbuzz-14.5.0.tar.xz",
+      "lcms2-2.19.1.tar.gz",
+      "libpng-1.6.58.tar.xz",
+      "pixman-0.46.4.tar.gz",
+      "tiff-4.7.2.tar.xz",
+      "libwebp-1.6.0.tar.gz",
+      "libxml2-2.15.4.tar.xz",
+      "libaom-3.15.1.tar.gz",
+      "cgif-0.5.4.tar.gz",
+      "highway-1.4.0.tar.gz",
+      "uhdr-2.0.2.tar.gz",
+      "mozjpeg-0826579.tar.gz",
+      "proxy-libintl-0.5.tar.gz",
+      "zlib-ng-2.3.3.tar.gz"
+    ],
+    "failedArchiveCount": 2,
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "Source RPM and Nix cache HTTP 404; GitLab sign-in redirect rejected by SHA-256",
+        "observedRejectedSha256": "51eea929672e27f3a35c974081c107d870f26c9e84111c2d1fed71db9ee5ce61"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "Official GitHub legacy archive SHA-256 mismatch; Nix cache HTTP 404",
+        "observedRejectedSha256": "3426ff70d20362032b7db2611a21e0400ba40eb35f4a4550a2ad1544b1589aae"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "completeCorrespondingSource": false,
+    "windowsRegression": {
+      "workflowRunId": 48223505325,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
   }
 }
