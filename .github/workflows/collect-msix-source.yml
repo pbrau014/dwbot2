@@ -59,11 +59,20 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Collect all pinned librsvg registry source crates
-        run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-rust" --rust
+        run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-rust" --rust --notice-output="$RUNNER_TEMP/dwbot-rust-notices"
       - name: Upload verified partial Rust source collection
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dwbot-partial-rust-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dwbot-pinned-rust
           if-no-files-found: error
+          retention-days: 14
+      - name: Upload separate Rust notice and source-identification evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-partial-rust-notices-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-rust-notices
+          include-hidden-files: true
+          if-no-files-found: warn
           retention-days: 14

@@ -856,6 +856,86 @@
       "upstreamRepository": "GNOME/glib",
       "upstreamRevision": "436d47a723da97fbe67057f6b51dcf49a244fd4a",
       "upstreamPath": "LICENSES/MPL-1.1.txt"
+    },
+    {
+      "path": "licenses/RUST-ANES-MIT.txt",
+      "bytes": 1023,
+      "gitBlobSha1": "31aa79387f27e730e33d871925e152e35e428031",
+      "upstreamRepository": "qwandor/anes-rs",
+      "upstreamRevision": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+      "upstreamPath": "LICENSE-MIT"
+    },
+    {
+      "path": "licenses/RUST-ANES-APACHE.txt",
+      "bytes": 10847,
+      "gitBlobSha1": "16fe87b06e802f094b3fbb0894b137bca2b16ef1",
+      "upstreamRepository": "qwandor/anes-rs",
+      "upstreamRevision": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+      "upstreamPath": "LICENSE-APACHE"
+    },
+    {
+      "path": "licenses/RUST-DEFMT-PARSER-MIT.txt",
+      "bytes": 1053,
+      "gitBlobSha1": "e68a7ab37c8accca023db5f1505d48e4375d4324",
+      "upstreamRepository": "knurling-rs/defmt",
+      "upstreamRevision": "4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
+      "upstreamPath": "LICENSE-MIT"
+    },
+    {
+      "path": "licenses/RUST-DEFMT-PARSER-APACHE.txt",
+      "bytes": 10850,
+      "gitBlobSha1": "11069edd79019f7dafbe3138841cf289209270dd",
+      "upstreamRepository": "knurling-rs/defmt",
+      "upstreamRevision": "4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
+      "upstreamPath": "LICENSE-APACHE"
+    },
+    {
+      "path": "licenses/RUST-MUTANTS-LICENSE.txt",
+      "bytes": 1068,
+      "gitBlobSha1": "ca4e06058707e187b049ee4da06ed553b1854243",
+      "upstreamRepository": "sourcefrog/cargo-mutants",
+      "upstreamRevision": "14011d08c42a7cd368698fe28f77eb4cd0b65bf0",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/RUST-WINAPI-MIT.txt",
+      "bytes": 1073,
+      "gitBlobSha1": "6f1b4c850cd2bd0d165f122c0274afc95e10a851",
+      "upstreamRepository": "retep998/winapi-rs",
+      "upstreamRevision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+      "upstreamPath": "LICENSE-MIT"
+    },
+    {
+      "path": "licenses/RUST-WINAPI-APACHE.txt",
+      "bytes": 11357,
+      "gitBlobSha1": "8dada3edaf50dbc082c9a125058f25def75e625a",
+      "upstreamRepository": "retep998/winapi-rs",
+      "upstreamRevision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+      "upstreamPath": "LICENSE-APACHE"
+    },
+    {
+      "path": "licenses/RUST-DIFFLIB-LICENSE.txt",
+      "bytes": 1086,
+      "gitBlobSha1": "5acedf0412212a99997b78bd36da90c8a91111a7",
+      "upstreamRepository": "DimaKudosh/difflib",
+      "upstreamRevision": "f035fb8e656f27119e23eca9d5b996df14f3885e",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/MPL-2.0.txt",
+      "bytes": 16727,
+      "gitBlobSha1": "ee6256cdb62a765749a71aae3abea32884301cd1",
+      "upstreamRepository": "spdx/license-list-data",
+      "upstreamRevision": "d46e94e2c78ceede1cfc63cfa0396472d2798d4c",
+      "upstreamPath": "text/MPL-2.0.txt"
+    },
+    {
+      "path": "licenses/LIBRSVG-REBIND-LICENSE.txt",
+      "bytes": 1023,
+      "gitBlobSha1": "969d061e8ba2e38d69391910b1ef0d4869ff18d1",
+      "upstreamRepository": "GNOME/librsvg",
+      "upstreamRevision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
+      "upstreamPath": "librsvg-rebind/LICENSE"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1530,6 +1610,213 @@
       ],
       "noticeScope": "Candidate filenames in all checksum-verified crates, not a determination of compiled features, applicable licensing or complete notices.",
       "completeCorrespondingSource": false
+    },
+    "noticeIdentifications": [
+      {
+        "name": "anes-0.1.6.crate",
+        "sha256": "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+        "declaredLicense": "MIT OR Apache-2.0",
+        "attribution": "Robert Vojta; README attributes copyrights to contributors",
+        "upstreamRepository": "qwandor/anes-rs",
+        "upstreamRevision": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+        "sourceMembers": [
+          "README.md",
+          ".cargo_vcs_info.json"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-ANES-MIT.txt",
+          "licenses/RUST-ANES-APACHE.txt"
+        ],
+        "evidence": "exact crate VCS commit",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "block-0.1.6.crate",
+        "sha256": "0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a",
+        "declaredLicense": "MIT",
+        "attribution": "Steven Sheldon (manifest author, not independently established copyright statement)",
+        "upstreamRepository": "SSheldon/rust-block",
+        "upstreamRevision": "47178790cfc9d4a8b092051d8b413b78bd31254a",
+        "sourceMembers": [
+          "Cargo.toml",
+          "src/lib.rs"
+        ],
+        "retainedLicenseFiles": [],
+        "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
+        "fullNoticeAvailable": false
+      },
+      {
+        "name": "defmt-parser-1.0.0.crate",
+        "sha256": "10d60334b3b2e7c9d91ef8150abfb6fa4c1c39ebbcf4a81c2e346aad939fee3e",
+        "declaredLicense": "MIT OR Apache-2.0",
+        "attribution": "The Knurling-rs developers",
+        "upstreamRepository": "knurling-rs/defmt",
+        "upstreamRevision": "4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
+        "sourceMembers": [
+          "README.md",
+          ".cargo_vcs_info.json"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-DEFMT-PARSER-MIT.txt",
+          "licenses/RUST-DEFMT-PARSER-APACHE.txt"
+        ],
+        "evidence": "exact crate VCS commit",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "difflib-0.4.0.crate",
+        "sha256": "6184e33543162437515c2e2b48714794e37845ec9851711914eec9d308f6ebe8",
+        "declaredLicense": "MIT",
+        "attribution": "Dima Kudosh",
+        "upstreamRepository": "DimaKudosh/difflib",
+        "upstreamRevision": "f035fb8e656f27119e23eca9d5b996df14f3885e",
+        "sourceMembers": [
+          "Cargo.toml.orig",
+          "src/differ.rs",
+          "src/lib.rs",
+          "src/sequencematcher.rs",
+          "src/utils.rs",
+          "examples/example.rs",
+          "tests/tests.rs"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-DIFFLIB-LICENSE.txt"
+        ],
+        "evidence": "all seven original manifest and source file Git blobs match immutable commit",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "malloc_buf-0.0.6.crate",
+        "sha256": "62bb907fe88d54d8d9ce32a3cceab4218ed2f6b7d35617cafe9adf84e43919cb",
+        "declaredLicense": "MIT",
+        "attribution": "Steven Sheldon (manifest author, not independently established copyright statement)",
+        "upstreamRepository": "SSheldon/malloc_buf",
+        "upstreamRevision": "a7811e5f4c6f9685dd57ad9bfe34e9bf6b0ba4f9",
+        "sourceMembers": [
+          "Cargo.toml",
+          "src/lib.rs"
+        ],
+        "retainedLicenseFiles": [],
+        "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
+        "fullNoticeAvailable": false
+      },
+      {
+        "name": "mutants-0.0.4.crate",
+        "sha256": "add0ac067452ff1aca8c5002111bd6b1c895baee6e45fcbc44e0193aea17be56",
+        "declaredLicense": "MIT",
+        "attribution": "Copyright 2021 Martin Pool",
+        "upstreamRepository": "sourcefrog/cargo-mutants",
+        "upstreamRevision": "14011d08c42a7cd368698fe28f77eb4cd0b65bf0",
+        "sourceMembers": [
+          "src/lib.rs",
+          ".cargo_vcs_info.json"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-MUTANTS-LICENSE.txt"
+        ],
+        "evidence": "exact crate VCS commit",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "objc-foundation-0.1.1.crate",
+        "sha256": "1add1b659e36c9607c7aab864a76c7a4c2760cd0cd2e120f3fb8b952c7e22bf9",
+        "declaredLicense": "MIT",
+        "attribution": "Steven Sheldon (manifest author, not independently established copyright statement)",
+        "upstreamRepository": "SSheldon/rust-objc-foundation",
+        "upstreamRevision": "0c157a59b7931430ed5ac7839381470b0c516d3c",
+        "sourceMembers": [
+          "Cargo.toml",
+          "src/lib.rs"
+        ],
+        "retainedLicenseFiles": [],
+        "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
+        "fullNoticeAvailable": false
+      },
+      {
+        "name": "objc_id-0.1.1.crate",
+        "sha256": "c92d4ddb4bd7b50d730c215ff871754d0da6b2178849f8a2a2ab69712d0c073b",
+        "declaredLicense": "MIT",
+        "attribution": "Steven Sheldon (manifest author, not independently established copyright statement)",
+        "upstreamRepository": "SSheldon/rust-objc-id",
+        "upstreamRevision": "6527cdf28fef2b155c67c1681f548ecfd794003c",
+        "sourceMembers": [
+          "Cargo.toml",
+          "src/lib.rs"
+        ],
+        "retainedLicenseFiles": [],
+        "evidence": "release tag and src/lib.rs match; no full license text in crate or release tree",
+        "fullNoticeAvailable": false
+      },
+      {
+        "name": "selectors-0.40.0.crate",
+        "sha256": "eeee001a77567bb05e71652718d3ff76d8697c151ac523e68e9513194eb2b75a",
+        "declaredLicense": "MPL-2.0",
+        "attribution": "The Servo Project Developers (manifest); source file MPL header",
+        "upstreamRepository": "servo/stylo",
+        "upstreamRevision": "67faaab3ff7aa66780ec1d0f51ca47e177b812d3",
+        "sourceMembers": [
+          "lib.rs",
+          ".cargo_vcs_info.json"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/MPL-2.0.txt"
+        ],
+        "evidence": "exact crate VCS commit and lib.rs blob; standard referenced MPL text",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "winapi-i686-pc-windows-gnu-0.4.0.crate",
+        "sha256": "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
+        "declaredLicense": "MIT OR Apache-2.0",
+        "attribution": "Copyright 2016 winapi-rs developers; build.rs 2016-2018",
+        "upstreamRepository": "retep998/winapi-rs",
+        "upstreamRevision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+        "sourceMembers": [
+          "src/lib.rs",
+          "build.rs"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-WINAPI-MIT.txt",
+          "licenses/RUST-WINAPI-APACHE.txt"
+        ],
+        "evidence": "crate source headers reference these license texts; identical texts in verified winapi 0.3.9 crate; not a version-specific VCS match",
+        "fullNoticeAvailable": true
+      },
+      {
+        "name": "winapi-x86_64-pc-windows-gnu-0.4.0.crate",
+        "sha256": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+        "declaredLicense": "MIT OR Apache-2.0",
+        "attribution": "Copyright 2016 winapi-rs developers; build.rs 2016-2018",
+        "upstreamRepository": "retep998/winapi-rs",
+        "upstreamRevision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+        "sourceMembers": [
+          "src/lib.rs",
+          "build.rs"
+        ],
+        "retainedLicenseFiles": [
+          "licenses/RUST-WINAPI-MIT.txt",
+          "licenses/RUST-WINAPI-APACHE.txt"
+        ],
+        "evidence": "crate source headers reference these license texts; identical texts in verified winapi 0.3.9 crate; not a version-specific VCS match",
+        "fullNoticeAvailable": true
+      }
+    ],
+    "latestIndependentReceipt": {
+      "sourceRevision": "94adb56a3e909ef92906079fb9275a4859dbc69b",
+      "workflowRunId": 48235348774,
+      "workflowJobId": 148068937656,
+      "artifactId": 16251987083,
+      "artifactBytes": 38459139,
+      "artifactSha256": "d1721273e71859b169802b5c8f55e53fb3697d013c4bc62c613d6ad00d7b8203",
+      "receiptSha256": "09016a6f4857637b45a329206f15563b5dc6ae2d33664fb88ca28149a6d6138c",
+      "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "archiveCount": 357,
+      "independentlyRehashedArchives": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "checksumMismatches": 0,
+      "expiresAtUtc": "2026-12-23T05:21:21Z",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -2080,12 +2367,12 @@
         "npm/from-local-build.js",
         "src/binding.gyp"
       ],
-      "actualBinaryImportTableVerified": false
+      "actualBinaryImportTableVerified": true
     },
     "lxml": {
       "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
       "finding": "setupinfo.py supports static linkage, explicit include/library directories and extra objects. Exact installed wheel linkage not yet confirmed.",
-      "actualBinaryImportTableVerified": false
+      "actualBinaryImportTableVerified": true
     },
     "acceptance": {
       "exe": false,
@@ -2100,7 +2387,7 @@
       "sourceCheck": "--source-only",
       "windowsCheck": "--windows-inputs",
       "scope": "Actual npm CI native package and cryptographically checked prepared runtime-root inputs; not final distribution. Static PE import and export inspection, wheel metadata/ABI and native import inventory. Absence of a DLL import is not proof of static linkage.",
-      "executionVerified": false,
+      "executionVerified": true,
       "modifiedLibraryExecutionVerified": false,
       "productionQualified": false,
       "lastAttempt": {
@@ -2116,7 +2403,39 @@
           "skipped": 42
         }
       },
-      "correction": "Resolve and preserve five existing tag references to exact matching immutable commits. PE imported module names may end in .dll or .exe; preserve strict filename and symbol/export checks."
+      "correction": "Resolve and preserve five existing tag references to exact matching immutable commits. PE imported module names may end in .dll or .exe; preserve strict filename and symbol/export checks.",
+      "passingReceipt": {
+        "sourceRevision": "94adb56a3e909ef92906079fb9275a4859dbc69b",
+        "workflowRunId": 48235348746,
+        "sourceJobId": 148068938556,
+        "windowsJobId": 148068937968,
+        "sourceConclusion": "success",
+        "windowsConclusion": "success",
+        "verifiedUpstreamFiles": 104,
+        "verifiedArchiveNoticeFiles": 7,
+        "sharp": {
+          "version": "0.35.5",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "libvipsSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "dynamicImportVerified": true,
+          "matchingImportSymbols": 95
+        },
+        "lxml": {
+          "version": "6.1.3",
+          "wheel": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
+          "nativeExtensionCount": 7,
+          "observedDynamicImportsForLibxml2LibxsltLibiconvZlib": [],
+          "staticLinkageProven": false
+        },
+        "windowsRegression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42,
+          "durationMs": 760355.396
+        },
+        "modifiedLibraryExecutionVerified": false,
+        "productionQualified": false
+      }
     }
   },
   "executionPolicy": {
@@ -2160,7 +2479,7 @@
   },
   "licenseCollectionReview": {
     "additionalReleaseTagFiles": 36,
-    "verifiedUpstreamFileCount": 104,
+    "verifiedUpstreamFileCount": 114,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
       "Cairo full original LGPL/MPL and auxiliary notice files in verified artifact, not all committed",
@@ -2170,7 +2489,30 @@
     "archiveNoticeEvidence": "Separate CI extraction of named notices from individually SHA-256 verified native archives; deliberately partial even when all native archives pass. Commit and reconcile extracted bytes after artifact verification.",
     "mirrorLicenseCaveat": "Fontconfig, FreeType and TIFF tag mirror file identities do not by themselves establish the exact release archive or final binary correspondence.",
     "runtimeLicenseCaveat": "Source-tree Node and CPython LICENSE files supplement, do not replace, original exact runtime distribution license files.",
-    "verifiedArchiveNoticeFileCount": 7
+    "verifiedArchiveNoticeFileCount": 7,
+    "nativeExceptionInvestigation": {
+      "nineUpstreamSymlinksConfirmed": [
+        "librsvg:gdk-pixbuf-loader/COPYING.LIB",
+        "librsvg:librsvg-c/COPYING.LIB",
+        "librsvg:librsvg-rebind/librsvg-rebind/LICENSE",
+        "librsvg:librsvg-rebind/librsvg-rebind/sys/LICENSE",
+        "librsvg:rsvg/COPYING.LIB",
+        "librsvg:rsvg-bench/COPYING.LIB",
+        "librsvg:rsvg_convert/COPYING.LIB",
+        "glib:COPYING",
+        "glib:gmodule/COPYING"
+      ],
+      "remainingMember": "pixman-0.46.4/AUTHORS",
+      "finding": "Nine exact upstream Git entries are symlinks, not regular notice files. Pixman AUTHORS had an empty or oversized extraction; actual archive type and size require metadata inspection. Use read-only Python tarfile member inspection with confined link resolution; record genuine zero-length AUTHORS as original evidence without claiming it supplies copyright.",
+      "executionVerified": false
+    },
+    "rustIdentificationCount": 11,
+    "rustMissingFullNotice": [
+      "block-0.1.6",
+      "malloc_buf-0.0.6",
+      "objc-foundation-0.1.1",
+      "objc_id-0.1.1"
+    ]
   },
   "verifiedArchiveNoticeFiles": [
     {
@@ -2270,6 +2612,26 @@
     "noticeHashMismatches": 0,
     "expiresAtUtc": "2026-12-23T05:02:10Z",
     "completeCopyrightCoverage": false,
-    "completeCorrespondingSource": false
+    "completeCorrespondingSource": false,
+    "latestIndependentReceipt": {
+      "sourceRevision": "94adb56a3e909ef92906079fb9275a4859dbc69b",
+      "workflowRunId": 48235348774,
+      "workflowJobId": 148068938002,
+      "artifactId": 16252351714,
+      "artifactBytes": 384218,
+      "artifactSha256": "194db5147b6af63105bb6b458d0b102de0a2b4562fb0c1dbe799d991f3d70410",
+      "receiptSha256": "3aa8f446dfb331aa0d890244c2044f2fd785480d5b5b73b5249196b0b97408fb",
+      "verifiedArchiveCount": 30,
+      "noticeFileCount": 123,
+      "noticeErrorCount": 10,
+      "independentlyRehashedNoticeFiles": 123,
+      "noticeHashMismatches": 0,
+      "failedArchives": [
+        "fontconfig-2.18.3.tar.bz2",
+        "libimagequant-2.4.1.tar.gz"
+      ],
+      "expiresAtUtc": "2026-12-23T05:22:20Z",
+      "completeCopyrightCoverage": false
+    }
   }
 }
