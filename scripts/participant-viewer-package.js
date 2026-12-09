@@ -114,7 +114,7 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
   try { runtimeManifest = JSON.parse(await readFile(runtimeManifestPath, 'utf8')); } catch { throw new Error('Node runtime manifest must contain valid JSON.'); }
   const nodeHash = createHash('sha256').update(await readFile(nodePath)).digest('hex');
   const runtime = runtimeManifest.runtime;
-  if (!runtime || runtime.platform !== 'win32' || runtime.architecture !== 'x64' || runtime.version !== '26.13.1' ||
+  if (!runtime || runtime.platform !== 'win32' || runtime.architecture !== 'x64' || runtime.version !== '26.15.0' ||
       typeof runtime.nodeExeSha256 !== 'string' || runtime.nodeExeSha256.toLowerCase() !== nodeHash || nodeInfo.size === 0 || runtimeInfo.size === 0) {
     throw new Error('Participant package Node runtime does not match the pinned, hash-verified Windows x64 runtime.');
   }
