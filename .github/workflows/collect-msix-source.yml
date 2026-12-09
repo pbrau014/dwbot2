@@ -330,7 +330,7 @@ jobs:
                       else:
                           assert mode in ('100644','100755','120000') and kind=='blob'
                           entries[key]=(mode,sha)
-                  (repo/'info'/'attributes').write_text('* -export-ignore -export-subst\n',encoding='ascii')
+                  (repo/'info'/'attributes').write_text('* -export-ignore -export-subst -text !eol -ident !filter !working-tree-encoding\n',encoding='ascii')
                   prefix=slug+'-'+rev+'/'
                   file=root/(prefix[:-1]+'.tar.gz')
                   git(repo,'archive','--format=tar.gz','--prefix='+prefix,'--output='+str(file),rev)

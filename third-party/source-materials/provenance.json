@@ -3625,7 +3625,18 @@
       "nodeCandidateSynchronized": true,
       "collectionVerified": false,
       "scope": "Exact tracked Git source snapshot bytes and file modes independently checked against pinned Git tree; submodule gitlinks explicitly inventoried and require separate applicability review. Official authenticated Node source archive additionally retained. Not a legal completeness determination.",
-      "productionQualified": false
+      "productionQualified": false,
+      "firstCollectionAttempt": {
+        "sourceRevision": "aaea21ea6301a2eb5d8363925050fa3bb3530598",
+        "workflowRunId": 48402193460,
+        "jobId": 148654640632,
+        "verifiedSnapshots": 6,
+        "failedRepository": "nodejs/node",
+        "failedMember": "tools/msvs/find_python.cmd",
+        "reason": "Git archive applied upstream text eol=crlf conversion. Raw Git blob identity gate correctly rejected converted bytes.",
+        "artifactUploaded": false
+      },
+      "correction": "Disable Git archive attribute-driven text/EOL, ident, filter, working-tree-encoding and export transformations via local bare-repository info/attributes. Retain all original Git tree, blob hash, file type, executable-mode and exact inventory gates."
     }
   }
 }
