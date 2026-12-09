@@ -469,6 +469,100 @@
       "upstreamRepository": "google/highway",
       "upstreamRevision": "2607d3b5b0113992fe84d3848859eae13b3b52c1",
       "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/SHARP-LICENSE.txt",
+      "bytes": 10273,
+      "gitBlobSha1": "37ec93a14fdcd0d6e525d97c0cfa6b314eaa98d8",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/SEMVER-LICENSE.txt",
+      "bytes": 765,
+      "gitBlobSha1": "19129e315fe593965a2fdd50ec0d1253bcbd2ece",
+      "upstreamRepository": "npm/node-semver",
+      "upstreamRevision": "6e05b7637396ac66522cff8731f07cfe0ef49a29",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/DETECT-LIBC-LICENSE.txt",
+      "bytes": 11357,
+      "gitBlobSha1": "8dada3edaf50dbc082c9a125058f25def75e625a",
+      "upstreamRepository": "lovell/detect-libc",
+      "upstreamRevision": "98928b7d26bd5c50dee12af0e433b47825d84df0",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/PYCRYPTODOME-LICENSE.txt",
+      "bytes": 3690,
+      "gitBlobSha1": "4cacd0832bf5e3dbdf8055b25dfee7d0c1cb4efd",
+      "upstreamRepository": "Legrandin/pycryptodome",
+      "upstreamRevision": "3a016ab7269b9a43cd14016989011c5051487b77",
+      "upstreamPath": "LICENSE.rst"
+    },
+    {
+      "path": "licenses/CONSTRUCT-LICENSE.txt",
+      "bytes": 1181,
+      "gitBlobSha1": "f05364146e859664361370ae20b6eff55c8abfcd",
+      "upstreamRepository": "construct/construct",
+      "upstreamRevision": "c25a47172d4bde392b7ad188175b07b319d3dea4",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/EXPAT-COPYING.txt",
+      "bytes": 1144,
+      "gitBlobSha1": "c6d184a8aae845ce7bf4d195b214d8244d457f8f",
+      "upstreamRepository": "libexpat/libexpat",
+      "upstreamRevision": "4b3f0b06f39fb5529cead381694f8929901bc273",
+      "upstreamPath": "expat/COPYING"
+    },
+    {
+      "path": "licenses/AOM-PATENTS.txt",
+      "bytes": 5701,
+      "gitBlobSha1": "fc4de9edf8952978e0a84b51cab0f1e37fc47ef7",
+      "upstreamRepository": "arthenica/libaom",
+      "upstreamRevision": "44d0a57786f432d933ff64b653347c66f4d0fa1d",
+      "upstreamPath": "PATENTS",
+      "canonicalUpstream": "https://aomedia.googlesource.com/aom",
+      "canonicalTag": "v3.15.1",
+      "canonicalCommitTree": "1083b6eece30f9d8279a057b9cc05bded50c5ed8"
+    },
+    {
+      "path": "licenses/AOM-LICENSE.txt",
+      "bytes": 1316,
+      "gitBlobSha1": "fc340c37643472ced912d5acc4ec21a722505e30",
+      "upstreamRepository": "arthenica/libaom",
+      "upstreamRevision": "44d0a57786f432d933ff64b653347c66f4d0fa1d",
+      "upstreamPath": "LICENSE",
+      "canonicalUpstream": "https://aomedia.googlesource.com/aom",
+      "canonicalTag": "v3.15.1",
+      "canonicalCommitTree": "1083b6eece30f9d8279a057b9cc05bded50c5ed8"
+    },
+    {
+      "path": "third-party/source-materials/sharp-0.35.5/install/build.js",
+      "bytes": 860,
+      "gitBlobSha1": "8eaa0f5a7014918e1c152f17ef7b9bf97e99d25f",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "install/build.js"
+    },
+    {
+      "path": "third-party/source-materials/sharp-0.35.5/npm/from-local-build.js",
+      "bytes": 2418,
+      "gitBlobSha1": "219d3c3ca26e7c380af3a7b7aa07430d149db805",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "npm/from-local-build.js"
+    },
+    {
+      "path": "third-party/source-materials/sharp-0.35.5/npm/win32-x64/package.json",
+      "bytes": 848,
+      "gitBlobSha1": "6091df3ad7a9e08162c7c60ca5c36094dc8f9855",
+      "upstreamRepository": "lovell/sharp",
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "upstreamPath": "npm/win32-x64/package.json"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1082,6 +1176,21 @@
       "expiresAtUtc": "2026-12-23T04:06:17Z",
       "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and artifact upload digest matches metadata; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "independentComplianceReceipt": {
+      "sourceRevision": "ed4d0d9a0f3d17bafe5c8a2484ff4d35ece4561e",
+      "workflowRunId": 48228040533,
+      "workflowJobId": 148044560541,
+      "artifactId": 16249225439,
+      "artifactBytes": 38459139,
+      "artifactSha256": "dcd125af0b5ce9fc8a58edf645125fd484bcaca806d2339956f5c6d79080b9b5",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T04:23:09Z",
+      "verificationScope": "CI per-archive pinned SHA-256, exact lock inventory reconciliation, artifact metadata digest equals upload log; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1546,5 +1655,104 @@
       "skipped": 42
     },
     "completeCorrespondingSource": false
+  },
+  "nativeIndependentComplianceCheckpoint": {
+    "sourceRevision": "ed4d0d9a0f3d17bafe5c8a2484ff4d35ece4561e",
+    "workflowRunId": 48228040533,
+    "workflowJobId": 148044560724,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 30,
+    "failedArchiveCount": 2,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2",
+      "freetype-2.14.3.tar.xz",
+      "harfbuzz-14.5.0.tar.xz",
+      "lcms2-2.19.1.tar.gz",
+      "libpng-1.6.58.tar.xz",
+      "pixman-0.46.4.tar.gz",
+      "tiff-4.7.2.tar.xz",
+      "libwebp-1.6.0.tar.gz",
+      "libxml2-2.15.4.tar.xz",
+      "libaom-3.15.1.tar.gz",
+      "cgif-0.5.4.tar.gz",
+      "highway-1.4.0.tar.gz",
+      "uhdr-2.0.2.tar.gz",
+      "mozjpeg-0826579.tar.gz",
+      "proxy-libintl-0.5.tar.gz",
+      "zlib-ng-2.3.3.tar.gz"
+    ],
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "Source RPM and Nix cache HTTP 404; GitLab sign-in redirect checksum rejected",
+        "observedRejectedSha256": "61b3ade2c331ae4f3fce656f99049b1205bcc0e99633a77d40c50d1be67031c8"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "Legacy GitHub tarball SHA-256 mismatch; Nix cache HTTP 404",
+        "observedRejectedSha256": "3426ff70d20362032b7db2611a21e0400ba40eb35f4a4550a2ad1544b1589aae"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48228040492,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    },
+    "completeCorrespondingSource": false
+  },
+  "nodeSecurityReview": {
+    "reviewDate": "2026-12-08",
+    "pinnedVersion": "26.13.1",
+    "pinnedSecurityReleaseDate": "2026-11-11",
+    "latestConfirmedLts": "26.14.0",
+    "latestConfirmedLtsDate": "2026-11-30",
+    "announcementUrl": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
+    "scheduledReleaseDate": "2026-12-09",
+    "announcedHighestSeverity": "HIGH",
+    "fixedDecemberVersionConfirmed": false,
+    "productionSecurityAcceptance": false,
+    "decision": "Retain existing development runtime; assess December release, verify official signed checksums and update all applicable runtime pins, source provenance and license evidence before production freeze. Rerun Windows regression and fresh canonical stage."
+  },
+  "relinkingReview": {
+    "sharp": {
+      "upstreamRevision": "51a990faa26ade5586a4934ac9673c98d8893326",
+      "nativeDll": "libvips-42.dll",
+      "nativeAddonPattern": "sharp-win32-x64-0.35.5.node",
+      "finding": "Windows binding.gyp links libvips.lib and copies libvips-42.dll; libvips static-web build includes statically linked dependencies, not proof the DLL is embedded in the addon. Rebuild the combined DLL for those dependencies, rebuild addon if ABI or import interface changes.",
+      "upstreamBuildEntrypoints": [
+        "install/build.js",
+        "npm/from-local-build.js",
+        "src/binding.gyp"
+      ],
+      "actualBinaryImportTableVerified": false
+    },
+    "lxml": {
+      "upstreamRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+      "finding": "setupinfo.py supports static linkage, explicit include/library directories and extra objects. Exact installed wheel linkage not yet confirmed.",
+      "actualBinaryImportTableVerified": false
+    },
+    "acceptance": {
+      "exe": false,
+      "portable": false,
+      "reader": false,
+      "msix": false
+    },
+    "instructionsStatus": "Source-grounded rebuilding and replacement sequence recorded in THIRD-PARTY-NOTICES.md; native build, ABI checks, modified-library execution and installation acceptance have not run."
   }
 }
