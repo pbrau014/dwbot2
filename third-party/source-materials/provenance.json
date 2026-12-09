@@ -667,7 +667,12 @@
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
-      "upstreamRecipePath": "src/tiff.mk"
+      "upstreamRecipePath": "src/tiff.mk",
+      "alternateUrls": [
+        "https://download-cache.osgeo.org/libtiff/tiff-4.7.2.tar.xz",
+        "https://mirrors.kernel.org/slackware/slackware64-current/source/l/libtiff/tiff-4.7.2.tar.xz"
+      ],
+      "downloadEndpointStatus": "Original OSGeo URL previously passed; run 48221280890 returned HTTP 500. OSGeo cache and Slackware mirror list the exact archive basename. Alternatives must satisfy the original SHA-256 pin."
     },
     {
       "name": "libwebp-1.6.0.tar.gz",
@@ -968,6 +973,21 @@
       "expiresAtUtc": "2026-12-23T03:11:17Z",
       "verificationScope": "CI per-archive SHA-256, exact lock inventory reconciliation and GitHub upload digest metadata; ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "recoveryFollowupReceipt": {
+      "sourceRevision": "f9111653790d1e5813b5c3faa9021140e3895ae1",
+      "workflowRunId": 48221280890,
+      "workflowJobId": 148021844329,
+      "artifactId": 16246295422,
+      "artifactBytes": 38459138,
+      "artifactSha256": "3c18188b30b644c25b1efd5b0c7d7c76bb5eda0d3591c381948a03c554b47d5b",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T03:29:56Z",
+      "verificationScope": "CI pinned SHA-256 verification, exact lock inventory reconciliation and GitHub upload digest matches metadata; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1195,5 +1215,89 @@
       "skipped": 42
     },
     "completeCorrespondingSource": false
+  },
+  "nativeRecoveryFollowup": {
+    "sourceRevision": "f9111653790d1e5813b5c3faa9021140e3895ae1",
+    "workflowRunId": 48221280890,
+    "workflowJobId": 148021844190,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 29,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2",
+      "freetype-2.14.3.tar.xz",
+      "harfbuzz-14.5.0.tar.xz",
+      "lcms2-2.19.1.tar.gz",
+      "libpng-1.6.58.tar.xz",
+      "pixman-0.46.4.tar.gz",
+      "libwebp-1.6.0.tar.gz",
+      "libxml2-2.15.4.tar.xz",
+      "libaom-3.15.1.tar.gz",
+      "cgif-0.5.4.tar.gz",
+      "highway-1.4.0.tar.gz",
+      "uhdr-2.0.2.tar.gz",
+      "mozjpeg-0826579.tar.gz",
+      "proxy-libintl-0.5.tar.gz",
+      "zlib-ng-2.3.3.tar.gz"
+    ],
+    "failedArchiveCount": 3,
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "Openmamba RPM and Nix cache HTTP 404; GitLab generic API sign-in redirect HTTP 200 rejected by pinned checksum",
+        "observedRejectedSha256": "7c30422ac155894a99b7624755a06ee5c9772e582a00c5d07d05ebf66eb00267"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "Official GitHub legacy tag archive HTTP 200 rejected by pinned checksum; Nix cache HTTP 404",
+        "observedRejectedSha256": "3426ff70d20362032b7db2611a21e0400ba40eb35f4a4550a2ad1544b1589aae"
+      },
+      {
+        "name": "tiff-4.7.2.tar.xz",
+        "reason": "OSGeo HTTP 500; previously passed original SHA-256"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "completeCorrespondingSource": false,
+    "windowsRegression": {
+      "workflowRunId": 48221280995,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
+  },
+  "originalArchiveRecoveryBlockers": {
+    "requiredOriginalArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+        "upstreamRecipeRepository": "kleisauke/mxe",
+        "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
+        "upstreamRecipePath": "src/fontconfig.mk"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "sha256": "47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb",
+        "upstreamRecipeRepository": "libvips/build-win64-mxe",
+        "upstreamRecipeRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+        "upstreamRecipePath": "build/libimagequant.mk"
+      }
+    ],
+    "status": "Exact original compressed bytes not recovered. Seek upstream build-cache copies or other documented archival sources. No replacement checksum or repackaged archive is approved; no complete corresponding-source certification.",
+    "openmambaSourceRpmStatus": "Published historical package metadata lists exact member basename, but actual download returned HTTP 404.",
+    "libimagequantSourceStatus": "Tag, commit and legacy API archives have failed original byte checksum. Different ImageOptim or Rust package is not an approved substitute."
   }
 }
