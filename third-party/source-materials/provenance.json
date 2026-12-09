@@ -1141,9 +1141,9 @@
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Owner downloaded the original GitLab archive; independently hashed the supplied bytes and matched the original recipe pin. Public recovery asset is pending owner upload and independent CI retrieval; it is not a complete corresponding-source release.",
+      "downloadEndpointStatus": "Owner-supplied original archive independently verified; GitHub published asset metadata matches the original byte length and SHA-256. Published asset filename has a .1 suffix; collector retains the original recipe filename and verifies the unchanged checksum. Independent CI retrieval pending.",
       "alternateUrls": [
-        "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.tar.bz2",
+        "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.1.tar.bz2",
         "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
       ],
       "previousDownloadEndpoints": {
@@ -1187,12 +1187,20 @@
         },
         "recoveryAsset": {
           "tag": "third-party-source-inputs-0.1.14",
-          "filename": "fontconfig-2.18.3.tar.bz2",
-          "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.tar.bz2",
-          "publicationVerified": false,
+          "filename": "fontconfig-2.18.3.1.tar.bz2",
+          "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.1.tar.bz2",
+          "publicationVerified": true,
           "ciDownloadVerified": false,
           "immutableReleaseVerified": false,
-          "completeCorrespondingSource": false
+          "completeCorrespondingSource": false,
+          "canonicalArchiveFilename": "fontconfig-2.18.3.tar.bz2",
+          "releaseId": 475714677,
+          "assetId": 856915578,
+          "publishedAtUtc": "2026-12-09T19:32:47Z",
+          "publishedAssetBytes": 544066,
+          "publishedAssetDigest": "sha256:8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+          "releaseDraft": false,
+          "releasePrerelease": false
         }
       }
     },
