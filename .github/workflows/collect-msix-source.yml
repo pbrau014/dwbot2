@@ -598,7 +598,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           @'
-          import difflib, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request, zipfile
+          import contextlib, difflib, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.parse, urllib.request, zipfile
           from pathlib import Path
           assert sys.platform == 'win32' and sys.version_info[:3] == (3,15,2) and os.environ['GITHUB_ACTIONS']=='true'
           repo=Path.cwd()
@@ -665,13 +665,33 @@ jobs:
           iconv_tar=inputs/iconv_pin['filename']
           assert sha(source_tar)==source_pin['sha256'] and sha(iconv_tar)==iconv_pin['sha256']
           original_inputs={source_tar:sha(source_tar),iconv_tar:sha(iconv_tar)}
-          with tempfile.TemporaryDirectory(prefix='dwbot-lxml-',dir=Path(os.environ['LOCALAPPDATA']).resolve()) as temporary:
+          @contextlib.contextmanager
+          def isolated_lab():
+              local=Path(os.environ['LOCALAPPDATA']).resolve(strict=True)
+              work=Path(tempfile.mkdtemp(prefix='dwbot-lxml-',dir=local))
+              assert work.parent==local and work.name.startswith('dwbot-lxml-')
+              try:
+                  yield work
+              finally:
+                  for attempt in range(15):
+                      try:
+                          shutil.rmtree(work)
+                          break
+                      except FileNotFoundError:
+                          break
+                      except OSError:
+                          if attempt==14:
+                              raise
+                          time.sleep(1)
+                  assert not work.exists(), 'Laboratory cleanup incomplete'
+          with isolated_lab() as temporary:
               lab=Path(temporary)
               profile=lab/'profile'
               profile.mkdir()
               for name in ['Local','Roaming','Temp']: (profile/name).mkdir()
               env=dict(os.environ)
               env.update(LOCALAPPDATA=str(profile/'Local'),APPDATA=str(profile/'Roaming'),USERPROFILE=str(profile),HOME=str(profile),TEMP=str(profile/'Temp'),TMP=str(profile/'Temp'),PYTHONDONTWRITEBYTECODE='1',PIP_DISABLE_PIP_VERSION_CHECK='1')
+              env.update(MSBUILDDISABLENODEREUSE='1',MSBUILD_USE_SERVER='0',DOTNET_CLI_USE_MSBUILD_SERVER='0')
               for name in ('STATICBUILD','STATIC','STATIC_DEPS','WITHOUT_CYTHON','WITH_CYTHON','INCLUDE','LIBRARY','CFLAGS','PYTHONPATH','PYTHONHOME'): env.pop(name,None)
               assets={}
               asset_receipts=[]
@@ -706,15 +726,23 @@ jobs:
               patch=''.join(difflib.unified_diff(before.decode('utf-8').splitlines(True),source.read_text(encoding='utf-8').splitlines(True),fromfile='a/source/lib/iconv.c',tofile='b/source/lib/iconv.c'))
               (output/'libiconv-lab.patch').write_text(patch,encoding='utf-8',newline='\n')
               vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio'/'Installer'/'vswhere.exe'
-              found=run([vswhere,'-latest','-products','*','-requires','Microsoft.Component.MSBuild','-find',r'MSBuild\**\Bin\MSBuild.exe'],env=env).splitlines()
+              find_args=[vswhere,'-latest','-products','*','-requires','Microsoft.Component.MSBuild','Microsoft.VisualStudio.Component.VC.Tools.x86.x64']
+              pattern=['-find',r'MSBuild\**\Bin\MSBuild.exe']
+              found=run([*find_args,'-version','[17.0,18.0)',*pattern],env=env).splitlines()
+              if not found: found=run([*find_args,*pattern],env=env).splitlines()
               assert found
-              msbuild=Path(found[0].strip())
+              msbuild=Path(found[0].strip()).resolve(strict=True)
+              assert msbuild.is_file()
+              msbuild_version=run([msbuild,'/nologo','/version'],env=env).strip()
               project=native/'MSVC17'/'libiconv_static'/'libiconv_static.vcxproj'
-              run([msbuild,project,'/nologo','/m:2','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64','/p:WindowsTargetPlatformVersion='+build_pin['windowsSdkVersion']],cwd=project.parent,env=env)
+              build_args=['/nologo','/m:1','/nr:false','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64','/p:TrackFileAccess=false','/p:MinimalRebuildFromTracking=false','/p:UseMultiToolTask=false','/p:BuildInParallel=false','/p:WindowsTargetPlatformVersion='+build_pin['windowsSdkVersion']]
+              print(json.dumps({'phase':'libiconv-clean-build','msbuildVersion':msbuild_version,'msbuildSha256':sha(msbuild),'arguments':build_args}),flush=True)
+              run([msbuild,project,*build_args],cwd=project.parent,env=env)
               newlib=native/'MSVC17'/'x64'/'lib'/'libiconv_a.lib'
               assert newlib.is_file()
               original_lib=assets['iconv']/'lib'/'iconv_a.lib'
               assert original_lib.is_file() and sha(newlib)!=sha(original_lib)
+              print(json.dumps({'phase':'libiconv-clean-build-complete','modifiedLibraryBytes':newlib.stat().st_size,'modifiedLibrarySha256':sha(newlib),'historicalLibrarySha256':sha(original_lib)}),flush=True)
               modified_iconv=lab/'modified-iconv'
               shutil.copytree(assets['iconv'],modified_iconv)
               shutil.copyfile(newlib,modified_iconv/'lib'/'iconv_a.lib')
@@ -730,7 +758,9 @@ jobs:
                   assert len(wheels)==1 and wheels[0].name==wheel_pin['filename'],wheels
                   return wheels[0]
               baseline=build('baseline',assets)
+              print(json.dumps({'phase':'lxml-baseline-wheel-built','sha256':sha(baseline),'bytes':baseline.stat().st_size}),flush=True)
               modified=build('modified',{**assets,'iconv':modified_iconv})
+              print(json.dumps({'phase':'lxml-modified-wheel-built','sha256':sha(modified),'bytes':modified.stat().st_size}),flush=True)
               probe_code='''import hashlib,json,pathlib,sys
           root=pathlib.Path(sys.argv[1]).resolve()
           sys.path.insert(0,str(root))
@@ -766,6 +796,7 @@ jobs:
               for p,digest in original_inputs.items(): assert sha(p)==digest,p
               receipt={'check':'lxml-source-modified-static-relink','sourceRevision':os.environ['GITHUB_SHA'],'historicalStaticLibraryAssets':asset_receipts,'originalWheelSha256':sha(original_wheel),'baselineWheelSha256':sha(baseline),'modifiedWheelSha256':sha(modified),'originalIconvStaticLibrarySha256':sha(original_lib),'modifiedIconvStaticLibrarySha256':sha(newlib),'originalIconvSourceSha256':iconv_pin['originalMemberSha256'],'modifiedIconvSourceSha256':sha(source),'sourcePatchSha256':sha(output/'libiconv-lab.patch'),'original':first,'baseline':base_result,'modified':variant,'restored':restored,'originalNativeExtensionsBitForBitReproduced':first['native']==base_result['native'],'originalWheelBitForBitReproduced':sha(original_wheel)==sha(baseline),'sourceModifiedStaticRelinkingVerified':True,'originalInputsUnchanged':True,'actualWheelCorrespondenceVerified':first['native']==base_result['native'],'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           receipt['isolatedProfileRemoved']=True
+          receipt['nativeBuildHost']={'msbuildVersion':msbuild_version,'msbuildSha256':sha(msbuild),'arguments':build_args,'historicalCompilerIdentityVerified':False}
           (output/'LXML-RELINK-RECEIPT.json').write_text(json.dumps(receipt,indent=2,ensure_ascii=True)+'\n',encoding='utf-8')
           print(json.dumps(receipt,ensure_ascii=True),flush=True)
           '@ | python -I -

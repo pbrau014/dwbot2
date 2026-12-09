@@ -3197,6 +3197,47 @@
           },
           "distributionRelinkingVerified": false,
           "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48423573829,
+          "rebuildJobId": 148732351424,
+          "replacementJobId": 148756710884,
+          "labArtifact": {
+            "id": 16346907198,
+            "bytes": 8248991,
+            "sha256": "7236fca08055a453bf8207aff84d0180aae88c1a1548759b670dc4ff9d3dd73e",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
         }
       ]
     }
@@ -3959,29 +4000,29 @@
       }
     },
     "latestSuccessfulIntegratedWindows": {
-      "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
-      "workflowRunId": 48415938829,
-      "jobId": 148703895874,
+      "sourceRevision": "d8c362095fc64c6f5ffcacc80a13b2ce08a54baf",
+      "workflowRunId": 48428863699,
+      "jobId": 148751673308,
       "nodeVersion": "26.15.0",
       "windowsRegression": {
         "passed": 1270,
         "failed": 0,
         "skipped": 42,
-        "durationMs": 795499.4765
+        "durationMs": 720500.4084
       },
-      "canonicalFiles": 1189,
+      "canonicalFiles": 1197,
       "brandingFiles": 7,
-      "payloadFiles": 1201,
+      "payloadFiles": 1209,
       "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
-      "bytes": 75653141,
-      "sha256": "d3144aebba5aeccc7e0bada4e0771d8fd775d56fdfd5166acd83492006fe23c9",
+      "bytes": 75688063,
+      "sha256": "a6ce654994c75bf1a70df3702393acf807c3b83393cc0fb169043b0c169b3b12",
       "windowsSdkValidated": true,
       "signedForDevelopment": false,
       "uploaded": false,
       "productionQualified": false
     },
     "nextFunctionalReplacement": {
-      "status": "Four independent source-rebuilt isolated Windows DLL replacement runs recorded with identical original and modified SHA-256 identities; distribution-specific relinking and installation remain open",
+      "status": "Five independent source-rebuilt isolated Windows DLL replacement runs recorded with identical original and modified SHA-256 identities; distribution-specific relinking and installation remain open",
       "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
       "originalInputsPreserved": true,
       "productionQualified": false,
@@ -4147,6 +4188,47 @@
             "id": 16342587061,
             "bytes": 8248990,
             "sha256": "17a2a6316042fe34c46f9000b7b35ffe77fd1859659edbbce915ce56a7a6f556",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48423573829,
+          "rebuildJobId": 148732351424,
+          "replacementJobId": 148756710884,
+          "labArtifact": {
+            "id": 16346907198,
+            "bytes": 8248991,
+            "sha256": "7236fca08055a453bf8207aff84d0180aae88c1a1548759b670dc4ff9d3dd73e",
             "ciUploadAndRedownloadDigestMatched": true,
             "localSandboxZipRehashed": false
           },
@@ -4744,7 +4826,7 @@
       "exactZlibNgSourceVersionProven": false,
       "latestPassingReceipt": {
         "check": "windows-runtime-native-versions",
-        "sourceRevision": "75d2051eb2040f942d6bfcde48a6c8cf78055c0e",
+        "sourceRevision": "d8c362095fc64c6f5ffcacc80a13b2ce08a54baf",
         "pythonVersion": [
           3,
           15,
@@ -4814,8 +4896,8 @@
         "staticLinkageProven": false,
         "productionQualified": false,
         "isolatedProfileRemoved": true,
-        "workflowRunId": 48415938829,
-        "jobId": 148703895874
+        "workflowRunId": 48428863699,
+        "jobId": 148751673308
       }
     },
     "priorSuccessfulIntegratedWindowsAtOriginalRebuild": {
@@ -4854,10 +4936,11 @@
         48396091161,
         48402701379,
         48405867098,
-        48415938836
+        48415938836,
+        48423573829
       ],
       "functionalModifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
-      "successfulImageExecutions": 264,
+      "successfulImageExecutions": 330,
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
       "productionQualified": false
@@ -5439,7 +5522,7 @@
       "verifiedRuntimeSourceNoticeMembers": 17
     },
     "lxmlStaticRelinkLaboratory": {
-      "status": "Pending Windows CI execution",
+      "status": "Initial Windows reconstruction verified candidate downloads, source pins and reached native compilation; MSBuild FileTracker crashed before library linking. Corrected clean-build invocation and bounded cleanup require CI execution.",
       "historicalReleaseId": 323947479,
       "historicalReleaseTag": "2026.05.17",
       "historicalReleasePublishedAt": "2026-05-17T19:07:49Z",
@@ -5506,7 +5589,24 @@
       "sourceModifiedStaticRelinkingVerified": false,
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
-      "productionQualified": false
+      "productionQualified": false,
+      "initialAttempt": {
+        "sourceRevision": "387cc9b06d81519b9ae2904c7a758dc0b448411e",
+        "workflowRunId": 48431992182,
+        "jobId": 148761610350,
+        "conclusion": "failure",
+        "failedPhase": "Native libiconv compilation",
+        "errorCode": "MSB4018",
+        "exception": "System.IndexOutOfRangeException in Microsoft.Build.Utilities.FileTracker.FileIsUnderNormalizedPath",
+        "hostMsbuild": "Visual Studio 18 Enterprise",
+        "candidateArchiveAndOriginalWheelChecksumChecksReached": true,
+        "sourcePatchApplicationReached": true,
+        "modifiedStaticLibraryBuilt": false,
+        "sourceModifiedStaticRelinkingVerified": false,
+        "secondaryCleanupFailure": "WinError 145 directory not empty; runner subsequently reported orphan vctip",
+        "correctiveAction": "Force full rebuild with tracking and minimal rebuild disabled, single MSBuild node and node reuse disabled; disable MSBuild server and use bounded isolated directory cleanup retries. Prefer VS 2022 when available, otherwise record the installed candidate toolset.",
+        "ciCorrectionVerified": false
+      }
     },
     "distributionRelinkLaboratory": {
       "status": "Pending Windows CI execution",
