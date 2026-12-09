@@ -253,6 +253,14 @@
       "upstreamRepository": "lovell/sharp-libvips",
       "upstreamRevision": "ebb95f8add54eee8bed840e3fb587e4cbec857d7",
       "upstreamPath": "versions.properties"
+    },
+    {
+      "path": "third-party/source-materials/librsvg-2.63.2/Cargo.lock",
+      "bytes": 86466,
+      "gitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "upstreamRepository": "GNOME/librsvg",
+      "upstreamRevision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
+      "upstreamPath": "Cargo.lock"
     }
   ],
   "sourceArchiveCandidates": [
@@ -407,12 +415,14 @@
     },
     {
       "name": "fontconfig-2.18.3.tar.bz2",
-      "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
+      "url": "https://gitlab.freedesktop.org/api/v4/projects/890/repository/archive.tar.bz2?sha=2.18.3",
       "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
-      "upstreamRecipePath": "src/fontconfig.mk"
+      "upstreamRecipePath": "src/fontconfig.mk",
+      "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
+      "downloadEndpointStatus": "Candidate official repository archive API; original compressed-byte SHA-256 required."
     },
     {
       "name": "freetype-2.14.3.tar.xz",
@@ -613,5 +623,53 @@
     "fileCount": 1092,
     "hashMismatches": 0,
     "scope": "historical application-stage files only; not the current MSIX stage"
+  },
+  "expandedCollectionAttempt": {
+    "sourceRevision": "a93f26bf7fbe1e6e9f8b7ae5367f4d35da65d2a6",
+    "workflowRunId": 48197485655,
+    "workflowJobId": 147940951725,
+    "verifiedArchiveCount": 15,
+    "verifiedArchiveNames": [
+      "libvips-8.18.7.tar.xz",
+      "cairo-1.18.6.tar.xz",
+      "librsvg-2.63.2.tar.xz",
+      "libiconv-1.18.tar.gz",
+      "libxml2-2.14.6.tar.xz",
+      "libxslt-1.1.43.tar.xz",
+      "zlib-1.3.2.tar.gz",
+      "glib-2.90.0.tar.xz",
+      "pango-1.58.2.tar.xz",
+      "fribidi-1.0.17.tar.xz",
+      "libexif-0.6.26.tar.xz",
+      "libheif-1.23.5.tar.gz",
+      "libffi-3.8.0.tar.gz",
+      "libarchive-3.8.9.tar.xz",
+      "expat-2.8.5.tar.bz2"
+    ],
+    "failedArchive": "fontconfig-2.18.3.tar.bz2",
+    "httpStatus": 406,
+    "artifactUploaded": false,
+    "notReachedCount": 16,
+    "completeCorrespondingSource": false,
+    "windowsRegression": {
+      "workflowRunId": 48197485628,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
+  },
+  "rustSourceEvidence": {
+    "repository": "GNOME/librsvg",
+    "revision": "073326620abe168bb8be07d9c52595a5d19d1ecb",
+    "tag": "2.63.2",
+    "cargoLockPath": "third-party/source-materials/librsvg-2.63.2/Cargo.lock",
+    "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+    "totalLockPackages": 366,
+    "registryPackagesWithSha256": 357,
+    "gitSourcePackages": 0,
+    "registryArchivesCollected": false,
+    "releaseTarballLockReconciled": false,
+    "actualWindowsBuildFeaturesReconciled": false,
+    "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components."
   }
 }
