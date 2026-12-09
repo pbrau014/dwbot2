@@ -734,8 +734,29 @@ jobs:
               msbuild=Path(found[0].strip()).resolve(strict=True)
               assert msbuild.is_file()
               msbuild_version=run([msbuild,'/nologo','/version'],env=env).strip()
+              vsroot=msbuild.parents[3]
+              vcvars=vsroot/'VC'/'Auxiliary'/'Build'/'vcvarsall.bat'
+              assert vcvars.is_file()
+              versions=[p.name for p in (vsroot/'VC'/'Tools'/'MSVC').iterdir() if p.is_dir() and re.fullmatch(r'14\.[34]\d\.\d+',p.name) and (p/'bin'/'Hostx64'/'x64'/'cl.exe').is_file()]
+              assert versions,'No compatible installed v143 x64 compiler'
+              selected=max(versions,key=lambda x:tuple(map(int,x.split('.'))))
+              cmd=Path(os.environ['SystemRoot'])/'System32'/'cmd.exe'
+              command='"'+str(cmd)+'" /d /s /c "call "'+str(vcvars)+'" x64 -vcvars_ver='+selected+' >nul && set"'
+              captured=subprocess.run(command,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf-8',errors='replace',timeout=120,check=True)
+              vcenv={}
+              for line in captured.stdout.splitlines():
+                  if '=' in line and not line.startswith('='):
+                      key,value=line.split('=',1)
+                      vcenv[key.upper()]=value
+              assert vcenv.get('VCTOOLSVERSION','').rstrip('\\/')==selected and vcenv.get('VSCMD_ARG_TGT_ARCH','').lower()=='x64'
+              env.update(vcenv)
+              env.update(DISTUTILS_USE_SDK='1',MSSdk='1',CL='/GL-',MSBUILDDISABLENODEREUSE='1',MSBUILD_USE_SERVER='0',DOTNET_CLI_USE_MSBUILD_SERVER='0')
+              compiler=Path(shutil.which('cl.exe',path=env['PATH'])).resolve(strict=True)
+              nmake=Path(shutil.which('nmake.exe',path=env['PATH'])).resolve(strict=True)
+              assert compiler== (vsroot/'VC'/'Tools'/'MSVC'/selected/'bin'/'Hostx64'/'x64'/'cl.exe').resolve() or compiler.is_relative_to(vsroot/'VC'/'Tools'/'MSVC'/selected)
+              cscript=Path(os.environ['SystemRoot'])/'System32'/'cscript.exe'
               project=native/'MSVC17'/'libiconv_static'/'libiconv_static.vcxproj'
-              build_args=['/nologo','/m:1','/nr:false','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64','/p:TrackFileAccess=false','/p:MinimalRebuildFromTracking=false','/p:UseMultiToolTask=false','/p:BuildInParallel=false','/p:WindowsTargetPlatformVersion='+build_pin['windowsSdkVersion']]
+              build_args=['/nologo','/m:1','/nr:false','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64','/p:TrackFileAccess=false','/p:MinimalRebuildFromTracking=false','/p:UseMultiToolTask=false','/p:BuildInParallel=false','/p:WholeProgramOptimization=false','/p:VCToolsVersion='+selected,'/p:WindowsTargetPlatformVersion='+build_pin['windowsSdkVersion']]
               print(json.dumps({'phase':'libiconv-clean-build','msbuildVersion':msbuild_version,'msbuildSha256':sha(msbuild),'arguments':build_args}),flush=True)
               run([msbuild,project,*build_args],cwd=project.parent,env=env)
               newlib=native/'MSVC17'/'x64'/'lib'/'libiconv_a.lib'
@@ -743,9 +764,66 @@ jobs:
               original_lib=assets['iconv']/'lib'/'iconv_a.lib'
               assert original_lib.is_file() and sha(newlib)!=sha(original_lib)
               print(json.dumps({'phase':'libiconv-clean-build-complete','modifiedLibraryBytes':newlib.stat().st_size,'modifiedLibrarySha256':sha(newlib),'historicalLibrarySha256':sha(original_lib)}),flush=True)
+              # Rebuild the full baseline static dependency set from the exact verified source snapshots.
+              source_pins={row['repository'].split('/')[-1]:row for row in review['consistentCompilerRebuild']['sourceArchives']}
+              assert set(source_pins)=={'libiconv','zlib','libxml2','libxslt'}
+              def source_for(name,label):
+                  pin=source_pins[name]
+                  archive=inputs/pin['filename']
+                  original_inputs[archive]=pin['sha256']
+                  return unpack_tar(archive,lab/label,pin['sha256'])
+              baseline_iconv=source_for('libiconv','baseline-iconv')
+              base_project=baseline_iconv/'MSVC17'/'libiconv_static'/'libiconv_static.vcxproj'
+              run([msbuild,base_project,*build_args],cwd=base_project.parent,env=env)
+              base_iconv_lib=baseline_iconv/'MSVC17'/'x64'/'lib'/'libiconv_a.lib'
+              assert base_iconv_lib.is_file() and sha(base_iconv_lib)!=sha(newlib)
+              zlib=source_for('zlib','native-zlib')
+              xml=source_for('libxml2','native-xml2')
+              xslt=source_for('libxslt','native-xslt')
+              run([nmake,'/f','win32/Makefile.msc','zlib_a.lib'],cwd=zlib,env=env)
+              assert (zlib/'zlib_a.lib').is_file()
+              shutil.copyfile(zlib/'zlib_a.lib',zlib/'zlib.lib')
+              iconv_inc=baseline_iconv/'source'/'include'
+              iconv_lib=base_iconv_lib.parent
+              xml_win=xml/'win32'
+              run([cscript,'//nologo','configure.js','lib='+str(zlib)+';'+str(iconv_lib),'include='+str(zlib)+';'+str(iconv_inc),'vcmanifest=yes','zlib=yes'],cwd=xml_win,env=env)
+              run([nmake,'libxmla'],cwd=xml_win,env=env)
+              xml_lib=xml_win/'bin.msvc'
+              xml_inc=xml/'include'
+              xslt_win=xslt/'win32'
+              run([cscript,'//nologo','configure.js','lib='+str(zlib)+';'+str(iconv_lib)+';'+str(xml_lib),'include='+str(zlib)+';'+str(iconv_inc)+';'+str(xml_inc),'vcmanifest=yes','zlib=yes'],cwd=xslt_win,env=env)
+              run([nmake,'libxslta','libexslta'],cwd=xslt_win,env=env)
+              def bundle(label,headers,libraries):
+                  target=lab/label
+                  (target/'include').mkdir(parents=True)
+                  (target/'lib').mkdir()
+                  for source_dir,prefix in headers:
+                      for header in source_dir.rglob('*.h'):
+                          assert header.is_file()
+                          dest=target/'include'/prefix/header.relative_to(source_dir)
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          assert not dest.exists()
+                          shutil.copyfile(header,dest)
+                  for name,original in libraries.items():
+                      assert original.is_file() and original.stat().st_size>0,original.name
+                      shutil.copyfile(original,target/'lib'/name)
+                  return target
+              rebuilt={
+                  'iconv':bundle('rebuilt-iconv',[(iconv_inc,'')],{'iconv_a.lib':base_iconv_lib}),
+                  'zlib':bundle('rebuilt-zlib',[(zlib,'')],{'zlib.lib':zlib/'zlib.lib'}),
+                  'libxml2':bundle('rebuilt-xml2',[(xml_inc/'libxml','libxml')],{'libxml2_a.lib':xml_lib/'libxml2_a.lib'}),
+                  'libxslt':bundle('rebuilt-xslt',[(xslt/'libxslt','libxslt'),(xslt/'libexslt','libexslt')],{'libxslt_a.lib':xslt_win/'bin.msvc'/'libxslt_a.lib','libexslt_a.lib':xslt_win/'bin.msvc'/'libexslt_a.lib'})
+              }
+              # Restrict zlib include bundle to the upstream recipe's public headers.
+              for header in (rebuilt['zlib']/'include').rglob('*.h'):
+                  if header.name not in ('zlib.h','zconf.h') or header.parent!=rebuilt['zlib']/'include': header.unlink()
+              assert (rebuilt['zlib']/'include'/'zlib.h').is_file() and (rebuilt['zlib']/'include'/'zconf.h').is_file()
               modified_iconv=lab/'modified-iconv'
-              shutil.copytree(assets['iconv'],modified_iconv)
+              shutil.copytree(rebuilt['iconv'],modified_iconv)
               shutil.copyfile(newlib,modified_iconv/'lib'/'iconv_a.lib')
+              rebuilt_lib_hashes={p.name:sha(p) for b in rebuilt.values() for p in (b/'lib').glob('*.lib')}
+              assert len(rebuilt_lib_hashes)==5
+              print(json.dumps({'phase':'all-native-static-libraries-rebuilt','compilerVersion':selected,'compilerSha256':sha(compiler),'librarySha256':rebuilt_lib_hashes}),flush=True)
               build_code='import json,os,runpy,sys; sys.path.insert(0,os.getcwd()); import buildlibxml; buildlibxml.download_and_extract_windows_binaries=lambda destdir,arch=None:json.loads(os.environ["DWBOT_VERIFIED_STATIC_DIRS"]); sys.argv=["setup.py","bdist_wheel","--dist-dir",os.environ["DWBOT_WHEEL_OUTPUT"]]; runpy.run_path("setup.py",run_name="__main__")'
               def build(label,libraries):
                   project=unpack_tar(source_tar,lab/(label+'-source'),source_pin['sha256'])
@@ -757,9 +835,9 @@ jobs:
                   wheels=list(wheel_dir.glob('*.whl'))
                   assert len(wheels)==1 and wheels[0].name==wheel_pin['filename'],wheels
                   return wheels[0]
-              baseline=build('baseline',assets)
+              baseline=build('baseline',rebuilt)
               print(json.dumps({'phase':'lxml-baseline-wheel-built','sha256':sha(baseline),'bytes':baseline.stat().st_size}),flush=True)
-              modified=build('modified',{**assets,'iconv':modified_iconv})
+              modified=build('modified',{**rebuilt,'iconv':modified_iconv})
               print(json.dumps({'phase':'lxml-modified-wheel-built','sha256':sha(modified),'bytes':modified.stat().st_size}),flush=True)
               probe_code='''import hashlib,json,pathlib,sys
           root=pathlib.Path(sys.argv[1]).resolve()
@@ -796,7 +874,10 @@ jobs:
               for p,digest in original_inputs.items(): assert sha(p)==digest,p
               receipt={'check':'lxml-source-modified-static-relink','sourceRevision':os.environ['GITHUB_SHA'],'historicalStaticLibraryAssets':asset_receipts,'originalWheelSha256':sha(original_wheel),'baselineWheelSha256':sha(baseline),'modifiedWheelSha256':sha(modified),'originalIconvStaticLibrarySha256':sha(original_lib),'modifiedIconvStaticLibrarySha256':sha(newlib),'originalIconvSourceSha256':iconv_pin['originalMemberSha256'],'modifiedIconvSourceSha256':sha(source),'sourcePatchSha256':sha(output/'libiconv-lab.patch'),'original':first,'baseline':base_result,'modified':variant,'restored':restored,'originalNativeExtensionsBitForBitReproduced':first['native']==base_result['native'],'originalWheelBitForBitReproduced':sha(original_wheel)==sha(baseline),'sourceModifiedStaticRelinkingVerified':True,'originalInputsUnchanged':True,'actualWheelCorrespondenceVerified':first['native']==base_result['native'],'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           receipt['isolatedProfileRemoved']=True
-          receipt['nativeBuildHost']={'msbuildVersion':msbuild_version,'msbuildSha256':sha(msbuild),'arguments':build_args,'historicalCompilerIdentityVerified':False}
+          receipt['nativeBuildHost']={'msbuildVersion':msbuild_version,'msbuildSha256':sha(msbuild),'arguments':build_args,'selectedCompilerVersion':selected,'selectedCompilerSha256':sha(compiler),'historicalCompilerIdentityVerified':False}
+          receipt['rebuiltStaticLibrarySha256']=rebuilt_lib_hashes
+          receipt['historicalStaticLibrariesUsedForLinking']=False
+          receipt['rebuiltBaselineIconvSha256']=rebuilt_lib_hashes['iconv_a.lib']
           (output/'LXML-RELINK-RECEIPT.json').write_text(json.dumps(receipt,indent=2,ensure_ascii=True)+'\n',encoding='utf-8')
           print(json.dumps(receipt,ensure_ascii=True),flush=True)
           '@ | python -I -

@@ -5522,7 +5522,7 @@
       "verifiedRuntimeSourceNoticeMembers": 17
     },
     "lxmlStaticRelinkLaboratory": {
-      "status": "Initial Windows reconstruction verified candidate downloads, source pins and reached native compilation; MSBuild FileTracker crashed before library linking. Corrected clean-build invocation and bounded cleanup require CI execution.",
+      "status": "Clean libiconv build passed; original precompiled static libraries are incompatible with current compiler. Rebuild all four native dependency candidates from verified source using one selected x64 compiler environment, then compare baseline and modified lxml wheels. Historical binary correspondence is not inferred.",
       "historicalReleaseId": 323947479,
       "historicalReleaseTag": "2026.05.17",
       "historicalReleasePublishedAt": "2026-05-17T19:07:49Z",
@@ -5605,11 +5605,62 @@
         "sourceModifiedStaticRelinkingVerified": false,
         "secondaryCleanupFailure": "WinError 145 directory not empty; runner subsequently reported orphan vctip",
         "correctiveAction": "Force full rebuild with tracking and minimal rebuild disabled, single MSBuild node and node reuse disabled; disable MSBuild server and use bounded isolated directory cleanup retries. Prefer VS 2022 when available, otherwise record the installed candidate toolset.",
-        "ciCorrectionVerified": false
+        "ciCorrectionVerified": true
+      },
+      "secondAttempt": {
+        "sourceRevision": "18c0928c692fa2c3b0bf1a739b59751251e3267a",
+        "workflowRunId": 48432920480,
+        "jobId": 148765049810,
+        "conclusion": "failure",
+        "fileTrackerCorrectionPassed": true,
+        "modifiedStaticLibraryCompiled": true,
+        "modifiedLibraryBytes": 3516044,
+        "modifiedLibrarySha256": "8852b67449214ac59465a50e45d1040c51b3a8099443beaf58a5f24377f85d09",
+        "historicalLibrarySha256": "19be0a7efb7197972e5bafaeab36fd6be556d7dd3f7c160c83ccebb339cc1cb0",
+        "msbuildVersion": "18.12.3.55912",
+        "msbuildSha256": "2b6db2db3cd988c8d385266f952ecf970084f729a14573e5671866a3c800faab",
+        "failedPhase": "Linking reconstructed lxml against historical compiler-specific static objects",
+        "errors": [
+          "C1047",
+          "LNK1257"
+        ],
+        "sourceModifiedStaticRelinkingVerified": false
+      },
+      "consistentCompilerRebuild": {
+        "sourceArchives": [
+          {
+            "repository": "winlibs/libiconv",
+            "revision": "880a1fa8b5581e37e136a7b051947d3ea39097b6",
+            "filename": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+            "sha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb"
+          },
+          {
+            "repository": "winlibs/libxml2",
+            "revision": "bb84678855e3407fc88180295c992f9c984e28e0",
+            "filename": "winlibs-libxml2-bb84678855e3407fc88180295c992f9c984e28e0.tar.gz",
+            "sha256": "199031bd1d286b952ad13cd30d8fce384f599b22fbcba0e353a30cdb4c308df1"
+          },
+          {
+            "repository": "winlibs/libxslt",
+            "revision": "c0076eaa6e0d1f99e01107e8db225a308eb1e543",
+            "filename": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543.tar.gz",
+            "sha256": "99713284e069bcbd253eb0b418c7ef6f3e7323cfa05a65e0d8b15cb3f9333deb"
+          },
+          {
+            "repository": "winlibs/zlib",
+            "revision": "0089522e62e6b5d4950e62bd20f0cb06a9288413",
+            "filename": "winlibs-zlib-0089522e62e6b5d4950e62bd20f0cb06a9288413.tar.gz",
+            "sha256": "20e379a6394b8375eb56a44d2fb932d8f97e776e8f380f41821cd19ef22f8a7a"
+          }
+        ],
+        "sourceRecipeRepository": "lxml/libxml2-win-binaries",
+        "sourceRecipeRevision": "4e8ae01f61145dc823ce2ae1d79f06241b7b46de",
+        "scope": "Use upstream x64 static MSVC17/libiconv project, zlib nmake target and libxml2/libxslt configure.js and nmake targets; single selected v143 compiler environment; keep original downloaded assets separately verified. Neither historical compiler identity nor exact original wheel correspondence is assumed.",
+        "ciVerified": false
       }
     },
     "distributionRelinkLaboratory": {
-      "status": "Pending Windows CI execution",
+      "status": "Pending CI execution for actual unsigned MSIX payload replacement plus standalone and event-specific Reader inventory and portable unsigned preview payload replacement. Final signed and installed distributions are not qualified.",
       "scope": "Build a fresh canonical stage and unsigned development MSIX, reconcile every extracted payload byte against the exact build receipt; execute source-modified libvips using a disposable subset of the actual unpacked MSIX payload, restore originals and verify all original payload files; build the existing standalone Reader from the same canonical stage and reconcile its actual runtime inventory and notices. No installed MSIX, signing, EXE or portable distribution acceptance is claimed.",
       "unsignedMsixPayloadReplacementVerified": false,
       "standaloneReaderNativeDependencyApplicabilityVerified": false,
@@ -5617,6 +5668,14 @@
       "portableAcceptance": false,
       "msixInstalledAcceptance": false,
       "productionQualified": false
+    },
+    "readerLicenseRemediation": {
+      "status": "Event-specific builder now requires and verifies the actual pinned Node license for real Windows PE runtimes; copies the exact bundled notice and verifies output inventory. Standalone stage checks remain in force.",
+      "runtimeVersion": "26.15.0",
+      "officialWindowsLicenseSha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9",
+      "eventSpecificReaderInventoryProbePending": true,
+      "ciVerified": false,
+      "finalLegalAcceptance": false
     }
   }
 }
