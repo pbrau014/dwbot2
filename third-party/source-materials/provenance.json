@@ -3066,11 +3066,98 @@
           "bytes": 8248991,
           "sha256": "28dd3231363ee32381aa0f95c7f10ad9720cea5122c55e0a1d9f9123fbd74efe",
           "ciUploadAndRedownloadDigestMatched": true,
-          "localSandboxZipRehashed": false
+          "localSandboxZipRehashed": true,
+          "localDllSha256Verified": true,
+          "localZipEntries": 4,
+          "patchSha256": "c76615f0a9c639b2a37e4b440ab71d252541a5e04192e04042fbb0af0744668a"
         },
         "distributionRelinkingVerified": false,
         "legalReviewVerified": false
-      }
+      },
+      "repeatedFunctionalSourceReplacementReceipts": [
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "35c1f409adfb66de3b6b8fcf2dfb248bd35531d6",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48402701379,
+          "rebuildJobId": 148658174650,
+          "replacementJobId": 148679828908,
+          "labArtifact": {
+            "id": 16337511274,
+            "bytes": 8248991,
+            "sha256": "153e94f4cb2c3f8a70b6f89d3a4a2b75842a6add4e31029dc3d49530265ca601",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48405867098,
+          "rebuildJobId": 148669354884,
+          "replacementJobId": 148690824989,
+          "labArtifact": {
+            "id": 16339310681,
+            "bytes": 8248991,
+            "sha256": "4c7927fe3e4fcdc8ad37da10695c5f373adb56d683ed3614dc758c0407f7a688",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        }
+      ]
     }
   },
   "executionPolicy": {
@@ -3117,13 +3204,12 @@
     "verifiedUpstreamFileCount": 119,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
-      "Cairo full original LGPL/MPL and auxiliary notice files in verified artifact, not all committed",
       "All per-file and Rust crate notices; reconcile actual compiled features and final distributed binary set"
     ],
     "archiveNoticeEvidence": "Separate CI extraction of named notices from individually SHA-256 verified native archives; deliberately partial even when all native archives pass. Commit and reconcile extracted bytes after artifact verification.",
     "mirrorLicenseCaveat": "Fontconfig, FreeType and TIFF tag mirror file identities do not by themselves establish the exact release archive or final binary correspondence.",
     "runtimeLicenseCaveat": "Source-tree Node and CPython LICENSE files supplement, do not replace, original exact runtime distribution license files.",
-    "verifiedArchiveNoticeFileCount": 7,
+    "verifiedArchiveNoticeFileCount": 23,
     "nativeExceptionInvestigation": {
       "nineUpstreamSymlinksConfirmed": [
         "librsvg:gdk-pixbuf-loader/COPYING.LIB",
@@ -3161,6 +3247,15 @@
       ],
       "sourceArtifactId": 16253938536,
       "scope": "All packaged regular files and complete immutable upstream tree filenames inspected; exact packaged Cargo metadata and upstream manifests retained. Author metadata is not a copyright ownership determination. Legal review and compiled-feature applicability remain outstanding."
+    },
+    "consolidatedArchiveNoticeReconciliation": {
+      "sourceArtifactId": 16329585436,
+      "newlyRetainedExactCairoNotices": 8,
+      "newlyRetainedExactAomNotices": 8,
+      "originalAomLicenseAndPatentTermsMatchRetainedFiles": true,
+      "originalCairoFullLgplAndMplTextsRetained": true,
+      "auxiliaryNoticePresenceDoesNotProveCompiledApplicability": true,
+      "completeCopyrightCoverage": false
     }
   },
   "verifiedArchiveNoticeFiles": [
@@ -3233,6 +3328,166 @@
       "sha256": "d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5",
       "bytes": 25292,
       "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/CAIRO-AUTHORS.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/AUTHORS",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "fe5a883e8b87188896d5f86ef87e4b2af208b0e5",
+      "sha256": "7118b55c2d911781622ecb281d9e11fd7eeb5f46c8925e6d740f96f89e79a8fe",
+      "bytes": 8148,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-COPYING-LGPL-2.1.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/COPYING-LGPL-2.1",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "f1ed6182c52833b498109b1a9403ea83fc8bf465",
+      "sha256": "9e9e8608c4cdda51a78cc3a385f4ec9a2e4c96d5ecad74ac8bca5fca3e563b7d",
+      "bytes": 26533,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-COPYING-MPL-1.1.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/COPYING-MPL-1.1",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "7714141d154290f53e9e60c615a8edc9b51a8df7",
+      "sha256": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f",
+      "bytes": 25755,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-PERF-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/perf/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "17754cf7b297119355ac92d9302be1c2330a242b",
+      "sha256": "6f93b45ea874706058ae35bc02df79c3f9daf00948672eea8394cc25d1327d49",
+      "bytes": 229,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-TEST-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/test/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "3db71fb08e842c3efebd102cb773f12f603d0094",
+      "sha256": "a37812e0e27a211272d4c27fa45028c3653e78bb708acccb77c94128dc72b98e",
+      "bytes": 1026,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-UTIL-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/util/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "ea44bb6f5c86be9b38040f66209e4921d09ae365",
+      "sha256": "008e976b6e5e7155ee24322073f42cab7cd6daf90bc2322f1d5c3aacab94111c",
+      "bytes": 138,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-SCRIPT-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/util/cairo-script/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "66ad7840fb52f6abbbeaae22e7ab8fa571092894",
+      "sha256": "25f4d4ce651b1ee6aff713ff986275d6c190a8537e36437886f8bf1497b0a174",
+      "bytes": 656,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/CAIRO-TRACE-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/util/cairo-trace/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "37aeee076fc941d6720c40153a8d02ad505a2833",
+      "sha256": "421158645572270264a980b8b130dd988138e4dae20144e22455446e0ef90902",
+      "bytes": 179,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-AUTHORS.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/AUTHORS",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "0582a75a36ca34a14d5187d2dd2a6e97d58ac9be",
+      "sha256": "c31b80ca48fde06ca03aef2f3dec15413fe0c2661fe6b56e86ccd69dbc6f9a1d",
+      "bytes": 13178,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-FASTFEAT-LICENSE.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/fastfeat/LICENSE",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "ee48fe6809000c2acad51285ed1ba978790addf0",
+      "sha256": "499041ddee5227b6f29ca06c17803e5fe24d60f243c69635cd76b7ba08d0ddd5",
+      "bytes": 1504,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-GOOGLETEST-LICENSE.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/googletest/src/LICENSE",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "1941a11f8ce94389160b458927a29ba217542818",
+      "sha256": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+      "bytes": 1475,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-HIGHWAY-LICENSE-BSD3.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/highway/LICENSE-BSD3",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "51d1bd4b412d3796c53935452c27ff251b9586ce",
+      "sha256": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2",
+      "bytes": 1515,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-LIBWEBM-AUTHORS.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/libwebm/AUTHORS.TXT",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "59b648ca68b683dee0cf159f11829c7683e2adc4",
+      "sha256": "3edb5f5496bfff3d6d4a62fa75fe996b814920d0d6e348c2e65c589e7ac5d177",
+      "bytes": 137,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-LIBYUV-LICENSE.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/libyuv/LICENSE",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "c911747a6b53f063503992c3903d932f54cf6c57",
+      "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+      "bytes": 1506,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-VECTOR-LICENSE.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/vector/LICENSE",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "afcb9f00a5364b0af2b0473d0d19e8c1dd8418d5",
+      "sha256": "ff6c857ce2708e87701323078aef115c1872a1f80a9649f86dc899b48083bc60",
+      "bytes": 1084,
+      "artifactId": 16329585436
+    },
+    {
+      "path": "licenses/AOM-X86INC-LICENSE.txt",
+      "archive": "libaom-3.15.1.tar.gz",
+      "archiveMember": "libaom-3.15.1/third_party/x86inc/LICENSE",
+      "archiveSha256": "8ca0c52746174603500f0adb6f2a215d69c9ca2aab2acb3caa06fb791d8d01bf",
+      "gitBlobSha1": "7d07645a17151fb6d220a669c4c56abe1f8a6097",
+      "sha256": "719d8fa235f2068e0ae6d6a7dceb0a7720d7840f0f0ebed29957989e6ded3cd8",
+      "bytes": 936,
+      "artifactId": 16329585436
     }
   ],
   "nativeNoticeCollectionReceipt": {
@@ -3602,7 +3857,11 @@
         "ciUploadDigestMatched": true,
         "ciRedownloadDigestMatched": true,
         "allConstituentArchivesIndependentlyRehashed": true,
-        "localSandboxZipRehashed": false
+        "localSandboxZipRehashed": true,
+        "localZipEntries": 393,
+        "localNativeArchivesRehashedAgainstReceipt": 32,
+        "localRustArchivesRehashedAgainstReceiptAndLockedCargo": 357,
+        "localCargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c"
       },
       "nativeNotices": {
         "artifactId": 16329125511,
@@ -3633,32 +3892,44 @@
       },
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
-      "productionQualified": false
+      "productionQualified": false,
+      "draftReleaseAsset": {
+        "releaseId": 474515642,
+        "assetId": 857426636,
+        "filename": "dwbot-0.1.14-original-389-archives.zip",
+        "state": "uploaded",
+        "bytes": 193092479,
+        "sha256": "852dc2e4d2ffeac31435b6e6aac947f1ff3a5cc28ebe2c039bb2b97b1164d36a",
+        "githubMetadataMatched": true,
+        "ownerReportedLocalByteVerification": true,
+        "draft": true,
+        "publicAvailabilityVerified": false
+      }
     },
     "latestSuccessfulIntegratedWindows": {
-      "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
-      "workflowRunId": 48388771591,
-      "jobId": 148606440094,
+      "sourceRevision": "b542ca57e6bfe447080e3686f9476cd13debfb60",
+      "workflowRunId": 48406508666,
+      "jobId": 148674797065,
       "nodeVersion": "26.15.0",
       "windowsRegression": {
         "passed": 1270,
         "failed": 0,
         "skipped": 42,
-        "durationMs": 854325.0501
+        "durationMs": 820531.3016
       },
       "canonicalFiles": 1173,
       "brandingFiles": 7,
       "payloadFiles": 1185,
       "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
-      "bytes": 75600930,
-      "sha256": "56e6482740ba51694c0ffd1708e8d73c77ee25c7a3a901ae3ad8dd1904b25e47",
+      "bytes": 75608599,
+      "sha256": "de5d98f6d4d65ae520156b8f5cab391038bf1b7daefdcc4cf9cee2a78c902e17",
       "windowsSdkValidated": true,
       "signedForDevelopment": false,
       "uploaded": false,
       "productionQualified": false
     },
     "nextFunctionalReplacement": {
-      "status": "Passed source-rebuilt isolated Windows library replacement; distribution-specific installation and relinking remain outstanding",
+      "status": "Three independent source-rebuilt isolated Windows DLL replacement runs passed with identical original and modified hashes. Distribution-specific installation and relinking remain outstanding.",
       "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
       "originalInputsPreserved": true,
       "productionQualified": false,
@@ -3698,11 +3969,98 @@
           "bytes": 8248991,
           "sha256": "28dd3231363ee32381aa0f95c7f10ad9720cea5122c55e0a1d9f9123fbd74efe",
           "ciUploadAndRedownloadDigestMatched": true,
-          "localSandboxZipRehashed": false
+          "localSandboxZipRehashed": true,
+          "localDllSha256Verified": true,
+          "localZipEntries": 4,
+          "patchSha256": "c76615f0a9c639b2a37e4b440ab71d252541a5e04192e04042fbb0af0744668a"
         },
         "distributionRelinkingVerified": false,
         "legalReviewVerified": false
-      }
+      },
+      "repeatedPassingReceipts": [
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "35c1f409adfb66de3b6b8fcf2dfb248bd35531d6",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48402701379,
+          "rebuildJobId": 148658174650,
+          "replacementJobId": 148679828908,
+          "labArtifact": {
+            "id": 16337511274,
+            "bytes": 8248991,
+            "sha256": "153e94f4cb2c3f8a70b6f89d3a4a2b75842a6add4e31029dc3d49530265ca601",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        },
+        {
+          "check": "windows-isolated-dll-replacement",
+          "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "variantKind": "source-rebuilt version-string function variant",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "addonSha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e",
+          "nodeExeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+          "matchingImportSymbols": 95,
+          "loadedOriginalAndVariantPathsVerified": true,
+          "imageCasesPerRun": 22,
+          "imageExecutions": 66,
+          "negativeInputChecksPerRun": 2,
+          "matchingImageOutputs": true,
+          "originalInventoryRejectedVariant": true,
+          "originalInventoryRestored": true,
+          "originalInputsUnchanged": true,
+          "inventoryFiles": 125,
+          "sourceRebuildVerified": true,
+          "functionalSourceModificationVerified": true,
+          "markerBefore": "8.18.7",
+          "markerAfter": "8.18.7 DWBOT-LAB-RELINK",
+          "markerRestored": "8.18.7",
+          "productionQualified": false,
+          "completeCorrespondingSource": false,
+          "isolatedCopyRemoved": true,
+          "workflowRunId": 48405867098,
+          "rebuildJobId": 148669354884,
+          "replacementJobId": 148690824989,
+          "labArtifact": {
+            "id": 16339310681,
+            "bytes": 8248991,
+            "sha256": "4c7927fe3e4fcdc8ad37da10695c5f373adb56d683ed3614dc758c0407f7a688",
+            "ciUploadAndRedownloadDigestMatched": true,
+            "localSandboxZipRehashed": false
+          },
+          "distributionRelinkingVerified": false,
+          "legalReviewVerified": false
+        }
+      ]
     },
     "independentlyDownloadedLatestSourceEvidence": {
       "sourceRevision": "8f265a99ca904a2a1385d9384059482f75a27ec0",
@@ -3843,7 +4201,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3863,7 +4221,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3883,7 +4241,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3903,7 +4261,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3923,7 +4281,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3943,7 +4301,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3963,7 +4321,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -3983,7 +4341,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4008,7 +4366,7 @@
             },
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4028,7 +4386,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4048,7 +4406,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4068,7 +4426,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4088,7 +4446,7 @@
             "gitlinks": {},
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         }
       ],
@@ -4108,7 +4466,7 @@
             "archiveEntries": 32,
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4126,7 +4484,7 @@
             "archiveEntries": 508,
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4144,7 +4502,7 @@
             "archiveEntries": 670,
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         },
         {
@@ -4162,7 +4520,7 @@
             "archiveEntries": 84,
             "artifactId": 16335292252,
             "sourceRevision": "c156443394403edb8d491c7dccd3e426a4f6ea24",
-            "localSandboxZipRehashed": false
+            "localSandboxZipRehashed": true
           }
         }
       ],
@@ -4201,13 +4559,152 @@
         "pythonSourceDistributionsVerified": 4,
         "officialNodeSourceVerified": true,
         "windowsLxmlGitlinksMatchedToSeparateSnapshots": true,
-        "localSandboxZipRehashed": false
+        "localSandboxZipRehashed": true,
+        "localArchiveHashesAndSizesMatched": 26,
+        "localGitTreesIndependentlyReconstructed": 21,
+        "localTrackedGitBlobsReconciled": 76853,
+        "localZipEntries": 27
       }
     },
     "nextLxmlRuntimeEvidence": {
-      "status": "Pending CI execution",
+      "status": "Passed actual pinned Windows runtime import and version observation; exact binary correspondence and linkage proof remain open",
       "scope": "Import exact installed lxml extensions using the pinned embedded Python runtime under a disposable LOCALAPPDATA profile. Observe compiled and runtime libxml2/libxslt versions and CPython bundled runtime library versions without asserting unsupported static linkage or binary correspondence.",
       "actualWheelCorrespondenceVerified": false,
+      "productionQualified": false,
+      "receipt": {
+        "check": "windows-runtime-native-versions",
+        "sourceRevision": "b542ca57e6bfe447080e3686f9476cd13debfb60",
+        "pythonVersion": [
+          3,
+          15,
+          2
+        ],
+        "etreePath": "packaging/windows/dist/runtime-root-ci/python/Lib/site-packages/lxml/etree.cp315-win_amd64.pyd",
+        "objectifyPath": "packaging/windows/dist/runtime-root-ci/python/Lib/site-packages/lxml/objectify.cp315-win_amd64.pyd",
+        "lxmlVersion": [
+          6,
+          1,
+          3,
+          0
+        ],
+        "xmlRuntimeVersion": [
+          2,
+          11,
+          9
+        ],
+        "xmlCompiledVersion": [
+          2,
+          11,
+          9
+        ],
+        "xsltRuntimeVersion": [
+          1,
+          1,
+          45
+        ],
+        "xsltCompiledVersion": [
+          1,
+          1,
+          45
+        ],
+        "xmlFeatures": [
+          "catalog",
+          "ftp",
+          "html",
+          "http",
+          "iconv",
+          "regexp",
+          "schematron",
+          "xmlschema",
+          "xpath",
+          "zlib"
+        ],
+        "xmlCompiledFeatures": [
+          "catalog",
+          "ftp",
+          "html",
+          "http",
+          "iconv",
+          "regexp",
+          "schematron",
+          "xmlschema",
+          "xpath",
+          "zlib"
+        ],
+        "cpythonLibraries": {
+          "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+          "sqlite": "3.53.4",
+          "zlibCompiled": "1.3.1.zlib-ng",
+          "zlibRuntime": "1.3.1.zlib-ng",
+          "mpdecimal": "4.0.0"
+        },
+        "loadedExtensionHashesVerified": true,
+        "actualWheelCorrespondenceVerified": false,
+        "staticLinkageProven": false,
+        "productionQualified": false,
+        "isolatedProfileRemoved": true,
+        "workflowRunId": 48406508666,
+        "jobId": 148674797065
+      },
+      "windowsLxmlCandidateVersionsMatched": true,
+      "cpythonOpenSslSqliteMpdecimalVersionsMatched": true,
+      "exactZlibNgSourceVersionProven": false
+    },
+    "priorSuccessfulIntegratedWindowsAtOriginalRebuild": {
+      "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
+      "workflowRunId": 48388771591,
+      "jobId": 148606440094,
+      "nodeVersion": "26.15.0",
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42,
+        "durationMs": 854325.0501
+      },
+      "canonicalFiles": 1173,
+      "brandingFiles": 7,
+      "payloadFiles": 1185,
+      "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
+      "bytes": 75600930,
+      "sha256": "56e6482740ba51694c0ffd1708e8d73c77ee25c7a3a901ae3ad8dd1904b25e47",
+      "windowsSdkValidated": true,
+      "signedForDevelopment": false,
+      "uploaded": false,
+      "productionQualified": false
+    },
+    "consolidatedOriginalArchiveAndRebuildAcceptance": {
+      "originalArchiveSetVerified": true,
+      "nativeArchiveCount": 32,
+      "rustArchiveCount": 357,
+      "originalArchiveCount": 389,
+      "archiveArtifactId": 16329585436,
+      "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
+      "originalRebuildJobId": 148608281289,
+      "originalDllBitForBitReproduced": true,
+      "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+      "functionalReplacementPassingRuns": [
+        48396091161,
+        48402701379,
+        48405867098
+      ],
+      "functionalModifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "successfulImageExecutions": 198,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
+    "distributionApplicabilitySourceReview": {
+      "sourceRevision": "b542ca57e6bfe447080e3686f9476cd13debfb60",
+      "reviewedFiles": [
+        "scripts/participant-viewer-package.js",
+        "scripts/build-participant-viewer-package.ps1",
+        "scripts/build-portable-zip.ps1",
+        "scripts/build-windows-installer.ps1",
+        "scripts/build-msix.mjs"
+      ],
+      "finding": "Reader builder selects local source closure, browser resources and pinned Node executable rather than copying full application stage. Standalone branch copies Node and application licenses; event-specific branch requires separate notice-packaging reconciliation. No Sharp or Python copy in reviewed Reader builder. Actual artifacts and installation/relinking acceptance remain unverified.",
+      "finalDistributionContentsVerified": false,
+      "readerLibvipsApplicabilityClosed": false,
       "productionQualified": false
     }
   }
