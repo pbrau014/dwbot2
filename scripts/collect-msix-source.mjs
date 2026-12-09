@@ -90,7 +90,7 @@ export async function collectPinnedSources(outputDirectory, { rust = false } = {
   for (const pin of pins) {
     validatePin(pin);
     if (pin.alternateUrls !== undefined) {
-      if (!Array.isArray(pin.alternateUrls) || pin.alternateUrls.length > 3 || new Set([pin.url, ...pin.alternateUrls]).size !== pin.alternateUrls.length) throw new Error('Invalid alternate source URLs: ' + pin.name);
+      if (!Array.isArray(pin.alternateUrls) || pin.alternateUrls.length > 3 || new Set([pin.url, ...pin.alternateUrls]).size !== pin.alternateUrls.length + 1) throw new Error('Invalid alternate source URLs: ' + pin.name);
       for (const url of pin.alternateUrls) validatePin({ ...pin, url });
     }
   }

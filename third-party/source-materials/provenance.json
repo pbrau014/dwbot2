@@ -768,6 +768,21 @@
       "expiresAtUtc": "2026-12-23T00:59:20Z",
       "verificationScope": "Exact log-name reconciliation against committed Cargo.lock; CI per-archive pinned SHA-256 verification; GitHub upload digest reconciled with artifact metadata. ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "reconfirmedCollectionReceipt": {
+      "sourceRevision": "ce2c41289714cf6b16ed30f805f383034cf1cc2f",
+      "workflowRunId": 48204522993,
+      "workflowJobId": 147964911858,
+      "artifactId": 16237048766,
+      "artifactBytes": 38459141,
+      "artifactSha256": "aafe1d9e6fdead0018520285bc1340970bed60a1a89f027b0d50f74d3a738978",
+      "archiveCount": 357,
+      "uniqueArchiveCount": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T01:24:46Z",
+      "verificationScope": "CI per-archive SHA-256 verification, exact archive names reconciled against Cargo.lock, upload digest reconciled against artifact metadata; ZIP not independently downloaded or hashed.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -791,6 +806,23 @@
     "nativeArtifactUploaded": false,
     "windowsRegression": {
       "workflowRunId": 48200826848,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
+  },
+  "nativeConfigurationRejection": {
+    "sourceRevision": "ce2c41289714cf6b16ed30f805f383034cf1cc2f",
+    "workflowRunId": 48204522993,
+    "workflowJobId": 147964912270,
+    "attemptedArchiveCount": 0,
+    "verifiedArchiveCount": 0,
+    "requiredArchiveCount": 32,
+    "error": "Invalid alternate source URLs: fontconfig-2.18.3.tar.bz2",
+    "rootCause": "Duplicate URL validation compared the total unique URL count against the alternate count instead of the primary plus alternate count.",
+    "nativeArtifactUploaded": false,
+    "windowsRegression": {
+      "workflowRunId": 48204522996,
       "passed": 1270,
       "failed": 0,
       "skipped": 42
