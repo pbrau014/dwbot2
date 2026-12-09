@@ -3297,6 +3297,17 @@
       "originalCairoFullLgplAndMplTextsRetained": true,
       "auxiliaryNoticePresenceDoesNotProveCompiledApplicability": true,
       "completeCopyrightCoverage": false
+    },
+    "runtimeSourceNoticeReconciliation": {
+      "expandedSourceArtifactId": 16335292252,
+      "sourceArchiveHashesRechecked": 8,
+      "originalMemberFilesCompared": 17,
+      "distinctRetainedPaths": 15,
+      "newlyRetainedExactFiles": 8,
+      "existingRetainedFilesMatched": 7,
+      "duplicatedOriginalMemberAliases": 2,
+      "completeCopyrightCoverage": false,
+      "compiledDependencyApplicabilityVerified": false
     }
   },
   "verifiedArchiveNoticeFiles": [
@@ -4866,7 +4877,7 @@
       "productionQualified": false
     },
     "toolchainSourceAcquisition": {
-      "status": "Exact original recipe pins identified; CI byte acquisition pending",
+      "status": "All twelve pinned toolchain archives and exact release lock independently downloaded and rehashed; compiled applicability and additional toolchain registry scope remain open",
       "recipeRepository": "kleisauke/mxe",
       "recipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "recipeTreeSha1": "628d4ca9b4f4ad45863bb35842134bb3eae1db50",
@@ -4882,7 +4893,14 @@
           "urls": [
             "https://github.com/mingw-w64/mingw-w64/tarball/57b5950/mingw-w64-mingw-w64-57b5950.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 15802415,
+            "sha256": "7362a2dc2d289dde4617e21e5d7a006c87c19e80793c8928a794b654ed6e2bcd",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "ccache",
@@ -4893,7 +4911,14 @@
           "urls": [
             "https://www.samba.org/ftp/ccache/ccache-3.6.tar.xz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 340608,
+            "sha256": "a6b129576328fcefad00cb72035bc87bc98b6a76aec0f4b59bed76d67a399b1f",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "llvm-mingw",
@@ -4904,7 +4929,14 @@
           "urls": [
             "https://github.com/mstorsjo/llvm-mingw/archive/20260922.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 71036,
+            "sha256": "9e430702df67673bb9632253d3f63868e1c13d15ef21deb350b953282b767627",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "cmake",
@@ -4915,7 +4947,14 @@
           "urls": [
             "https://www.cmake.org/files/v3.31/cmake-3.31.12.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 11715065,
+            "sha256": "5f3fd5a54dfa65602bdbed64f981a72673cc19f2d304cc2955cf0dfa0cfd8272",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "llvm",
@@ -4926,7 +4965,14 @@
           "urls": [
             "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.2/llvm-project-23.1.2.src.tar.xz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 179200068,
+            "sha256": "c98bbef08a2b4c2613cd50e9aa9ae7b69b1fe6c16b2c40373bc0ab6116fdf78a",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "pkgconf",
@@ -4937,7 +4983,14 @@
           "urls": [
             "https://github.com/pkgconf/pkgconf/tarball/da179fd/pkgconf-da179fd.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 62154,
+            "sha256": "91b2e5d7ce06583d5920c373b61d7d6554cd085cbd61ed176c7ff7ff3032523d",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "libtool",
@@ -4948,7 +5001,14 @@
           "urls": [
             "https://ftp.gnu.org/gnu/libtool/libtool-2.6.2.tar.xz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 1093564,
+            "sha256": "2ef1067c16c97db930fd740cc9bc3d3ba9a583804ae5ac42cc3e8719e49e191e",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "ninja",
@@ -4959,7 +5019,14 @@
           "urls": [
             "https://github.com/ninja-build/ninja/archive/v1.13.2.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 292385,
+            "sha256": "974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "meson",
@@ -4971,7 +5038,14 @@
             "https://github.com/mesonbuild/meson/releases/download/1.12.0/meson-1.12.0.tar.gz",
             "https://github.com/mesonbuild/meson/archive/1.12.0.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 2518280,
+            "sha256": "88afe0c20e52030218924ac37d0c81c59b4b5f3ae3752c8c6d7470c7d365886c",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "rust",
@@ -4982,7 +5056,14 @@
           "urls": [
             "https://static.rust-lang.org/dist/2026-09-24/rustc-nightly-src.tar.xz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 263102648,
+            "sha256": "f2c139528ba025f1141935df4f634e18db614b9b3b1cf2ea59e3675a6ade89f3",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "cargo-c",
@@ -4993,7 +5074,14 @@
           "urls": [
             "https://github.com/lu-zero/cargo-c/archive/v0.10.25.tar.gz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 41486,
+            "sha256": "8054b12ae8b64259e7b63e40368406dd6b6510d5d92b658152b361c5d816a5de",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         },
         {
           "packageName": "nasm",
@@ -5005,7 +5093,14 @@
             "https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz",
             "https://fossies.org/linux/misc/nasm-3.02.tar.xz"
           ],
-          "archiveDownloadedAndVerified": false
+          "archiveDownloadedAndVerified": true,
+          "verifiedArchive": {
+            "bytes": 1531636,
+            "sha256": "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d",
+            "artifactId": 16343504134,
+            "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+            "localSandboxZipRehashed": true
+          }
         }
       ],
       "cargoCReleaseLock": {
@@ -5015,12 +5110,248 @@
         "sha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
         "upstreamReleaseId": 376437450,
         "upstreamAssetId": 529281920,
-        "downloadedAndVerified": false
+        "downloadedAndVerified": true,
+        "gitBlobSha1": "f72dfc3ad008f73d8d19dd504f822e3ea83b7924",
+        "registryPackageCount": 410,
+        "distinctRegistryIdentities": 410,
+        "registrySources": [
+          "registry+https://github.com/rust-lang/crates.io-index"
+        ],
+        "registryEntriesAlreadyCoveredByOriginal357": 132,
+        "additionalRegistryIdentities": 278,
+        "overlappingChecksumConflicts": 0,
+        "nonRegistrySourcePackages": [],
+        "localPackage": {
+          "name": "cargo-c",
+          "version": "0.10.25+cargo-0.99.0"
+        },
+        "transitiveArchivesCollected": false
       },
       "scope": "Twelve exact archive names observed in maintainer-recipe CI build logs, including general build tools. Original 32 native and 357 Rust archive sets remain unchanged. Separate toolchain evidence; no assumption that every tool is legally required corresponding source or distributed. Compiler bootstrap inputs, cargo-c transitive build dependencies and final compiled applicability remain open.",
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
-      "productionQualified": false
-    }
+      "productionQualified": false,
+      "successfulReceipt": {
+        "workflowRunId": 48423573829,
+        "jobId": 148731059603,
+        "artifactId": 16343504134,
+        "sourceRevision": "04e123b5f71077c0b19f1878c087c427e40078bf",
+        "bytes": 475672190,
+        "sha256": "ae47e3ee2b7ebe8222593183704be3cc842f8b1783eb236cb0cea9356b3bd4f3",
+        "localSandboxZipRehashed": true,
+        "localArchiveHashesAndSizesMatched": 12,
+        "localLockHashAndSizeMatched": true,
+        "zipEntries": 14,
+        "registryPackageCount": 410,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false
+      }
+    },
+    "verifiedRuntimeSourceNotices": [
+      {
+        "source": "winlibs/libiconv",
+        "version": "1.17.1",
+        "archive": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "archiveSha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "archiveMember": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6/source/AUTHORS",
+        "path": "licenses/LIBICONV-AUTHORS.txt",
+        "bytes": 31,
+        "sha256": "ed10ef2a01effb12849006d43262ffde5cf72a7d5423bbc8aa66fc6959774c0c",
+        "gitBlobSha1": "8bedd79464ab81e2d2fc64f025f6db8a26d87fd0",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libiconv",
+        "version": "1.17.1",
+        "archive": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "archiveSha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "archiveMember": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6/source/COPYING",
+        "path": "licenses/LIBICONV-COPYING.txt",
+        "bytes": 35147,
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+        "gitBlobSha1": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libiconv",
+        "version": "1.17.1",
+        "archive": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "archiveSha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "archiveMember": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6/source/COPYING.LIB",
+        "path": "licenses/LIBICONV-1.17.1-COPYING.LIB.txt",
+        "bytes": 26530,
+        "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+        "gitBlobSha1": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libiconv",
+        "version": "1.17.1",
+        "archive": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "archiveSha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "archiveMember": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6/source/libcharset/AUTHORS",
+        "path": "licenses/LIBICONV-AUTHORS.txt",
+        "bytes": 31,
+        "sha256": "ed10ef2a01effb12849006d43262ffde5cf72a7d5423bbc8aa66fc6959774c0c",
+        "gitBlobSha1": "8bedd79464ab81e2d2fc64f025f6db8a26d87fd0",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libiconv",
+        "version": "1.17.1",
+        "archive": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6.tar.gz",
+        "archiveSha256": "3551cd6edfd5ab47a3179c89df0ef6a3f680af2d38ae9da3605f5d58f3858fbb",
+        "archiveMember": "winlibs-libiconv-880a1fa8b5581e37e136a7b051947d3ea39097b6/source/libcharset/COPYING.LIB",
+        "path": "licenses/LIBICONV-1.17.1-COPYING.LIB.txt",
+        "bytes": 26530,
+        "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+        "gitBlobSha1": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libxml2",
+        "version": "2.11.9",
+        "archive": "winlibs-libxml2-bb84678855e3407fc88180295c992f9c984e28e0.tar.gz",
+        "archiveSha256": "199031bd1d286b952ad13cd30d8fce384f599b22fbcba0e353a30cdb4c308df1",
+        "archiveMember": "winlibs-libxml2-bb84678855e3407fc88180295c992f9c984e28e0/Copyright",
+        "path": "licenses/LIBXML2-2.11.9-COPYRIGHT.txt",
+        "bytes": 1289,
+        "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd",
+        "gitBlobSha1": "d61318502caf9587516dd9a2cb637ad9c4877f69",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libxslt",
+        "version": "1.1.45",
+        "archive": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543.tar.gz",
+        "archiveSha256": "99713284e069bcbd253eb0b418c7ef6f3e7323cfa05a65e0d8b15cb3f9333deb",
+        "archiveMember": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543/AUTHORS",
+        "path": "licenses/LIBXSLT-1.1.45-AUTHORS.txt",
+        "bytes": 2120,
+        "sha256": "d5d0220e57ea11b0e3845aa5ada533e424aa232c8234cf3826b0d75d075eb389",
+        "gitBlobSha1": "9b746a9caaf8af656868f39d8249230b77140e0a",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/libxslt",
+        "version": "1.1.45",
+        "archive": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543.tar.gz",
+        "archiveSha256": "99713284e069bcbd253eb0b418c7ef6f3e7323cfa05a65e0d8b15cb3f9333deb",
+        "archiveMember": "winlibs-libxslt-c0076eaa6e0d1f99e01107e8db225a308eb1e543/Copyright",
+        "path": "licenses/LIBXSLT-COPYRIGHT.txt",
+        "bytes": 2968,
+        "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819",
+        "gitBlobSha1": "627eeff982f41b08a90a0ae6d30c16a193e44cef",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "winlibs/zlib",
+        "version": "1.3.2",
+        "archive": "winlibs-zlib-0089522e62e6b5d4950e62bd20f0cb06a9288413.tar.gz",
+        "archiveSha256": "20e379a6394b8375eb56a44d2fb932d8f97e776e8f380f41821cd19ef22f8a7a",
+        "archiveMember": "winlibs-zlib-0089522e62e6b5d4950e62bd20f0cb06a9288413/LICENSE",
+        "path": "licenses/ZLIB-LICENSE.txt",
+        "bytes": 1002,
+        "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+        "gitBlobSha1": "b7a69d058e616651eae27b3f90c0b7fd36c099b2",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "construct",
+        "version": "2.10.70",
+        "archive": "construct-2.10.70.tar.gz",
+        "archiveSha256": "4d2472f9684731e58cc9c56c463be63baa1447d674e0d66aeb5627b22f512c29",
+        "archiveMember": "construct-2.10.70/LICENSE",
+        "path": "licenses/CONSTRUCT-LICENSE.txt",
+        "bytes": 1181,
+        "sha256": "1552d70acfd0d3fe464ce13d30113ddc6fe4bac21e52212acc98509e3cc1a8f4",
+        "gitBlobSha1": "f05364146e859664361370ae20b6eff55c8abfcd",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "lxml",
+        "version": "6.1.3",
+        "archive": "lxml-6.1.3.tar.gz",
+        "archiveSha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "archiveMember": "lxml-6.1.3/LICENSE.txt",
+        "path": "licenses/LXML-6.1.3-LICENSE.txt",
+        "bytes": 1507,
+        "sha256": "8fc2b568133516e46845d2147917adeee1648e70ae9ab5ed6c5417afef4ce855",
+        "gitBlobSha1": "0bdf03913ffdfd09be5a524c9303bd54a132d450",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "pycryptodome",
+        "version": "4.4.0",
+        "archive": "pycryptodome-4.4.0.tar.gz",
+        "archiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+        "archiveMember": "pycryptodome-4.4.0/AUTHORS.rst",
+        "path": "licenses/PYCRYPTODOME-AUTHORS.txt",
+        "bytes": 764,
+        "sha256": "1cb670b6cc5bc3a1c38d7e12cdf944442ca790425cf2a628ffbe3012445fe1e4",
+        "gitBlobSha1": "f110c81a0f33b33e8d761eb8e18b4f4a803f5d5c",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "pycryptodome",
+        "version": "4.4.0",
+        "archive": "pycryptodome-4.4.0.tar.gz",
+        "archiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+        "archiveMember": "pycryptodome-4.4.0/Doc/LEGAL/COPYRIGHT.pycrypto",
+        "path": "licenses/PYCRYPTODOME-PYCRYPTO-COPYRIGHT.txt",
+        "bytes": 2875,
+        "sha256": "8e563c767164faa0831a333b57d23d4311cf566eb1b15d93250f4606be4eb549",
+        "gitBlobSha1": "e6690b8be29e4e2fcf19e1b8315bc4fbbc879132",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "pycryptodome",
+        "version": "4.4.0",
+        "archive": "pycryptodome-4.4.0.tar.gz",
+        "archiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+        "archiveMember": "pycryptodome-4.4.0/LICENSE.rst",
+        "path": "licenses/PYCRYPTODOME-LICENSE.txt",
+        "bytes": 3690,
+        "sha256": "a260ad1a6f7137cfc79d371529818ec279a27a97bd86e02ebbf1900a23087955",
+        "gitBlobSha1": "4cacd0832bf5e3dbdf8055b25dfee7d0c1cb4efd",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "pycryptodome",
+        "version": "4.4.0",
+        "archive": "pycryptodome-4.4.0.tar.gz",
+        "archiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+        "archiveMember": "pycryptodome-4.4.0/src/mldsa-native/LICENSE",
+        "path": "licenses/PYCRYPTODOME-MLDSA-NATIVE-LICENSE.txt",
+        "bytes": 16152,
+        "sha256": "22f7173776d0a36d3f13ec1f45d51e0502e67d17e384bddf39690d833974ff93",
+        "gitBlobSha1": "85aabdecaabae5367d7c88ed271af4eb9e7a4f9f",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "pycryptodome",
+        "version": "4.4.0",
+        "archive": "pycryptodome-4.4.0.tar.gz",
+        "archiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+        "archiveMember": "pycryptodome-4.4.0/src/mlkem-native/LICENSE",
+        "path": "licenses/PYCRYPTODOME-MLKEM-NATIVE-LICENSE.txt",
+        "bytes": 16119,
+        "sha256": "1c730e3c2cd4f70e058519ef3e910d8bdd4ed822ae2ce689f3c63d32fc52314b",
+        "gitBlobSha1": "79c71b1fdcc53cc17b1df99a0f4d4d48121ac174",
+        "artifactId": 16335292252
+      },
+      {
+        "source": "wows-replay-parser",
+        "version": "0.1.4",
+        "archive": "wows_replay_parser-0.1.4.tar.gz",
+        "archiveSha256": "5cf2476d6c64666077dc62141efc5bdf43630ee8d780df94eeaa6740afaa04fc",
+        "archiveMember": "wows_replay_parser-0.1.4/LICENSE",
+        "path": "licenses/WOWS-REPLAY-PARSER-LICENSE.txt",
+        "bytes": 10838,
+        "sha256": "05940b6a3f6e97ca7db17354c9b2833bb21da20260ef12aacf70de0da3d4a212",
+        "gitBlobSha1": "b84dd8977e1c85683ae988ea766044d4782d674a",
+        "artifactId": 16335292252
+      }
+    ]
   }
 }

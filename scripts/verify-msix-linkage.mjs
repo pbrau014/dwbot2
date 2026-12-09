@@ -57,7 +57,27 @@ async function verifySource() {
     assert.equal(sha256(bytes), e.sha256, 'Archive notice SHA-256: ' + e.path);
     assert.equal(gitBlob(bytes), e.gitBlobSha1, 'Archive notice Git blob: ' + e.path);
   }
+  const runtimeNotices = ledger.msixReadinessReview.verifiedRuntimeSourceNotices;
+  const runtimeSources = ledger.msixReadinessReview.runtimeDependencySourceAcquisition;
+  const candidates = [...runtimeSources.sourceCandidates, ...runtimeSources.pythonSourceDistributions];
+  assert.equal(runtimeNotices.length, 17);
+  assert.equal(new Set(runtimeNotices.map(e => e.archive + ':' + e.archiveMember)).size, runtimeNotices.length);
+  assert.equal(new Set(runtimeNotices.map(e => e.path.toLowerCase())).size, 15);
+  for (const e of runtimeNotices) {
+    const source = candidates.find(c => (c.repository ?? c.project) === e.source && c.version === e.version);
+    assert(source?.archiveDownloadedAndVerified && source.verifiedArchive.localSandboxZipRehashed);
+    assert.equal(e.archive, source.verifiedArchive.filename);
+    assert.equal(e.archiveSha256, source.verifiedArchive.sha256);
+    assert.equal(e.artifactId, source.verifiedArchive.artifactId);
+    assert(e.archiveMember.startsWith(e.archive.replace(/\\.tar\\.gz$/, '') + '/') && e.archiveMember.split('/').every(p => p && p !== '.' && p !== '..'));
+    assert(e.path.startsWith('licenses/'));
+    const bytes = await regular(e.path);
+    assert.equal(bytes.length, e.bytes, 'Runtime notice byte count: ' + e.path);
+    assert.equal(sha256(bytes), e.sha256, 'Runtime notice SHA-256: ' + e.path);
+    assert.equal(gitBlob(bytes), e.gitBlobSha1, 'Runtime notice Git blob: ' + e.path);
+  }
   console.log(JSON.stringify({ check: 'source-provenance', verifiedUpstreamFiles: entries.length, verifiedArchiveNoticeFiles: notices.length,
+    verifiedRuntimeSourceNoticeMembers: runtimeNotices.length,
     originalNativePins: pins.length, cargoLockGitBlobSha1: gitBlob(cargo),
     completeCorrespondingSource: ledger.completeCorrespondingSource,
     legalReviewVerified: ledger.legalReviewVerified }));
