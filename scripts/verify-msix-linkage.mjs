@@ -253,8 +253,8 @@ async function verifyLinkage() {
     modifiedLibraryExecutionVerified: false, completeCorrespondingSource: false, legalReviewVerified: false }));
 }
 
-// This probe intentionally uses a non-code PE metadata variant, not a source-rebuilt
-// DLL. Never run it against an installed or canonical production package.
+// Default probe uses a non-code PE metadata variant. An explicitly authenticated
+// CI-only source-built variant may also be exercised. Never modify a canonical package.
 const replacementWorker = String.raw`
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -426,33 +426,60 @@ async function verifyReplacement() {
 
     // The COFF TimeDateStamp is four bytes of non-code metadata. No code, imports,
     // exports, resource bytes, production manifest, or canonical DLL is rewritten.
-    const variant = Buffer.from(original);
-    const timestampOffset = variant.readUInt32LE(0x3c) + 8;
-    const originalStamp = variant.readUInt32LE(timestampOffset);
-    variant.writeUInt32LE((originalStamp ^ 1) >>> 0, timestampOffset);
+    const sourceBuilt = Boolean(process.env.DWBOT_RELINK_LAB_DLL);
+    let variant, markerBefore = null, markerAfter = null, markerRestored = null;
+    async function nativeVersionString() {
+      const python = process.env.DWBOT_RELINK_PYTHON;
+      assert(path.isAbsolute(python ?? ''), 'Explicit CI Python interpreter required');
+      const { stdout } = await execFileAsync(python, ['-I', '-c',
+        'import ctypes,sys; lib=ctypes.CDLL(sys.argv[1]); lib.vips_version_string.restype=ctypes.c_char_p; print(lib.vips_version_string().decode("ascii"))', dllPath],
+        { cwd: payload, env, windowsHide: true, timeout: 30000, maxBuffer: 65536, encoding: 'utf8' });
+      return stdout.trim();
+    }
+    if (sourceBuilt) {
+      const candidate = process.env.DWBOT_RELINK_LAB_DLL;
+      assert(path.isAbsolute(candidate) && path.basename(candidate) === 'libvips-42.dll');
+      const info = await lstat(candidate);
+      assert(info.isFile() && !info.isSymbolicLink() && info.size > 0 && info.size <= limit);
+      assert.equal(canonical(await realpath(candidate)), canonical(candidate));
+      assert.match(process.env.DWBOT_RELINK_LAB_SHA256 ?? '', /^[a-f0-9]{64}$/);
+      variant = await readFile(candidate);
+      assert.equal(sha256(variant), process.env.DWBOT_RELINK_LAB_SHA256);
+      markerBefore = await nativeVersionString();
+      assert(markerBefore.length > 0 && !markerBefore.includes('DWBOT-LAB-RELINK'));
+    } else {
+      variant = Buffer.from(original);
+      const timestampOffset = variant.readUInt32LE(0x3c) + 8;
+      const originalStamp = variant.readUInt32LE(timestampOffset);
+      variant.writeUInt32LE((originalStamp ^ 1) >>> 0, timestampOffset);
+      assert.equal(variant.length, original.length);
+      assert.deepEqual(variant.subarray(0, timestampOffset), original.subarray(0, timestampOffset));
+      assert.deepEqual(variant.subarray(timestampOffset + 4), original.subarray(timestampOffset + 4));
+    }
     const variantSha = sha256(variant);
     assert.notEqual(variantSha, originalDll.sha256);
-    assert.equal(variant.length, original.length);
-    assert.deepEqual(variant.subarray(0, timestampOffset), original.subarray(0, timestampOffset));
-    assert.deepEqual(variant.subarray(timestampOffset + 4), original.subarray(timestampOffset + 4));
-    const variantPe = inspectPe(variant, 'disposable metadata variant');
-    assert.deepEqual(variantPe, originalPe, 'PE import/export structure changed');
-    const labInventory = inventory.map(row => row.path === dllRelative ? { ...row, sha256: variantSha } : row);
+    const variantPe = inspectPe(variant, 'disposable replacement DLL');
+    if (sourceBuilt) {
+      for (const symbol of imports) assert(symbol.name ? variantPe.exports.has(symbol.name) : variantPe.ordinals.has(symbol.ordinal), 'Replacement missing required import');
+    } else assert.deepEqual(variantPe, originalPe, 'PE import/export structure changed');
+    const labInventory = inventory.map(row => row.path === dllRelative ? { ...row, bytes: variant.length, sha256: variantSha } : row);
     await writeFile(dllPath, variant, { flag: 'w' });
     await assert.rejects(() => verifyMsixInventory({ root: payload, files: inventory }),
-      error => String(error?.message).includes('SHA-256 mismatch: ' + dllRelative),
+      error => String(error?.message).includes(dllRelative) && /SHA-256 mismatch|size mismatch|byte count|length mismatch/i.test(String(error?.message)),
       'Original inventory must reject a changed DLL');
     // Separate laboratory inventory only; never overwrite or regenerate the original.
     await verifyMsixInventory({ root: payload, files: labInventory });
     const swapped = await runWorker(variantSha);
     assert.deepEqual(swapped.results, baseline.results, 'Replacement image processing differs');
     assert.equal(swapped.vipsVersion, baseline.vipsVersion);
+    if (sourceBuilt) { markerAfter = await nativeVersionString(); assert.equal(markerAfter, markerBefore + ' DWBOT-LAB-RELINK'); }
     await verifyMsixInventory({ root: payload, files: labInventory });
 
     await writeFile(dllPath, original, { flag: 'w' });
     await verifyMsixInventory({ root: payload, files: inventory });
     const restored = await runWorker(originalDll.sha256);
     assert.deepEqual(restored, baseline, 'Restored library behavior differs');
+    if (sourceBuilt) { markerRestored = await nativeVersionString(); assert.equal(markerRestored, markerBefore); }
     await verifyMsixInventory({ root: payload, files: inventory });
     for (const row of sources) {
       const bytes = await regular(row.source);
@@ -461,14 +488,14 @@ async function verifyReplacement() {
     }
     receipt = { check: 'windows-isolated-dll-replacement', sourceRevision: process.env.GITHUB_SHA ?? null,
       scope: 'isolated locked-input subset, existing image transformer only; no final distribution or activated held feature',
-      variantKind: 'non-code COFF timestamp metadata change; not source rebuilt',
+      variantKind: sourceBuilt ? 'source-rebuilt version-string function variant' : 'non-code COFF timestamp metadata change; not source rebuilt',
       originalDllSha256: originalDll.sha256, variantDllSha256: variantSha, restoredDllSha256: restored.dll.sha256,
       addonSha256: originalAddon.sha256, nodeExeSha256: originalNode.sha256, matchingImportSymbols: imports.length,
       loadedOriginalAndVariantPathsVerified: true, imageCasesPerRun: baseline.results.length,
       imageExecutions: baseline.results.length * 3, negativeInputChecksPerRun: baseline.rejectedInvalidInputs,
       matchingImageOutputs: true, originalInventoryRejectedVariant: true, originalInventoryRestored: true,
-      originalInputsUnchanged: true, inventoryFiles: inventory.length, sourceRebuildVerified: false,
-      functionalSourceModificationVerified: false, productionQualified: false, completeCorrespondingSource: false };
+      originalInputsUnchanged: true, inventoryFiles: inventory.length, sourceRebuildVerified: sourceBuilt,
+      functionalSourceModificationVerified: sourceBuilt, markerBefore, markerAfter, markerRestored, productionQualified: false, completeCorrespondingSource: false };
   } finally {
     await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }

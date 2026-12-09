@@ -1136,12 +1136,12 @@
       "name": "fontconfig-2.18.3.tar.bz2",
       "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
       "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
-      "archiveDownloadedAndVerified": false,
+      "archiveDownloadedAndVerified": true,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Owner-supplied original archive independently verified; GitHub published asset metadata matches the original byte length and SHA-256. Published asset filename has a .1 suffix; collector retains the original recipe filename and verifies the unchanged checksum. Independent CI retrieval pending.",
+      "downloadEndpointStatus": "Published recovery asset downloaded in CI; original pinned compressed bytes verified, then independently reconciled with all native and Rust archives and original COPYING.",
       "alternateUrls": [
         "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.1.tar.bz2",
         "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
@@ -1190,7 +1190,7 @@
           "filename": "fontconfig-2.18.3.1.tar.bz2",
           "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-inputs-0.1.14/fontconfig-2.18.3.1.tar.bz2",
           "publicationVerified": true,
-          "ciDownloadVerified": false,
+          "ciDownloadVerified": true,
           "immutableReleaseVerified": false,
           "completeCorrespondingSource": false,
           "canonicalArchiveFilename": "fontconfig-2.18.3.tar.bz2",
@@ -1200,7 +1200,10 @@
           "publishedAssetBytes": 544066,
           "publishedAssetDigest": "sha256:8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
           "releaseDraft": false,
-          "releasePrerelease": false
+          "releasePrerelease": false,
+          "ciWorkflowRunId": 48388771722,
+          "ciJobId": 148606440512,
+          "ciObservedSha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
         }
       }
     },
@@ -3429,6 +3432,88 @@
       "independentRebuildVerified": false,
       "completeCorrespondingSource": false,
       "legalReviewVerified": false
+    },
+    "latestSuccessfulCombinedSource": {
+      "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
+      "workflowRunId": 48388771722,
+      "runAttempt": 1,
+      "nativeJobId": 148606440512,
+      "rustJobId": 148606441040,
+      "reconciliationJobId": 148607782113,
+      "rebuildJobId": 148608281289,
+      "nativeVerified": 32,
+      "rustVerified": 357,
+      "failedArchives": [],
+      "fontconfigPublicAssetVerified": true,
+      "originalFontconfigCopyingMatched": true,
+      "artifact": {
+        "id": 16329585436,
+        "name": "dwbot-combined-original-archives-93c7c0c1f03c4277c7ac0a7433df30cd60f9a753-1",
+        "bytes": 193092479,
+        "sha256": "852dc2e4d2ffeac31435b6e6aac947f1ff3a5cc28ebe2c039bb2b97b1164d36a",
+        "ciUploadDigestMatched": true,
+        "ciRedownloadDigestMatched": true,
+        "allConstituentArchivesIndependentlyRehashed": true,
+        "localSandboxZipRehashed": false
+      },
+      "nativeNotices": {
+        "artifactId": 16329125511,
+        "files": 136,
+        "errors": 0,
+        "reviewRequired": 1,
+        "completeCopyrightCoverage": false
+      },
+      "rustNotices": {
+        "artifactId": 16328475303,
+        "files": 1030,
+        "errors": 0,
+        "reviewRequired": 11,
+        "completeCopyrightCoverage": false
+      },
+      "rebuild": {
+        "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+        "baseDockerfileCommit": "d75909568436607fbfd73ca8da400a5553926281",
+        "baseImageDigest": "ghcr.io/libvips/build-win64-mxe@sha256:306f986a3e9daea18a03f30694a9843524e2ccdf90a0b5833cb51120186375bd",
+        "sourceDateEpoch": 1790422492,
+        "command": "./build.sh vips-web -t x86_64-w64-mingw32.static",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "reproducedDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "sha256CheckPassed": true,
+        "sourceRebuildVerified": true,
+        "functionalSourceModificationVerified": false,
+        "distributionRelinkingVerified": false
+      },
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
+    "latestSuccessfulIntegratedWindows": {
+      "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
+      "workflowRunId": 48388771591,
+      "jobId": 148606440094,
+      "nodeVersion": "26.15.0",
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42,
+        "durationMs": 854325.0501
+      },
+      "canonicalFiles": 1173,
+      "brandingFiles": 7,
+      "payloadFiles": 1185,
+      "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
+      "bytes": 75600930,
+      "sha256": "56e6482740ba51694c0ffd1708e8d73c77ee25c7a3a901ae3ad8dd1904b25e47",
+      "windowsSdkValidated": true,
+      "signedForDevelopment": false,
+      "uploaded": false,
+      "productionQualified": false
+    },
+    "nextFunctionalReplacement": {
+      "status": "CI-only source modification and execution pending",
+      "sourceModification": "Append DWBOT-LAB-RELINK marker to vips_version_string return value only, retain numeric version and original image-processing semantics.",
+      "originalInputsPreserved": true,
+      "productionQualified": false
     }
   }
 }
