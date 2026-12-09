@@ -1,0 +1,174 @@
+# DWBOT third-party notices — 0.1.14 compliance review
+
+**Publisher display name:** dwbot
+**Microsoft Store product:** https://apps.microsoft.com/detail/9NSSNWPV16DV (9NSSNWPV16DV)
+**Store package identity:** dwbot.dwbot
+**Status:** INCOMPLETE — not approved for production redistribution. A dedicated public source-release destination has been selected, but the release and complete corresponding-source materials have not yet been published or verified.
+
+DWBOT includes separately licensed third-party software. The DWBOT project license does not replace the licenses or copyrights of these components. Preserve the original notices distributed with each runtime and dependency. The files under `licenses/` provide additional license texts; the runtime payload retains its original component license files.
+
+## Windows image-processing stack
+
+The historical verified Windows application stage includes Sharp 0.35.5 and @img/sharp-win32-x64 0.35.5 (Apache-2.0 and LGPL-3.0-or-later for the native package). The Sharp libvips 1.3.4 Windows build recipe selects the libvips 8.18.7 static-web Windows archive. This recipe is evidence of intended upstream provenance; exact native binary correspondence still requires verification.
+
+The upstream native notice is preserved verbatim in `licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md`. The libvips license is in `licenses/LIBVIPS-LICENSE.txt`. GPL and LGPL texts and MPL 1.1 are in `licenses/`.
+
+| Component | Version | Upstream license identification |
+|---|---|---|
+| aom | 3.15.1 | BSD-2-Clause and AOM Patent License 1.0 |
+| libarchive | 3.8.9 | BSD-2-Clause |
+| cairo | 1.18.6 | LGPL-2.1 OR MPL-1.1 (implementation; auxiliary files vary) |
+| cgif | 0.5.4 | MIT |
+| libexif | 0.6.26 | LGPLv3 |
+| expat | 2.8.5 | MIT |
+| libffi | 3.8.0 | MIT |
+| fontconfig | 2.18.3 | fontconfig license |
+| freetype | 2.14.3 | FreeType License |
+| fribidi | 1.0.17 | LGPLv3 |
+| glib | 2.90.0 | LGPLv3 |
+| harfbuzz | 14.5.0 | MIT |
+| libheif | 1.23.5 | LGPLv3 |
+| highway | 1.4.0 | Apache-2.0 OR BSD-3-Clause; specific file under CC0-1.0 |
+| libimagequant | 2.4.1 | BSD-2-Clause, upstream fork |
+| lcms | 2.19.1 | MIT |
+| mozjpeg | 0826579 | zlib, IJG and BSD-3-Clause |
+| pango | 1.58.2 | LGPLv3 |
+| pixman | 0.46.4 | MIT |
+| libpng | 1.6.58 | libpng license |
+| proxy-libintl | 0.5 | LGPLv3 |
+| librsvg | 2.63.2 | LGPLv3 |
+| libtiff | 4.7.2 | libtiff license |
+| libultrahdr | 2.0.2 | MIT |
+| libvips | 8.18.7 | LGPLv3 |
+| libwebp | 1.6.0 | BSD-3-Clause |
+| libxml2 | 2.15.4 | MIT |
+| zlib-ng | 2.3.3 | zlib-ng license |
+
+The exact copyright notices, additional transitive dependencies and applicable license versions must be reconciled against the final staged binary set. This table does not replace those notices.
+
+## Other bundled runtimes and dependencies
+
+The historical application stage includes Node.js 26.13.1, CPython 3.15.2, Construct 2.10.70, lxml 6.1.3, PyCryptodome 4.4.0, wows-replay-parser 0.1.4, @img/colour 1.1.0, detect-libc 2.1.2 and semver 7.8.5. Preserve the original Node.js and Python runtime licenses and each installed package's original license notices. Versions must be reconciled again after any runtime security update.
+
+The lxml wheel notices identify GNU libiconv under LGPL 2.1. The lxml 6.1.3 upstream wheel workflow specifies libiconv 1.18, libxml2 2.14.6, libxslt 1.1.43 and zlib 1.3.2. Those build inputs are not yet independently reconciled with the actual wheel binaries. This is a distinct corresponding-source and relinking review item.
+
+## Corresponding source and modification rights
+
+Original upstream sources and build materials are identified in `third-party/source-materials/provenance.json`. The repository currently preserves selected exact upstream build recipes and patches, not a complete corresponding-source archive. Source archives, distribution-specific copyright notices, relevant transitive source inputs, and materials needed to rebuild or relink the covered libraries must be collected and verified before production redistribution. **Planned corresponding-source release:** https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14 (not yet available; not an operative source offer). Production redistribution remains blocked until complete, verified source and applicable rebuilding/relinking materials are available at no charge.
+
+**Source and licensing questions:** [dwbot.support@gmail.com](mailto:dwbot.support@gmail.com).
+
+The public corresponding-source release, its actual downloadable archive assets and their SHA-256 digests must be verified before release. The URL alone is not evidence of compliance. The canonical stage also includes exact copies of the distributed Node.js and CPython license files under `licenses/NODEJS-LICENSE.txt` and `licenses/PYTHON-LICENSE.txt`; the build rejects a mismatch against the original runtime license files.
+
+DWBOT must not impose restrictions inconsistent with applicable open-source licenses, including the rights to modify covered libraries and reverse engineer the combined work for debugging such modifications where required. A suitable replacement or relinking path and any required installation information must be established for each distribution, including the Store-signed MSIX. The MSIX signature does not itself establish license compliance.
+
+## Rebuilding and replacement requirements
+
+The source ledger records the exact Sharp/libvips build recipe and upstream patches. The librsvg 2.63.2 Cargo lock records 357 registry sources with SHA-256 checksums; the collection job is configured to cover every registry entry, including development and target-specific packages. This is a conservative source inventory, not evidence that all those packages are linked into the Windows DLL. The release archive lock, build feature selection, native inputs and actual binary correspondence still require review.
+
+For LGPL-covered components in the native image stack, preserve the exact source, patches, build configuration and materials necessary to rebuild the linked libraries and the Sharp addon against modified compatible libraries. For lxml, reconcile the actual wheel linkage and supply the applicable source and relinking materials, including application source or object code where required. Retain the original copyright and license notices, including the applicable GPL and LGPL texts; a dependency name or generic license label is not a substitute for its notices.
+
+The applicable terms must permit user modifications and debugging of those modifications as required by LGPLv2.1 section 6 and LGPLv3 section 4. Under LGPLv3 section 4(e), installation information is required where the conditions in GPLv3 section 6 apply. Review the actual distribution and applicable obligations. For signed MSIX, do not modify the installed protected package directory or claim a modified package retains the Store signature. Verify a lawful, usable replacement or relinking and execution path for each distribution before release. An unpackaged build is a candidate, not a demonstrated MSIX compliance solution.
+
+License texts: https://www.gnu.org/licenses/lgpl-3.0.html and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The current materials are incomplete and do not constitute a completed legal review.
+
+## Retained exact upstream rebuilding inputs
+
+The following additional files are preserved byte-for-byte at the upstream revisions in the source ledger:
+
+- Sharp 0.35.5: `third-party/source-materials/sharp-0.35.5/src/binding.gyp` and `package.json` (upstream build configuration and native addon linking).
+- lxml 6.1.3: `third-party/source-materials/lxml-6.1.3/setup.py` and `setupinfo.py` (extension build and native library configuration).
+- libvips 8.18.7: `third-party/source-materials/build-win64-mxe-8.18.7/build/vips.mk` (upstream build recipe, used together with the retained container, plugins and patches).
+- librsvg 2.63.2: `licenses/LIBRSVG-COPYING.LIB.txt` (original LGPL 2.1 license text from the locked upstream revision; retain applicable later-version terms where elected).
+
+The collection at revision `0c7ccfc049cb16992ac439a1e251fbdb89662a81` verified all 357 Cargo registry archives and 30 of 32 native recipe archives. Fontconfig and libimagequant remain unavailable as verified pinned archives. The Rust artifact is partial source material, not a complete corresponding-source distribution. These build files do not replace the complete application and dependency source trees, native object materials where necessary, original per-component notices, or evidence of successful rebuilding, relinking and installation. All remain subject to the final distribution-specific acceptance review.
+
+## Exact libimagequant fork materials
+
+The copyright notices of the locked Lovell BSD-2-Clause libimagequant 2.4.1 fork are preserved in `licenses/LIBIMAGEQUANT-COPYRIGHT.txt`, with its original Meson configuration in `third-party/source-materials/libimagequant-2.4.1/meson.build`. Both correspond to upstream commit `9c6eca0f62c9fe63650c1f15e527bc94b280f4d2`. These exact files supplement, but do not substitute for, the original pinned source archive or final binary-to-source correspondence. The latest verified collection still contains only 30 of 32 native archives; complete corresponding-source and relinking acceptance remain outstanding.
+
+## Additional release-tag license texts
+
+Original release-tag license files are preserved under `licenses/`: `HARFBUZZ-COPYING.txt` (14.5.0), `LIBHEIF-COPYING.txt` (1.23.5), `LIBEXIF-COPYING.txt` (0.6.26), and `HIGHWAY-LICENSE.txt` (1.4.0). The exact tag commit and Git blob identities are recorded in the provenance ledger. HarfBuzz identifies additional subdirectory licenses; libheif distinguishes the library from sample applications and wrappers. Highway's original license text identifies dual licensing and an additional CC0 file. The retained libexif text is LGPL 2.1; applicable later-version election and individual source notices must be reconciled with the final binary. These top-level files do not establish complete per-file notice coverage or binary correspondence.
+
+## Additional original license and rebuilding materials
+
+The preserved release-tag or locked-commit license files now include `SHARP-LICENSE.txt` (0.35.5), `SEMVER-LICENSE.txt` (7.8.5), `DETECT-LIBC-LICENSE.txt` (2.1.2), `PYCRYPTODOME-LICENSE.txt` (4.4.0), `CONSTRUCT-LICENSE.txt` (2.10.70), `EXPAT-COPYING.txt` (2.8.5), and `AOM-LICENSE.txt` and `AOM-PATENTS.txt` (3.15.1). The AOM mirror commit and tree match the official AOM Gitiles release tag. These texts must be reconciled against the final installed binaries and all additional notices; this is not a complete per-file copyright review.
+
+## Distribution-specific rebuilding and replacement sequence (acceptance pending)
+
+Use an isolated build and a disposable unpackaged application copy. Do not write to live tournament state or the protected MSIX installation directory. Preserve the original application and runtime payload. Verify the exact shipped binary hashes, architecture, imported DLL names and exported interfaces before selecting the applicable LGPL mechanism.
+
+1. For the Windows image stack, recover the complete verified source and toolchain for the locked libvips Windows MXE revision `ef19ca09af2453d127453d677c849ccb37cf5694`, MXE revision `c36160b231e66e1cbe032ed54aef7617e8b259da`, and Sharp/libvips revision `ebb95f8add54eee8bed840e3fb587e4cbec857d7`. Preserve the immutable base image identity, build flags, all patches and sources, including librsvg's registry crates. From the full upstream build tree use the documented `./build.sh vips-web -t x86_64-w64-mingw32.static` build invocation after verifying the selected base image and exact inputs. First reproduce the original DLL and compare its SHA-256 with the distributed DLL; then apply the user's source modifications and rebuild. The static-web configuration incorporates native libraries into libvips; replacing a stand-alone dependency DLL alone may not replace a statically linked component.
+2. Sharp's retained Windows `binding.gyp` links the libvips import library `libvips.lib` and copies `libvips-42.dll`. For an ABI-compatible rebuilt DLL, verify the exports and actual addon imports; replace the DLL beside the installed Sharp native addon in the disposable copy, not in WindowsApps. For a changed interface, rebuild the Sharp addon from exact Sharp source using the rebuilt Windows libvips headers/import library and the pinned compatible Node headers, node-gyp, node-addon-api and MSVC toolchain. The upstream build entry point is `npm run build` (install/build.js), and `npm run package-from-local-build` populates the native npm package from src/build/Release. Retained upstream files identify these commands; the complete toolchain, local libvips development package configuration and successful execution still require verification. Install the rebuilt addon and its matching DLL together and preserve the original notices.
+3. For lxml, first inspect the actual shipped extension PE imports and wheel metadata. If libiconv is statically linked, rebuild the lxml extension with the modified compatible libiconv and its dependent libraries. The retained upstream wheel recipe identifies libiconv 1.18, libxml2 2.14.6, libxslt 1.1.43 and zlib 1.3.2. Supply those verified source archives, complete lxml source and patches, exact compiler/Python ABI inputs, and static objects or source needed to relink. The retained setupinfo.py supports static compilation and explicit INCLUDE and LIBRARY configuration; use the upstream Windows buildlibxml.py and wheel workflow for the exact build environment. Install the resulting ABI-compatible wheel in the disposable Python runtime; verify imported extensions, versions and modified behavior. A generic pip reinstall is not proof of relinking.
+4. For EXE, portable and standalone Reader distributions, identify which native modules each actually ships. Demonstrate that the modified compatible library or rebuilt extension is loaded in that distribution without relying on the original binary. Preserve user-data isolation, local-server binding and credential protections. Supply any required Combined Work source or object code and installation information under the applicable license terms.
+5. For MSIX, the original Store signature cannot survive binary modification. Demonstrate a permitted installation/execution route for the modified combined work, with any required installation information, without weakening Store production signing or modifying the protected installed package. A developer-signed or unpackaged candidate is not accepted until the applicable license conditions and actual operation have been verified. Do not represent a modified package as Microsoft Store signed.
+
+The above is a source-grounded engineering sequence, not a certified runnable recipe. The original source cache, complete toolchain, final import-table analysis, baseline reproduction, modified-library execution and distribution-specific installation acceptance remain outstanding. Production redistribution is not approved.
+
+## Consolidated original notice evidence and executable linkage checks
+
+The additional 36 original release-tag or locked-commit files under `licenses/` are indexed with exact upstream repository, revision, path, byte count and Git blob identity in the provenance ledger. They cover Node.js and CPython source-tree licenses, @img/colour, wows-replay-parser, cgif, FreeType, FriBidi, fontconfig, all eleven GLib LICENSES entries, Little CMS, libarchive, libffi, libpng, LibTIFF, libultrahdr, WebP including patent terms, both retained libxml2 versions, libxslt, mozjpeg, Pango, zlib and zlib-ng. Source-tree runtime licenses supplement the original distributed runtime notices; they are not substitutes. Mirror-tag notices still require reconciliation against the canonical source archives and final binary inventory. Exact separate Cairo, Pixman, GNU libiconv and proxy-libintl archive notices and libnsgif/transitive notices remain to be recovered and reconciled.
+
+The native collection job now produces an independently labelled partial notice-evidence artifact from named license, copyright and patent members of individually SHA-256-verified archives. It does not release any incomplete native source archive collection, does not certify complete copyright coverage, and records skipped or failed extractions. A missing original archive remains a failed source gate. Per-file source headers, transitive and Rust notices, actual distribution-specific notices and source/binary correspondence require further reconciliation.
+
+The read-only Node.js checker `scripts/verify-msix-linkage.mjs` runs on the compliance branch. Linux validates retained source bytes and original archive/lock identities. Windows inspects actual PE32+ import and export tables of the locked Sharp npm native addon and libvips DLL, checks imported libvips symbols against DLL exports, checks the staged runtime executable hashes and installed lxml wheel metadata/tag, and inventories lxml native extension and local DLL imports. Direct and delay imports are examined. Lack of a direct import is not proof of static linking. The check does not replace a baseline rebuild, actual modified-library execution or installation-information acceptance for any distribution, and its evidence applies to the prepared inputs rather than a final production package.
+
+## Independently verified native and Rust notice evidence
+
+The native notice artifact from workflow 48232799785 (artifact 16251390388) was independently downloaded and hashed. Its ZIP SHA-256 is `b579e757024fc0e3f3e61bdc0433b2fefc7824c3d4833b458870914e665cc07b`. All 121 notice members matched their receipt byte counts and SHA-256 values. Ten extraction errors remain explicitly recorded. Seven exact archive-derived files are now retained in licenses/: Cairo COPYING, Pixman COPYING, vendored libnsgif COPYING, GNU libiconv AUTHORS/COPYING/COPYING.LIB and proxy-libintl COPYING. The original pinned archive and member provenance is recorded separately from Git-sourced license texts. Cairo's original full LGPL/MPL texts and additional notices are in the verified partial artifact; not every artifact member is committed. Cairo's implementation permits LGPL 2.1 or MPL 1.1; final license election and per-file notices require review.
+
+The Rust artifact 16250448915 was independently downloaded; its ZIP SHA-256 is `8b3ef713c6ddd5910998ad385a5e45e4b23d4f70a17fafc45c7ac955654633da`. The exact Cargo.lock Git blob identity matches the retained lock. All 357 registry crate bytes independently match the lock's SHA-256 checksums, with no missing or unexpected crates. A named-notice inventory identified 641 candidate members across 346 crates. Eleven crates lack a recognized named notice and require source/header and metadata review. The inventory does not prove which crate features or files are compiled into the distributed Windows binary. Both artifacts expire December 23, 2026 and are partial evidence, not a durable corresponding-source publication.
+
+The first linkage-check run exposed two checker defects, not application regression failures: the source check rejected prior release-tag references, and the PE parser restricted imported module names to DLLs despite valid executable imports. These corrections retain strict original pin and byte checks and require a new CI execution before linkage acceptance.
+
+## Verified linkage and remaining notice investigations
+
+Workflow 48235348746 at `94adb56a3e909ef92906079fb9275a4859dbc69b` passed both the Linux provenance check (104 Git-sourced plus seven archive-derived files) and the Windows PE inspection. Sharp 0.35.5 dynamically imports 95 symbols from libvips-42.dll, all matched to its exports. The locked lxml cp315 Windows x64 wheel's seven native extensions have no observed direct or delay imports for separate libxml2, libxslt, libiconv or zlib DLLs. This confirms the inspected import boundary, not static linkage, modified-library execution, final distribution correspondence or LGPL installation acceptance. Windows regression: 1,270 passed, zero failed, 42 existing skips.
+
+The newer native and Rust artifacts 16252351714 and 16251987083 were independently downloaded. All 123 extracted native notices and 357 Rust registry archives were independently rehashed; ZIP digests and the exact Cargo.lock match. The ten native extraction exceptions comprise nine upstream Git symlinks in librsvg and GLib, and Pixman AUTHORS. The collector now reads archive types, resolves only confined in-archive links, and records empty original AUTHORS separately from failed or missing license text; actual corrected execution is pending.
+
+All eleven previously unclassified Rust notice entries now have crate-specific license and attribution evidence indexed in the ledger. Exact release-commit license texts for ANES, defmt-parser, mutants and source-matched difflib are retained, together with the WinAPI license texts (also present in the independently verified winapi 0.3.9 crate), the referenced MPL 2.0 text for selectors and the original librsvg-rebind license. The two WinAPI GNU support crates contain copyright headers referencing MIT and Apache 2.0; their version-specific source VCS correspondence remains unproven. Four older MIT crates (block, malloc_buf, objc-foundation and objc_id) identify Steven Sheldon as author but lack a full copyright/license notice in both their packaged files and matching release-tag trees. Author metadata must not be represented as a fabricated copyright statement. These remain explicit full-notice exceptions pending upstream clarification or other exact evidence. The Rust collection job now separately captures named notices and crate metadata, and source/README evidence where named notices are absent. It does not decide compiled features or legal acceptance.
+
+Complete copyright coverage and production redistribution remain unapproved. Both original missing archive checksums and all production compliance flags remain unchanged.
+
+## Verified archive notice recovery and isolated replacement probe
+
+Workflow 48238251404 at `c890ef8424bffc34bee5fb242aa788a4c47288bb` resolved all ten prior native extraction errors: nine confined internal symbolic links and the original empty Pixman AUTHORS member. The independently downloaded native notice artifact 16252716949 (ZIP SHA-256 `57c4271e653bb15646370d5bd2cdd66e6438dfab887189785ffb1e48f41596ef`) contains 133 notice files, all independently rehashed against its receipt, and all 30 archive receipt checksums match the original native pins. The empty AUTHORS record supplies no attribution; the original missing archives remain unavailable. Native source ZIP bytes were not part of the notice artifact.
+
+Rust source artifact 16254025042 and Rust notice artifact 16251789833 were independently downloaded. Their ZIP digests, all 357 individual crates against the exact retained Cargo.lock, and all 1,030 notice/metadata/source members against both their receipt and the original crate contents match. The Rust notice inventory comprises 641 named notices and 389 metadata/source files. Eleven prior identification review records and the four full-notice exceptions are not legal acceptance. Neither temporary artifact is durable source publication.
+
+Workflow 48238252155 passed Linux provenance (114 Git-sourced plus seven archive-derived files), Windows PE inspection (95 matching Sharp imports and seven lxml extensions), and Windows regression (1,270 passed, zero failed, 42 existing skips).
+
+The CI-only `--windows-replacement` probe in the existing linkage checker now uses a new disposable LOCALAPPDATA copy of the locked Node executable, the required Sharp npm package tree and the existing DWBOT Sharp image transformer. Separate child processes load the exact original DLL, a same-size variant changing only the non-code PE COFF timestamp, and the restored original. The probe checks loaded module paths/hashes, all original import/export identities, PNG/JPEG image-transform results, invalid-input rejection, unchanged original-inventory rejection of the variant, full restoration and untouched original inputs. A separate lab inventory is never used for production packaging. The variant does not represent a source rebuild or a functional modification of the library. Actual execution of this probe is pending CI; the two missing original archive bytes, complete reproducible toolchain, functional source-modified library execution, and distribution-specific installation/relinking acceptance remain outstanding. No image/OCR hold, runtime pin, native archive pin or production integrity gate is changed.
+
+## Four older MIT crate attribution records — investigation complete
+
+All four records below are based on the packaged Cargo.toml in independently SHA-256-verified Rust source artifact 16253938536 (workflow 48240994027, exact Cargo.lock Git blob c78cf09e12e2a998a5ffdb4528772f95b414d73c). All 357 registry archives were independently rehashed. The four packaged file inventories and immutable upstream recursive Git trees were inspected. None contains a separate copyright or license file; inspection of the packaged text found MIT declarations but no full copyright statement or MIT permission notice. Each manifest declares `authors = ["Steven Sheldon"]` and `license = "MIT"`. This is author attribution, not a verified copyright holder or year.
+
+| Crate and version | Exact Cargo description | Manifest repository | Dependencies |
+|---|---|---|---|
+| block 0.1.6 | Rust interface for Apple's C language extension of blocks. | http://github.com/SSheldon/rust-block | No regular dependencies; dev: objc_test_utils 0.0, path test_utils |
+| malloc_buf 0.0.6 | Structs for handling malloc'd memory passed to Rust. | https://github.com/SSheldon/malloc_buf | libc >= 0.1, < 0.3 |
+| objc-foundation 0.1.1 | Rust wrapper for Objective-C's Foundation framework. | http://github.com/SSheldon/rust-objc-foundation | block 0.1; objc 0.2; objc_id 0.1 |
+| objc_id 0.1.1 | Rust smart pointers for Objective-C reference counting. | http://github.com/SSheldon/rust-objc-id | objc 0.2.4 |
+
+- **block-0.1.6**: upstream revision `47178790cfc9d4a8b092051d8b413b78bd31254a`; packaged Cargo.toml SHA-256 `24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719`; 4 packaged regular files, 13 upstream blobs. All four packaged files match upstream blobs. Original upstream Cargo.toml retained at `third-party/source-materials/rust-attribution/block-0.1.6/Cargo.toml`.
+- **malloc_buf-0.0.6**: upstream revision `a7811e5f4c6f9685dd57ad9bfe34e9bf6b0ba4f9`; packaged Cargo.toml SHA-256 `d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661`; 2 packaged regular files, 3 upstream blobs. src/lib.rs matches upstream blob. Published manifest differs from Git manifest; both declare the same author, name, version, license and libc dependency. Packaged manifest also declares exclusion of .gitignore. Original upstream Cargo.toml retained at `third-party/source-materials/rust-attribution/malloc_buf-0.0.6/Cargo.toml`.
+- **objc-foundation-0.1.1**: upstream revision `0c157a59b7931430ed5ac7839381470b0c516d3c`; packaged Cargo.toml SHA-256 `27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8`; 12 packaged regular files, 13 upstream blobs. All 12 packaged files match upstream blobs. Original upstream Cargo.toml retained at `third-party/source-materials/rust-attribution/objc-foundation-0.1.1/Cargo.toml`.
+- **objc_id-0.1.1**: upstream revision `6527cdf28fef2b155c67c1681f548ecfd794003c`; packaged Cargo.toml SHA-256 `7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd`; 5 packaged regular files, 5 upstream blobs. Cargo.toml.orig and all three source/README files match upstream blobs; generated Cargo.toml has distinct identity. Original upstream Cargo.toml retained at `third-party/source-materials/rust-attribution/objc_id-0.1.1/Cargo.toml`.
+
+The exact packaged [package] metadata, dependencies and manifest identities are retained in the provenance ledger. The four attribution investigations are closed as documented absence, not as recovered full original notices. No copyright statement or date was invented, and no generic MIT text was represented as an original release notice. The absence of supplied notices, applicability of these crates to actual compiled/distributed binaries, and complete legal review remain unresolved; complete copyright coverage is not certified.
+
+## Successful isolated DLL replacement execution
+
+Workflow 48240994099, Windows job 148087730994, at `efba8a5a60c6262b778207c32dfbbe8567c7083f` passed all 66 image executions (22 per process), six negative-input checks, all 95 Sharp imports, absolute loaded-module path and hash checks, original-inventory rejection of the changed DLL, restoration, original-input hash checks and disposal of the isolated 125-file payload. Original and restored libvips SHA-256: `06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f`; metadata-only variant SHA-256: `2db227ec8c98de3f7be25461cf0be7c9352588454c966fd9629ca6dcea3b847f`. The baseline regression was 1,270 passed, zero failed, 42 existing exclusions. This passes the metadata-only binary replacement experiment; functional source-modified library rebuilding and execution, final binary correspondence and all distribution-specific installation acceptance remain outstanding. No canonical integrity check, hold or archive pin was changed.
+
+## December 9 security release and original archive recovery
+
+The upstream libvips Windows maintainer supplied original checksum-matching endpoints and a reproducible build receipt in https://github.com/libvips/build-win64-mxe/issues/109#issuecomment-7546196315. The fontconfig and libimagequant original archive SHA-256 values are unchanged; their acquisition endpoints are updated in the provenance ledger. The reported DLL SHA-256 matches the observed DWBOT libvips-42.dll. The reported reproduction pins the base image tag sha-d759095 (Dockerfile commit d75909568436607fbfd73ca8da400a5553926281), upstream v8.18.7, and source date epoch 1790422492; it uses the original recipe with the alternate checksum-addressed libimagequant URL. Independent archive collection, immutable image digest and actual independent baseline/modified rebuild remain required.
+
+Node.js 26.15.0 is the December 9, 2026 security release (https://nodejs.org/en/blog/release/v26.15.0/). The official release announcement supplies signed checksums for the Windows ZIP, node.exe and source archive. The existing 26.13.1 runtime remains pinned for the present verification only, until independent release-key signature and byte verification succeeds. The exact 26.15.0 source LICENSE is retained separately under third-party/source-materials/node-26.15.0; it does not replace the distributed 26.13.1 runtime license. Production security acceptance remains blocked pending the authenticated update and full regression/staging verification.
+
+The integrated workflow 48246236393 passed 1,270 regression tests and verified a fresh 1,173-file canonical stage. It failed preflight at the physical branding output parent guard. The caller now creates the temporary directory below the resolved physical LOCALAPPDATA parent on Windows, retaining strict branding path validation. The next CI attempt also compares two independently generated branding inventories. Windows Server 2025 reported a valid appcert.exe version 10.0.26100.9457, but is not a verified Windows 11 client certification host. No installed persistence or certification result is claimed.

@@ -6,9 +6,9 @@
   "target": {
     "operatingSystem": "Windows 11 x64",
     "node": {
-      "version": "26.13.1",
+      "version": "26.15.0",
       "source": "package.json engines.node and .nvmrc",
-      "status": "active development pin; official Windows x64 package checksum-verified and locally staged; release compatibility review remains required"
+      "status": "active development pin; official Windows x64 ZIP and embedded executable independently authenticated; updated Windows regression and release compatibility review remain required"
     },
     "python": {
       "candidateVersion": "3.11.x",

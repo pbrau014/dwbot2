@@ -58,7 +58,7 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
       typeof programFiles !== 'string' || !/^[A-Za-z]:\\/u.test(programFiles)) throw new Error('An explicit installed Windows SDK version is required.');
   const metadata = path.join(programFiles, 'Windows Kits', '10', 'UnionMetadata', sdkVersion, 'Windows.winmd');
   const winrtAssembly = path.join(framework, 'System.Runtime.WindowsRuntime.dll');
-  const runtimeAssembly = path.join(framework, 'Facades', 'System.Runtime.dll');
+  const runtimeAssembly = path.join(programFiles, 'Reference Assemblies', 'Microsoft', 'Framework', '.NETFramework', 'v4.8', 'Facades', 'System.Runtime.dll');
   const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly];
   await Promise.all(inputs.map(assertRegularFile));
   const inputHashes = await Promise.all(inputs.map(async filename => sha256(await readFile(filename))));

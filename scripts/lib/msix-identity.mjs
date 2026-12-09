@@ -4,6 +4,19 @@ const DEV_IDENTITY = Object.freeze({
   publisherDisplayName: 'DWBOT Development',
 });
 
+// Exact publisher-approved Partner Center identity. Development identity remains independent.
+export const STORE_IDENTITY = Object.freeze({
+  name: 'dwbot.dwbot',
+  publisher: 'CN=05B2F5E6-AC45-4AD0-A80F-D968736A980A',
+  publisherDisplayName: 'dwbot',
+});
+export const STORE_PRODUCT = Object.freeze({
+  packageFamilyName: 'dwbot.dwbot_nm40pedy35taa',
+  packageSid: 'S-1-15-2-1077123309-1296792368-1690371048-1546293788-3733080368-1882219091-3175514164',
+  storeId: '9NSSNWPV16DV',
+  storeUrl: 'https://apps.microsoft.com/detail/9NSSNWPV16DV',
+});
+
 export const STORE_IDENTITY_ENV = Object.freeze({
   name: 'DWBOT_MSIX_IDENTITY_NAME',
   publisher: 'DWBOT_MSIX_IDENTITY_PUBLISHER',
@@ -34,9 +47,14 @@ export function resolveMsixIdentity({ mode, env = process.env } = {}) {
   if (mode === 'dev') return DEV_IDENTITY;
   if (mode !== 'prod') throw new Error('MSIX mode must be explicitly dev or prod.');
   if (!env || typeof env !== 'object' || Array.isArray(env)) throw new TypeError('MSIX environment must be an object.');
-  const name = requireLiteral(env[STORE_IDENTITY_ENV.name], STORE_IDENTITY_ENV.name, 50);
-  const publisher = requireLiteral(env[STORE_IDENTITY_ENV.publisher], STORE_IDENTITY_ENV.publisher, 8192);
-  const publisherDisplayName = requireLiteral(env[STORE_IDENTITY_ENV.publisherDisplayName], STORE_IDENTITY_ENV.publisherDisplayName, 256);
+  for (const [field, variable] of Object.entries(STORE_IDENTITY_ENV)) {
+    if (Object.hasOwn(env, variable) && env[variable] !== STORE_IDENTITY[field]) {
+      throw new Error(variable + ' does not exactly match the locked Partner Center identity.');
+    }
+  }
+  const name = requireLiteral(STORE_IDENTITY.name, STORE_IDENTITY_ENV.name, 50);
+  const publisher = requireLiteral(STORE_IDENTITY.publisher, STORE_IDENTITY_ENV.publisher, 8192);
+  const publisherDisplayName = requireLiteral(STORE_IDENTITY.publisherDisplayName, STORE_IDENTITY_ENV.publisherDisplayName, 256);
   if (!/^[A-Za-z0-9.-]{3,50}$/u.test(name) || /^\.+$/u.test(name) || RESERVED_NAME.test(name) ||
       name.toLowerCase() === DEV_IDENTITY.name.toLowerCase()) {
     throw new Error(`${STORE_IDENTITY_ENV.name} is not an eligible production package name.`);
