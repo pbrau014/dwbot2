@@ -43,7 +43,18 @@ async function verifySource() {
     assert.equal(bytes.length, e.bytes, 'Upstream byte count: ' + e.path);
     assert.equal(gitBlob(bytes), e.gitBlobSha1, 'Upstream Git blob: ' + e.path);
   }
-  console.log(JSON.stringify({ check: 'source-provenance', verifiedUpstreamFiles: entries.length,
+  const notices = ledger.verifiedArchiveNoticeFiles;
+  assert(Array.isArray(notices) && notices.length > 0);
+  assert.equal(new Set([...entries, ...notices].map(e => e.path.toLowerCase())).size, entries.length + notices.length);
+  for (const e of notices) {
+    assert.equal(pins.find(p => p.name === e.archive)?.sha256, e.archiveSha256);
+    assert(typeof e.archiveMember === 'string' && e.archiveMember.length > 0);
+    const bytes = await regular(e.path);
+    assert.equal(bytes.length, e.bytes, 'Archive notice byte count: ' + e.path);
+    assert.equal(sha256(bytes), e.sha256, 'Archive notice SHA-256: ' + e.path);
+    assert.equal(gitBlob(bytes), e.gitBlobSha1, 'Archive notice Git blob: ' + e.path);
+  }
+  console.log(JSON.stringify({ check: 'source-provenance', verifiedUpstreamFiles: entries.length, verifiedArchiveNoticeFiles: notices.length,
     originalNativePins: pins.length, cargoLockGitBlobSha1: gitBlob(cargo),
     completeCorrespondingSource: ledger.completeCorrespondingSource,
     legalReviewVerified: ledger.legalReviewVerified }));
@@ -130,7 +141,7 @@ export function inspectPe(bytes, label) {
       if (values.every(x => x === 0)) { terminated = true; break; }
       if (delay) need(values[0] === 1, 'Unsupported delay import address mode');
       const dll = str(delay ? values[1] : values[3]).toLowerCase();
-      need(/^[a-z0-9_.+-]+\.dll$/.test(dll), 'Invalid imported DLL name');
+      need(/^[a-z0-9_+.-]+\.(?:dll|exe)$/.test(dll) && !dll.startsWith('.') && !dll.includes('..'), 'Invalid imported module name: ' + JSON.stringify(dll));
       imports.push({ dll, delay, symbols: thunks(delay ? values[4] : values[0] || values[4]) });
     }
     need(terminated, 'Unterminated import directory');

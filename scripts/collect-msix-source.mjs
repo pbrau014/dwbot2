@@ -108,7 +108,7 @@ async function collectArchiveNotices(archive, item, noticeRoot) {
       if (parts.some(part => !/^[A-Za-z0-9_+. -]+$/.test(part) || part === '.' || part === '..')) return false;
       const leaf = parts.at(-1);
       return /^(?:copying|licen[cs]e|copyright|notice|patents?|authors)(?:[._-].*)?$/i.test(leaf) ||
-        /^readme\.ijg$/i.test(leaf) ||
+        /^(?:readme\.ijg|ftl\.txt|gplv2\.txt)$/i.test(leaf) ||
         (parts.slice(0, -1).some(p => /^(?:licenses|licences)$/i.test(p)) && /\.(?:txt|md|rst)$/i.test(leaf));
     });
     await mkdir(target, { mode: 0o700 });
@@ -131,7 +131,7 @@ async function collectArchiveNotices(archive, item, noticeRoot) {
           sha256: createHash('sha256').update(bytes).digest('hex') });
       } catch (error) {
         await rm(file, { force: true });
-        errors.push(member + ': ' + String(error?.code ?? error?.name ?? 'extraction failed'));
+        errors.push(member + ': ' + String(error?.message ?? error?.code ?? error?.name ?? 'extraction failed').replace(/[\r\n]+/g, ' ').slice(0, 400));
       }
     }
     if (!candidates.length) errors.push('No recognized named notice members; manual inspection required.');

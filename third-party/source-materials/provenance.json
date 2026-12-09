@@ -27,32 +27,36 @@
       "bytes": 18002,
       "gitBlobSha1": "623b6258a134210f0b0ada106fdaab7f0370d9c5",
       "upstreamRepository": "gcc-mirror/gcc",
-      "upstreamRevision": "releases/gcc-15.2.0",
-      "upstreamPath": "COPYING"
+      "upstreamRevision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "upstreamPath": "COPYING",
+      "upstreamReleaseRef": "releases/gcc-15.2.0"
     },
     {
       "path": "licenses/GPL-3.0.txt",
       "bytes": 35147,
       "gitBlobSha1": "94a9ed024d3859793618152ea559a168bbcbb5e2",
       "upstreamRepository": "gcc-mirror/gcc",
-      "upstreamRevision": "releases/gcc-15.2.0",
-      "upstreamPath": "COPYING3"
+      "upstreamRevision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "upstreamPath": "COPYING3",
+      "upstreamReleaseRef": "releases/gcc-15.2.0"
     },
     {
       "path": "licenses/LGPL-2.1.txt",
       "bytes": 26527,
       "gitBlobSha1": "2d2d780e6014b850ca3b8437452e24eba5f96508",
       "upstreamRepository": "gcc-mirror/gcc",
-      "upstreamRevision": "releases/gcc-15.2.0",
-      "upstreamPath": "COPYING.LIB"
+      "upstreamRevision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "upstreamPath": "COPYING.LIB",
+      "upstreamReleaseRef": "releases/gcc-15.2.0"
     },
     {
       "path": "licenses/LGPL-3.0.txt",
       "bytes": 7639,
       "gitBlobSha1": "fc8a5de7edf437cdc98a216370faf7c757279bcb",
       "upstreamRepository": "gcc-mirror/gcc",
-      "upstreamRevision": "releases/gcc-15.2.0",
-      "upstreamPath": "COPYING3.LIB"
+      "upstreamRevision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "upstreamPath": "COPYING3.LIB",
+      "upstreamReleaseRef": "releases/gcc-15.2.0"
     },
     {
       "path": "licenses/LIBVIPS-LICENSE.txt",
@@ -67,8 +71,9 @@
       "bytes": 23669,
       "gitBlobSha1": "e1c842828c91cbb27e0345a0d3154ee0d3745a66",
       "upstreamRepository": "spdx/license-list-data",
-      "upstreamRevision": "v3.27.0",
-      "upstreamPath": "text/MPL-1.1.txt"
+      "upstreamRevision": "d46e94e2c78ceede1cfc63cfa0396472d2798d4c",
+      "upstreamPath": "text/MPL-1.1.txt",
+      "upstreamReleaseRef": "v3.27.0"
     },
     {
       "path": "licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md",
@@ -1492,6 +1497,39 @@
       "expiresAtUtc": "2026-12-23T04:42:42Z",
       "verificationScope": "CI aggregate pinned archive SHA-256 summary and GitHub upload digest matched metadata. ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "independentlyVerifiedReceipt": {
+      "sourceRevision": "ee3a55eabf116bcdcbe18de9d107c49cae6f56e8",
+      "workflowRunId": 48232799785,
+      "workflowJobId": 148060522318,
+      "artifactId": 16250448915,
+      "artifactBytes": 38459139,
+      "artifactSha256": "8b3ef713c6ddd5910998ad385a5e45e4b23d4f70a17fafc45c7ac955654633da",
+      "receiptSha256": "f9df603a152239672178d206eab185bff8ba5f3b1a62d9a1199f234b52862aaa",
+      "cargoLockGitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+      "archiveCount": 357,
+      "independentlyRehashedArchives": 357,
+      "missingArchiveCount": 0,
+      "unexpectedArchiveCount": 0,
+      "checksumMismatches": 0,
+      "independentZipSha256Matched": true,
+      "expiresAtUtc": "2026-12-23T05:01:22Z",
+      "noticeCandidateCount": 641,
+      "cratesWithoutRecognizedNamedNotices": [
+        "anes-0.1.6.crate",
+        "block-0.1.6.crate",
+        "defmt-parser-1.0.0.crate",
+        "difflib-0.4.0.crate",
+        "malloc_buf-0.0.6.crate",
+        "mutants-0.0.4.crate",
+        "objc-foundation-0.1.1.crate",
+        "objc_id-0.1.1.crate",
+        "selectors-0.40.0.crate",
+        "winapi-i686-pc-windows-gnu-0.4.0.crate",
+        "winapi-x86_64-pc-windows-gnu-0.4.0.crate"
+      ],
+      "noticeScope": "Candidate filenames in all checksum-verified crates, not a determination of compiled features, applicable licensing or complete notices.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -2018,7 +2056,7 @@
     "completeCorrespondingSource": false
   },
   "nodeSecurityReview": {
-    "reviewDate": "2026-12-08",
+    "reviewDate": "2026-12-09",
     "pinnedVersion": "26.13.1",
     "pinnedSecurityReleaseDate": "2026-11-10",
     "latestConfirmedLts": "26.14.0",
@@ -2064,7 +2102,21 @@
       "scope": "Actual npm CI native package and cryptographically checked prepared runtime-root inputs; not final distribution. Static PE import and export inspection, wheel metadata/ABI and native import inventory. Absence of a DLL import is not proof of static linkage.",
       "executionVerified": false,
       "modifiedLibraryExecutionVerified": false,
-      "productionQualified": false
+      "productionQualified": false,
+      "lastAttempt": {
+        "sourceRevision": "ee3a55eabf116bcdcbe18de9d107c49cae6f56e8",
+        "workflowRunId": 48232799791,
+        "sourceJobId": 148060521985,
+        "windowsJobId": 148060522324,
+        "sourceConclusion": "failure: prior upstream tag was not immutable commit format",
+        "windowsConclusion": "failure: imported module name required .dll suffix",
+        "windowsRegression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42
+        }
+      },
+      "correction": "Resolve and preserve five existing tag references to exact matching immutable commits. PE imported module names may end in .dll or .exe; preserve strict filename and symbol/export checks."
     }
   },
   "executionPolicy": {
@@ -2111,15 +2163,113 @@
     "verifiedUpstreamFileCount": 104,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
-      "cairo 1.18.6",
-      "pixman 0.46.4",
-      "GNU libiconv 1.18",
-      "proxy-libintl 0.5",
-      "libnsgif as vendored in libvips",
-      "all additional component/source-specific and Rust crate notices"
+      "Cairo full original LGPL/MPL and auxiliary notice files in verified artifact, not all committed",
+      "Resolve ten missing/failed notice extractions",
+      "All per-file and Rust crate notices; reconcile actual compiled features and final distributed binary set"
     ],
     "archiveNoticeEvidence": "Separate CI extraction of named notices from individually SHA-256 verified native archives; deliberately partial even when all native archives pass. Commit and reconcile extracted bytes after artifact verification.",
     "mirrorLicenseCaveat": "Fontconfig, FreeType and TIFF tag mirror file identities do not by themselves establish the exact release archive or final binary correspondence.",
-    "runtimeLicenseCaveat": "Source-tree Node and CPython LICENSE files supplement, do not replace, original exact runtime distribution license files."
+    "runtimeLicenseCaveat": "Source-tree Node and CPython LICENSE files supplement, do not replace, original exact runtime distribution license files.",
+    "verifiedArchiveNoticeFileCount": 7
+  },
+  "verifiedArchiveNoticeFiles": [
+    {
+      "path": "licenses/LIBNSGIF-COPYING.txt",
+      "archive": "libvips-8.18.7.tar.xz",
+      "archiveMember": "vips-8.18.7/libvips/foreign/libnsgif/COPYING",
+      "archiveSha256": "5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94",
+      "gitBlobSha1": "9334b89b3cdc8719225df60ca7deccf6996ea2d4",
+      "sha256": "1469b759cf18e43c6e1b4ff892307d3962cbbb337ac497620d6690a219fad10c",
+      "bytes": 1133,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/CAIRO-COPYING.txt",
+      "archive": "cairo-1.18.6.tar.xz",
+      "archiveMember": "cairo-1.18.6/COPYING",
+      "archiveSha256": "1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4",
+      "gitBlobSha1": "f54969f1c9472aba9004394e46fa4355aa4d77a7",
+      "sha256": "67228a9f7c5f9b67c58f556f1be178f62da4d9e2e6285318d8c74d567255abdf",
+      "bytes": 1576,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/PIXMAN-COPYING.txt",
+      "archive": "pixman-0.46.4.tar.gz",
+      "archiveMember": "pixman-0.46.4/COPYING",
+      "archiveSha256": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c",
+      "gitBlobSha1": "6168dea56f386e79f99313c26fb0ab320e992854",
+      "sha256": "fac9270f0987b96ff4533fca3548c633e02083cbba4a0172a3b149b2e4019793",
+      "bytes": 2087,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/LIBICONV-AUTHORS.txt",
+      "archive": "libiconv-1.18.tar.gz",
+      "archiveMember": "libiconv-1.18/AUTHORS",
+      "archiveSha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
+      "gitBlobSha1": "8bedd79464ab81e2d2fc64f025f6db8a26d87fd0",
+      "sha256": "ed10ef2a01effb12849006d43262ffde5cf72a7d5423bbc8aa66fc6959774c0c",
+      "bytes": 31,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/LIBICONV-COPYING.LIB.txt",
+      "archive": "libiconv-1.18.tar.gz",
+      "archiveMember": "libiconv-1.18/COPYING.LIB",
+      "archiveSha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
+      "gitBlobSha1": "f6683e74e0f0130f246dbf7054f4cacc88ca84b0",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "bytes": 26419,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/LIBICONV-COPYING.txt",
+      "archive": "libiconv-1.18.tar.gz",
+      "archiveMember": "libiconv-1.18/COPYING",
+      "archiveSha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
+      "gitBlobSha1": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "bytes": 35147,
+      "artifactId": 16251390388
+    },
+    {
+      "path": "licenses/PROXY-LIBINTL-COPYING.txt",
+      "archive": "proxy-libintl-0.5.tar.gz",
+      "archiveMember": "proxy-libintl-0.5/COPYING",
+      "archiveSha256": "f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303",
+      "gitBlobSha1": "bf50f20de6ef55b52fe7832d3a4ed05f0c69d452",
+      "sha256": "d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5",
+      "bytes": 25292,
+      "artifactId": 16251390388
+    }
+  ],
+  "nativeNoticeCollectionReceipt": {
+    "sourceRevision": "ee3a55eabf116bcdcbe18de9d107c49cae6f56e8",
+    "workflowRunId": 48232799785,
+    "workflowJobId": 148060521992,
+    "artifactId": 16251390388,
+    "artifactBytes": 374083,
+    "artifactSha256": "b579e757024fc0e3f3e61bdc0433b2fefc7824c3d4833b458870914e665cc07b",
+    "receiptSha256": "9d66e4d94f14aaa369a420ae71390431702235a3fb6c9b273ae9b546ae555c79",
+    "verifiedArchiveCount": 30,
+    "failedArchives": [
+      "fontconfig-2.18.3.tar.bz2",
+      "libimagequant-2.4.1.tar.gz"
+    ],
+    "noticeFileCount": 121,
+    "noticeErrorCount": 10,
+    "noticeErrorComponents": {
+      "librsvg": 7,
+      "glib": 2,
+      "pixman": 1
+    },
+    "independentlyDownloaded": true,
+    "independentZipSha256Matched": true,
+    "independentlyRehashedNoticeFiles": 121,
+    "noticeHashMismatches": 0,
+    "expiresAtUtc": "2026-12-23T05:02:10Z",
+    "completeCopyrightCoverage": false,
+    "completeCorrespondingSource": false
   }
 }

@@ -17,7 +17,7 @@ The upstream native notice is preserved verbatim in `licenses/SHARP-LIBVIPS-UPST
 |---|---|---|
 | aom | 3.15.1 | BSD-2-Clause and AOM Patent License 1.0 |
 | libarchive | 3.8.9 | BSD-2-Clause |
-| cairo | 1.18.6 | MPL-1.1 |
+| cairo | 1.18.6 | LGPL-2.1 OR MPL-1.1 (implementation; auxiliary files vary) |
 | cgif | 0.5.4 | MIT |
 | libexif | 0.6.26 | LGPLv3 |
 | expat | 2.8.5 | MIT |
@@ -114,3 +114,11 @@ The additional 36 original release-tag or locked-commit files under `licenses/` 
 The native collection job now produces an independently labelled partial notice-evidence artifact from named license, copyright and patent members of individually SHA-256-verified archives. It does not release any incomplete native source archive collection, does not certify complete copyright coverage, and records skipped or failed extractions. A missing original archive remains a failed source gate. Per-file source headers, transitive and Rust notices, actual distribution-specific notices and source/binary correspondence require further reconciliation.
 
 The read-only Node.js checker `scripts/verify-msix-linkage.mjs` runs on the compliance branch. Linux validates retained source bytes and original archive/lock identities. Windows inspects actual PE32+ import and export tables of the locked Sharp npm native addon and libvips DLL, checks imported libvips symbols against DLL exports, checks the staged runtime executable hashes and installed lxml wheel metadata/tag, and inventories lxml native extension and local DLL imports. Direct and delay imports are examined. Lack of a direct import is not proof of static linking. The check does not replace a baseline rebuild, actual modified-library execution or installation-information acceptance for any distribution, and its evidence applies to the prepared inputs rather than a final production package.
+
+## Independently verified native and Rust notice evidence
+
+The native notice artifact from workflow 48232799785 (artifact 16251390388) was independently downloaded and hashed. Its ZIP SHA-256 is `b579e757024fc0e3f3e61bdc0433b2fefc7824c3d4833b458870914e665cc07b`. All 121 notice members matched their receipt byte counts and SHA-256 values. Ten extraction errors remain explicitly recorded. Seven exact archive-derived files are now retained in licenses/: Cairo COPYING, Pixman COPYING, vendored libnsgif COPYING, GNU libiconv AUTHORS/COPYING/COPYING.LIB and proxy-libintl COPYING. The original pinned archive and member provenance is recorded separately from Git-sourced license texts. Cairo's original full LGPL/MPL texts and additional notices are in the verified partial artifact; not every artifact member is committed. Cairo's implementation permits LGPL 2.1 or MPL 1.1; final license election and per-file notices require review.
+
+The Rust artifact 16250448915 was independently downloaded; its ZIP SHA-256 is `8b3ef713c6ddd5910998ad385a5e45e4b23d4f70a17fafc45c7ac955654633da`. The exact Cargo.lock Git blob identity matches the retained lock. All 357 registry crate bytes independently match the lock's SHA-256 checksums, with no missing or unexpected crates. A named-notice inventory identified 641 candidate members across 346 crates. Eleven crates lack a recognized named notice and require source/header and metadata review. The inventory does not prove which crate features or files are compiled into the distributed Windows binary. Both artifacts expire December 23, 2026 and are partial evidence, not a durable corresponding-source publication.
+
+The first linkage-check run exposed two checker defects, not application regression failures: the source check rejected prior release-tag references, and the PE parser restricted imported module names to DLLs despite valid executable imports. These corrections retain strict original pin and byte checks and require a new CI execution before linkage acceptance.
