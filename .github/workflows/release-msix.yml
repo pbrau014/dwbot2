@@ -67,6 +67,7 @@ jobs:
           test "$(grep -Ec '^\[GNUPG:\] VALIDSIG [A-F0-9]{40,64} ' "$work/status")" -eq 1
           if grep -Eq '^\[GNUPG:\] (BADSIG|ERRSIG|NO_PUBKEY|REVKEYSIG|EXPKEYSIG|EXPSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED)( |$)' "$work/status"; then exit 1; fi
           fetch "$base/node-v26.15.0-win-x64.zip" "$work/node-v26.15.0-win-x64.zip"
+          fetch "$base/win-x64/node.exe" "$work/node-standalone.exe"
           fetch "$base/node-v26.15.0.tar.gz" "$work/node-v26.15.0.tar.gz"
           python3 -I - "$work" "$PWD/third-party/source-materials/node-26.15.0/LICENSE" <<'PY'
           import hashlib, json, pathlib, re, sys, tarfile, zipfile
@@ -85,6 +86,7 @@ jobs:
               with p.open('rb') as f: return hashlib.file_digest(f, 'sha256').hexdigest()
           for name in ('node-v26.15.0-win-x64.zip','node-v26.15.0.tar.gz'):
               assert filehash(work/name) == expected[name], name
+          assert filehash(work/'node-standalone.exe') == expected['win-x64/node.exe'], 'Standalone Windows executable checksum mismatch'
           with zipfile.ZipFile(work/'node-v26.15.0-win-x64.zip') as z:
               names = z.namelist()
               def member(name):
@@ -94,7 +96,8 @@ jobs:
                   assert 0 < row.file_size < 256*1024*1024
                   return row
               exe = member('node.exe')
-              with z.open(exe) as f: assert hashlib.file_digest(f,'sha256').hexdigest()==expected['win-x64/node.exe']
+              # The signed ZIP authenticates its own executable, not the separate download.
+              with z.open(exe) as f: zip_exe_hash = hashlib.file_digest(f,'sha256').hexdigest()
               winlic = z.read(member('LICENSE'))
           with tarfile.open(work/'node-v26.15.0.tar.gz','r:gz') as t:
               members = [m for m in t if m.name in ('node-v26.15.0/LICENSE','node-v26.15.0/deps/sqlite/sqlite3.h')]
@@ -108,7 +111,7 @@ jobs:
           sqlite = re.search(rb'^#define SQLITE_VERSION\s+"([^"]+)"',header,re.M)
           assert sqlite and sqlite.group(1)==b'3.54.1'
           signer=re.search(r'^\[GNUPG:\] VALIDSIG ([A-F0-9]{40,64}) ',(work/'status').read_text(),re.M).group(1)
-          print(json.dumps({'check':'node-security-candidate','version':'26.15.0','signerFingerprint':signer,'signedShasumsSha256':filehash(work/'SHASUMS256.txt'),'signatureSha256':filehash(work/'SHASUMS256.txt.sig'),'zipSha256':expected['node-v26.15.0-win-x64.zip'],'zipBytes':(work/'node-v26.15.0-win-x64.zip').stat().st_size,'nodeExeSha256':expected['win-x64/node.exe'],'nodeExeBytes':exe.file_size,'sourceSha256':expected['node-v26.15.0.tar.gz'],'sourceBytes':(work/'node-v26.15.0.tar.gz').stat().st_size,'windowsLicenseSha256':hashlib.sha256(winlic).hexdigest(),'windowsLicenseBytes':len(winlic),'sourceLicenseMatched':True,'sourceSqliteVersion':'3.54.1','windowsExecutableRun':False,'runtimePinsUpdated':False,'productionQualified':False},separators=(',',':')))
+          print(json.dumps({'check':'node-security-candidate','version':'26.15.0','signerFingerprint':signer,'signedShasumsSha256':filehash(work/'SHASUMS256.txt'),'signatureSha256':filehash(work/'SHASUMS256.txt.sig'),'zipSha256':expected['node-v26.15.0-win-x64.zip'],'zipBytes':(work/'node-v26.15.0-win-x64.zip').stat().st_size,'zipNodeExeSha256':zip_exe_hash,'zipNodeExeBytes':exe.file_size,'standaloneNodeExeSha256':expected['win-x64/node.exe'],'standaloneNodeExeBytes':(work/'node-standalone.exe').stat().st_size,'zipAndStandaloneExeIdentical':zip_exe_hash==expected['win-x64/node.exe'],'sourceSha256':expected['node-v26.15.0.tar.gz'],'sourceBytes':(work/'node-v26.15.0.tar.gz').stat().st_size,'windowsLicenseSha256':hashlib.sha256(winlic).hexdigest(),'windowsLicenseBytes':len(winlic),'sourceLicenseMatched':True,'sourceSqliteVersion':'3.54.1','windowsExecutableRun':False,'runtimePinsUpdated':False,'productionQualified':False},separators=(',',':')))
           PY
 
   stage-windows:
