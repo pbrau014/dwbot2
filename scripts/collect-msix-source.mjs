@@ -237,7 +237,28 @@ export async function collectPinnedSources(outputDirectory, { rust = false, noti
         if (index >= pins.length) return;
         const pin = pins[index];
         const attempts = [];
-        for (const url of [...(pin.sourceRpmUrl ? [pin.sourceRpmUrl] : []), pin.url, ...(pin.alternateUrls ?? [])]) {
+        if (!rust && pin.name === 'fontconfig-2.18.3.tar.bz2' && process.env.DWBOT_FONTCONFIG_ARCHIVE) {
+          const candidate = process.env.DWBOT_FONTCONFIG_ARCHIVE;
+          const report = { url: 'historical-oci-image-cache', httpStatus: null, finalUrl: null };
+          attempts.push(report);
+          try {
+            if (!path.isAbsolute(candidate) || path.basename(candidate) !== pin.name) throw new Error('Invalid local fontconfig candidate path.');
+            const info = await lstat(candidate);
+            if (!info.isFile() || info.isSymbolicLink() || info.size < 1 || info.size > 16 * 1024 * 1024 || await realpath(candidate) !== candidate) throw new Error('Invalid local fontconfig candidate file.');
+            const bytes = await readFile(candidate);
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            report.observedSha256 = digest;
+            if (digest !== pin.sha256 || bytes.length !== info.size) throw new Error('Local fontconfig archive SHA-256 mismatch.');
+            await writeFile(path.join(output, pin.name), bytes, { flag: 'wx', mode: 0o600 });
+            results[index] = { name: pin.name, upstreamUrl: pin.url, bytes: bytes.length, sha256: digest, acquisition: 'historical-oci-image-cache' };
+            report.result = 'verified';
+          } catch (error) {
+            report.result = 'failed';
+            report.error = String(error?.message ?? 'Unknown error').replace(/https?:\/\/[^\s]+/gi, '[redacted-url]');
+            await rm(path.join(output, pin.name), { force: true });
+          }
+        }
+        for (const url of (results[index] ? [] : [...(pin.sourceRpmUrl ? [pin.sourceRpmUrl] : []), pin.url, ...(pin.alternateUrls ?? [])])) {
           const report = { url, httpStatus: null, finalUrl: null };
           attempts.push(report);
           try {

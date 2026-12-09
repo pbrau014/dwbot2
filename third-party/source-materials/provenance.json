@@ -1051,7 +1051,11 @@
       "name": "libiconv-1.18.tar.gz",
       "url": "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz",
       "sha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
-      "archiveDownloadedAndVerified": false
+      "archiveDownloadedAndVerified": false,
+      "alternateUrls": [
+        "https://ftp.task.gda.pl/mirror/ftp.gnu.org/gnu/libiconv/libiconv-1.18.tar.gz",
+        "https://mirror.freedif.org/GNU/libiconv/libiconv-1.18.tar.gz"
+      ]
     },
     {
       "name": "libxml2-2.14.6.tar.xz",
@@ -3303,6 +3307,50 @@
       "correctionRevision": "8d437b7a73d79896f6a54891eb0a9209828ac270",
       "windowsLifecycleVerified": false,
       "certificationPassed": false
+    },
+    "latestCompletedPackaging": {
+      "sourceRevision": "8d437b7a73d79896f6a54891eb0a9209828ac270",
+      "workflowRunId": 48359454353,
+      "jobId": 148501642094,
+      "nodeVersion": "26.13.1",
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42
+      },
+      "canonicalFiles": 1173,
+      "brandingFiles": 7,
+      "payloadFiles": 1185,
+      "packageName": "DWBOT-1.1.14.0-x64-dev.msix",
+      "bytes": 75628774,
+      "sha256": "f7280dd2c2ecbc907d96ea2d182ad26dbf77609cdbc461af1d381f51f591a088",
+      "windowsSdkValidated": true,
+      "uploaded": false,
+      "productionQualified": false
+    },
+    "latestUpgradedRuntimeRegression": {
+      "sourceRevision": "2d3635eb5d9345c465db6be8e6944c98c3385b3d",
+      "workflowRunId": 48360261207,
+      "jobId": 148511832709,
+      "nodeVersion": "26.15.0",
+      "passed": 1269,
+      "failed": 1,
+      "skipped": 42,
+      "failure": "Reader runtime candidate manifest still recorded 26.13.1",
+      "packagingReached": false
+    },
+    "latestArchiveRetry": {
+      "workflowRunId": 48360261230,
+      "jobId": 148504574989,
+      "verifiedNative": 30,
+      "verifiedRust": 357,
+      "failedArchives": [
+        "libiconv-1.18.tar.gz",
+        "fontconfig-2.18.3.tar.bz2"
+      ],
+      "libiconvFailure": "Transport fetch failed; prior exact checksum verification passed",
+      "fontconfigFailure": "GitLab sign-in redirect rejected; NixOS cache 404",
+      "completeArtifact": false
     }
   }
 }

@@ -29,6 +29,27 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libarchive-tools
+      - name: Inspect historical libvips base image for the original fontconfig archive
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/libvips/build-win64-mxe:sha-d759095
+          work=$(mktemp -d "$RUNNER_TEMP/fontconfig-cache.XXXXXXXX")
+          cid=
+          trap 'if [ -n "$cid" ]; then docker rm -f "$cid" >/dev/null; fi' EXIT
+          if ! docker pull --platform linux/amd64 "$image"; then echo 'Historical base image unavailable; continue original HTTPS acquisition.'; exit 0; fi
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          [[ "$digest" =~ ^ghcr\.io/libvips/build-win64-mxe@sha256:[a-f0-9]{64}$ ]]
+          echo "Historical base image digest: $digest"
+          cid=$(docker create --platform linux/amd64 "$digest")
+          archive="$work/fontconfig-2.18.3.tar.bz2"
+          if docker cp "$cid:/usr/local/mxe/pkg/fontconfig-2.18.3.tar.bz2" "$archive" && [ -f "$archive" ] && [ ! -L "$archive" ] && [ "$(stat -c %s "$archive")" -le 16777216 ] && echo '8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01  '"$archive" | sha256sum -c -; then
+            printf 'DWBOT_FONTCONFIG_ARCHIVE=%s\n' "$archive" >> "$GITHUB_ENV"
+          else
+            rm -f -- "$archive"
+            echo 'No exact archive in ordinary image filesystem; BuildKit cache mounts are separate. Continue original HTTPS acquisition.'
+          fi
       - name: Collect independently pinned upstream source archives
         run: node scripts/collect-msix-source.mjs --output="$RUNNER_TEMP/dwbot-pinned-source" --notice-output="$RUNNER_TEMP/dwbot-native-notices"
       - name: Upload partial source collection and verification receipt
@@ -76,3 +97,98 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
+
+  reconcile-combined-source:
+    needs: [collect-pinned-source, collect-pinned-rust]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dwbot-partial-source-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-combined-source/native
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dwbot-partial-rust-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-combined-source/rust
+      - name: Independently reconcile every original source archive before combining
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          import hashlib, json, os, pathlib, tomllib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'dwbot-combined-source'
+          ledger_path=pathlib.Path('third-party/source-materials/provenance.json')
+          ledger=json.loads(ledger_path.read_bytes())
+          cargo=pathlib.Path('third-party/source-materials/librsvg-2.63.2/Cargo.lock').read_bytes()
+          assert hashlib.sha1(b'blob '+str(len(cargo)).encode()+b'\0'+cargo).hexdigest()=='c78cf09e12e2a998a5ffdb4528772f95b414d73c'
+          native={x['name']:x['sha256'] for x in ledger['upstreamRecipeArchivePins']}
+          rust={x['name']+'-'+x['version']+'.crate':x['checksum'] for x in tomllib.loads(cargo.decode())['package'] if x.get('source')=='registry+https://github.com/rust-lang/crates.io-index'}
+          assert len(native)==32 and len(rust)==357
+          for name,pins,extras in [('native',native,{'SOURCE-COLLECTION-RECEIPT.json'}),('rust',rust,{'SOURCE-COLLECTION-RECEIPT.json','Cargo.lock'})]:
+              directory=root/name
+              assert {x.name for x in directory.iterdir()}==set(pins)|extras
+              receipt=json.loads((directory/'SOURCE-COLLECTION-RECEIPT.json').read_bytes())
+              assert receipt['sourceRevision']==os.environ['GITHUB_SHA'] and receipt['provenanceLedgerSha256']==hashlib.sha256(ledger_path.read_bytes()).hexdigest()
+              for filename,digest in pins.items():
+                  file=directory/filename
+                  assert file.is_file() and not file.is_symlink() and 0<file.stat().st_size<=512*1024*1024
+                  with file.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest, filename
+          assert (root/'rust'/'Cargo.lock').read_bytes()==cargo
+          result={'sourceRevision':os.environ['GITHUB_SHA'],'nativeVerified':32,'rustVerified':357,'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          (root/'COMBINED-ARCHIVE-RECEIPT.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps(result))
+          PY
+      - name: Upload combined verified original archives (not a corresponding-source release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dwbot-combined-original-archives-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-combined-source
+          if-no-files-found: error
+          retention-days: 14
+
+  reproduce-libvips:
+    needs: reconcile-combined-source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dwbot-combined-original-archives-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dwbot-combined-source
+      - name: Reproduce the original libvips Windows DLL using maintainer recipe
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d "$RUNNER_TEMP/libvips-rebuild.XXXXXXXX")
+          git clone --no-checkout https://github.com/libvips/build-win64-mxe.git "$work/upstream"
+          cd "$work/upstream"
+          git checkout --detach ef19ca09af2453d127453d677c849ccb37cf5694
+          test "$(git log -1 --pretty=%ct)" = 1790422492
+          test "$(git rev-list -1 HEAD -- container/base.Dockerfile)" = d75909568436607fbfd73ca8da400a5553926281
+          docker pull --platform linux/amd64 ghcr.io/libvips/build-win64-mxe:sha-d759095
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/libvips/build-win64-mxe:sha-d759095)
+          [[ "$digest" =~ ^ghcr\.io/libvips/build-win64-mxe@sha256:[a-f0-9]{64}$ ]]
+          echo "Rebuild base image digest: $digest"
+          sed -i "s|ghcr.io/libvips/build-win64-mxe:latest|$digest|" build.sh
+          grep -F "image=\"$digest\"" build.sh
+          sed -i '/GH_CONF/a $(PKG)_URL_2    := https://0f.nl/pkgs/$(PKG)/$($(PKG)_CHECKSUM)/$(PKG)-$($(PKG)_VERSION).tar.gz' build/libimagequant.mk
+          mkdir build/dwbot-source-cache
+          cp -- "$RUNNER_TEMP"/dwbot-combined-source/native/*.tar.* build/dwbot-source-cache/
+          python3 -I - <<'PY'
+          from pathlib import Path
+          p=Path('container/Dockerfile')
+          s=p.read_text()
+          needle='  make gendef $PKGS '
+          assert s.count(needle)==1
+          p.write_text(s.replace(needle,'  cp /data/dwbot-source-cache/*.tar.* /usr/local/mxe/pkg/ && '+chr(92)+'\n'+needle))
+          PY
+          git diff --check
+          ./build.sh vips-web -t x86_64-w64-mingw32.static
+          archive=packaging/vips-dev-x64-web-8.18.7-static.zip
+          unzip -p "$archive" vips-dev-8.18/bin/libvips-42.dll > "$work/libvips-42.dll"
+          test -s "$work/libvips-42.dll"
+          echo '06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f  '"$work/libvips-42.dll" | sha256sum -c -
+          echo 'Exact original libvips DLL reproduced; modified-library execution and distribution relinking still required.'
