@@ -7,6 +7,13 @@ on:
       - release/0.1.14-source-compliance
     paths:
       - 'scripts/collect-msix-source.mjs'
+      - 'scripts/verify-msix-linkage.mjs'
+      - 'scripts/lib/msix-stage.mjs'
+      - 'scripts/prepare-signpath-runtimes.ps1'
+      - 'scripts/stage-windows-runtime-root.ps1'
+      - 'packaging/windows/runtime-lock.json'
+      - 'package.json'
+      - 'package-lock.json'
       - 'third-party/source-materials/provenance.json'
       - 'third-party/source-materials/librsvg-2.63.2/Cargo.lock'
       - '.github/workflows/collect-msix-source.yml'
