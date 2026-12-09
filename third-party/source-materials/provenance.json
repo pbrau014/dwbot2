@@ -543,41 +543,60 @@
     },
     {
       "name": "fontconfig-2.18.3.tar.bz2",
-      "url": "https://mirror.mxe.cc/pkg/fontconfig-2.18.3.tar.bz2_8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+      "url": "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
       "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Candidate checksum-addressed cache using locked MXE Makefile MIRROR_SITES convention; actual archive availability and compressed-byte SHA-256 still require CI. Historical freedesktop release directory does not list this archive.",
+      "downloadEndpointStatus": "Unverified candidate content-addressed Nix source cache and upstream generic package endpoint for exact .tar.bz2. The published release .tar.xz is not interchangeable. Openmamba source RPM lists the required basename, but its embedded archive has not been recovered or hashed.",
       "alternateUrls": [
-        "https://gitlab.freedesktop.org/api/v4/projects/fontconfig%2Ffontconfig/repository/archive.tar.bz2?sha=2.18.3"
+        "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.3/fontconfig-2.18.3.tar.bz2"
       ],
       "previousDownloadEndpoints": {
         "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
         "alternateUrls": [
           "https://gitlab.freedesktop.org/api/v4/projects/890/repository/archive.tar.bz2?sha=2.18.3"
         ]
-      }
+      },
+      "downloadEndpointHistory": [
+        {
+          "url": "https://mirror.mxe.cc/pkg/fontconfig-2.18.3.tar.bz2_8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+          "alternateUrls": [
+            "https://gitlab.freedesktop.org/api/v4/projects/fontconfig%2Ffontconfig/repository/archive.tar.bz2?sha=2.18.3"
+          ],
+          "downloadEndpointStatus": "Candidate checksum-addressed cache using locked MXE Makefile MIRROR_SITES convention; actual archive availability and compressed-byte SHA-256 still require CI. Historical freedesktop release directory does not list this archive."
+        }
+      ]
     },
     {
       "name": "freetype-2.14.3.tar.xz",
-      "url": "https://download.savannah.nongnu.org/releases/freetype/freetype-2.14.3.tar.xz",
+      "url": "https://ftp.cc.uoc.gr/mirrors/nongnu.org/freetype/freetype-2.14.3.tar.xz",
       "sha256": "36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/freetype.mk",
       "alternateUrls": [
-        "https://mirror.easyname.de/nongnu/freetype/freetype-2.14.3.tar.xz",
-        "https://mirror.mxe.cc/pkg/freetype-2.14.3.tar.xz_36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f"
+        "https://download.savannah.nongnu.org/releases/freetype/freetype-2.14.3.tar.xz",
+        "https://mirror.easyname.de/nongnu/freetype/freetype-2.14.3.tar.xz"
       ],
-      "downloadEndpointStatus": "Official Savannah source and listed Savannah mirror; original .tar.xz and SHA-256 retained. CI byte verification required.",
+      "downloadEndpointStatus": "Direct final mirror URL observed passing original SHA-256 in workflow 48213389305 job 147995031941. Subsequent Savannah redirect failed at transport; direct mirror preferred.",
       "previousDownloadEndpoints": {
         "url": "https://downloads.sourceforge.net/project/freetype/freetype2/2.14.3/freetype-2.14.3.tar.xz",
         "alternateUrls": []
-      }
+      },
+      "downloadEndpointHistory": [
+        {
+          "url": "https://download.savannah.nongnu.org/releases/freetype/freetype-2.14.3.tar.xz",
+          "alternateUrls": [
+            "https://mirror.easyname.de/nongnu/freetype/freetype-2.14.3.tar.xz",
+            "https://mirror.mxe.cc/pkg/freetype-2.14.3.tar.xz_36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f"
+          ],
+          "downloadEndpointStatus": "Official Savannah source and listed Savannah mirror; original .tar.xz and SHA-256 retained. CI byte verification required."
+        }
+      ]
     },
     {
       "name": "harfbuzz-14.5.0.tar.xz",
@@ -680,22 +699,31 @@
     },
     {
       "name": "libimagequant-2.4.1.tar.gz",
-      "url": "https://mirror.mxe.cc/pkg/libimagequant-2.4.1.tar.gz_47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb",
+      "url": "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1",
       "sha256": "47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "libvips/build-win64-mxe",
       "upstreamRecipeRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
       "upstreamRecipePath": "build/libimagequant.mk",
       "alternateUrls": [
-        "https://github.com/lovell/libimagequant/archive/9c6eca0f62c9fe63650c1f15e527bc94b280f4d2.tar.gz",
-        "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1"
+        "https://tarballs.nixos.org/sha256/47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb"
       ],
       "upstreamTagCommit": "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2",
-      "downloadEndpointStatus": "Candidate MXE checksum-addressed cache and official exact tag commit/archive API. Original recipe tag archive returned different bytes; no regenerated archive is accepted unless original SHA-256 matches.",
+      "downloadEndpointStatus": "Official Lovell fork tag tarball API (not reached in previous runs); content-addressed Nix cache backup. Exact bytes not yet verified. ImageOptim releases and Rust crates are not established substitutes for the locked BSD fork.",
       "previousDownloadEndpoints": {
         "url": "https://github.com/lovell/libimagequant/archive/v2.4.1.tar.gz",
         "alternateUrls": []
-      }
+      },
+      "downloadEndpointHistory": [
+        {
+          "url": "https://mirror.mxe.cc/pkg/libimagequant-2.4.1.tar.gz_47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb",
+          "alternateUrls": [
+            "https://github.com/lovell/libimagequant/archive/9c6eca0f62c9fe63650c1f15e527bc94b280f4d2.tar.gz",
+            "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1"
+          ],
+          "downloadEndpointStatus": "Candidate MXE checksum-addressed cache and official exact tag commit/archive API. Original recipe tag archive returned different bytes; no regenerated archive is accepted unless original SHA-256 matches."
+        }
+      ]
     },
     {
       "name": "uhdr-2.0.2.tar.gz",
@@ -895,6 +923,19 @@
       "expiresAtUtc": "2026-12-23T02:29:17Z",
       "verificationScope": "CI per-archive pinned SHA-256 verification and exact Cargo.lock name reconciliation; GitHub upload digest matches artifact metadata. ZIP not independently downloaded or hashed.",
       "completeCorrespondingSource": false
+    },
+    "followupCollectionReceipt": {
+      "sourceRevision": "adb3d094fdd63761d1d57a8d55935e96351a41eb",
+      "workflowRunId": 48216438838,
+      "workflowJobId": 148005369469,
+      "artifactId": 16241779912,
+      "artifactBytes": 38459138,
+      "artifactSha256": "cf839d8962b4b9f90e24c836a6984751b457dc40969085c6d9ba13aeaaff618d",
+      "archiveCount": 357,
+      "failedArchiveCount": 0,
+      "expiresAtUtc": "2026-12-23T02:52:08Z",
+      "verificationScope": "CI aggregate SHA-256 verification summary and GitHub artifact metadata digest reconciliation; archive not independently downloaded or hashed in this review.",
+      "completeCorrespondingSource": false
     }
   },
   "fontconfigRetryEvidence": {
@@ -1066,5 +1107,35 @@
       "skipped": 42
     },
     "completeCorrespondingSource": false
+  },
+  "nativeFollowupCollectionAttempt": {
+    "sourceRevision": "adb3d094fdd63761d1d57a8d55935e96351a41eb",
+    "workflowRunId": 48216438838,
+    "workflowJobId": 148005369051,
+    "attemptedArchiveCount": 32,
+    "verifiedArchiveCount": 29,
+    "failedArchiveCount": 3,
+    "failedArchives": [
+      {
+        "name": "fontconfig-2.18.3.tar.bz2",
+        "reason": "MXE cache HTTP 404, GitLab sign-in redirect HTTP 200 SHA-256 mismatch"
+      },
+      {
+        "name": "libimagequant-2.4.1.tar.gz",
+        "reason": "MXE cache HTTP 404, commit archive SHA-256 mismatch; tag tarball API not reached"
+      },
+      {
+        "name": "freetype-2.14.3.tar.xz",
+        "reason": "Savannah redirect transport failure, alternate mirror transport failure, MXE cache HTTP 404; prior run verified same checksum at ftp.cc.uoc.gr"
+      }
+    ],
+    "nativeArtifactUploaded": false,
+    "completeCorrespondingSource": false,
+    "windowsRegression": {
+      "workflowRunId": 48216438757,
+      "passed": 1270,
+      "failed": 0,
+      "skipped": 42
+    }
   }
 }
