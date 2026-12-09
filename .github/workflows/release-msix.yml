@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - release/0.1.14-msix-identity
+      - release/0.1.14-source-compliance
 
 permissions:
   contents: read
@@ -73,15 +74,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Prepare application stage
+        if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         shell: pwsh
         run: |
           node ./scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci
       - name: Pin and check the canonical stage
+        if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         id: stage-pin
         shell: bash
         run: |
           node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; import {createHash} from "node:crypto"; import path from "node:path"; import {verifyCanonicalApplicationStage} from "./scripts/lib/msix-stage.mjs"; const root=path.resolve("packaging/windows/dist/application-stage-ci"); const digest=createHash("sha256").update(readFileSync(path.join(root,"application-stage-manifest.json"))).digest("hex"); const stage=await verifyCanonicalApplicationStage({root,expectedManifestSha256:digest,expectedSourceRevision:process.env.GITHUB_SHA}); if(!stage.files.some(f=>f.path==="src/runtime/msix-startup-preference.mjs")) throw new Error("Missing MSIX runtime adapter"); for(const f of stage.files) if(f.path.split("/").some(part=>part.startsWith(".")) && f.path!=="node_modules/.package-lock.json") throw new Error("Unexpected hidden stage file"); appendFileSync(process.env.GITHUB_OUTPUT,"sha256="+digest+"\n"); console.log(JSON.stringify({sourceRevision:stage.sourceRevision,manifestSha256:digest,files:stage.files.length}));'
       - name: Transfer canonical stage for gated MSIX development
+        if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
         id: stage-upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -92,6 +96,7 @@ jobs:
           retention-days: 3
 
   linux-preflight:
+    if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
     needs: stage-windows
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -122,6 +127,7 @@ jobs:
           node --input-type=module -e 'import path from "node:path"; import {buildMsix,parseMsixArgs} from "./scripts/build-msix.mjs"; const args=parseMsixArgs(["--mode=dev","--validate-only","--stage="+path.resolve("packaging/windows/dist/application-stage-ci"),"--stage-sha256="+process.env.STAGE_PIN,"--source-revision="+process.env.GITHUB_SHA]); const receipt=await buildMsix(args); if(receipt.status!=="preflight-only"||receipt.pinnedToolVersionsMatch!==true||receipt.brandingFiles.length!==7||receipt.productionQualified!==false) throw new Error("MSIX preflight gate failed"); console.log(JSON.stringify(receipt));'
 
   windows-msix:
+    if: github.ref != 'refs/heads/release/0.1.14-source-compliance'
     needs: [stage-windows, linux-preflight]
     runs-on: windows-2025
     timeout-minutes: 45

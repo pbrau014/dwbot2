@@ -30,7 +30,7 @@ async function download(pin, directory) {
     url = new URL(location, url);
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Unsafe source archive redirect.');
   }
-  if (!response.ok || !response.body) { await response.body?.cancel(); throw new Error('Source archive HTTP status ' + response.status); }
+  if (!response.ok || !response.body) { await response.body?.cancel(); throw new Error('Source archive HTTP status ' + response.status + ': ' + pin.name); }
   const hash = createHash('sha256');
   let bytes = 0;
   const counter = new Transform({ transform(chunk, encoding, callback) {
