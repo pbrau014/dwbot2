@@ -968,6 +968,14 @@
       "upstreamRepository": "SSheldon/rust-objc-id",
       "upstreamRevision": "6527cdf28fef2b155c67c1681f548ecfd794003c",
       "upstreamPath": "Cargo.toml"
+    },
+    {
+      "path": "third-party/source-materials/node-26.15.0/LICENSE",
+      "bytes": 156386,
+      "gitBlobSha1": "fc7b8c7d2111e12c10dca5b54e8ded99f6bf1d56",
+      "upstreamRepository": "nodejs/node",
+      "upstreamRevision": "d818f1a89471e73fe9d139b743784b7a9d24224c",
+      "upstreamPath": "LICENSE"
     }
   ],
   "sourceArchiveCandidates": [
@@ -1122,16 +1130,16 @@
     },
     {
       "name": "fontconfig-2.18.3.tar.bz2",
-      "url": "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+      "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
       "sha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "kleisauke/mxe",
       "upstreamRecipeRevision": "c36160b231e66e1cbe032ed54aef7617e8b259da",
       "upstreamRecipePath": "src/fontconfig.mk",
       "originalRecipeArchiveUrl": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
-      "downloadEndpointStatus": "Openmamba source RPM lists the exact .tar.bz2 member; candidate extraction to stdout with original compressed-byte SHA-256 verification. RPM is never installed or executed. Exact member bytes not yet verified.",
+      "downloadEndpointStatus": "Maintainer provided exact original compressed archive SHA-256 and download URL in https://github.com/libvips/build-win64-mxe/issues/109#issuecomment-7546196315; independent collection still required.",
       "alternateUrls": [
-        "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.3/fontconfig-2.18.3.tar.bz2"
+        "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
       ],
       "previousDownloadEndpoints": {
         "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
@@ -1146,9 +1154,16 @@
             "https://gitlab.freedesktop.org/api/v4/projects/fontconfig%2Ffontconfig/repository/archive.tar.bz2?sha=2.18.3"
           ],
           "downloadEndpointStatus": "Candidate checksum-addressed cache using locked MXE Makefile MIRROR_SITES convention; actual archive availability and compressed-byte SHA-256 still require CI. Historical freedesktop release directory does not list this archive."
+        },
+        {
+          "url": "https://tarballs.nixos.org/sha256/8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01",
+          "alternateUrls": [
+            "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.3/fontconfig-2.18.3.tar.bz2"
+          ],
+          "downloadEndpointStatus": "Openmamba source RPM lists the exact .tar.bz2 member; candidate extraction to stdout with original compressed-byte SHA-256 verification. RPM is never installed or executed. Exact member bytes not yet verified.",
+          "sourceRpmUrl": "https://cdn.openmamba.org/pub/openmamba/base/SRPMS.base/fontconfig-2.18.3-1mamba.src.rpm"
         }
-      ],
-      "sourceRpmUrl": "https://cdn.openmamba.org/pub/openmamba/base/SRPMS.base/fontconfig-2.18.3-1mamba.src.rpm"
+      ]
     },
     {
       "name": "freetype-2.14.3.tar.xz",
@@ -1284,17 +1299,17 @@
     },
     {
       "name": "libimagequant-2.4.1.tar.gz",
-      "url": "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1",
+      "url": "https://0f.nl/pkgs/libimagequant/47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb/libimagequant-2.4.1.tar.gz",
       "sha256": "47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb",
       "archiveDownloadedAndVerified": false,
       "upstreamRecipeRepository": "libvips/build-win64-mxe",
       "upstreamRecipeRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
       "upstreamRecipePath": "build/libimagequant.mk",
       "alternateUrls": [
-        "https://tarballs.nixos.org/sha256/47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb"
+        "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1"
       ],
       "upstreamTagCommit": "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2",
-      "downloadEndpointStatus": "Official Lovell fork tag tarball API (not reached in previous runs); content-addressed Nix cache backup. Exact bytes not yet verified. ImageOptim releases and Rust crates are not established substitutes for the locked BSD fork.",
+      "downloadEndpointStatus": "Maintainer provided exact original compressed archive SHA-256 and download URL in https://github.com/libvips/build-win64-mxe/issues/109#issuecomment-7546196315; independent collection still required.",
       "previousDownloadEndpoints": {
         "url": "https://github.com/lovell/libimagequant/archive/v2.4.1.tar.gz",
         "alternateUrls": []
@@ -1307,6 +1322,13 @@
             "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1"
           ],
           "downloadEndpointStatus": "Candidate MXE checksum-addressed cache and official exact tag commit/archive API. Original recipe tag archive returned different bytes; no regenerated archive is accepted unless original SHA-256 matches."
+        },
+        {
+          "url": "https://api.github.com/repos/lovell/libimagequant/tarball/v2.4.1",
+          "alternateUrls": [
+            "https://tarballs.nixos.org/sha256/47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb"
+          ],
+          "downloadEndpointStatus": "Official Lovell fork tag tarball API (not reached in previous runs); content-addressed Nix cache backup. Exact bytes not yet verified. ImageOptim releases and Rust crates are not established substitutes for the locked BSD fork."
         }
       ]
     },
@@ -2401,7 +2423,7 @@
       "url": "https://github.com/libvips/build-win64-mxe/issues/109",
       "createdAtUtc": "2026-12-09T04:07:52Z",
       "stateAtReview": "open",
-      "commentsAtReview": 0,
+      "commentsAtReview": 1,
       "requestBodyMatched": true,
       "submissionPerformedInThisBatch": false,
       "relatedRebuildEvidence": [
@@ -2414,7 +2436,31 @@
           "scope": "8.18.3: maintainer identifies alternate original libimagequant archive https://0f.nl/libimagequant-2.4.1.tar.gz with SHA-256 da531249038e17f0674cef6e5d4100e43bf8cdfb4f330bc2a590bff50cd91913; this differs from the required 8.18.7 recipe pin and is not approved as a substitute."
         }
       ],
-      "followupPolicy": "Use the existing issue; no duplicate maintainer requests."
+      "followupPolicy": "Use the existing issue; no duplicate maintainer requests.",
+      "latestResponse": {
+        "url": "https://github.com/libvips/build-win64-mxe/issues/109#issuecomment-7546196315",
+        "createdAtUtc": "2026-12-09T09:14:59Z",
+        "author": "kleisauke",
+        "fontconfig": {
+          "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.bz2",
+          "reportedSha256": "8d28f79d2017cbe1fbb7da84b2502c86421b4f45860234d2f4ab5b35564c8d01"
+        },
+        "libimagequant": {
+          "url": "https://0f.nl/pkgs/libimagequant/47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb/libimagequant-2.4.1.tar.gz",
+          "reportedSha256": "47d2a84b7b1052975c9d50a3d4e3cacbf57b43d84a4c3131210848ead9964dfb"
+        },
+        "buildRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
+        "baseImageTag": "sha-d759095",
+        "baseDockerfileCommit": "d75909568436607fbfd73ca8da400a5553926281",
+        "sourceDateEpoch": 1790422492,
+        "buildCommand": "./build.sh vips-web -t x86_64-w64-mingw32.static",
+        "reportedDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "reportedDllMatchesObserved": true,
+        "independentArchiveAcquisitionVerified": false,
+        "independentRebuildVerified": false,
+        "baseImageDigestVerified": false,
+        "followupPolicy": "Use supplied recipe; do not send duplicate requests."
+      }
     }
   },
   "nativeCacheRecoveryCheckpoint": {
@@ -2601,15 +2647,60 @@
     "reviewDate": "2026-12-09",
     "pinnedVersion": "26.13.1",
     "pinnedSecurityReleaseDate": "2026-11-10",
-    "latestConfirmedLts": "26.14.0",
-    "latestConfirmedLtsDate": "2026-11-30",
+    "latestConfirmedLts": "26.15.0",
+    "latestConfirmedLtsDate": "2026-12-09",
     "announcementUrl": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
     "scheduledReleaseDate": "2026-12-09",
     "announcedHighestSeverity": "HIGH",
-    "fixedDecemberVersionConfirmed": false,
+    "fixedDecemberVersionConfirmed": true,
     "productionSecurityAcceptance": false,
-    "decision": "Retain existing development runtime; assess December release, verify official signed checksums and update all applicable runtime pins, source provenance and license evidence before production freeze. Rerun Windows regression and fresh canonical stage.",
-    "officialIndexUrl": "https://nodejs.org/dist/index.json"
+    "decision": "Authenticate published checksums with existing pinned official release keyring and independently verify Windows ZIP, extracted node.exe, source tarball and license identities in separate CI job before changing runtime locks. Keep production freeze blocked.",
+    "officialIndexUrl": "https://nodejs.org/dist/index.json",
+    "officialDistributionIndexDate": "2026-12-07",
+    "releaseAnnouncementUrl": "https://nodejs.org/en/blog/release/v26.15.0/",
+    "detailedAdvisoryUrl": "https://nodejs.org/ja/blog/vulnerability/december-2026-security-releases",
+    "securityImpact": {
+      "high": [
+        "CVE-2026-143941",
+        "CVE-2026-143942",
+        "CVE-2026-143943",
+        "CVE-2026-143948"
+      ],
+      "medium": [
+        "CVE-2026-143884",
+        "CVE-2026-143936",
+        "CVE-2026-143937",
+        "CVE-2026-143938",
+        "CVE-2026-143940",
+        "CVE-2026-143946",
+        "CVE-2026-143947",
+        "CVE-2026-143949",
+        "CVE-2026-144275",
+        "CVE-2026-144276",
+        "CVE-2026-144277",
+        "CVE-2026-144283"
+      ],
+      "low": [
+        "CVE-2026-123873"
+      ],
+      "assessment": "26.13.1 precedes fixes. TLS/HTTPS client identity and credential redaction, crypto parsing availability, HTTP/2 and filesystem correctness matter to networked local application; actual reachable vulnerability paths are not established. Loopback binding is not a substitute for runtime patching. Node ABI 147 retained by release index; runtime SQLite source 3.54.1 must be confirmed in executable. Upgrade required before production."
+    },
+    "candidate": {
+      "version": "26.15.0",
+      "upstreamRevision": "d818f1a89471e73fe9d139b743784b7a9d24224c",
+      "expectedModuleAbi": "147",
+      "expectedSqliteVersion": "3.54.1",
+      "windowsZipSha256": "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53",
+      "nodeExeSha256": "833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588",
+      "sourceTarGzSha256": "8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c",
+      "windowsMsiSha256": "602cbdabc96eee5791ce5240c335d93932787ce746d35a48016ac16ddd734ca4",
+      "signedShasumsPublished": true,
+      "signatureIndependentlyVerified": false,
+      "archiveBytesVerified": false,
+      "executableBytesVerified": false,
+      "sourceBytesVerified": false,
+      "runtimePinsUpdated": false
+    }
   },
   "relinkingReview": {
     "sharp": {
@@ -2817,7 +2908,7 @@
   },
   "licenseCollectionReview": {
     "additionalReleaseTagFiles": 36,
-    "verifiedUpstreamFileCount": 118,
+    "verifiedUpstreamFileCount": 119,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
       "Cairo full original LGPL/MPL and auxiliary notice files in verified artifact, not all committed",
@@ -3089,7 +3180,8 @@
       "uninstallReinstallObserved": false,
       "windows10FallbackObserved": false,
       "windows11ExclusionsObserved": false,
-      "credentialCoexistenceObserved": false
+      "credentialCoexistenceObserved": false,
+      "installationAssessment": "Unsigned build failed before packaging; no installed lifecycle can yet be exercised. Hosted Windows Server 2025 tool presence does not establish supported Windows client certification or production virtualization. Discover Appx cmdlets/services without changing policy or installing an incomplete package."
     },
     "wack": {
       "reference": "https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit",
@@ -3098,11 +3190,29 @@
       "requiresElevatedActiveSession": true,
       "command": "appcert.exe test -appxpackagepath <package> -reportoutputpath <report.xml>",
       "resetCommand": "appcert.exe reset",
-      "toolDiscoveryVerified": false,
+      "toolDiscoveryVerified": true,
       "certificationExecuted": false,
       "certificationPassed": false,
       "hostConstraint": "windows-2025 is a server CI image, not a confirmed supported Windows 11 desktop certification host. Inventory executable, version, signature, OS product type, process session and elevation; no appcert tests or installation on this runner.",
-      "finalReportRequired": true
+      "finalReportRequired": true,
+      "hostReceipt": {
+        "workflowRunId": 48246236393,
+        "jobId": 148105307346,
+        "osCaption": "Microsoft Windows Server 2025 Datacenter",
+        "osVersion": "10.0.26100",
+        "productType": 3,
+        "sessionId": 2,
+        "interactive": true,
+        "elevated": true,
+        "appcertPresent": true,
+        "appcertVersion": "10.0.26100.9457 (WinBuild.160101.0800)",
+        "appcertSha256": "2fadeef57da86c82d3edaeee26f2f3981578a85afbcf2b7e9ab4a8b916df3dfa",
+        "authenticodeStatus": "Valid",
+        "windows11Client": false,
+        "hostPrerequisitesObserved": false,
+        "certificationExecuted": false,
+        "certificationPassed": false
+      }
     },
     "nextVerification": {
       "scope": "Integrated compliance branch only: source-only manifest contract checks, WACK host discovery, fresh local canonical staging, same-run preflight and unsigned dev pack/unpack. No stage/package artifact upload on compliance branch; no production packaging or signing.",
@@ -3119,6 +3229,38 @@
       "Restricted capability approval",
       "WACK XML report on supported active Windows 11 session",
       "Production final stage and package revalidation"
-    ]
+    ],
+    "latestAttempt": {
+      "sourceRevision": "b04d586894e557346eb3f3bea3a2410abc5f3d2b",
+      "workflowRunId": 48246236393,
+      "sourceJobId": 148105307506,
+      "windowsJobId": 148105307346,
+      "manifestContractPassed": true,
+      "sourceProvenancePassed": true,
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42
+      },
+      "canonicalStage": {
+        "files": 1173,
+        "manifestSha256": "f52c5d0cbf7ea9d415d9492dbcf94c029f6bdedf4ce626a2e571e7c2854d42bc",
+        "verified": true
+      },
+      "preflightPassed": false,
+      "failure": "A physical branding output parent is required.",
+      "correction": "Resolve trusted temporary parent before creating scratch directory; on Windows use physical LOCALAPPDATA. Keep branding/staging guards unchanged.",
+      "msixPackExecuted": false
+    },
+    "sourceCollectionLatest": {
+      "workflowRunId": 48246236313,
+      "verifiedNative": 30,
+      "expectedNative": 32,
+      "verifiedRust": 357,
+      "nativeNoticeFiles": 133,
+      "nativeNoticeErrors": 0,
+      "rustNoticeFiles": 1030,
+      "rustNoticeErrors": 0
+    }
   }
 }

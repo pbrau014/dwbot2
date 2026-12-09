@@ -124,7 +124,10 @@ export async function buildMsix(options, env = process.env) {
   const packageJson = JSON.parse(await readText(canonical.root, canonical.files.find(row => row.path === 'package.json')));
   const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, compliance, productionQualified: false };
   if (options['validate-only']) {
-    const scratch = await mkdtemp(path.join(os.tmpdir(), 'dwbot-msix-preflight-'));
+    // Resolve the trusted parent before creating scratch: Windows TEMP can use an 8.3 alias.
+    // The branding and inventory checks still reject linked caller-supplied paths.
+    const scratchParent = await realpath(process.platform === 'win32' ? process.env.LOCALAPPDATA : os.tmpdir());
+    const scratch = await mkdtemp(path.join(scratchParent, 'dwbot-msix-preflight-'));
     try {
       const branding = await buildMsixBranding({ outputDirectory: path.join(scratch, 'branding') });
       return { ...base, status: 'preflight-only', windowsSdkValidated: false, nodeVersion: process.versions.node, sharpVersion: branding.sharpVersion, pinnedToolVersionsMatch: process.versions.node === packageJson.engines?.node && branding.sharpVersion === packageJson.dependencies?.sharp, brandingFiles: branding.files };
