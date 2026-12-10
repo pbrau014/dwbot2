@@ -633,6 +633,34 @@ async function verifyDistributionReplacement() {
       const source = stageRows.get(p);
       assert(copied && source && copied.sha256===source.sha256 && copied.bytes===source.bytes);
     }
+    async function extractPreviewZip(archive, destination) {
+      const code = [
+        'import pathlib,sys,zipfile,stat,shutil',
+        'root=pathlib.Path(sys.argv[2])',
+        'root.mkdir()',
+        'seen=set()',
+        'total=0',
+        'with zipfile.ZipFile(sys.argv[1]) as z:',
+        ' for info in z.infolist():',
+        '  name=info.filename.replace(chr(92),"/").rstrip("/")',
+        '  assert name and not name.startswith("/") and ":" not in name and all(p not in ("",".","..") for p in name.split("/"))',
+        '  assert name.lower() not in seen and (info.external_attr>>16)&0o170000 not in (stat.S_IFLNK,stat.S_IFBLK,stat.S_IFCHR,stat.S_IFIFO,stat.S_IFSOCK)',
+        '  seen.add(name.lower())',
+        '  assert len(seen)<=40000 and 0<=info.file_size<=512*1024*1024',
+        '  total+=info.file_size',
+        '  assert total<=2*1024*1024*1024',
+        '  out=root.joinpath(*name.split("/"))',
+        '  if info.is_dir() or info.filename.endswith(chr(92)):',
+        '   assert info.file_size==0',
+        '   out.mkdir(parents=True,exist_ok=True)',
+        '  else:',
+        '   out.parent.mkdir(parents=True,exist_ok=True)',
+        '   with z.open(info) as src,out.open("xb") as dst: shutil.copyfileobj(src,dst,1024*1024)',
+        '   assert out.stat().st_size==info.file_size',
+      ].join('\n');
+      assert(path.isAbsolute(process.env.DWBOT_RELINK_PYTHON ?? ''));
+      await promisify(execFile)(process.env.DWBOT_RELINK_PYTHON,['-I','-B','-c',code,archive,destination],{cwd:scratch,windowsHide:true,timeout:180000,maxBuffer:1024*1024});
+    }
     const portableDir=path.join(scratch,'portable-preview');
     const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
     await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-portable-zip.ps1'),'-StagePath',stage,'-OutputDirectory',portableDir,'-PreviewExternalSigning'],{cwd:root,windowsHide:true,timeout:240000,maxBuffer:1024*1024});
@@ -642,7 +670,7 @@ async function verifyDistributionReplacement() {
     const portableRelative=path.relative(root,portableFile).split(path.sep).join('/');
     const portableSha=sha256(await regular(portableRelative));
     const portableUnpacked=path.join(scratch,'portable-unpacked');
-    await promisify(execFile)(process.env.DWBOT_RELINK_PYTHON,['-I','-c','import pathlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=z.namelist(); assert len(set(n.lower() for n in names))==len(names); assert all(not n.startswith(("/", "\\\\")) and "\\\\" not in n and ":" not in n and all(p not in (".","..","") for p in n.rstrip("/").split("/")) for n in names); z.extractall(sys.argv[2])',portableFile,portableUnpacked],{cwd:scratch,windowsHide:true,timeout:120000,maxBuffer:1024*1024});
+    await extractPreviewZip(portableFile,portableUnpacked);
     const portableReceipt=JSON.parse(await readFile(path.join(portableUnpacked,'PORTABLE-MANIFEST.json'),'utf8'));
     assert.equal(portableReceipt.packageKind,'portable-unsigned-preview');
     assert.equal(portableReceipt.signed,false);
@@ -654,6 +682,45 @@ async function verifyDistributionReplacement() {
     assert(portableReplacement.functionalSourceModificationVerified && portableReplacement.originalInputsUnchanged);
     await verifyMsixInventory({root:portableApp,files:canonicalStage.files});
     assert.equal(sha256(await regular(portableRelative)),portableSha);
+    const installerDir=path.join(scratch,'installer-preview');
+    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-windows-installer.ps1'),'-StagePath',stage,'-OutputDirectory',installerDir,'-PreviewExternalInstaller'],{cwd:root,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
+    const installerNames=(await readdir(installerDir)).filter(name=>name.endsWith('.exe'));
+    assert.equal(installerNames.length,1);
+    const installer=path.join(installerDir,installerNames[0]);
+    const installerRelative=path.relative(root,installer).split(path.sep).join('/');
+    const installerBytes=await regular(installerRelative);
+    const installerSha=sha256(installerBytes);
+    const installerManifest=JSON.parse((await readFile(installer+'.manifest.json','utf8')).replace(/^\uFEFF/,''));
+    assert.equal(installerManifest.packageKind,'unsigned-external-installer-preview');
+    assert.equal(installerManifest.signed,false);
+    assert.equal(installerManifest.productionQualified,false);
+    assert.equal(installerManifest.installerSha256,installerSha);
+    assert.equal(installerManifest.installerBytes,installerBytes.length);
+    assert.equal(installerManifest.sourceStageManifestSha256,stagePin);
+    const embedded=path.join(scratch,'installer-payload.zip');
+    const extractResource = [
+      "$ErrorActionPreference='Stop'",
+      "if ((Get-AuthenticodeSignature -LiteralPath $env:DWBOT_LAB_INSTALLER).Status -ne 'NotSigned') { throw 'Expected unsigned preview' }",
+      "$assembly=[Reflection.Assembly]::LoadFile($env:DWBOT_LAB_INSTALLER)",
+      "$names=@($assembly.GetManifestResourceNames())",
+      "if ($names.Count -ne 3 -or $names -cnotcontains 'DWBOT.ApplicationPayload.zip' -or $names -cnotcontains 'DWBOT.install-dwbot.ps1' -or $names -cnotcontains 'DWBOT.uninstall-dwbot.ps1') { throw 'Unexpected embedded resources' }",
+      "$input=$assembly.GetManifestResourceStream('DWBOT.ApplicationPayload.zip')",
+      "if ($null -eq $input -or $input.Length -ne [long]$env:DWBOT_LAB_PAYLOAD_BYTES) { throw 'Embedded payload length mismatch' }",
+      "$output=[IO.File]::Open($env:DWBOT_LAB_EMBEDDED,[IO.FileMode]::CreateNew)",
+      "try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }",
+    ].join('; ');
+    // Read the embedded managed resources without invoking the installer entry point.
+    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:{...process.env,DWBOT_LAB_INSTALLER:installer,DWBOT_LAB_EMBEDDED:embedded,DWBOT_LAB_PAYLOAD_BYTES:String(installerManifest.payloadZipBytes)},windowsHide:true,timeout:120000,maxBuffer:1024*1024});
+    const embeddedBytes=await regular(path.relative(root,embedded).split(path.sep).join('/'));
+    assert.equal(embeddedBytes.length,installerManifest.payloadZipBytes);
+    assert.equal(sha256(embeddedBytes),installerManifest.payloadZipSha256);
+    const installerUnpacked=path.join(scratch,'installer-unpacked');
+    await extractPreviewZip(embedded,installerUnpacked);
+    await verifyMsixInventory({root:installerUnpacked,files:canonicalStage.files});
+    const installerReplacement=await verifyReplacement({sourcePrefix:path.relative(root,installerUnpacked).split(path.sep).join('/'),sourceInventory:new Map(canonicalStage.files.map(row=>[row.path,row])),distributionScope:'Actual unsigned EXE embedded payload; isolated replacement and restoration without installation'});
+    assert(installerReplacement.functionalSourceModificationVerified && installerReplacement.originalInputsUnchanged);
+    await verifyMsixInventory({root:installerUnpacked,files:canonicalStage.files});
+    assert.equal(sha256(await regular(installerRelative)),installerSha);
     const eventReader = await buildParticipantViewerPackage({projectRoot:stage,nodeExePath:path.join(stage,'node','node.exe'),nodeRuntimeManifestPath:path.join(stage,'node','dwbot-node-runtime-manifest.json'),outputRoot:scratch,runtimeRoot:stage,outputPath:path.join(scratch,'participant-viewer-event-lab'),gatewayUrl:'https://example.invalid',eventCode:'RELINK_LAB',displayName:'Isolated verification'});
     const eventRaw = await readFile(path.join(eventReader.outputPath,'participant-package-manifest.json'));
     const eventRows = eventReader.manifest.files;
@@ -661,12 +728,13 @@ async function verifyDistributionReplacement() {
     assert.deepEqual(eventRows.filter(row=>/\.(exe|dll|pyd|node)$/i.test(row.path)).map(row=>row.path),['node/node.exe']);
     assert(!eventRows.some(row=>/^(python|node_modules)\//i.test(row.path)));
     assert.equal(eventReader.manifest.nodeLicenseSha256,stageRows.get('node/LICENSE').sha256);
-    for (const p of ['node/node.exe','node/LICENSE']) {
+    assert.equal(eventReader.manifest.applicationLicenseSha256,stageRows.get('LICENSE').sha256);
+    for (const p of ['node/node.exe','node/LICENSE','LICENSE']) {
       const original=stageRows.get(p), copied=eventRows.find(row=>row.path===p);
       assert(copied && copied.bytes===original.bytes && copied.sha256===original.sha256);
     }
     await verifyCanonicalApplicationStage({root:stage,expectedManifestSha256:stagePin,expectedSourceRevision:process.env.GITHUB_SHA});
-    receipt={check:'distribution-relink-laboratory',sourceRevision:process.env.GITHUB_SHA,canonicalStageManifestSha256:stagePin,msixPackage:built.package,msixPayloadFiles:built.payloadFiles.length,msixUnpackedPayloadInventoryRechecked:true,msixSourceModifiedDllExecuted:true,msixOriginalPayloadUnchanged:true,readerFiles:readerRows.length,readerNativeFiles:nativeFiles,readerNodeAndApplicationLicensesMatched:true,readerLibvipsAndLxmlAbsent:true,standaloneReaderOnly:false,eventSpecificReaderAcceptance:true,eventReaderFiles:eventRows.length,eventReaderNodeLicenseVerified:true,eventReaderLibvipsAndLxmlAbsent:true,exeAcceptance:false,portableAcceptance:false,portableUnsignedPayloadReplacementVerified:true,portableOriginalArchiveSha256:portableSha,msixInstalledAcceptance:false,productionQualified:false,completeCorrespondingSource:false};
+    receipt={check:'distribution-relink-laboratory',sourceRevision:process.env.GITHUB_SHA,canonicalStageManifestSha256:stagePin,msixPackage:built.package,msixPayloadFiles:built.payloadFiles.length,msixUnpackedPayloadInventoryRechecked:true,msixSourceModifiedDllExecuted:true,msixOriginalPayloadUnchanged:true,readerFiles:readerRows.length,readerNativeFiles:nativeFiles,readerNodeAndApplicationLicensesMatched:true,readerLibvipsAndLxmlAbsent:true,standaloneReaderOnly:false,eventSpecificReaderAcceptance:true,eventReaderFiles:eventRows.length,eventReaderNodeLicenseVerified:true,eventReaderApplicationLicenseVerified:true,eventReaderLibvipsAndLxmlAbsent:true,exeAcceptance:false,exeUnsignedPayloadReplacementVerified:true,exeOriginalSha256:installerSha,exeEmbeddedPayloadSha256:installerManifest.payloadZipSha256,portableAcceptance:false,portableUnsignedPayloadReplacementVerified:true,portableOriginalArchiveSha256:portableSha,msixInstalledAcceptance:false,productionQualified:false,completeCorrespondingSource:false};
   } finally { await rm(scratch,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }
   console.log(JSON.stringify({...receipt,disposablePackagesRemoved:true}));
 }

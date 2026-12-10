@@ -5522,7 +5522,7 @@
       "verifiedRuntimeSourceNoticeMembers": 17
     },
     "lxmlStaticRelinkLaboratory": {
-      "status": "Clean libiconv build passed; original precompiled static libraries are incompatible with current compiler. Rebuild all four native dependency candidates from verified source using one selected x64 compiler environment, then compare baseline and modified lxml wheels. Historical binary correspondence is not inferred.",
+      "status": "Isolated source-modified libiconv static relink passed with four source-rebuilt native library candidates using one compiler; original seven extension hashes and original wheel do not match rebuilt baseline; exact original binary correspondence and final distribution acceptance remain open.",
       "historicalReleaseId": 323947479,
       "historicalReleaseTag": "2026.05.17",
       "historicalReleasePublishedAt": "2026-05-17T19:07:49Z",
@@ -5586,7 +5586,7 @@
         "source": "candidate reconstruction, not historical compiler identity"
       },
       "actualWheelCorrespondenceVerified": false,
-      "sourceModifiedStaticRelinkingVerified": false,
+      "sourceModifiedStaticRelinkingVerified": true,
       "completeCorrespondingSource": false,
       "legalReviewVerified": false,
       "productionQualified": false,
@@ -5656,21 +5656,332 @@
         "sourceRecipeRepository": "lxml/libxml2-win-binaries",
         "sourceRecipeRevision": "4e8ae01f61145dc823ce2ae1d79f06241b7b46de",
         "scope": "Use upstream x64 static MSVC17/libiconv project, zlib nmake target and libxml2/libxslt configure.js and nmake targets; single selected v143 compiler environment; keep original downloaded assets separately verified. Neither historical compiler identity nor exact original wheel correspondence is assumed.",
-        "ciVerified": false
+        "ciVerified": true
+      },
+      "successfulReceipt": {
+        "check": "lxml-source-modified-static-relink",
+        "sourceRevision": "96311648e0ee2b3ab886ed9451caf8c14bbb9d84",
+        "historicalStaticLibraryAssets": [
+          {
+            "library": "iconv",
+            "assetId": 422673223,
+            "filename": "iconv-1.17.1.win64.zip",
+            "bytes": 992481,
+            "sha256": "090225898fc0b37fe1f0d3ecc3938c926de77cd7f8c3636a5c9712b61e7af849",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/iconv-1.17.1.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "libxml2",
+            "assetId": 422673222,
+            "filename": "libxml2-2.11.9.win64.zip",
+            "bytes": 3455109,
+            "sha256": "ff23c75d4b3991042f9bbe7fd38ccc50616349a3c1b583c328d996be22e52b64",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxml2-2.11.9.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "libxslt",
+            "assetId": 422673224,
+            "filename": "libxslt-1.1.45.win64.zip",
+            "bytes": 461024,
+            "sha256": "e6fcfa1cf6719630e83c39a5448687db65084b0a375af366c9a857b62c3e4bf7",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxslt-1.1.45.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "zlib",
+            "assetId": 422673225,
+            "filename": "zlib-1.3.2.win64.zip",
+            "bytes": 206914,
+            "sha256": "e1c1bcaa1dea202057f96614565c5773ee9c9be7033b470f2b746ab8a9070f01",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/zlib-1.3.2.win64.zip",
+            "sha256Verified": true
+          }
+        ],
+        "originalWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "baselineWheelSha256": "91f1c3e3ec1ed6ee105d72c5c83c4e87fec0f0fcff98a6682df5d32d1b942d3c",
+        "modifiedWheelSha256": "08d970e9ad6416c3065bcaf8a4c3f3e2cb3f4cedefa67c0c2947525cbcd0d914",
+        "originalIconvStaticLibrarySha256": "19be0a7efb7197972e5bafaeab36fd6be556d7dd3f7c160c83ccebb339cc1cb0",
+        "modifiedIconvStaticLibrarySha256": "f6f6790b2588f77c1bfd6ed685728cd9cb7941474eba1cf3bd0f5794b180f391",
+        "originalIconvSourceSha256": "0ec70694fcd1f230020b629a2dc189a5e9bbbc55f6323307f78f8209ae9760d6",
+        "modifiedIconvSourceSha256": "d0cced38b0b43349c48388f7f0da619c2e7f14b172be65becab45c1619c0a3de",
+        "sourcePatchSha256": "94775490f07429a18f0d63fa890156ad2c3965c65ccaf404bcc5d5252ef7154d",
+        "original": {
+          "lxml": [
+            6,
+            1,
+            3,
+            0
+          ],
+          "xml": [
+            2,
+            11,
+            9
+          ],
+          "xmlCompiled": [
+            2,
+            11,
+            9
+          ],
+          "xslt": [
+            1,
+            1,
+            45
+          ],
+          "xsltCompiled": [
+            1,
+            1,
+            45
+          ],
+          "features": [
+            "catalog",
+            "ftp",
+            "html",
+            "http",
+            "iconv",
+            "regexp",
+            "schematron",
+            "xmlschema",
+            "xpath",
+            "zlib"
+          ],
+          "standardText": "café",
+          "marker": null,
+          "native": {
+            "lxml/_elementpath.cp315-win_amd64.pyd": "3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f",
+            "lxml/builder.cp315-win_amd64.pyd": "1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7",
+            "lxml/etree.cp315-win_amd64.pyd": "6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605",
+            "lxml/html/_difflib.cp315-win_amd64.pyd": "b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff",
+            "lxml/html/diff.cp315-win_amd64.pyd": "4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d",
+            "lxml/objectify.cp315-win_amd64.pyd": "ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67",
+            "lxml/sax.cp315-win_amd64.pyd": "f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367"
+          }
+        },
+        "baseline": {
+          "lxml": [
+            6,
+            1,
+            3,
+            0
+          ],
+          "xml": [
+            2,
+            11,
+            9
+          ],
+          "xmlCompiled": [
+            2,
+            11,
+            9
+          ],
+          "xslt": [
+            1,
+            1,
+            45
+          ],
+          "xsltCompiled": [
+            1,
+            1,
+            45
+          ],
+          "features": [
+            "catalog",
+            "ftp",
+            "html",
+            "http",
+            "iconv",
+            "regexp",
+            "schematron",
+            "xmlschema",
+            "xpath",
+            "zlib"
+          ],
+          "standardText": "café",
+          "marker": null,
+          "native": {
+            "lxml/_elementpath.cp315-win_amd64.pyd": "df7b0e6e95e056ee27d9d3a847950b77ed7ca6f49a1e2a722c6d8efa7a508637",
+            "lxml/builder.cp315-win_amd64.pyd": "0f003b418fb16f17ca2219cb8a61360351719a0e8f1a93de7820f3c0ed095987",
+            "lxml/etree.cp315-win_amd64.pyd": "993991268c50ce013409dc83b9b34d57fa68b71ed3da3adc87098838648cd5b6",
+            "lxml/html/_difflib.cp315-win_amd64.pyd": "77a6e5e8c07476f0e12d27a8580a0cc9d940abfc7d4b5dba01cda9f0c77366dd",
+            "lxml/html/diff.cp315-win_amd64.pyd": "d964c96988e897aa73c94a10124a1d78c47333ed32450ce052be05f870888631",
+            "lxml/objectify.cp315-win_amd64.pyd": "5deab78258afbdc05773bafdf32ab07e32b8b5d9b36a740c99eba5edbb53437e",
+            "lxml/sax.cp315-win_amd64.pyd": "d261349d33542d32602897f05614a7ab694f0033d27bfa8503982bcd4560c496"
+          }
+        },
+        "modified": {
+          "lxml": [
+            6,
+            1,
+            3,
+            0
+          ],
+          "xml": [
+            2,
+            11,
+            9
+          ],
+          "xmlCompiled": [
+            2,
+            11,
+            9
+          ],
+          "xslt": [
+            1,
+            1,
+            45
+          ],
+          "xsltCompiled": [
+            1,
+            1,
+            45
+          ],
+          "features": [
+            "catalog",
+            "ftp",
+            "html",
+            "http",
+            "iconv",
+            "regexp",
+            "schematron",
+            "xmlschema",
+            "xpath",
+            "zlib"
+          ],
+          "standardText": "café",
+          "marker": "café",
+          "native": {
+            "lxml/_elementpath.cp315-win_amd64.pyd": "70da109eee99fc059a5cd92ec582281753b939136687a0f2692955e0fb63dd33",
+            "lxml/builder.cp315-win_amd64.pyd": "ce052855f7d0c1566f0b14b7518a30e3fe48ebc35fcb3d629ccf76c3e025ab3f",
+            "lxml/etree.cp315-win_amd64.pyd": "214b82397dedccc7afecb725fbd1b2ba6c38e06b74f2c6fb6a2a89f705cbbc5e",
+            "lxml/html/_difflib.cp315-win_amd64.pyd": "261dd14fbb8f79284f97aecd58238bee0046e9cd473bb3c9dba39ed744889708",
+            "lxml/html/diff.cp315-win_amd64.pyd": "40ffcb78b991d1d46ecbeb8ce77ed2bfe47116b50132104dc1ec7d8cabb88118",
+            "lxml/objectify.cp315-win_amd64.pyd": "6759520ae017f6e1b2af21f20417239066e98328fa31472fdf76e57c7f36723e",
+            "lxml/sax.cp315-win_amd64.pyd": "dfa93af56e675dd3c98a50b778136b3d9fc20e410340d349bff0c9cd6a2d41f4"
+          }
+        },
+        "restored": {
+          "lxml": [
+            6,
+            1,
+            3,
+            0
+          ],
+          "xml": [
+            2,
+            11,
+            9
+          ],
+          "xmlCompiled": [
+            2,
+            11,
+            9
+          ],
+          "xslt": [
+            1,
+            1,
+            45
+          ],
+          "xsltCompiled": [
+            1,
+            1,
+            45
+          ],
+          "features": [
+            "catalog",
+            "ftp",
+            "html",
+            "http",
+            "iconv",
+            "regexp",
+            "schematron",
+            "xmlschema",
+            "xpath",
+            "zlib"
+          ],
+          "standardText": "café",
+          "marker": null,
+          "native": {
+            "lxml/_elementpath.cp315-win_amd64.pyd": "3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f",
+            "lxml/builder.cp315-win_amd64.pyd": "1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7",
+            "lxml/etree.cp315-win_amd64.pyd": "6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605",
+            "lxml/html/_difflib.cp315-win_amd64.pyd": "b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff",
+            "lxml/html/diff.cp315-win_amd64.pyd": "4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d",
+            "lxml/objectify.cp315-win_amd64.pyd": "ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67",
+            "lxml/sax.cp315-win_amd64.pyd": "f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367"
+          }
+        },
+        "originalNativeExtensionsBitForBitReproduced": false,
+        "originalWheelBitForBitReproduced": false,
+        "sourceModifiedStaticRelinkingVerified": true,
+        "originalInputsUnchanged": true,
+        "actualWheelCorrespondenceVerified": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "productionQualified": false,
+        "isolatedProfileRemoved": true,
+        "nativeBuildHost": {
+          "msbuildVersion": "18.12.3.55912",
+          "msbuildSha256": "2b6db2db3cd988c8d385266f952ecf970084f729a14573e5671866a3c800faab",
+          "arguments": [
+            "/nologo",
+            "/m:1",
+            "/nr:false",
+            "/t:Rebuild",
+            "/p:Configuration=Release",
+            "/p:Platform=x64",
+            "/p:TrackFileAccess=false",
+            "/p:MinimalRebuildFromTracking=false",
+            "/p:UseMultiToolTask=false",
+            "/p:BuildInParallel=false",
+            "/p:WholeProgramOptimization=false",
+            "/p:VCToolsVersion=14.44.35207",
+            "/p:WindowsTargetPlatformVersion=10.0.26100.0"
+          ],
+          "selectedCompilerVersion": "14.44.35207",
+          "selectedCompilerSha256": "e87e78b3ef6580b75aebda843f8a22e874612d9f766344046551399f898eb226",
+          "historicalCompilerIdentityVerified": false
+        },
+        "rebuiltStaticLibrarySha256": {
+          "iconv_a.lib": "6455e3309a002564ad8bf56e461da7388c479ee98b399854fc45d6d7969f6090",
+          "zlib.lib": "c702ee300ceeb2eff59a364c64d184fc9109e1dfd1f1c98ff1f686230822037b",
+          "libxml2_a.lib": "a2b44b8f6bf1e79a9f8ba810fdb2a3a361e609f31afcfa188c5ab1c77b71443f",
+          "libexslt_a.lib": "212ddec5e9157057aafec5149b8fa4914872267afefdc6401656c13af72592a8",
+          "libxslt_a.lib": "423c795b987de3cbf98e2f6fa2a0593fffbc99e15ccdbcd456cb70404f659be2"
+        },
+        "historicalStaticLibrariesUsedForLinking": false,
+        "rebuiltBaselineIconvSha256": "6455e3309a002564ad8bf56e461da7388c479ee98b399854fc45d6d7969f6090",
+        "workflowRunId": 48435094360,
+        "jobId": 148772560128,
+        "artifact": {
+          "id": 16350305227,
+          "bytes": 3344,
+          "sha256": "b06f4f2b2ddf7e567f4116163b2f9f9baeb6ccf2dd87d27e4ab8de9214db2ac9",
+          "localSandboxZipRehashed": true,
+          "localPatchSha256Matched": true,
+          "zipEntries": 2
+        }
+      },
+      "exactCorrespondenceNextGate": {
+        "status": "Historical wheel provenance or equivalent source correspondence not established; preserve original locked wheel pending acceptance. A separately qualified source-built replacement is an alternative engineering route requiring pinned build inputs, reproducibility, replay compatibility regression and distribution verification before changing runtime lock.",
+        "runtimeLockChanged": false,
+        "originalWheelBitForBitReproduced": false,
+        "sourceBuiltReplacementProductionQualified": false
       }
     },
     "distributionRelinkLaboratory": {
-      "status": "Pending CI execution for actual unsigned MSIX payload replacement plus standalone and event-specific Reader inventory and portable unsigned preview payload replacement. Final signed and installed distributions are not qualified.",
+      "status": "Actual unsigned MSIX, portable preview and EXE embedded payload replacement and restoration plus both Reader package inventory checks implemented; CI evidence pending. No signing, installation or production qualification.",
       "scope": "Build a fresh canonical stage and unsigned development MSIX, reconcile every extracted payload byte against the exact build receipt; execute source-modified libvips using a disposable subset of the actual unpacked MSIX payload, restore originals and verify all original payload files; build the existing standalone Reader from the same canonical stage and reconcile its actual runtime inventory and notices. No installed MSIX, signing, EXE or portable distribution acceptance is claimed.",
       "unsignedMsixPayloadReplacementVerified": false,
       "standaloneReaderNativeDependencyApplicabilityVerified": false,
       "exeAcceptance": false,
       "portableAcceptance": false,
       "msixInstalledAcceptance": false,
-      "productionQualified": false
+      "productionQualified": false,
+      "exeUnsignedPayloadReplacementVerified": false
     },
     "readerLicenseRemediation": {
-      "status": "Event-specific builder now requires and verifies the actual pinned Node license for real Windows PE runtimes; copies the exact bundled notice and verifies output inventory. Standalone stage checks remain in force.",
+      "status": "Real Windows Reader builds verify bundled Node notice and retain the application LICENSE for standalone and event-specific packages; CI acceptance pending.",
       "runtimeVersion": "26.15.0",
       "officialWindowsLicenseSha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9",
       "eventSpecificReaderInventoryProbePending": true,
