@@ -10,7 +10,7 @@ import { buildMsixLaunchers, verifyEmbeddedLauncherManifest } from './lib/msix-l
 import { readVerifiedPayloadText as readText, verifyRuntimePayloadMetadata } from './lib/runtime-payload-metadata.mjs';
 import { assertNoUnresolvedInputs } from './lib/msix-identity.mjs';
 import { assertMsixSingleApplication, renderMsixManifest } from './lib/msix-manifest.mjs';
-import { isMsixBuildMetadataPath, stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory } from './lib/msix-stage.mjs';
+import { isMsixBuildMetadataPath, isUnusedMsixReplayModule, stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory } from './lib/msix-stage.mjs';
 
 const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -50,7 +50,10 @@ function publicHttps(value, label) {
 
 // The final MSIX also excludes its canonical staging sidecars.
 export async function verifyMsixStoreMetadata({ root, files }) {
-  for (const row of files) if (isMsixBuildMetadataPath(row.path)) throw new Error('Build-only metadata is not permitted in the MSIX payload: ' + row.path);
+  for (const row of files) {
+    if (isMsixBuildMetadataPath(row.path)) throw new Error('Build-only metadata is not permitted in the MSIX payload: ' + row.path);
+    if (isUnusedMsixReplayModule(row.path)) throw new Error('Unused replay module is not permitted in the MSIX payload: ' + row.path);
+  }
   return verifyRuntimePayloadMetadata({ root, files });
 }
 
@@ -128,7 +131,7 @@ export async function buildMsix(options, env = process.env) {
   const manifest = renderMsixManifest({ mode: options.mode, env, applicationVersion: canonical.applicationVersion });
   const compliance = options.mode === 'prod' ? await verifyProductionInputs(canonical, env) : null;
   const applicationCount = assertMsixSingleApplication(manifest.manifest, manifest.readerAlias);
-  const metadataPreflight = await verifyMsixStoreMetadata({ root: canonical.root, files: canonical.files.filter(row => !isMsixBuildMetadataPath(row.path)) });
+  const metadataPreflight = await verifyMsixStoreMetadata({ root: canonical.root, files: canonical.files.filter(row => !isMsixBuildMetadataPath(row.path) && !isUnusedMsixReplayModule(row.path)) });
   const packageJson = JSON.parse(await readText(canonical.root, canonical.files.find(row => row.path === 'package.json')));
   const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, compliance, applicationCount, readerAlias: manifest.readerAlias, metadataPreflight, productionQualified: false };
   if (options['validate-only']) {
@@ -211,6 +214,7 @@ export async function buildMsix(options, env = process.env) {
     if ((await digestFile(makeappx)).sha256 !== makeappxPin.sha256 || (signPin && (await digestFile(signtool)).sha256 !== signPin.sha256)) throw new Error('Windows SDK tool changed during packaging.');
     const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true, unpackedLauncherDpiAwarenessVerified: true };
     await rm(work, { recursive: true, force: true });
+    receipt.excludedReplayModules = payload.excludedReplayModules;
     await writeFile(path.join(output, 'MSIX-BUILD-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
     return receipt;
