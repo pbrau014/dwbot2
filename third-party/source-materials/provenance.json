@@ -15,6 +15,46 @@
   },
   "verifiedUpstreamFiles": [
     {
+      "path": "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
+      "bytes": 1285,
+      "gitBlobSha1": "a78c3f6abf749f384a54d1fad0a2800457cfead7",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "48316ec025c1ebe500854c332be0a12c640c7301",
+      "upstreamPath": "COPYRIGHT.txt"
+    },
+    {
+      "path": "licenses/LIBTOMMATH-LICENSE.txt",
+      "bytes": 1257,
+      "gitBlobSha1": "b23b3c8672b1937923c7f800b5f1d0ddd1c6cc28",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "53c758cbf2cc178b359abc03fdd912c5e66ed74f",
+      "upstreamPath": "libtommath/LICENSE"
+    },
+    {
+      "path": "licenses/XZ-5.8.1.1-COPYING.txt",
+      "bytes": 3119,
+      "gitBlobSha1": "ef3371389d7d45db6593a146fd9e027347f3122c",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/XZ-5.8.1.1-0BSD.txt",
+      "bytes": 618,
+      "gitBlobSha1": "4a9be38928b35bb910d58d63aa91eb1963c7784a",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+      "upstreamPath": "COPYING.0BSD"
+    },
+    {
+      "path": "licenses/MPDECIMAL-4.0.0-DOCUMENTATION-COPYRIGHT.txt",
+      "bytes": 2943,
+      "gitBlobSha1": "fd3c2764bf2178d91785f2493aeb514eea5a28f1",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "48316ec025c1ebe500854c332be0a12c640c7301",
+      "upstreamPath": "doc/COPYRIGHT.txt"
+    },
+    {
       "path": "licenses/APACHE-2.0.txt",
       "bytes": 10273,
       "gitBlobSha1": "37ec93a14fdcd0d6e525d97c0cfa6b314eaa98d8",
@@ -3283,7 +3323,7 @@
   },
   "licenseCollectionReview": {
     "additionalReleaseTagFiles": 36,
-    "verifiedUpstreamFileCount": 119,
+    "verifiedUpstreamFileCount": 124,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
       "All per-file and Rust crate notices; reconcile actual compiled features and final distributed binary set"
@@ -3677,6 +3717,174 @@
     }
   },
   "msixReadinessReview": {
+    "nativeInventoryTransitionReconciliation": {
+      "historicalStageArtifact": {
+        "id": 16141566107,
+        "workflowRunId": 47998613420,
+        "bytes": 150022163,
+        "sha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+        "independentlyRehashed": true,
+        "inventoryFile": "application-stage-ci.signing-inventory.json",
+        "all99NativeRowsRehashedAgainstActualArchivedFiles": true
+      },
+      "historicalNativeInventory": {
+        "fileCount": 99,
+        "sha256": "b482722deae5caf34b715d826147dbed77524413f1c3cb909c4aeb34edaa497c",
+        "canonicalFormat": "ordinal-path-tab-decimal-size-tab-lowercase-sha256-lf-utf8"
+      },
+      "authenticatedNodeTransition": {
+        "path": "node/node.exe",
+        "historical": {
+          "version": "26.13.1",
+          "bytes": 100089160,
+          "sha256": "f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb"
+        },
+        "current": {
+          "version": "26.15.0",
+          "bytes": 99943752,
+          "sha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73"
+        },
+        "officialArchiveSha256": "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53",
+        "upstreamSignedChecksumEvidenceJob": 148501641349,
+        "upstreamSignedChecksumEvidenceRun": 48359454353,
+        "expectedInventoryWithOnlyAuthenticatedNodeChangeSha256": "ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa",
+        "allOther98RowsMustMatchHistoricalDigest": true,
+        "actualCurrentStageRowsIndependentlyAvailable": false,
+        "actualCurrentStageExactDiffPendingCI": true,
+        "committedRuntimeLockByteIdentical": true
+      },
+      "sourceRevision": "0753c7511b8d80564cca8875ee88a835069a81ed",
+      "priorFailure": {
+        "run": 48444075646,
+        "job": 148820155940,
+        "step": "Exercise source-modified DLL and restore the exact original (isolated inputs only)",
+        "error": "Upstream native file paths, sizes or hashes differ from the committed inventory.",
+        "powerShellModuleCorrectionPassedEarlierFailurePoint": true
+      },
+      "verificationPlan": "Strict current aggregate and reverse-projected historical aggregate are both mandatory. Record actual verified stage inventory rows before packaging; compare line by line to archived 99 rows. Do not authorize any other native mutation, alter existing runtime pins, or mark final acceptance complete.",
+      "historicalWorkflowResults": {
+        "sourceRun": 48436997063,
+        "sourceConclusion": "failure",
+        "windowsRun": 48436998833,
+        "windowsConclusion": "success",
+        "regression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42
+        },
+        "canonicalFiles": 1197,
+        "msixPayloadFiles": 1209
+      },
+      "correctiveWorkflowResults": {
+        "sourceRun": 48444075646,
+        "sourceConclusion": "failure",
+        "windowsRun": 48444075793,
+        "windowsConclusion": "success",
+        "regression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42
+        },
+        "canonicalFiles": 1202,
+        "msixPayloadFiles": 1214
+      },
+      "libvips": {
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "modifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+        "originalReproductionObservedInBothCiJobs": true,
+        "sourceModifiedUnsignedMsixPayloadExecutedAndRestoredInBothCiJobs": true,
+        "artifacts": [
+          {
+            "id": 16350793969,
+            "bytes": 8248992,
+            "sha256": "2d17b2e09b14e5be6704f903d10944a4d8544617a3d8bcfac92b12b132b00473"
+          },
+          {
+            "id": 16356355223,
+            "bytes": 8248991,
+            "sha256": "a5dee0d97f6b5a1d3a78eebdfc8c414a3a02f9c8f9ff15bb58303116eb5da918"
+          }
+        ],
+        "artifactBytesAndAllMemberDigestsIndependentlyRehashed": true
+      },
+      "lxml": {
+        "actualUpstreamTag": "lxml-6.1.3-1",
+        "actualUpstreamCommit": "f9e4999ef79e1caa369f84cece0bdaf19a1ef550",
+        "actualUpstreamTree": "8b60f7360b30d8c1233a872b6132783f890efa53",
+        "wheelBuildRun": 33619264082,
+        "wheelBuildJob": 100212457103,
+        "releaseId": 381272281,
+        "wheelAssetId": 541196836,
+        "originalWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "sourceAssetId": 647470612,
+        "sourceArchiveSha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "releaseAssetDigestsMatchLockedAndRetainedDigests": true,
+        "upstreamBuildLogsExpired": true,
+        "requiredCythonRange": "3.2.9 <= version < 3.3",
+        "functionalStaticRelinkVerified": true,
+        "originalSevenExtensionHashesRestored": true,
+        "originalWheelBitForBitReproduced": false,
+        "historicalCompilerIdentityVerified": false,
+        "completeHistoricalBinaryCorrespondenceVerified": false,
+        "independentlyRehashedArtifacts": [
+          {
+            "id": 16351175264,
+            "bytes": 3342,
+            "sha256": "ec925084685bc62fa50410fe42b69aa6aee827a2eb8f73c3ecce1c152f0b477c"
+          },
+          {
+            "id": 16354126696,
+            "bytes": 3340,
+            "sha256": "96b3f02ed1751dfb83a62151585ca428c126f192127c55f5a1a824ab3fefd7d8"
+          }
+        ]
+      },
+      "portableVerified": false,
+      "exeVerified": false,
+      "eventReaderVerified": false,
+      "msixInstalledAcceptance": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
+    "latestCorrectiveBatch": {
+      "sourceRevision": "27986b712162dc8c8221143254a629c0163ff57e",
+      "workflowRunId": 48436997063,
+      "windowsWorkflowRunId": 48436998833,
+      "sourceCollectionConclusion": "failure",
+      "windowsWorkflowConclusion": "success",
+      "passedSourceJobs": 7,
+      "failedJobId": 148795693491,
+      "failure": "Windows PowerShell child portable preview: Get-FileHash not recognized",
+      "libvipsRebuildJobId": 148779319458,
+      "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+      "modifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "sourceModifiedMsixPayloadExecutionObserved": true,
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42
+      },
+      "canonicalFiles": 1197,
+      "msixPayloadFiles": 1209,
+      "msixUnsignedPackUnpackVerified": true,
+      "windowsClientCertificationVerified": false,
+      "correction": "Use the Windows PowerShell 5.1 system module directory only for existing distribution preview child processes; retain all original integrity checks.",
+      "supplementalNoticePaths": [
+        "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
+        "licenses/LIBTOMMATH-LICENSE.txt",
+        "licenses/XZ-5.8.1.1-COPYING.txt",
+        "licenses/XZ-5.8.1.1-0BSD.txt",
+        "licenses/MPDECIMAL-4.0.0-DOCUMENTATION-COPYRIGHT.txt"
+      ],
+      "supplementalNoticeScope": "Exact immutable upstream Git blobs; package inclusion and compiled applicability pending.",
+      "portableVerified": false,
+      "exeVerified": false,
+      "eventReaderVerified": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
     "reviewDate": "2026-12-09",
     "pr16": {
       "url": "https://github.com/pbrau014/dwbot2/pull/16",
