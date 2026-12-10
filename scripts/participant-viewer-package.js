@@ -112,11 +112,39 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
   const runtimeInfo = await regularFile(runtimeManifestPath, 'Node runtime manifest');
   let runtimeManifest;
   try { runtimeManifest = JSON.parse(await readFile(runtimeManifestPath, 'utf8')); } catch { throw new Error('Node runtime manifest must contain valid JSON.'); }
-  const nodeHash = createHash('sha256').update(await readFile(nodePath)).digest('hex');
+  const nodeBytes = await readFile(nodePath);
+  const nodeHash = createHash('sha256').update(nodeBytes).digest('hex');
   const runtime = runtimeManifest.runtime;
   if (!runtime || runtime.platform !== 'win32' || runtime.architecture !== 'x64' || runtime.version !== '26.15.0' ||
       typeof runtime.nodeExeSha256 !== 'string' || runtime.nodeExeSha256.toLowerCase() !== nodeHash || nodeInfo.size === 0 || runtimeInfo.size === 0) {
     throw new Error('Participant package Node runtime does not match the pinned, hash-verified Windows x64 runtime.');
+  }
+  const bundledLicense = path.join(path.dirname(nodePath), 'LICENSE');
+  const isWindowsExecutable = nodeBytes.length >= 2 && nodeBytes[0] === 0x4d && nodeBytes[1] === 0x5a;
+  const authenticatedRuntime = runtime.officialShasumsSignatureIndependentlyVerified === true;
+  const licenseInfo = await lstat(bundledLicense).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  let bundledLicenseHash = null;
+  if (isWindowsExecutable || authenticatedRuntime || licenseInfo) {
+    await regularFile(bundledLicense, 'bundled Node.js license');
+    bundledLicenseHash = createHash('sha256').update(await readFile(bundledLicense)).digest('hex');
+    if ((isWindowsExecutable || authenticatedRuntime) &&
+        bundledLicenseHash !== 'cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9') {
+      throw new Error('Bundled Node.js license does not match the authenticated Windows x64 runtime notice.');
+    }
+  }
+  const applicationLicense = path.join(project, 'LICENSE');
+  const applicationLicenseInfo = await lstat(applicationLicense).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  let applicationLicenseHash = null;
+  if (standalone || isWindowsExecutable || authenticatedRuntime || applicationLicenseInfo) {
+    const info = await regularFile(applicationLicense, 'application license');
+    if (info.size === 0) throw new Error('Application license is empty.');
+    applicationLicenseHash = createHash('sha256').update(await readFile(applicationLicense)).digest('hex');
   }
   let standaloneStage = null;
   if (standalone) {
@@ -194,6 +222,13 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
         await cp(path.join(project, ...relative.split('/')), destination, { errorOnExist: true, force: false });
       }
     }
+    if (!standalone && applicationLicenseHash) {
+      await cp(applicationLicense, path.join(temporary, 'LICENSE'), { errorOnExist: true, force: false });
+    }
+    if (!standalone && bundledLicenseHash) {
+      await mkdir(path.join(temporary, 'node'), { recursive: true });
+      await cp(bundledLicense, path.join(temporary, 'node', 'LICENSE'), { errorOnExist: true, force: false });
+    }
     const viewerDirectory = path.join(temporary, 'src', 'participant-viewer');
     const viewerPath = path.join(viewerDirectory, 'viewer.html');
     const template = await readFile(viewerPath, 'utf8');
@@ -245,6 +280,12 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
     ].join('\r\n');
     await writeFile(path.join(temporary, 'README.txt'), readme, { flag: 'wx' });
     const files = await inventory(temporary);
+    if (applicationLicenseHash && files.find(record => record.path === 'LICENSE')?.sha256 !== applicationLicenseHash) {
+      throw new Error('Copied application license differs from the original notice.');
+    }
+    if (bundledLicenseHash && files.find(record => record.path === 'node/LICENSE')?.sha256 !== bundledLicenseHash) {
+      throw new Error('Copied Node.js license differs from the verified runtime notice.');
+    }
     if (standalone) {
       const expected = new Map(standaloneStage.files.map(record => [record.path, record]));
       for (const relative of ['node/node.exe', 'node/LICENSE', 'LICENSE']) {
@@ -274,6 +315,8 @@ export async function buildParticipantViewerPackage({ projectRoot, nodeExePath, 
       ownerDatabaseIncluded: false,
       ownerApiAddressIncluded: false,
       nodeRuntimeIncluded: true,
+      ...(bundledLicenseHash ? { nodeLicenseSha256: bundledLicenseHash } : {}),
+      ...(applicationLicenseHash ? { applicationLicenseSha256: applicationLicenseHash } : {}),
       files,
     };
     await writeFile(path.join(temporary, 'participant-package-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
