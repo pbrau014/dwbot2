@@ -15,6 +15,22 @@
   },
   "verifiedUpstreamFiles": [
     {
+      "path": "licenses/HACL-STAR-APACHE-2.0.txt",
+      "bytes": 11356,
+      "gitBlobSha1": "9c8f3ea0871e0bfe81da0fa6e7c1d7d156dc380e",
+      "upstreamRepository": "hacl-star/hacl-star",
+      "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/HACL-STAR-DIST-MIT.txt",
+      "bytes": 1207,
+      "gitBlobSha1": "ffdc21a61431e8c4de5bdd83f63fc91bbf3331c3",
+      "upstreamRepository": "hacl-star/hacl-star",
+      "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+      "upstreamPath": "dist/LICENSE.txt"
+    },
+    {
       "path": "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
       "bytes": 1285,
       "gitBlobSha1": "a78c3f6abf749f384a54d1fad0a2800457cfead7",
@@ -3361,6 +3377,126 @@
       "objc_id-0.1.1"
     ],
     "rustAttributionClosure": {
+      "windowsTargetApplicabilityReview": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "combinedArchive": {
+          "artifactId": 16365677702,
+          "bytes": 193092470,
+          "sha256": "1c5977c45e8055094119bc318eb1ea75035cd77596970a68fb2419503cd1b7c2",
+          "nativeArchives": 32,
+          "rustRegistryArchives": 357,
+          "all389ConstituentArchivesPreviouslyIndependentlyRehashed": true
+        },
+        "librsvgSource": {
+          "archive": "librsvg-2.63.2.tar.xz",
+          "bytes": 6768408,
+          "sha256": "852b18e1a00b8605528825a27dc7748bff2a5dd254028f59dc22a34ea57e81b6",
+          "workspaceManifestsInspected": 12,
+          "workspaceRootManifestSha256": "1ea7ee573fc75a7c18114b23f8710975defa62edada7a65c5f765c938d5fb2c0",
+          "rsvgManifestSha256": "25bb5f80b855c6047069d252e410b8e68538190402707f396607229cfc3318a6"
+        },
+        "cargoLock": {
+          "sha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
+          "gitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+          "totalPackages": 366,
+          "registryPackages": 357,
+          "registryArchiveAndManifestCountRehashed": 357
+        },
+        "dependencyGroup": [
+          "block@0.1.6",
+          "malloc_buf@0.0.6",
+          "objc-foundation@0.1.1",
+          "objc_id@0.1.1",
+          "objc@0.2.7"
+        ],
+        "completeIncomingManifestEdges": [
+          {
+            "from": "locale_config@0.3.0",
+            "to": "objc@0.2.7",
+            "requirement": "^0.2",
+            "target": "cfg(target_os = \"macos\")",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "locale_config@0.3.0",
+            "to": "objc-foundation@0.1.1",
+            "requirement": "^0.1",
+            "target": "cfg(target_os = \"macos\")",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc@0.2.7",
+            "to": "malloc_buf@0.0.6",
+            "requirement": "0.0",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "block@0.1.6",
+            "requirement": "0.1",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "objc@0.2.7",
+            "requirement": "0.2",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "objc_id@0.1.1",
+            "requirement": "0.1",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc_id@0.1.1",
+            "to": "objc@0.2.7",
+            "requirement": "0.2.4",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          }
+        ],
+        "externalIncomingEdges": 2,
+        "externalIncomingEdgesAllMacOSOnly": true,
+        "workspaceDirectGroupDependencies": 0,
+        "manifestHashes": {
+          "locale_config": "c485513f59b62ad34dbb9aff643d8813625d145f352beb281cd79407235e33c6",
+          "objc": "d051e9534ddcac152d11d2c2b6e040136b22397fb5579867fd3de67c0c3b44f3",
+          "objc-foundation": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8",
+          "objc_id": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd"
+        },
+        "cargoCToolchainLock": {
+          "artifactId": 16348284910,
+          "sha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+          "registryPackages": 410,
+          "dependencyGroupMatches": 0
+        },
+        "scope": "Manifest-level exclusion from the locked Librsvg Windows target graph. The only incoming external normal/build/dev dependency declarations are explicitly macOS-only; all other incoming edges are internal to the group. Keep all locked source archives and documented original notice absences. Actual historical Cargo invocation, compiled feature graph, full per-component copyright and final legal review are not independently certified.",
+        "historicalCompiledFeatureGraphVerified": false,
+        "originalFullNoticeExceptionsRemain": 4,
+        "legalReviewVerified": false
+      },
+      "latestIndependentNoticeReceipt": {
+        "artifactId": 16366235552,
+        "artifactBytes": 1848283,
+        "artifactSha256": "7af200f9043703d4e6020463f6762ecbab0e33788c65cabc4fd19436ca8399d8",
+        "receiptSha256": "8ad8aa53530bb3ae0e8f99aeb14af6a38bf046a217d14f39195c9cc93a7d13b6",
+        "provenanceLedgerSha256": "d2ff78b05464a9de6fde53bb3822a92f52bc4535adefd5c2f3a90ec94221ad2b",
+        "archives": 357,
+        "namedNoticeFiles": 641,
+        "metadataAndSourceFiles": 389,
+        "allOriginalMembersRehashed": 1030,
+        "canonicalMemberInventorySha256": "6f22eb1666b19b18dc96e9fdc787d61deed9308750471d3b9c72cb09e5587dad",
+        "comparisonArtifactId": 16350641169,
+        "changedFiles": 0,
+        "noticeReviewRequired": 11,
+        "zipCrcPassed": true,
+        "completeCopyrightCoverage": false
+      },
       "investigationComplete": true,
       "documentedRecords": 4,
       "unidentifiedRecords": 0,
@@ -4003,7 +4139,14 @@
       "rustNoticeErrors": 0
     },
     "storage": {
-      "sourceValidation": "Production launcher uses Windows LocalApplicationData known folder; local-data-path validates local containment and rejects synchronized folders and source checkout. Manifest requests unvirtualizedResources, desktop6 FileSystemWriteVirtualization disabled, and Windows 11 exclusions for LocalAppData/DWBOT and LocalAppData/dwbot2. Dev manifest omits production exclusions; dev launcher uses DWBOT-MSIX-DevTest. Windows Credential Manager target prefix is shared across formats, including dev; dev installation must be isolated to disposable account/VM.",
+      "developmentCredentialIsolation": {
+        "developmentTargetPrefix": "DWBOT/DWBOT.MsixDevTest/",
+        "productionAndLegacyTargetPrefix": "DWBOT/DWBOT.Local/",
+        "scope": "Launcher-supplied mode, family and role validated together. Inconsistent markers fail closed; no automatic migration or fallback to production credentials. This is accidental profile isolation, not a security boundary between processes running under the same Windows account.",
+        "windowsCoexistenceVerified": false,
+        "ownerDevelopmentProfileMayRequireFreshTestCredentials": true
+      },
+      "sourceValidation": "Production launcher uses Windows LocalApplicationData known folder; local-data-path validates local containment and rejects synchronized folders and source checkout. Manifest requests unvirtualizedResources, desktop6 FileSystemWriteVirtualization disabled, and Windows 11 exclusions for LocalAppData/DWBOT and LocalAppData/dwbot2. Dev manifest omits production exclusions; dev launcher uses DWBOT-MSIX-DevTest. The original Credential Manager prefix was shared across formats, including dev. The proposed helper correction isolates dev credentials while preserving the production and legacy prefix. Actual Windows coexistence and uninstall/reinstall remain unverified; development certification must continue in a disposable account/VM.",
       "legacyUninstall": "Separate EXE/PowerShell uninstall supports explicit keep-data/remove-data choices; does not govern MSIX removal.",
       "microsoftReference": "https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization",
       "restrictedCapabilityApproved": false,
@@ -4204,6 +4347,87 @@
       "legalReviewVerified": false
     },
     "latestSuccessfulCombinedSource": {
+      "draftAssetReconciliation": {
+        "releaseId": 474515642,
+        "draft": true,
+        "assets": [
+          {
+            "id": 857426636,
+            "name": "dwbot-0.1.14-original-389-archives.zip",
+            "bytes": 193092479,
+            "sha256": "852dc2e4d2ffeac31435b6e6aac947f1ff3a5cc28ebe2c039bb2b97b1164d36a",
+            "verificationScope": "GitHub asset metadata; original 389-archive bytes previously verified against CI artifact and owner-reported local copy"
+          },
+          {
+            "id": 852973269,
+            "name": "dwbot-partial-source-747acb683b8fcec8d25a6a69a082dab90bd4c01f-1.zip",
+            "bytes": 87999447,
+            "sha256": "d5c486865d0ca3c823885cb7e1f1ed808aba914c007dc8a0f31447ec4184494e",
+            "verificationScope": "GitHub asset metadata; original 389-archive bytes previously verified against CI artifact and owner-reported local copy"
+          }
+        ],
+        "latestCombinedArchiveRechecked": {
+          "id": 16365677702,
+          "sha256": "1c5977c45e8055094119bc318eb1ea75035cd77596970a68fb2419503cd1b7c2",
+          "memberCount": 389,
+          "memberIdentitiesMatchHistoricalCombinedArchive": true,
+          "outerZipDigestDiffersDueToReceiptAndPackagingMetadata": true
+        },
+        "additionalSourceArtifactCandidates": [
+          {
+            "id": 16367015013,
+            "name": "dwbot-lxml-static-relink-receipt-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 3335,
+            "sha256": "b4990f9e1763436a6cc4249ca17bb9a7474e767cc628d5c79fbbef6813c1a73e",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16366235552,
+            "name": "dwbot-partial-rust-notices-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 1848283,
+            "sha256": "7af200f9043703d4e6020463f6762ecbab0e33788c65cabc4fd19436ca8399d8",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": false
+          },
+          {
+            "id": 16365906454,
+            "name": "dwbot-partial-native-notices-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 457369,
+            "sha256": "e24ebbe4c11dd804c9807cfc0c993d648f122418a8cf7e1c64e42d4b94e3cc0b",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16365399177,
+            "name": "dwbot-build-toolchain-sources-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 475672189,
+            "sha256": "69743175aef025798b0814f523d9f925a5e56cf189f821f791f7617badeb9d68",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16364854890,
+            "name": "dwbot-repository-source-snapshots-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 464865614,
+            "sha256": "e8cbe6345c1437b084e5adb4343bbbda5f44b86c3222736dbf83030a0e5f970c",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16364798345,
+            "name": "dwbot-cargo-c-additional-registry-sources-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 16141090,
+            "sha256": "3fa9da2067d34134a06104b19b55c8896af8d3c894860b5fd495c7436596a76c",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          }
+        ],
+        "scope": "Compare existing draft asset metadata against currently collected artifact categories. This does not prove the contents of the older partial source release asset or certify completeness, public availability, or legal sufficiency. Do not request duplicate upload of asset 857426636. No upload or publication performed.",
+        "completeCorrespondingSource": false,
+        "publicSourceUrlVerified": false,
+        "legalReviewVerified": false
+      },
       "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
       "workflowRunId": 48388771722,
       "runAttempt": 1,
@@ -6244,7 +6468,7 @@
       }
     },
     "distributionRelinkLaboratory": {
-      "status": "Run 48465549042 passed actual unsigned MSIX and Portable replacement and restoration; EXE extraction timed out before final integrated receipt; event-specific Reader pending. No signed or installed acceptance.",
+      "status": "Runs 48465549042 and 48471166204 passed actual unsigned MSIX and Portable replacement and restoration. Latest EXE signature and extraction markers passed but the reflection child did not exit; independent payload hash and functional EXE checks not reached. Metadata-only correction prepared. Event-specific Reader pending; no signed or installed acceptance.",
       "scope": "Build a fresh canonical stage and unsigned development MSIX, reconcile every extracted payload byte against the exact build receipt; execute source-modified libvips using a disposable subset of the actual unpacked MSIX payload, restore originals and verify all original payload files; build the existing standalone Reader from the same canonical stage and reconcile its actual runtime inventory and notices. No installed MSIX, signing, EXE or portable distribution acceptance is claimed.",
       "unsignedMsixPayloadReplacementVerified": true,
       "standaloneReaderNativeDependencyApplicabilityVerified": true,
@@ -6265,6 +6489,276 @@
       "standaloneReaderCiVerified": true
     },
     "preparedIndependentComplianceReview": {
+      "latestDistributionExitFailureAndCorrection": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "workflowJobId": 148909852005,
+        "conclusion": "failure",
+        "completedSourceJobs": 7,
+        "passedWindowsDevelopmentRun": 48471166213,
+        "windowsRegression": {
+          "passed": 1272,
+          "failed": 0,
+          "skipped": 42
+        },
+        "unsignedMsix": {
+          "bytes": 75575977,
+          "sha256": "960cc9ef8b3034fbb82e52b799ec5c19d073c57757840830bb455c8ef02e5cc7",
+          "payloadFiles": 1211,
+          "applicationCount": 1,
+          "launcherDpiAwarenessVerified": true,
+          "actualWackExecuted": false
+        },
+        "actualNativeInventory": {
+          "files": 99,
+          "sha256": "ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa",
+          "expectedDigestMatched": true
+        },
+        "isolatedSourceReplacementPassed": true,
+        "unsignedMsixReplacementAndRestorationPassed": true,
+        "portableReplacementAndRestorationPassed": true,
+        "standaloneReaderInventoryReachedAndPassed": true,
+        "exe": {
+          "signatureVerified": true,
+          "previousReflectionExtractionMarkers": [
+            "loading-resources",
+            "assembly-loaded",
+            "resource-names-verified",
+            "payload-extracted"
+          ],
+          "childExitCode": null,
+          "childKilled": true,
+          "signal": "SIGTERM",
+          "timedOut": true,
+          "timeoutMs": 300000,
+          "diagnosis": "The PowerShell reflection child reported successful resource extraction but did not exit; the subsequent independent payload hash and EXE replacement checks were not reached. The reason for delayed process exit is not independently established.",
+          "correction": "Use the existing CI PowerShell 7 host and System.Reflection.Metadata PEReader, without loading or executing the installer assembly. Validate exactly three unique embedded resource names, nonexternal implementation, section bounds, nonoverlapping lengths, exact payload size, bounded chunked extraction and original installer SHA-256; retain all original signature, payload SHA-256, extracted inventory, functional replacement and restoration assertions.",
+          "correctedExecutionVerified": false
+        },
+        "eventSpecificReaderReached": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "publicSourceUrlVerified": false,
+        "productionQualified": false
+      },
+      "latestLibvipsReconstructionReceipt": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "workflowJobId": 148896545858,
+        "artifactId": 16367149378,
+        "artifactBytes": 8248992,
+        "artifactSha256": "833a4da21718d4ee9ea7405280cd43123cbb6fd9fcd8bdeab4eb4407050f78ff",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "originalDllExactReproductionConfirmedByJobLog": true,
+        "modifiedDllIndependentlyRehashed": true,
+        "zipCrcPassed": true,
+        "allFourMemberBytesIndependentlyRehashed": true,
+        "files": [
+          {
+            "path": "libvips-42.dll",
+            "bytes": 19018240,
+            "sha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7"
+          },
+          {
+            "path": "vips-999-dwbot-lab.patch",
+            "bytes": 214,
+            "sha256": "c76615f0a9c639b2a37e4b440ab71d252541a5e04192e04042fbb0af0744668a"
+          },
+          {
+            "path": "DLL-SHA256.txt",
+            "bytes": 65,
+            "sha256": "1d3880dc51c58d06af505fec478882e234a0ca5028f509389ba7aa0379b00150"
+          },
+          {
+            "path": "REBUILD-RECEIPT.json",
+            "bytes": 264,
+            "sha256": "129fabb1726bf6f30f41e5dcc4ca256bd2bf35ff72f018dad411ca73edc3bec3"
+          }
+        ],
+        "credentialIsolationLaunchChainSourceReviewed": {
+          "launcher": "packaging/windows/msix/Launcher.cs",
+          "supervisor": "src/runtime/owner-watchdog.js",
+          "storeFactory": "src/runtime/runtime-credential-store.js",
+          "store": "src/runtime/windows-credential-store.js",
+          "helper": "src/runtime/windows-credential-helper.ps1",
+          "launcherSetsModeFamilyRole": true,
+          "supervisorForkInheritsProcessEnvironment": true,
+          "credentialStoreSpawnInheritsProcessEnvironment": true,
+          "windowsExecutionVerified": false
+        },
+        "distributionReplacementJobId": 148909852005,
+        "distributionReplacementFinalReceiptVerified": false,
+        "productionQualified": false
+      },
+      "installedReaderExportHostReconciliation": {
+        "baseRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "launcher": "packaging/windows/msix/Launcher.cs",
+        "runtimeBuilder": "src/runtime/participant-viewer-package-builder.js",
+        "observedRestrictedPath": "Windows System32 and Windows directories only",
+        "previousDefaultExecutable": "powershell.exe",
+        "finding": "The Windows PowerShell v1.0 subdirectory is absent from the packaged launcher's restricted PATH. A PATH lookup from the packaged runtime is not a reliable way to launch the required event-specific export helper. Inherited PowerShell module paths can also select incompatible modules.",
+        "preparedCorrection": "Resolve the default or explicitly named Windows PowerShell executable under the absolute SystemRoot, supply only its own module search directory, preserve an explicitly supplied absolute alternative executable, use execFile without a shell. Keep original package builder, archive verifier, digest checks, size bounds, data-root checks and cleanup.",
+        "actualInstalledExportVerified": false,
+        "windowsRegressionPending": true,
+        "productionQualified": false
+      },
+      "latestSourceTagAndArtifactReconciliation": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "sourceTagReconciliation": {
+          "repository": "python/cpython-source-deps",
+          "resolvedReleaseTags": [
+            {
+              "tag": "bzip2-1.0.8",
+              "resolvedCommit": "05301997b2f9590f49c672cf3dfd3d3dfa7ad521",
+              "gitTree": "933e65e88f0a28f9bcbc8abe5a4c12e3f618c043",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "0017518be46a74c42c384c2468817818dc14230eb397cc44cbec8eca49c86039",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "libffi-3.4.4",
+              "resolvedCommit": "73b247f34ef3ae1859b8c2c34d321d34ebc5db15",
+              "gitTree": "dba0e3bd6143ae50d7017850345f7053775c6677",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "a18e62be35ff1da7c89f70db372aacc8124cec74463f7fe07149f5cddc18d81c",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "openssl-3.5.9",
+              "resolvedCommit": "9781f5eb703412922b70d69b4f1e10e54e1bd303",
+              "gitTree": "218cf1783eae052d06108c7ee27762346f2c6c73",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "50ad0c39fa602965d63de789276d229e58238641b62978620990dce89bac7b01",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "sqlite-3.53.4.0",
+              "resolvedCommit": "f048e6a40879da9828ca2cf3b260f3e0a26117fb",
+              "gitTree": "447f3e53865ab61c11b25209e6f5f8fcd62bab80",
+              "annotatedTagObject": "282605fee36d3c89c6a9f110508f7032f2448542",
+              "retainedArchiveSha256": "60df61a24e28296b704b4de286739787c622882d9407b98e9c49e2226f5debe1",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "mpdecimal-4.0.0",
+              "resolvedCommit": "48316ec025c1ebe500854c332be0a12c640c7301",
+              "gitTree": "1ecd3b3fb74d2b6c93f384b553a6023a88e0de34",
+              "annotatedTagObject": "780e21d43a92832d12c2add68fcc8e03cee38bcf",
+              "retainedArchiveSha256": "e8f7989a39085dfaee00efe17bcfc0893f6bcd81bb0f35e4e62e6e9e2c2e526b",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "xz-5.8.1.1",
+              "resolvedCommit": "665d407bd6bc941944db2152e4b5dca388ea586e",
+              "gitTree": "365fd3f7eaf56fee1625ff6ec9e4bea5ea033f3c",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "1e904012b31d76fa96d072369b5413b5fc515d97e4ee0927221142f773dd81b7",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "zlib-ng-2.2.4",
+              "resolvedCommit": "a502e047655c31db29601def76ad6539acacf43d",
+              "gitTree": "897870eecd4dd0e8cc94db018ddb09bc01348671",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "f0546d4b4389ad0229a42ffa150ca5ff5cf777fd6e97d5714c4b9c2dd5bec25e",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "zstd-1.5.7",
+              "resolvedCommit": "eef946ae8cf1591c0e5cc5f43486210768647c2e",
+              "gitTree": "65df13bfb803791fd5d2073f3ce86a8743dd05ff",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "b24001e624455b3c02204444f830cc83ad406b419bef9ac647046d3104a4d307",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            }
+          ],
+          "allEightReleaseTagCommitsAndTreesMatchRetainedPins": true,
+          "officialCompressedTagArchiveBytesIndependentlyVerified": false,
+          "historicalCompiledBinaryCorrespondenceVerified": false,
+          "scope": "Git release references resolved through annotated tags where applicable. Exact pinned source trees agree; compressed archive SHA-256 identities and historical binary reconstruction remain separate."
+        },
+        "nativeNotices": {
+          "artifactId": 16365906454,
+          "artifactBytes": 457369,
+          "artifactSha256": "e24ebbe4c11dd804c9807cfc0c993d648f122418a8cf7e1c64e42d4b94e3cc0b",
+          "receiptSha256": "5807153eb68e234ad0f919c385e76e7b55b4c703e863e3e75b8c1ef4974344c1",
+          "canonicalSortedPathSizeHashJsonSha256": "c64ad467fed0bf834dec7fa5241bc83ac7a133f6a487358ed83cad5c1e04093e",
+          "originalSourceArchiveArtifactId": 16365677702,
+          "all32SourceArchivesRehashed": true,
+          "noticeFiles": 136,
+          "sourceMemberByteMatches": 136,
+          "originalLinkedMembers": 9,
+          "originalEmptyMembers": 1,
+          "comparisonArtifactId": 16349917741,
+          "changedNoticeFiles": 0,
+          "zipCrcPassed": true,
+          "completeCopyrightCoverage": false
+        },
+        "cargoCAdditionalRegistry": {
+          "artifactId": 16364798345,
+          "artifactBytes": 16141090,
+          "artifactSha256": "3fa9da2067d34134a06104b19b55c8896af8d3c894860b5fd495c7436596a76c",
+          "receiptSha256": "e100ff75ef936717d8aa0fa2f9413da675fb88848c5a01d5350e4c3e0a17a524",
+          "originalComparisonArtifactId": 16350396866,
+          "toolchainLockArtifactId": 16348284910,
+          "cargoCLockSha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+          "all79RegistryArchivesMatchOriginalLockAndPriorArtifact": true,
+          "unmatchedIdentitySha256": "f46d565ef0df91996b812600dd047a0ed40d3e1bebc425bfbbe2ae26760f3914",
+          "changedArchives": 0,
+          "zipCrcPassed": true,
+          "totalLockedRegistryIdentities": 410,
+          "previouslyVerifiedOriginalOverlap": 132,
+          "previouslyVerifiedVendoredIdentities": 199,
+          "vendoredOriginalCompressedCrateBytesVerified": false,
+          "compiledDependencyApplicabilityVerified": false
+        },
+        "lxml": {
+          "artifactId": 16367015013,
+          "artifactBytes": 3335,
+          "artifactSha256": "b4990f9e1763436a6cc4249ca17bb9a7474e767cc628d5c79fbbef6813c1a73e",
+          "receiptSha256": "213a68151e737ad8d45ee6f53c8baee69a74083c932e518c41cebd63986fd8c0",
+          "sourcePatchSha256": "94775490f07429a18f0d63fa890156ad2c3965c65ccaf404bcc5d5252ef7154d",
+          "historicalArtifactId": 16141566107,
+          "originalNativeExtensionsIndependentlyRehashed": 7,
+          "rebuiltBaselineDifferentExtensions": 7,
+          "originalAndRestoredReceiptIdentical": true,
+          "modifiedMarkerObservedInReceipt": true,
+          "sourceModifiedStaticRelinkingVerifiedInReceipt": true,
+          "historicalBinaryCorrespondenceVerified": false,
+          "zipCrcPassed": true
+        },
+        "draftPartialAsset": {
+          "releaseId": 474515642,
+          "assetId": 852973269,
+          "originalArtifactId": 16232750619,
+          "bytes": 87999447,
+          "sha256": "d5c486865d0ca3c823885cb7e1f1ed808aba914c007dc8a0f31447ec4184494e",
+          "originalCiZipIndependentlyDownloadedAndRehashed": true,
+          "draftAssetMetadataMatchesOriginalCiArtifact": true,
+          "zipCrcPassed": true,
+          "originalNativeArchiveCount": 12,
+          "allTwelveOriginalArchiveBytesMatchLatestCombinedCollection": true,
+          "latestCombinedArtifactId": 16365677702,
+          "canonicalSortedPathSizeHashJsonSha256": "9b8b1ef8185239bdef2ec992fbd7f452abbf9b564df53950f336f548a2f3ea5d",
+          "additionalDistinctOriginalArchiveCoverage": 0,
+          "retainDraftAssetUntilFinalOwnerDecision": true,
+          "draftAssetBytesDirectlyDownloaded": false,
+          "scope": "Reconciles independently downloaded original CI artifact with release asset metadata; no direct release download, removal, upload or publication."
+        },
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "publicSourceUrlVerified": false,
+        "productionQualified": false
+      },
       "preparedAgainstRevision": "08a76835dac7dc4fde3a914c90123ed8447bddcf",
       "historicalCpythonRuntimeLicenseAssembly": {
         "historicalArtifact": {
@@ -7006,6 +7500,426 @@
           }
         ],
         "haclSourceNoticeReview": {
+          "upstreamRefreshReconciliation": {
+            "cpythonRevision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "upstreamRepository": "hacl-star/hacl-star",
+            "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+            "upstreamTree": "8efcb9246e0bf2593dca9fbfd94a34f7cee50fda",
+            "refreshScript": {
+              "path": "Modules/_hacl/refresh.sh",
+              "gitBlobSha1": "72ceb27b7f70e8ecb119e9c1e99a56436ded766a"
+            },
+            "retainedHistoricalSourceArtifact": {
+              "id": 16349673082,
+              "sha256": "f72faceba95e600c7c3c80d3b0765822f0b1e287995cffa863656e7823a1c004",
+              "cpythonArchiveSha256": "fa59207f86b103380e1a7d1788207e49ba6f4f81ed46db0acab542f6179aaf11"
+            },
+            "retainedRowsCanonicalFormat": "ordinal-path-tab-byte-count-tab-Git-blob-SHA1-lf-utf8",
+            "retainedRowsCanonicalSha256": "169355cf4af8cd2c6ec7df8a54d73dbb0d4de8cf19cc8d698f75efe1be348d94",
+            "retainedRowsCanonicalGitBlobSha1": "c11b3f7a37ca2debf9dbe7bd9f485c1ed00c417d",
+            "all47ArchivedFileBytesRehashedAndMatchPinnedCpythonTree": true,
+            "vendoredSourceFiles": 47,
+            "refreshInputs": 44,
+            "exactUpstreamBlobMatches": 26,
+            "exactReproducedTransforms": 18,
+            "cpythonSpecificFiles": [
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256_universal2.c",
+                "bytes": 770,
+                "gitBlobSha1": "116499fedb3bd018ebe06d47feaa3fb405535ed9",
+                "origin": "CPython macOS universal2 wrapper; not selected by Windows pythoncore.vcxproj"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128_universal2.c",
+                "bytes": 723,
+                "gitBlobSha1": "951306db494833a322ef2128ebc21675ce4ff6d8",
+                "origin": "CPython macOS universal2 wrapper; not selected by Windows pythoncore.vcxproj"
+              },
+              {
+                "path": "Modules/_hacl/python_hacl_namespaces.h",
+                "bytes": 17875,
+                "gitBlobSha1": "d0b4500395e7c3b5c5578fea6a077ec6f58c8354",
+                "origin": "CPython symbol namespace header referenced by refresh transformations"
+              }
+            ],
+            "sourceFiles": [
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_Types.h",
+                "bytes": 2595,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_Types.h",
+                "upstreamGitBlobSha1": "cce25eb794675020b22d852444b4cb20265dff88",
+                "retainedGitBlobSha1": "cce25eb794675020b22d852444b4cb20265dff88",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Streaming_Types.h",
+                "bytes": 2435,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Streaming_Types.h",
+                "upstreamGitBlobSha1": "d6c4fc0d6255f73972af324be691360813341abc",
+                "retainedGitBlobSha1": "d6c4fc0d6255f73972af324be691360813341abc",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_MD5.h",
+                "bytes": 2248,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_MD5.h",
+                "upstreamGitBlobSha1": "912d8ee7e6c52c28cea98e21daf9d2ad51d1ecca",
+                "retainedGitBlobSha1": "b220bbf6890ffad286632576f3b153864c31d03c",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA1.h",
+                "bytes": 2260,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA1.h",
+                "upstreamGitBlobSha1": "e6fd113817f4281d136e948380ce6b35b796add6",
+                "retainedGitBlobSha1": "7fc8c8cfd205d974879a239fd6c3ee35346de1ce",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA2.h",
+                "bytes": 6928,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA2.h",
+                "upstreamGitBlobSha1": "51ca9febdfdb3f7041eb9bf725e29f1ba3054b87",
+                "retainedGitBlobSha1": "dd168b8aa1a424bf45926a3982608960de7fc351",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA3.h",
+                "bytes": 5219,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA3.h",
+                "upstreamGitBlobSha1": "1a8c45f367d1e82a62fbecbd0ce021cd49ee1c0f",
+                "retainedGitBlobSha1": "df6ebe439e98b115585b51d7aa03da1c9454ed6c",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b.h",
+                "bytes": 7873,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b.h",
+                "upstreamGitBlobSha1": "11c362002fdfe0c43ea6918a67f2efb2fe9b687b",
+                "retainedGitBlobSha1": "b07893ba339245a22d0c6e0b8e452eb1b3e74c45",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s.h",
+                "bytes": 7464,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s.h",
+                "upstreamGitBlobSha1": "ce7328492dc0f045d2a23ee3c2c0c9c08ecc948b",
+                "retainedGitBlobSha1": "2582a3d34e34fcefa158831daff34cbffd72ed23",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.h",
+                "bytes": 7784,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b_Simd256.h",
+                "upstreamGitBlobSha1": "a7c393a09b251f1767de51715b326a4b77567fbb",
+                "retainedGitBlobSha1": "8be8f32db62b15134aea8dd0579dc0f3bdd21067",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.h",
+                "bytes": 7781,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s_Simd128.h",
+                "upstreamGitBlobSha1": "e1166ba86d7a25158b07da9c5a42edd311a240d9",
+                "retainedGitBlobSha1": "4b3b4e4fbb56307f48dd9458398e80d770583518",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_HMAC.h",
+                "bytes": 5898,
+                "upstreamPath": "dist/gcc-compatible/Hacl_HMAC.h",
+                "upstreamGitBlobSha1": "4ceaeda9d6d5798dadf98f6ce75a4dda4c7e20f5",
+                "retainedGitBlobSha1": "7dca53c92545469251cd1ee37a638ce1e3752989",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_HMAC.h",
+                "bytes": 3927,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_HMAC.h",
+                "upstreamGitBlobSha1": "ff813c4ca92dd2c307238b24233c791649e53390",
+                "retainedGitBlobSha1": "6c302b1f92d6a36b21987b9e8df6307c5486da83",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_MD5.h",
+                "bytes": 1991,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_MD5.h",
+                "upstreamGitBlobSha1": "d8761de99f5e2a7187f92b79316faadda094e33e",
+                "retainedGitBlobSha1": "d8761de99f5e2a7187f92b79316faadda094e33e",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA1.h",
+                "bytes": 1967,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA1.h",
+                "upstreamGitBlobSha1": "0e9f1c911f6165777d7011ab7985b771df136dac",
+                "retainedGitBlobSha1": "0e9f1c911f6165777d7011ab7985b771df136dac",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA2.h",
+                "bytes": 6575,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA2.h",
+                "upstreamGitBlobSha1": "e6750207980aef902e1a56aba02d21b81161776f",
+                "retainedGitBlobSha1": "e6750207980aef902e1a56aba02d21b81161776f",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA3.h",
+                "bytes": 2411,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA3.h",
+                "upstreamGitBlobSha1": "c08a4e7858bbabe9d502da7abbd5e3b558b2eff9",
+                "retainedGitBlobSha1": "c08a4e7858bbabe9d502da7abbd5e3b558b2eff9",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b.h",
+                "bytes": 2600,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2b.h",
+                "upstreamGitBlobSha1": "7ca8e10e34cbbc5f74d370f04e0bfa52dadb662f",
+                "retainedGitBlobSha1": "7ca8e10e34cbbc5f74d370f04e0bfa52dadb662f",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s.h",
+                "bytes": 2487,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2s.h",
+                "upstreamGitBlobSha1": "5fa5bb34efc0e025795aa750b5c98875227ce112",
+                "retainedGitBlobSha1": "5fa5bb34efc0e025795aa750b5c98875227ce112",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b_Simd256.h",
+                "bytes": 3670,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2b_Simd256.h",
+                "upstreamGitBlobSha1": "6507d287922eecae16b0b0c91eb85fa0d4c961d3",
+                "retainedGitBlobSha1": "6507d287922eecae16b0b0c91eb85fa0d4c961d3",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s_Simd128.h",
+                "bytes": 3618,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2s_Simd128.h",
+                "upstreamGitBlobSha1": "3220cddac30288878cc78d400fa94c9ec8487dc8",
+                "retainedGitBlobSha1": "3220cddac30288878cc78d400fa94c9ec8487dc8",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Impl_Blake2_Constants.h",
+                "bytes": 2843,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Impl_Blake2_Constants.h",
+                "upstreamGitBlobSha1": "2726cc484780e8ce09365fc6bebd3f0fad84e27a",
+                "retainedGitBlobSha1": "2726cc484780e8ce09365fc6bebd3f0fad84e27a",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_HMAC.h",
+                "bytes": 1671,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_HMAC.h",
+                "upstreamGitBlobSha1": "ef9f25f5d420d34e31d2f36c2b1151dc41d415b2",
+                "retainedGitBlobSha1": "ef9f25f5d420d34e31d2f36c2b1151dc41d415b2",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Streaming_HMAC.h",
+                "bytes": 3000,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Streaming_HMAC.h",
+                "upstreamGitBlobSha1": "fb44f707463e04458746cb3ba5fcea6e5d9afa9e",
+                "retainedGitBlobSha1": "fb44f707463e04458746cb3ba5fcea6e5d9afa9e",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_MD5.c",
+                "bytes": 40719,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_MD5.c",
+                "upstreamGitBlobSha1": "305c75483c06ea8bb26146c8747935ba8d003c21",
+                "retainedGitBlobSha1": "305c75483c06ea8bb26146c8747935ba8d003c21",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA1.c",
+                "bytes": 15783,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA1.c",
+                "upstreamGitBlobSha1": "97bd4f2204cf246243d192cd5e32ba362a450724",
+                "retainedGitBlobSha1": "97bd4f2204cf246243d192cd5e32ba362a450724",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA2.c",
+                "bytes": 44266,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA2.c",
+                "upstreamGitBlobSha1": "7427e7e42831714f5207829fae206b2f5e8ff9e7",
+                "retainedGitBlobSha1": "d2ee0c9ef5172104df324002881df9da700619bd",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA3.c",
+                "bytes": 72622,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA3.c",
+                "upstreamGitBlobSha1": "466d2b96c0cdfa18ea3f4046f745afc813eece0d",
+                "retainedGitBlobSha1": "466d2b96c0cdfa18ea3f4046f745afc813eece0d",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b.c",
+                "bytes": 48852,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b.c",
+                "upstreamGitBlobSha1": "b01a19ce80af6117635c900a0fe2e73637ff58e3",
+                "retainedGitBlobSha1": "a5b75d61798949cd87513b3a05f69fc8f5ca26be",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s.c",
+                "bytes": 47943,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s.c",
+                "upstreamGitBlobSha1": "0d4fcc7f3951fcecaaae97b5c7747318cfab9952",
+                "retainedGitBlobSha1": "0d4fcc7f3951fcecaaae97b5c7747318cfab9952",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.c",
+                "bytes": 54551,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b_Simd256.c",
+                "upstreamGitBlobSha1": "f422f2e83465426868f42ee9a0487c003911c372",
+                "retainedGitBlobSha1": "f955f1c6115b1e6e6a1259a1c893428842e7b396",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.c",
+                "bytes": 53595,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s_Simd128.c",
+                "upstreamGitBlobSha1": "fa46be045f34412b8a3a338348984d718f475970",
+                "retainedGitBlobSha1": "fa46be045f34412b8a3a338348984d718f475970",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_HMAC.c",
+                "bytes": 45493,
+                "upstreamPath": "dist/gcc-compatible/Hacl_HMAC.c",
+                "upstreamGitBlobSha1": "d5aab54ab48a6ab785d1a71f1432d9a214dea555",
+                "retainedGitBlobSha1": "5299830865448a2d5b5d6f4cd8ea561374a004dd",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_HMAC.c",
+                "bytes": 68898,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_HMAC.c",
+                "upstreamGitBlobSha1": "feabe1e7a00c7ae7bde9f6b303833ecd02ee19f8",
+                "retainedGitBlobSha1": "f89c00ee1ae41622783b5659c8588bda262587e4",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/libintvector.h",
+                "bytes": 36779,
+                "upstreamPath": "dist/gcc-compatible/libintvector.h",
+                "upstreamGitBlobSha1": "6db5253eee4f24c422f463f469c0ec1958238ee9",
+                "retainedGitBlobSha1": "6db5253eee4f24c422f463f469c0ec1958238ee9",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/libintvector-shim.h",
+                "bytes": 1834,
+                "upstreamPath": "dist/gcc-compatible/libintvector-shim.h",
+                "upstreamGitBlobSha1": "174ab6eec66a93d7214e4927b628c38e093383dc",
+                "retainedGitBlobSha1": "34e0161b33b951ed6f990a6ddd58ac5057d22a65",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/lib_memzero0.h",
+                "bytes": 207,
+                "upstreamPath": "dist/gcc-compatible/lib_memzero0.h",
+                "upstreamGitBlobSha1": "fea3e41c907f4401f83cf44fcc5f2ed27880647e",
+                "retainedGitBlobSha1": "2043834b9bbe0824e8627b4de3ae4d2deb960a29",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Lib_Memzero0.c",
+                "bytes": 2671,
+                "upstreamPath": "dist/gcc-compatible/Lib_Memzero0.c",
+                "upstreamGitBlobSha1": "f94e0e2254a9128b68fd1c70f6c3620aa4af11af",
+                "retainedGitBlobSha1": "f94e0e2254a9128b68fd1c70f6c3620aa4af11af",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/lowstar_endianness.h",
+                "bytes": 7825,
+                "upstreamPath": "dist/karamel/include/krml/lowstar_endianness.h",
+                "upstreamGitBlobSha1": "5f706fa51aad1083279570705181def65ebd85f5",
+                "retainedGitBlobSha1": "5f706fa51aad1083279570705181def65ebd85f5",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/compat.h",
+                "bytes": 1320,
+                "upstreamPath": "dist/karamel/include/krml/internal/compat.h",
+                "upstreamGitBlobSha1": "f206520fc0f4a4a007860c1b8e80a6d1892ee2c6",
+                "retainedGitBlobSha1": "f206520fc0f4a4a007860c1b8e80a6d1892ee2c6",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/target.h",
+                "bytes": 15309,
+                "upstreamPath": "dist/karamel/include/krml/internal/target.h",
+                "upstreamGitBlobSha1": "73555ab5ca19a430c6116e2fb3c3624230587720",
+                "retainedGitBlobSha1": "73555ab5ca19a430c6116e2fb3c3624230587720",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/types.h",
+                "bytes": 3649,
+                "upstreamPath": "dist/karamel/include/krml/internal/types.h",
+                "upstreamGitBlobSha1": "21dadeb0afa8c9994421bdbab6fc75a1224f8c10",
+                "retainedGitBlobSha1": "d96ed19fcca5ac74812a9b65f97e3d640cb8c26e",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/FStar_UInt_8_16_32_64.h",
+                "bytes": 6335,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/FStar_UInt_8_16_32_64.h",
+                "upstreamGitBlobSha1": "2720348bbb79e664e91a4a656bb02cd935aa4f7b",
+                "retainedGitBlobSha1": "2720348bbb79e664e91a4a656bb02cd935aa4f7b",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/fstar_uint128_struct_endianness.h",
+                "bytes": 1658,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/fstar_uint128_struct_endianness.h",
+                "upstreamGitBlobSha1": "bb736add318aa81d456ee65a31283f3080159e0a",
+                "retainedGitBlobSha1": "bb736add318aa81d456ee65a31283f3080159e0a",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/FStar_UInt128_Verified.h",
+                "bytes": 9331,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/FStar_UInt128_Verified.h",
+                "upstreamGitBlobSha1": "7aa2a6d83f9c4b922f65a310c59c60d8147644f7",
+                "retainedGitBlobSha1": "7aa2a6d83f9c4b922f65a310c59c60d8147644f7",
+                "correspondence": "exact-upstream-blob"
+              }
+            ],
+            "upstreamLicenseFiles": [
+              {
+                "path": "licenses/HACL-STAR-APACHE-2.0.txt",
+                "bytes": 11356,
+                "gitBlobSha1": "9c8f3ea0871e0bfe81da0fa6e7c1d7d156dc380e",
+                "upstreamRepository": "hacl-star/hacl-star",
+                "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+                "upstreamPath": "LICENSE"
+              },
+              {
+                "path": "licenses/HACL-STAR-DIST-MIT.txt",
+                "bytes": 1207,
+                "gitBlobSha1": "ffdc21a61431e8c4de5bdd83f63fc91bbf3331c3",
+                "upstreamRepository": "hacl-star/hacl-star",
+                "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+                "upstreamPath": "dist/LICENSE.txt"
+              }
+            ],
+            "compiledWindowsCFiles": 11,
+            "sourceOriginReconciled": true,
+            "fullUpstreamRepositoryArchiveAcquired": false,
+            "historicalCompiledBinaryCorrespondenceVerified": false,
+            "finalTransitiveAttributionAndLegalReviewComplete": false
+          },
           "sourceDirectory": "Modules/_hacl",
           "candidateCAndHeaderFiles": 47,
           "leadingNoticeFiles": 40,

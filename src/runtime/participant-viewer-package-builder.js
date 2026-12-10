@@ -13,10 +13,19 @@ function within(parent, child) {
   return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, runtimeRoot, powershellPath = 'powershell.exe', platform = process.platform } = {}) {
+export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, runtimeRoot, powershellPath, platform = process.platform } = {}) {
   if (typeof projectRoot !== 'string' || typeof dataDir !== 'string') throw new Error('Project and owner data directories are required for participant package export.');
   if (platform !== 'win32') return async () => { throw new Error('Participant package export is available only in the Windows installation.'); };
 
+  const windowsRoot = process.env.SystemRoot || 'C:\\Windows';
+  if (!path.win32.isAbsolute(windowsRoot)) throw new Error('Windows system root must be an absolute path.');
+  const systemPowerShellDirectory = path.win32.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+  const systemPowerShell = path.win32.join(systemPowerShellDirectory, 'powershell.exe');
+  // MSIX deliberately restricts PATH; the system PowerShell subdirectory is not on it.
+  const usesSystemPowerShell = powershellPath === undefined || powershellPath.toLowerCase() === 'powershell.exe' ||
+    path.win32.normalize(powershellPath).toLowerCase() === systemPowerShell.toLowerCase();
+  const shellExecutable = usesSystemPowerShell ? systemPowerShell : powershellPath;
+  if (!path.win32.isAbsolute(shellExecutable)) throw new Error('Participant package PowerShell executable must be an absolute path.');
   const project = path.resolve(projectRoot);
   const data = path.resolve(dataDir);
   const outputBase = path.join(data, 'exports', 'participant-viewer');
@@ -43,13 +52,17 @@ export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, ru
     const initialSnapshotPath = path.join(outputRoot, `.${packageName}.initial-snapshot.json`);
     try {
       if (initialSnapshotEnvelope) await writeFile(initialSnapshotPath, JSON.stringify(initialSnapshotEnvelope), { flag: 'wx', mode: 0o600 });
-      await execFile(powershellPath, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
+      const shellEnv = usesSystemPowerShell ? {
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'psmodulepath')),
+        PSModulePath: path.win32.join(systemPowerShellDirectory, 'Modules'),
+      } : process.env;
+      await execFile(shellExecutable, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
         ...(gatewayUrl ? ['-GatewayUrl', gatewayUrl] : []), '-EventCode', eventCode, '-PackageName', packageName,
         '-DisplayName', displayName,
         ...(snapshotPublicKeyPem && snapshotKeyId ? ['-SnapshotPublicKeyPem', snapshotPublicKeyPem, '-SnapshotKeyId', snapshotKeyId] : []),
         ...(initialSnapshotEnvelope ? ['-InitialSnapshotPath', initialSnapshotPath] : []),
         '-OutputRoot', outputRoot, '-RuntimeRoot', selectedRuntime],
-      { windowsHide: true, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
+      { env: shellEnv, shell: false, windowsHide: true, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
       for (const candidate of [packagePath, archivePath, sidecarPath]) {
         const resolved = path.resolve(candidate);
         if (!within(outputRoot, resolved) || path.dirname(resolved) !== outputRoot) throw new Error('Package build output escaped its owner data directory.');

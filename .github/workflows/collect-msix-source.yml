@@ -275,6 +275,7 @@ jobs:
           $env:DWBOT_RELINK_LAB_SHA256 = $receipt.modifiedDllSha256
           if ((Get-FileHash -LiteralPath $env:DWBOT_RELINK_LAB_DLL -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:DWBOT_RELINK_LAB_SHA256) { throw 'Modified DLL checksum mismatch.' }
           $env:DWBOT_RELINK_PYTHON = (Get-Command python.exe -ErrorAction Stop).Source
+          $env:DWBOT_RELINK_PWSH = (Resolve-Path -LiteralPath (Join-Path $PSHOME 'pwsh.exe')).Path
           node scripts/verify-msix-linkage.mjs --windows-replacement
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/windows-application-stage.js --runtime-stage runtime-root-ci --output application-stage-ci

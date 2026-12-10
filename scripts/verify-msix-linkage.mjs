@@ -721,28 +721,74 @@ async function verifyDistributionReplacement() {
     assert.equal(trustResult.stdout.trim(),'unsigned-preview-verified');
     assert.equal(sha256(await regular(installerRelative)),installerSha);
     console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'signature',status:'passed'}));
+    // Inspect ECMA-335 metadata directly; do not load the installer as an assembly.
+    // The previous reflection reader completed extraction but never exited.
+    const metadataHost=process.env.DWBOT_RELINK_PWSH ??
+      path.join(process.env.ProgramFiles || 'C:\\Program Files','PowerShell','7','pwsh.exe');
+    assert(path.isAbsolute(metadataHost) && path.basename(metadataHost).toLowerCase()==='pwsh.exe','An absolute PowerShell 7 metadata reader is required');
+    assert((await lstat(metadataHost)).isFile(),'PowerShell 7 metadata reader is missing');
     const extractResource = [
       "$ErrorActionPreference='Stop'",
-      "Write-Output 'loading-resources'",
-      "$assembly=[Reflection.Assembly]::LoadFile($env:DWBOT_LAB_INSTALLER)",
-      "Write-Output 'assembly-loaded'",
-      "$names=@($assembly.GetManifestResourceNames())",
-      "if ($names.Count -ne 3 -or $names -cnotcontains 'DWBOT.ApplicationPayload.zip' -or $names -cnotcontains 'DWBOT.install-dwbot.ps1' -or $names -cnotcontains 'DWBOT.uninstall-dwbot.ps1') { throw 'Unexpected embedded resources' }",
-      "Write-Output 'resource-names-verified'",
-      "$input=$assembly.GetManifestResourceStream('DWBOT.ApplicationPayload.zip')",
-      "if ($null -eq $input -or $input.Length -ne [long]$env:DWBOT_LAB_PAYLOAD_BYTES) { throw 'Embedded payload length mismatch' }",
-      "$output=[IO.File]::Open($env:DWBOT_LAB_EMBEDDED,[IO.FileMode]::CreateNew)",
-      "try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }",
-      "Write-Output 'payload-extracted'",
-    ].join('; ');
-    // Read the embedded managed resources without invoking the installer entry point.
-    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'extract',status:'started'}));
-    const resourceResult=await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:resourceEnv,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
-    assert.deepEqual(resourceResult.stdout.trim().split(/\r?\n/),['loading-resources','assembly-loaded','resource-names-verified','payload-extracted']);
+      "if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 is required' }",
+      "Add-Type -AssemblyName System.Reflection.Metadata",
+      "$stream=[IO.File]::OpenRead($env:DWBOT_LAB_INSTALLER)",
+      "$pe=$null",
+      "try {",
+      "  $pe=[System.Reflection.PortableExecutable.PEReader]::new($stream,[System.Reflection.PortableExecutable.PEStreamOptions]::LeaveOpen)",
+      "  if (-not $pe.HasMetadata -or $null -eq $pe.PEHeaders.CorHeader) { throw 'Managed installer metadata missing' }",
+      "  $md=[System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)",
+      "  if (-not $md.IsAssembly -or $md.ManifestResources.Count -ne 3) { throw 'Unexpected embedded resources' }",
+      "  $dir=$pe.PEHeaders.CorHeader.ResourcesDirectory",
+      "  if ($dir.RelativeVirtualAddress -le 0 -or $dir.Size -lt 4) { throw 'Invalid managed resource directory' }",
+      "  $section=$pe.GetSectionData($dir.RelativeVirtualAddress)",
+      "  if ($section.Length -lt $dir.Size) { throw 'Managed resource directory exceeds section' }",
+      "  $expected=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)",
+      "  foreach ($n in @('DWBOT.ApplicationPayload.zip','DWBOT.install-dwbot.ps1','DWBOT.uninstall-dwbot.ps1')) { [void]$expected.Add($n) }",
+      "  $ranges=[Collections.Generic.List[object]]::new()",
+      "  $payloadOffset=-1; $payloadLength=0",
+      "  foreach ($handle in $md.ManifestResources) {",
+      "    $resource=$md.GetManifestResource($handle)",
+      "    $name=$md.GetString($resource.Name)",
+      "    if (-not $expected.Remove($name) -or -not $resource.Implementation.IsNil) { throw 'Unexpected or external resource' }",
+      "    $offset=[long]$resource.Offset",
+      "    if ($offset -lt 0 -or $offset -gt ([long]$dir.Size-4)) { throw 'Invalid resource offset' }",
+      "    $prefix=$section.GetReader([int]$offset,4)",
+      "    $length=[long]$prefix.ReadUInt32()",
+      "    if ($length -le 0 -or $length -gt ([long]$dir.Size-$offset-4)) { throw 'Invalid resource length' }",
+      "    $end=$offset+4+$length",
+      "    foreach ($range in $ranges) { if ($offset -lt $range.End -and $end -gt $range.Start) { throw 'Overlapping managed resources' } }",
+      "    $ranges.Add(@{Start=$offset;End=$end})",
+      "    if ($name -ceq 'DWBOT.ApplicationPayload.zip') { $payloadOffset=$offset+4; $payloadLength=$length }",
+      "  }",
+      "  if ($expected.Count -ne 0 -or $payloadOffset -lt 0 -or $payloadLength -ne [long]$env:DWBOT_LAB_PAYLOAD_BYTES) { throw 'Embedded payload length or names mismatch' }",
+      "  [Console]::WriteLine('resource-names-verified')",
+      "  $output=[IO.File]::Open($env:DWBOT_LAB_EMBEDDED,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)",
+      "  try {",
+      "    $position=$payloadOffset; $remaining=$payloadLength",
+      "    while ($remaining -gt 0) {",
+      "      $count=[int][Math]::Min([long]1048576,$remaining)",
+      "      $reader=$section.GetReader([int]$position,$count)",
+      "      $chunk=$reader.ReadBytes($count)",
+      "      if ($chunk.Length -ne $count) { throw 'Incomplete managed resource read' }",
+      "      $output.Write($chunk,0,$count)",
+      "      $position+=$count; $remaining-=$count",
+      "    }",
+      "    if ($output.Length -ne $payloadLength) { throw 'Extracted payload length mismatch' }",
+      "  } finally { $output.Dispose() }",
+      "} finally { if ($null -ne $pe) { $pe.Dispose() }; $stream.Dispose() }",
+      "[Console]::WriteLine('payload-extracted')",
+      "exit 0",
+    ].join('\n');
+    const metadataEnv={...Object.fromEntries(Object.entries(resourceEnv).filter(([key])=>key.toLowerCase()!=='psmodulepath')),
+      PSModulePath:path.join(path.dirname(metadataHost),'Modules')};
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'metadata-extract',status:'started'}));
+    const resourceResult=await promisify(execFile)(metadataHost,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(extractResource,'utf16le').toString('base64')],{cwd:scratch,env:metadataEnv,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
+    assert.deepEqual(resourceResult.stdout.trim().split(/\r?\n/),['resource-names-verified','payload-extracted']);
     const embeddedBytes=await regular(path.relative(root,embedded).split(path.sep).join('/'));
     assert.equal(embeddedBytes.length,installerManifest.payloadZipBytes);
     assert.equal(sha256(embeddedBytes),installerManifest.payloadZipSha256);
-    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'extract',status:'passed',payloadBytes:embeddedBytes.length,payloadSha256:installerManifest.payloadZipSha256}));
+    assert.equal(sha256(await regular(installerRelative)),installerSha);
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'metadata-extract',status:'passed',payloadBytes:embeddedBytes.length,payloadSha256:installerManifest.payloadZipSha256}));
     const installerUnpacked=path.join(scratch,'installer-unpacked');
     await extractPreviewZip(embedded,installerUnpacked);
     await verifyMsixInventory({root:installerUnpacked,files:canonicalStage.files});
