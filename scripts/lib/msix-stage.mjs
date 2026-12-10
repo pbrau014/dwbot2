@@ -23,6 +23,8 @@ const key = value => value.toLowerCase();
 export function isMsixBuildMetadataPath(relative) {
   const folded = key(relative);
   return folded === 'application-stage-manifest.json' || folded === 'application-stage.md' ||
+    // The EXE and portable stages use this launcher. MSIX uses its native launcher.
+    folded === 'run-dwbot.cmd' ||
     isSourceBuildMetadataPath(relative);
 }
 
