@@ -274,6 +274,7 @@ if([string]$manifest.databaseSchemaMigrationVersion -notmatch '^\d{4,}$'){ throw
 if(-not $manifest.scoring -or [string]::IsNullOrWhiteSpace([string]$manifest.scoring.formulaVersion) -or [string]::IsNullOrWhiteSpace([string]$manifest.scoring.governanceVersion) -or [string]$manifest.scoring.policySha256 -notmatch '^[a-f0-9]{64}$'){ throw 'The application stage must record the scoring formula, governance, and policy hash.' }
 if(-not $manifest.sourceRevision -or [string]::IsNullOrWhiteSpace([string]$manifest.sourceRevision.sourceKind)){ throw 'The application stage must identify its source revision status.' }
 if([string]$manifest.dependencies.packageLockSha256 -notmatch '^[a-f0-9]{64}$' -or [string]$manifest.dependencies.runtimeLockSha256 -notmatch '^[a-f0-9]{64}$'){ throw 'The application stage must record its dependency-manifest hashes.' }
+if(Test-Path -LiteralPath (Join-Path $stage 'third-party/source-materials')){ throw 'Build-only source evidence must not enter the installer payload; rebuild the application stage.' }
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach($entry in $manifest.files){
   $relative=([string]$entry.path).Replace('/','\')

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SCORING_VERSION, SCORING_SOURCE_SHA256 } from '../src/scoring/workbook-scorer.js';
 import { SCORING_GOVERNANCE_VERSION } from '../src/scoring/governance.js';
+import { verifyRuntimePayloadMetadata } from './lib/runtime-payload-metadata.mjs';
 
 const CONFIG_FILES = Object.freeze([
   'defaults.example.json',
@@ -222,11 +223,16 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       if (error.code !== 'ENOENT') throw error;
       return null;
     })));
+    let sourceComplianceLedgerSha256 = null;
     if (complianceInputs.some(Boolean)) {
       if (complianceInputs.some((info, index) => !info || info.isSymbolicLink() || (index === 2 ? !info.isDirectory() : !info.isFile()))) {
         throw new Error('Third-party compliance materials must be present as a complete regular-file set.');
       }
-      for (const relative of compliancePaths.slice(0, 2)) await copyFile(project, temporary, relative);
+      // Bind the repository ledger to the stage without redistributing build evidence.
+      const ledgerBytes = await readFile(path.join(project, compliancePaths[1]));
+      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(ledgerBytes));
+      sourceComplianceLedgerSha256 = createHash('sha256').update(ledgerBytes).digest('hex');
+      await copyFile(project, temporary, compliancePaths[0]);
       await copyRegularTree(path.join(project, 'licenses'), path.join(temporary, 'licenses'), 'licenses');
     }
     // The installed organizer exports signed participant packages locally.
@@ -298,6 +304,7 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     ].join('\n');
     await writeFile(path.join(temporary, 'APPLICATION-STAGE.md'), stageReadme, 'utf8');
     const files = await inventoryFiles(temporary);
+    await verifyRuntimePayloadMetadata({ root: temporary, files });
     const manifest = {
       schemaVersion: 1,
       packageKind: 'windows-application-stage',
@@ -312,10 +319,11 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       shipCatalogIncluded: false,
       shipCatalogState: 'local_game_data_required',
       sourceRevision: getSourceRevision(project),
+      sourceComplianceLedgerSha256,
       databaseSchemaMigrationVersion: getLatestSchemaMigration(files),
       scoring: Object.freeze({ formulaVersion: SCORING_VERSION, governanceVersion: SCORING_GOVERNANCE_VERSION, policySha256: SCORING_SOURCE_SHA256 }),
       dependencies: Object.freeze({ packageLockSha256: getFileHash(files, 'package-lock.json'), runtimeLockSha256: getFileHash(files, 'packaging/windows/runtime-lock.json') }),
-      excludedSourcePaths: ['data/', 'docs/evidence/', '.env', 'live SQLite and journal files', 'credentials', 'screenshots', 'replays', 'python.log files', 'backups'],
+      excludedSourcePaths: ['third-party/source-materials/', 'data/', 'docs/evidence/', '.env', 'live SQLite and journal files', 'credentials', 'screenshots', 'replays', 'python.log files', 'backups'],
       runtimes: { node: runtimeManifest.node?.version || null, python: runtimeManifest.python?.version || null },
       sourceRuntimeStage: path.basename(runtime),
       files,

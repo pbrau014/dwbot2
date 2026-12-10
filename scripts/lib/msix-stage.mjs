@@ -5,6 +5,7 @@ import path from 'node:path';
 import { MSIX_LAUNCH_CONTRACT, MSIX_REQUIRED_ASSETS, renderMsixManifest } from './msix-manifest.mjs';
 import { assertMsixPng } from './msix-assets.mjs';
 import { assertX64ConsoleExecutable } from './msix-launchers.mjs';
+import { isSourceBuildMetadataPath } from './runtime-payload-metadata.mjs';
 
 const STAGE_MANIFEST = 'application-stage-manifest.json';
 const MAX_FILES = 10000;
@@ -22,7 +23,7 @@ const key = value => value.toLowerCase();
 export function isMsixBuildMetadataPath(relative) {
   const folded = key(relative);
   return folded === 'application-stage-manifest.json' || folded === 'application-stage.md' ||
-    folded === 'third-party/source-materials' || folded.startsWith('third-party/source-materials/');
+    isSourceBuildMetadataPath(relative);
 }
 
 function safePath(relative) {
@@ -114,13 +115,16 @@ export async function verifyCanonicalApplicationStage({ root, expectedManifestSh
   const manifest = JSON.parse(raw.toString('utf8'));
   if (manifest.schemaVersion !== 1 || manifest.packageKind !== 'windows-application-stage' || manifest.applicationSourceIncluded !== true || manifest.localDependenciesIncluded !== true || manifest.fullInstallerBuilt !== false || manifest.signed !== false || manifest.imageProcessingHold !== true || manifest.ocrRuntimeAssetsIncluded !== false || manifest.shipCatalogIncluded !== false || manifest.productionBuildGuards?.syntheticTestModeEnabled !== false || manifest.sourceRevision?.commitId !== expectedSourceRevision || manifest.sourceRevision?.worktreeDirty !== false || manifest.sourceRevision?.sourceKind !== 'local-git-worktree' || !Array.isArray(manifest.files) || manifest.fileCount !== manifest.files.length) throw new Error('Canonical stage provenance or production guards are invalid.');
   const rows = validateRows(manifest.files);
+  if ([...rows.values()].some(row => isSourceBuildMetadataPath(row.path))) throw new Error('Canonical stage contains build-only source evidence; rebuild from the repository.');
+  if ((manifest.sourceComplianceLedgerSha256 != null && !DIGEST.test(manifest.sourceComplianceLedgerSha256)) ||
+      (rows.has('third-party-notices.md') && !DIGEST.test(manifest.sourceComplianceLedgerSha256 ?? ''))) throw new Error('Canonical stage lacks the repository source compliance ledger pin.');
   if (rows.has(key(STAGE_MANIFEST)) || [...rows.values()].some(row => PACKAGE_RESERVED.test(row.path))) throw new Error('Canonical stage contains reserved MSIX metadata or overlay paths.');
   for (const relative of MUST_HAVE) if (rows.get(key(relative))?.path !== relative) throw new Error('Required canonical stage file missing: ' + relative);
   const files = await verifyMsixInventory({ root, files: [...rows.values(), { path: STAGE_MANIFEST, bytes: raw.length, sha256: expectedManifestSha256 }] });
   const runtime = JSON.parse((await readBounded(root, 'runtime-stage-manifest.json')).toString('utf8'));
   if (runtime.packageKind !== 'runtime-root-staging-only' || runtime.replayAdapterSmokeProbe?.status !== 'passed' || runtime.node?.officialShasumsSignatureIndependentlyVerified !== true || runtime.node.executableSha256 !== rows.get('node/node.exe').sha256 || runtime.python?.executableSha256 !== rows.get('python/python.exe').sha256 || manifest.dependencies?.packageLockSha256 !== rows.get('package-lock.json').sha256 || manifest.dependencies?.runtimeLockSha256 !== rows.get('packaging/windows/runtime-lock.json').sha256) throw new Error('Canonical runtime provenance evidence is incomplete or inconsistent.');
   const applicationVersion = JSON.parse((await readBounded(root, 'package.json')).toString('utf8')).version;
-  return Object.freeze({ root, sourceRevision: expectedSourceRevision, manifestSha256: expectedManifestSha256, applicationVersion, files });
+  return Object.freeze({ root, sourceRevision: expectedSourceRevision, manifestSha256: expectedManifestSha256, applicationVersion, sourceComplianceLedgerSha256: manifest.sourceComplianceLedgerSha256 ?? null, files });
 }
 
 function overlaps(a, b) {

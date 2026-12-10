@@ -6489,6 +6489,226 @@
       "standaloneReaderCiVerified": true
     },
     "preparedIndependentComplianceReview": {
+      "historicalPythonWheelSourceAndLicenseReconciliation": {
+        "historicalStageArtifact": {
+          "id": 16141566107,
+          "bytes": 150022163,
+          "sha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+          "outerBytesIndependentlyRehashed": true
+        },
+        "sourceSnapshotArtifact": {
+          "id": 16349673082,
+          "bytes": 464865611,
+          "sha256": "f72faceba95e600c7c3c80d3b0765822f0b1e287995cffa863656e7823a1c004",
+          "outerBytesIndependentlyRehashed": true
+        },
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "recordRows": 533,
+        "verifiedRecordHashesAndSizes": 528,
+        "unhashedRecordRows": 4,
+        "deliberatelyOmittedHashedRows": 1,
+        "omittedRowExplanation": "The existing application stage removes the host-bound wowsreplay.exe console script; the parser bridge is invoked with the pinned Python interpreter.",
+        "recordHashOrSizeMismatches": 0,
+        "sourceMappedFiles": 356,
+        "exactSourceFiles": 49,
+        "crlfOnlySourceFiles": 307,
+        "sourceMappedContentMismatches": 0,
+        "additionalLxmlFilesRequiringSeparateUpstreamCorrespondence": 81,
+        "packageLicenseFilesCompared": 7,
+        "nativeExtensionFilesRehashedAgainstInstalledRecords": 60,
+        "sourceComparisonMethod": "Compare retained sdist regular-file bytes to the corresponding historical staged files; map package paths through sdist root, lib/ or src/. Exclude native extension binaries, pycache and directories from source-text comparison. Normalize only CRLF to LF for the second comparison. Compare all present SHA-256/size-bearing installed RECORD rows. Native aggregate hash encodes compact JSON of [RECORD path,byte size,SHA-256] rows in RECORD order.",
+        "packages": [
+          {
+            "project": "construct",
+            "version": "2.10.70",
+            "recordRows": 19,
+            "verifiedHashAndSizeRows": 18,
+            "unhashedRecordRows": 1,
+            "sourceFilesExact": 11,
+            "sourceFilesCrLfOnly": 0,
+            "sourceFilesWithoutSdistCounterpart": 0,
+            "nativeFiles": 0,
+            "wheelGenerator": "bdist_wheel (0.41.0)",
+            "wheelTag": "py3-none-any",
+            "sourceArchiveSha256": "4d2472f9684731e58cc9c56c463be63baa1447d674e0d66aeb5627b22f512c29",
+            "licenses": [
+              {
+                "path": "LICENSE",
+                "bytes": 1181,
+                "sha256": "1552d70acfd0d3fe464ce13d30113ddc6fe4bac21e52212acc98509e3cc1a8f4",
+                "sourceMatch": "exact"
+              }
+            ],
+            "wheelFile": "construct-2.10.70-py3-none-any.whl",
+            "historicalDirectUrlWheelSha256": "c80be81ef595a1a821ec69dc16099550ed22197615f4320b57cc9ce2a672cb30",
+            "historicalDirectUrlMatchesRuntimeLock": true,
+            "recordHashOrSizeMismatches": 0,
+            "sourceMappedContentMismatches": 0
+          },
+          {
+            "project": "lxml",
+            "version": "6.1.3",
+            "recordRows": 181,
+            "verifiedHashAndSizeRows": 180,
+            "unhashedRecordRows": 1,
+            "sourceFilesExact": 4,
+            "sourceFilesCrLfOnly": 80,
+            "sourceFilesWithoutSdistCounterpart": 81,
+            "nativeFiles": 7,
+            "nativeRowsSha256": "400c8c0a6a61ab8f885d88bf7282f321b4f468eee64b388f635c60f5b80407ef",
+            "wheelGenerator": "setuptools (84.0.0)",
+            "wheelTag": "cp315-cp315-win_amd64",
+            "sourceArchiveSha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+            "additionalFileGroups": [
+              "lxml/includes/extlibs",
+              "lxml/includes/libexslt",
+              "lxml/includes/libxml",
+              "lxml/includes/libxslt"
+            ],
+            "licenses": [
+              {
+                "path": "licenses/LICENSE.txt",
+                "bytes": 1538,
+                "sha256": "e7c3ce8d76331b0101cc46790ab43958ea90a364bcf962ed8763d5a818340e69",
+                "sourceMatch": "CRLF-only"
+              },
+              {
+                "path": "licenses/LICENSES.txt",
+                "bytes": 6348,
+                "sha256": "df682c668de65321677b5e4861dca4128a8bad8067f230956e9da3f985b3d398",
+                "sourceMatch": "CRLF-only"
+              }
+            ],
+            "wheelFile": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
+            "historicalDirectUrlWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+            "historicalDirectUrlMatchesRuntimeLock": true,
+            "recordHashOrSizeMismatches": 0,
+            "sourceMappedContentMismatches": 0
+          },
+          {
+            "project": "pycryptodome",
+            "version": "4.4.0",
+            "recordRows": 292,
+            "verifiedHashAndSizeRows": 291,
+            "unhashedRecordRows": 1,
+            "sourceFilesExact": 2,
+            "sourceFilesCrLfOnly": 227,
+            "sourceFilesWithoutSdistCounterpart": 0,
+            "nativeFiles": 53,
+            "nativeRowsSha256": "ba5e35365c66493b46b0225cdb855415acf6d404b3605314814006e03c3cd055",
+            "wheelGenerator": "setuptools (82.0.1)",
+            "wheelTag": "cp39-abi3-win_amd64",
+            "sourceArchiveSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+            "licenses": [
+              {
+                "path": "licenses/LICENSE.rst",
+                "bytes": 3768,
+                "sha256": "2b93b8317e7d3b254e79373ab70e711eef6f7c17838d2174223bf8a011d0cfe5",
+                "sourceMatch": "CRLF-only"
+              },
+              {
+                "path": "licenses/src/mldsa-native/LICENSE",
+                "bytes": 16457,
+                "sha256": "e6419564d3f08011e7bbdb00b5203a91ed0c1f4b5b0501366282247c8bd082bb",
+                "sourceMatch": "CRLF-only"
+              },
+              {
+                "path": "licenses/src/mlkem-native/LICENSE",
+                "bytes": 16431,
+                "sha256": "ad5af590b1ddce86d4bc5272afbae1cd8bb70233aed7880ed76a808005e11d41",
+                "sourceMatch": "CRLF-only"
+              }
+            ],
+            "upstream": {
+              "releaseTag": "v4.4.0",
+              "repository": "Legrandin/pycryptodome",
+              "commit": "3a016ab7269b9a43cd14016989011c5051487b77",
+              "tree": "3c95a1ec6dc4389c411392b80ad71a010673018f",
+              "exactSdistGitBlobs": [
+                [
+                  "LICENSE.rst",
+                  "4cacd0832bf5e3dbdf8055b25dfee7d0c1cb4efd"
+                ],
+                [
+                  "MANIFEST.in",
+                  "a4a501669d81f7f34bd2f017e0bddc32f0a5852a"
+                ],
+                [
+                  "pyproject.toml",
+                  "62dcf2c709faa001465cb56026c7ba244db9942f"
+                ],
+                [
+                  "setup.py",
+                  "a21119a063b98119b6a8c5ca56e07441fd88de25"
+                ],
+                [
+                  "src/mldsa-native/LICENSE",
+                  "85aabdecaabae5367d7c88ed271af4eb9e7a4f9f"
+                ],
+                [
+                  "src/mlkem-native/LICENSE",
+                  "79c71b1fdcc53cc17b1df99a0f4d4d48121ac174"
+                ]
+              ],
+              "pypiRelease": "https://pypi.org/project/pycryptodome/4.4.0/",
+              "publishedWheelSha256MatchesLock": true,
+              "pypiReportsNoBuildProvenance": true,
+              "exactNativeBinaryReproductionVerified": false
+            },
+            "wheelFile": "pycryptodome-4.4.0-cp39-abi3-win_amd64.whl",
+            "historicalDirectUrlWheelSha256": "c5571df4f386ff4cdc0d5d0d040af9c0bdfc59ad587bf224063d873e07acbe61",
+            "historicalDirectUrlMatchesRuntimeLock": true,
+            "recordHashOrSizeMismatches": 0,
+            "sourceMappedContentMismatches": 0
+          },
+          {
+            "project": "wows-replay-parser",
+            "version": "0.1.4",
+            "recordRows": 41,
+            "verifiedHashAndSizeRows": 39,
+            "unhashedRecordRows": 1,
+            "sourceFilesExact": 32,
+            "sourceFilesCrLfOnly": 0,
+            "sourceFilesWithoutSdistCounterpart": 0,
+            "nativeFiles": 0,
+            "missingHashedRecordPaths": [
+              "../../bin/wowsreplay.exe"
+            ],
+            "wheelGenerator": "hatchling 1.32.0",
+            "wheelTag": "py3-none-any",
+            "sourceArchiveSha256": "5cf2476d6c64666077dc62141efc5bdf43630ee8d780df94eeaa6740afaa04fc",
+            "licenses": [
+              {
+                "path": "licenses/LICENSE",
+                "bytes": 10838,
+                "sha256": "05940b6a3f6e97ca7db17354c9b2833bb21da20260ef12aacf70de0da3d4a212",
+                "sourceMatch": "exact"
+              }
+            ],
+            "upstream": {
+              "repository": "toalba/wows-replay-parser",
+              "commit": "b67f694f0b808dec8d1438d80334aa656e8cac03",
+              "tree": "cc815f6f38f012ebadb49e4c7a6602013b2f4b44",
+              "exactSdistGitBlobCount": 34,
+              "exactSdistGitBlobScope": "All 32 installed package source files plus LICENSE and pyproject.toml",
+              "pypiRelease": "https://pypi.org/project/wows-replay-parser/0.1.4/",
+              "pypiPublishedAttestationSubjectSha256": "2f2bcd009a7c8eb41a6f95177f89c48dd43764fc11626323b3203afb4ea5227a",
+              "pypiAttestationWorkflowRunId": 32132482488,
+              "upstreamWorkflowConclusion": "success",
+              "attestationCryptographicallyIndependentlyVerified": false
+            },
+            "wheelFile": "wows_replay_parser-0.1.4-py3-none-any.whl",
+            "historicalDirectUrlWheelSha256": "2f2bcd009a7c8eb41a6f95177f89c48dd43764fc11626323b3203afb4ea5227a",
+            "historicalDirectUrlMatchesRuntimeLock": true,
+            "recordHashOrSizeMismatches": 0,
+            "sourceMappedContentMismatches": 0
+          }
+        ],
+        "scope": "Installed RECORD and direct_url are installation metadata, not independently authenticated wheel contents. Source archive bytes match existing pins. Public release metadata and Git blobs establish the stated source relationships but do not establish complete historical compiled correspondence. No wheel archive newly acquired, no cryptographic attestation validation, no legal or production approval.",
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "productionQualified": false
+      },
       "latestDistributionExitFailureAndCorrection": {
         "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
         "workflowRunId": 48471166204,
@@ -8162,6 +8382,461 @@
         "completeCopyrightCoverage": false,
         "legalReviewVerified": false,
         "productionQualified": false
+      },
+      "historicalLxmlHeaderCorrespondenceReceipt": {
+        "historicalStageArtifact": {
+          "id": 16141566107,
+          "sha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210"
+        },
+        "sourceSnapshotArtifact": {
+          "id": 16369037149,
+          "sha256": "34f6db112a3dac17b1991141e66d71c57f5d2289157fb5ae067469598f2e26af",
+          "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450"
+        },
+        "sourceArchives": [
+          {
+            "library": "libxml2",
+            "revision": "bb84678855e3407fc88180295c992f9c984e28e0",
+            "sha256": "199031bd1d286b952ad13cd30d8fce384f599b22fbcba0e353a30cdb4c308df1"
+          },
+          {
+            "library": "libxslt",
+            "revision": "c0076eaa6e0d1f99e01107e8db225a308eb1e543",
+            "sha256": "99713284e069bcbd253eb0b418c7ef6f3e7323cfa05a65e0d8b15cb3f9333deb"
+          },
+          {
+            "library": "zlib",
+            "revision": "0089522e62e6b5d4950e62bd20f0cb06a9288413",
+            "sha256": "20e379a6394b8375eb56a44d2fb932d8f97e776e8f380f41821cd19ef22f8a7a"
+          }
+        ],
+        "files": 81,
+        "installedRecordHashAndSizeMatches": 81,
+        "crlfOnlyHeaderMatches": 74,
+        "emptyGeneratedInitializers": 4,
+        "reconstructedConfigurationHeaders": 3,
+        "unexplainedOrAmbiguousFiles": 0,
+        "groups": {
+          "libxml": {
+            "crlfOnly": 45,
+            "emptyInitializer": 1,
+            "reconstructed": 1
+          },
+          "libxslt": {
+            "crlfOnly": 24,
+            "emptyInitializer": 1,
+            "reconstructed": 1
+          },
+          "libexslt": {
+            "crlfOnly": 3,
+            "emptyInitializer": 1,
+            "reconstructed": 1
+          },
+          "extlibs": {
+            "crlfOnly": 2,
+            "emptyInitializer": 1,
+            "reconstructed": 0
+          }
+        },
+        "generatedHeaders": [
+          {
+            "path": "libxml/xmlversion.h",
+            "templateSha256": "4d26159fbabfaebd80b9355277017e524f8683e258199faec0958295686ad486",
+            "installedAndReconstructedSha256": "0d8266c772dedb12e43e3f5d4607fa14053e2f4f3d26f8a72a2d2cdf3379f664",
+            "substitutions": 36
+          },
+          {
+            "path": "libxslt/xsltconfig.h",
+            "templateSha256": "aadf47219f23e3302e5b894f750b017b8abb4545eaf1376769e8672024cd88f4",
+            "installedAndReconstructedSha256": "2b9b220fc3c4f7b0923f8982725641094bfbb9ffee54284dced9283d5c405e71",
+            "substitutions": 9
+          },
+          {
+            "path": "libexslt/exsltconfig.h",
+            "templateSha256": "b87c78027d8d896e75705a69c1557fd6226fead238e8e1d698f8c0df971fc618",
+            "installedAndReconstructedSha256": "b7a12fdc986ad665460018c17829739d0ad093edd14b00ae2271c0f4c9fc0e95",
+            "substitutions": 4
+          }
+        ],
+        "scope": "Installed header and support-file content correspondence, using recovered configuration values and CRLF normalization; not proof of the historical native library build or compiler identity.",
+        "exactHistoricalBinaryCorrespondenceVerified": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "productionQualified": false
+      },
+      "currentIntegratedWindowsReceipt": {
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "workflowRunId": 48477018111,
+        "jobId": 148914972880,
+        "workflowConclusion": "success",
+        "regression": {
+          "total": 1314,
+          "passed": 1272,
+          "failed": 0,
+          "skipped": 42
+        },
+        "canonicalStage": {
+          "files": 1204,
+          "manifestSha256": "60709a6b3049fd48136be2a9e56235e838f30cc29da6d19e6981b0bd9a716b15"
+        },
+        "unsignedDevelopmentMsix": {
+          "bytes": 75582213,
+          "sha256": "fff38239a59569fce0c65bffc7a54ffc06b817e9a105cc62de0cc4034d8ac526",
+          "packUnpackSucceeded": true,
+          "artifactIndependentlyRehashed": false
+        },
+        "nativePELinkagePassed": true,
+        "isolatedDllReplacementPassed": true,
+        "windowsMsixDeploymentJobSkipped": true,
+        "linuxPreflightJobSkipped": true,
+        "productionQualified": false
+      },
+      "currentLxmlStaticRelinkReceipt": {
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "workflowRunId": 48477018110,
+        "jobId": 148915713171,
+        "artifactId": 16368796325,
+        "artifactBytes": 3341,
+        "artifactSha256": "436f6a53db1a0ebe56d2f9b6ba387b67225f18730067233beae61098dd65a514",
+        "zipIntegrityVerified": true,
+        "patchSha256Verified": true,
+        "originalWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "baselineWheelSha256": "e31c697ce13e851360730970d61781a3abfc9d15081c3fae8c39028d8cd90aac",
+        "modifiedWheelSha256": "58044fdaa57f05d74bd8802d1ac7b3a3bb027ecf29f00b4956e72ec933c7e2bd",
+        "sourceModifiedStaticRelinkingVerified": true,
+        "originalSevenNativeExtensionsRestored": true,
+        "isolatedProfileRemoved": true,
+        "exactHistoricalBinaryCorrespondenceVerified": false,
+        "productionQualified": false
+      },
+      "currentSourceAndNoticeIntegrityReceipt": {
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "workflowRunId": 48477018110,
+        "combinedOriginalArchives": {
+          "artifactId": 16369027173,
+          "bytes": 193092474,
+          "sha256": "8511ee20b63589106a65f920fb658f448e2e757e8dbb017832aedfa24869298e",
+          "nativeArchives": 32,
+          "rustRegistryArchives": 357,
+          "all389ArchiveHashesAndSizesMatchedReceipts": true,
+          "duplicateZipEntries": 0
+        },
+        "repositorySourceSnapshots": {
+          "artifactId": 16369037149,
+          "bytes": 464865613,
+          "sha256": "34f6db112a3dac17b1991141e66d71c57f5d2289157fb5ae067469598f2e26af",
+          "repositorySnapshots": 21,
+          "officialNodeSourceArchives": 1,
+          "pythonSourceDistributions": 4,
+          "all26ArchiveHashesAndSizesMatchedReceipts": true
+        },
+        "buildToolchain": {
+          "artifactId": 16368661366,
+          "bytes": 475672187,
+          "sha256": "be7838ee1d1d28469263c8993b921e3d034e99e4d072457bcd093173ec804572",
+          "sourceArchives": 12,
+          "cargoCLockSha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+          "allArchiveAndLockHashesAndSizesMatchedReceipts": true
+        },
+        "additionalCargoCRegistryArchives": {
+          "artifactId": 16368462066,
+          "bytes": 16141091,
+          "sha256": "c555d8744a37b9fefbd655e3a0bcce0bea8f6fc775ac0d4e6decb6c1cd0cdbac",
+          "archives": 79,
+          "allHashesAndSizesMatchedReceiptsAndCargoLock": true
+        },
+        "nativeNotices": {
+          "artifactId": 16368123499,
+          "bytes": 457368,
+          "sha256": "03b2774b8a9788d9d0868cf678084ccfe9931983613ccb09b8baff258948bfed",
+          "archives": 32,
+          "namedNoticeFiles": 136,
+          "allOriginalArchiveMembersByteMatched": true
+        },
+        "rustNotices": {
+          "artifactId": 16369356077,
+          "bytes": 1848278,
+          "sha256": "6cc009d8176a6e133efac5c59a45db7e2a6b97d76b4a8b056365ce977ab100bb",
+          "archives": 357,
+          "namedNoticeFiles": 641,
+          "metadataAndSourceFiles": 389,
+          "allOriginalArchiveMembersByteMatched": true
+        },
+        "totalArchiveEntriesRehashed": 506,
+        "totalCollectedNoticeAndMetadataFilesByteMatched": 1166,
+        "mismatches": 0,
+        "scope": "Archive and receipt integrity plus exact collected notice member correspondence; not proof of complete historical compiled dependency scope or legal sufficiency.",
+        "completeCopyrightCoverage": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "productionQualified": false
+      },
+      "historicalLxmlToolchainMetadataReceipt": {
+        "historicalStageArtifactId": 16141566107,
+        "stageSha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+        "upstreamRevision": "f9e4999ef79e1caa369f84cece0bdaf19a1ef550",
+        "upstreamWorkflowRunId": 33619264082,
+        "upstreamJobId": 100212457103,
+        "upstreamJobName": "Build for cp315-win_amd64",
+        "runnerLabel": "windows-2022",
+        "jobStartedAt": "2026-09-02T12:09:39Z",
+        "jobCompletedAt": "2026-09-02T12:11:31Z",
+        "jobConclusion": "success",
+        "cibuildwheelVersion": "4.2.0",
+        "cibuildwheelActionRevision": "1828c10ab37f080699c7b81cea34097c684a7074",
+        "historicalWheelGenerator": "setuptools (84.0.0)",
+        "nativeExtensionsExamined": 7,
+        "peLinkerMajorMinor": [
+          14,
+          44
+        ],
+        "richHeaderFinalLinkerProductId": 255,
+        "richHeaderFinalLinkerBuild": 35228,
+        "richHeaderOtherObservedBuilds": [
+          30729,
+          33145,
+          35207,
+          35226,
+          36252
+        ],
+        "scope": "Historical PE metadata and upstream job details identify candidate build families and runner label; Rich metadata does not authenticate the exact compiler executables, flags, cached libraries or complete original build environment.",
+        "historicalCompilerIdentityVerified": false,
+        "exactHistoricalBinaryCorrespondenceVerified": false
+      },
+      "replayParserAttestationAccessReceipt": {
+        "wheel": "wows_replay_parser-0.1.4-py3-none-any.whl",
+        "expectedSha256": "2f2bcd009a7c8eb41a6f95177f89c48dd43764fc11626323b3203afb4ea5227a",
+        "publisherRepository": "toalba/wows-replay-parser",
+        "publisherRevision": "b67f694f0b808dec8d1438d80334aa656e8cac03",
+        "publisherWorkflowRunId": 32132482488,
+        "publisherWorkflowConclusion": "success",
+        "pypiVerifiedDate": "2026-08-18",
+        "rekorLogIndex": 2501982660,
+        "pypiPublisherAndSubjectMatchExistingPin": true,
+        "localNetworkDnsUnavailable": true,
+        "officialVerifierInstalled": false,
+        "rawWheelDownloadSucceeded": false,
+        "rawProvenanceDownloadSucceeded": false,
+        "attestationCryptographicallyIndependentlyVerified": false
+      },
+      "exactLxmlReleaseTreeReconstructionReceipt": {
+        "repository": "lxml/lxml",
+        "snapshotArtifactId": 16369037149,
+        "retainedRepositorySnapshot": {
+          "revision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+          "sha256": "8bd4fbc19c448a188114016aab7f39ab27e233ef481012aff2bcf016efe76de6",
+          "expectedAndComputedGitTreeSha1": "e668fbb95711fa8b5f5138be99206c80f6126eac",
+          "files": 366
+        },
+        "actualRelease": {
+          "revision": "f9e4999ef79e1caa369f84cece0bdaf19a1ef550",
+          "parentRevision": "3c1a4c7f2d5a3c19efe01adfd3c33ac3c8fe52c1",
+          "expectedAndComputedGitTreeSha1": "8b60f7360b30d8c1233a872b6132783f890efa53",
+          "files": 366
+        },
+        "sourceDistribution": {
+          "filename": "lxml-6.1.3.tar.gz",
+          "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+          "generatedCSourceCount": 7,
+          "generatedCSourceCythonVersion": "3.2.9"
+        },
+        "releaseDelta": [
+          {
+            "path": "pyproject.toml",
+            "parentGitBlobSha1": "091f095ad4b009c38ff4cc45972953c751f35d35",
+            "releaseAndSourceDistributionGitBlobSha1": "b37e8c6574e648df3e53673f98df2033b451334e"
+          },
+          {
+            "path": "requirements.txt",
+            "parentGitBlobSha1": "cd4eb7bb6f0df76962e3484c812ccd7a40e752c8",
+            "releaseAndSourceDistributionGitBlobSha1": "e0a786cb21d688f5351604fcc989d9a808e0cdc2"
+          }
+        ],
+        "parentCythonConstraint": ">=3.2.4",
+        "releaseCythonConstraint": ">=3.2.9,<3.3",
+        "method": "Read retained tar members without extraction; calculate Git blob and tree SHA-1 including executable/symlink modes and Git tree ordering; replace only the two changed paths with matching source-distribution members and compare reconstructed tree to immutable upstream commit tree.",
+        "exactReleaseSourceTreeReconstructed": true,
+        "historicalPELinkerMajorMinor": [
+          14,
+          44
+        ],
+        "historicalPELinkTimestampUtcRange": [
+          "2026-09-02T12:11:13Z",
+          "2026-09-02T12:11:23Z"
+        ],
+        "historicalNativeExtensionsWithDebugType13": 7,
+        "historicalNativeExtensionsWithCodeViewPdbPath": 0,
+        "historicalCompilerIdentityVerified": false,
+        "actualHistoricalWheelCythonVersionVerified": false,
+        "exactHistoricalBinaryCorrespondenceVerified": false,
+        "completeCorrespondingSource": false,
+        "productionQualified": false
+      },
+      "historicalLxmlCythonGeneratorReceipt": {
+        "historicalStageArtifactId": 16141566107,
+        "historicalStageSha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+        "sourceSnapshotArtifactId": 16369037149,
+        "sourceSnapshotArtifactSha256": "34f6db112a3dac17b1991141e66d71c57f5d2289157fb5ae067469598f2e26af",
+        "sourceDistributionSha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "nativeExtensionsExamined": 7,
+        "matchingEmbeddedRuntimeMarkers": 7,
+        "matchingGeneratedCSourceHeaders": 7,
+        "cythonVersion": "3.2.9",
+        "binaryMarker": "cython_3_2_9",
+        "generatedSourceMarker": "Generated by Cython 3.2.9",
+        "files": [
+          {
+            "extension": "lxml/_elementpath.cp315-win_amd64.pyd",
+            "sha256": "3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f",
+            "sourceMember": "lxml-6.1.3/src/lxml/_elementpath.c",
+            "sourceSha256": "53391d5e9d40ba3c2796342874eef72e47267c5221573ee5bdcb327f77178a2c"
+          },
+          {
+            "extension": "lxml/builder.cp315-win_amd64.pyd",
+            "sha256": "1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7",
+            "sourceMember": "lxml-6.1.3/src/lxml/builder.c",
+            "sourceSha256": "053785e12d63a6f83a674c8e80c337fc8afe410dcf40c7edcb42f6d305760c6f"
+          },
+          {
+            "extension": "lxml/etree.cp315-win_amd64.pyd",
+            "sha256": "6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605",
+            "sourceMember": "lxml-6.1.3/src/lxml/etree.c",
+            "sourceSha256": "cff9439b818e1a6faf210ff2cc89800120c31cbd748668eb6b734444b34436ee"
+          },
+          {
+            "extension": "lxml/html/_difflib.cp315-win_amd64.pyd",
+            "sha256": "b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff",
+            "sourceMember": "lxml-6.1.3/src/lxml/html/_difflib.c",
+            "sourceSha256": "b075a53ad93d96e61f993df3dd7b6ee71de8f1288d355126faadf39f492363d1"
+          },
+          {
+            "extension": "lxml/html/diff.cp315-win_amd64.pyd",
+            "sha256": "4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d",
+            "sourceMember": "lxml-6.1.3/src/lxml/html/diff.c",
+            "sourceSha256": "ba831e039c691f9b67805cc1aba80ca85d3d64f1d4ec3e2b303d4642d16eeb5c"
+          },
+          {
+            "extension": "lxml/objectify.cp315-win_amd64.pyd",
+            "sha256": "ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67",
+            "sourceMember": "lxml-6.1.3/src/lxml/objectify.c",
+            "sourceSha256": "2a8dca0f22f6429531a5df3c4d38bbf4bcc7570d2c84b4379fe8f47ae60bd2a2"
+          },
+          {
+            "extension": "lxml/sax.cp315-win_amd64.pyd",
+            "sha256": "f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367",
+            "sourceMember": "lxml-6.1.3/src/lxml/sax.c",
+            "sourceSha256": "31045b7f9892efe2fad60ef70b7a2d990fc610f97fa674446d0993e75b60ec8d"
+          }
+        ],
+        "scope": "Independent direct inspection and SHA-256 hashing of retained historical PE extension bytes and generated C source bytes. Embedded version markers corroborate the historical Cython generator version; not proof of exact C-to-PE binary correspondence, compiler executable identity or reproducibility.",
+        "exactHistoricalBinaryCorrespondenceVerified": false,
+        "completeCorrespondingSource": false,
+        "productionQualified": false
+      },
+      "currentLibvipsExactRebuildReceipt": {
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "workflowRunId": 48477018110,
+        "jobId": 148915917369,
+        "jobConclusion": "success",
+        "artifactId": 16370413427,
+        "artifactBytes": 8248991,
+        "artifactSha256": "0e5c7b20997e8d36fd0939de21c04aae7df49a5a186b2d4700ee97c9ec425920",
+        "outerSha256MatchedWorkflowUpload": true,
+        "zipCrcPassed": true,
+        "originalDllExactReproductionConfirmedByJobLog": true,
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "modifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+        "modifiedDllIndependentlyRehashed": true,
+        "files": [
+          {
+            "path": "DLL-SHA256.txt",
+            "bytes": 65,
+            "sha256": "1d3880dc51c58d06af505fec478882e234a0ca5028f509389ba7aa0379b00150"
+          },
+          {
+            "path": "REBUILD-RECEIPT.json",
+            "bytes": 264,
+            "sha256": "95bd4f80c11e5db77e99c09cfba45f6fac5d21a48ef414ab5bcc989488f4a0b7"
+          },
+          {
+            "path": "libvips-42.dll",
+            "bytes": 19018240,
+            "sha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7"
+          },
+          {
+            "path": "vips-999-dwbot-lab.patch",
+            "bytes": 214,
+            "sha256": "c76615f0a9c639b2a37e4b440ab71d252541a5e04192e04042fbb0af0744668a"
+          }
+        ],
+        "distributionReplacementFinalReceiptVerified": false,
+        "scope": "Original exact DLL reproduction confirmed by successful job and log; independently rehashed all four retained laboratory artifact members. Original rebuilt DLL was not retained in this artifact. Final distribution execution remains separate.",
+        "productionQualified": false
+      },
+      "currentPassingDistributionVerification": {
+        "sourceRevision": "61fccbd3aae3557bd1e848ef688ce5c7dca2d450",
+        "workflowRunId": 48477018110,
+        "workflowJobId": 148928712699,
+        "jobConclusion": "success",
+        "receiptOrigin": "GitHub Actions job log; not a separately retained distribution artifact",
+        "canonicalStageManifestSha256": "c65bc27b165bca61bc9aa3c6aa6796f8e401b574f92ba55e7b9bef488baa4372",
+        "msixPackage": {
+          "path": "DWBOT-1.1.14.0-x64-dev.msix",
+          "bytes": 75582179,
+          "sha256": "6347fd40c3760e6e84d1251051fba0785c8ff3a859308d29cbf004848caa6bd0"
+        },
+        "msixPayloadFiles": 1213,
+        "msixUnpackedPayloadInventoryRechecked": true,
+        "msixSourceModifiedDllExecuted": true,
+        "msixOriginalPayloadUnchanged": true,
+        "readerFiles": 52,
+        "readerNativeFiles": [
+          {
+            "path": "node/node.exe",
+            "bytes": 99943752,
+            "sha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73"
+          }
+        ],
+        "readerNodeAndApplicationLicensesMatched": true,
+        "readerLibvipsAndLxmlAbsent": true,
+        "eventSpecificReaderAcceptance": true,
+        "eventReaderFiles": 53,
+        "eventReaderNodeLicenseVerified": true,
+        "eventReaderApplicationLicenseVerified": true,
+        "eventReaderLibvipsAndLxmlAbsent": true,
+        "exeAcceptance": false,
+        "exeUnsignedPayloadReplacementVerified": true,
+        "exeOriginalSha256": "28b8db817e32829a470d8fdf7cddadcdfb3348799ef16ef4685138e1fed94e4f",
+        "exeEmbeddedPayloadSha256": "de002bdf10557060804b2a01a941d83dfc9370eb45cc6d7abb8ea32e6e3ecd09",
+        "portableAcceptance": false,
+        "portableUnsignedPayloadReplacementVerified": true,
+        "portableOriginalArchiveSha256": "dc3a665f75770572aab00c9904b5763f9dde1ee54cdb07048809d36ccbe2a4",
+        "msixInstalledAcceptance": false,
+        "disposablePackagesRemoved": true,
+        "completeCorrespondingSource": false,
+        "productionQualified": false
+      },
+      "historicalDisclosureDisposition": {
+        "lxml": {
+          "version": "6.1.3",
+          "status": "historical evidence documented; not an exact compiled correspondence certification",
+          "exactHistoricalBinaryCorrespondenceVerified": false,
+          "remainingGate": "Authenticate the original toolchain/build inputs or qualify a separately pinned source-built replacement; legal review determines sufficiency."
+        },
+        "replayParser": {
+          "version": "0.1.4",
+          "status": "historical publisher and wheel digest evidence documented; independent cryptographic attestation not verified",
+          "attestationCryptographicallyIndependentlyVerified": false,
+          "remainingGate": "Verify the pinned wheel and publisher attestation with an independent supported verifier."
+        },
+        "completeCorrespondingSource": false,
+        "completeCopyrightCoverage": false,
+        "publicSourceUrlVerified": false,
+        "legalReviewVerified": false,
+        "publicationHold": true,
+        "mainMergeHold": true,
+        "partnerCenterSubmissionHold": true,
+        "scope": "Prior prepared evidence is retained as recorded; current distribution receipt read from CI log. No legal or production acceptance is inferred."
       },
       "historicalLxmlCorrespondenceDisclosure": {
         "release": "lxml-6.1.3-1",
