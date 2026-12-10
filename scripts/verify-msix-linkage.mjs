@@ -712,22 +712,37 @@ async function verifyDistributionReplacement() {
     assert.equal(installerManifest.installerBytes,installerBytes.length);
     assert.equal(installerManifest.sourceStageManifestSha256,stagePin);
     const embedded=path.join(scratch,'installer-payload.zip');
+    // Keep trust verification separate from resource extraction. A slow trust
+    // provider must not exhaust the resource-copy deadline or obscure its phase.
+    const resourceEnv={...psEnv,DWBOT_LAB_INSTALLER:installer,DWBOT_LAB_EMBEDDED:embedded,DWBOT_LAB_PAYLOAD_BYTES:String(installerManifest.payloadZipBytes)};
+    const verifyUnsigned="$ErrorActionPreference='Stop'; if ((Get-AuthenticodeSignature -LiteralPath $env:DWBOT_LAB_INSTALLER).Status -ne 'NotSigned') { throw 'Expected unsigned preview' }; Write-Output 'unsigned-preview-verified'";
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'signature',status:'started'}));
+    const trustResult=await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',verifyUnsigned],{cwd:scratch,env:resourceEnv,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
+    assert.equal(trustResult.stdout.trim(),'unsigned-preview-verified');
+    assert.equal(sha256(await regular(installerRelative)),installerSha);
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'signature',status:'passed'}));
     const extractResource = [
       "$ErrorActionPreference='Stop'",
-      "if ((Get-AuthenticodeSignature -LiteralPath $env:DWBOT_LAB_INSTALLER).Status -ne 'NotSigned') { throw 'Expected unsigned preview' }",
+      "Write-Output 'loading-resources'",
       "$assembly=[Reflection.Assembly]::LoadFile($env:DWBOT_LAB_INSTALLER)",
+      "Write-Output 'assembly-loaded'",
       "$names=@($assembly.GetManifestResourceNames())",
       "if ($names.Count -ne 3 -or $names -cnotcontains 'DWBOT.ApplicationPayload.zip' -or $names -cnotcontains 'DWBOT.install-dwbot.ps1' -or $names -cnotcontains 'DWBOT.uninstall-dwbot.ps1') { throw 'Unexpected embedded resources' }",
+      "Write-Output 'resource-names-verified'",
       "$input=$assembly.GetManifestResourceStream('DWBOT.ApplicationPayload.zip')",
       "if ($null -eq $input -or $input.Length -ne [long]$env:DWBOT_LAB_PAYLOAD_BYTES) { throw 'Embedded payload length mismatch' }",
       "$output=[IO.File]::Open($env:DWBOT_LAB_EMBEDDED,[IO.FileMode]::CreateNew)",
       "try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }",
+      "Write-Output 'payload-extracted'",
     ].join('; ');
     // Read the embedded managed resources without invoking the installer entry point.
-    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:{...psEnv,DWBOT_LAB_INSTALLER:installer,DWBOT_LAB_EMBEDDED:embedded,DWBOT_LAB_PAYLOAD_BYTES:String(installerManifest.payloadZipBytes)},windowsHide:true,timeout:120000,maxBuffer:1024*1024});
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'extract',status:'started'}));
+    const resourceResult=await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:resourceEnv,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
+    assert.deepEqual(resourceResult.stdout.trim().split(/\r?\n/),['loading-resources','assembly-loaded','resource-names-verified','payload-extracted']);
     const embeddedBytes=await regular(path.relative(root,embedded).split(path.sep).join('/'));
     assert.equal(embeddedBytes.length,installerManifest.payloadZipBytes);
     assert.equal(sha256(embeddedBytes),installerManifest.payloadZipSha256);
+    console.log(JSON.stringify({check:'exe-embedded-resource-phase',phase:'extract',status:'passed',payloadBytes:embeddedBytes.length,payloadSha256:installerManifest.payloadZipSha256}));
     const installerUnpacked=path.join(scratch,'installer-unpacked');
     await extractPreviewZip(embedded,installerUnpacked);
     await verifyMsixInventory({root:installerUnpacked,files:canonicalStage.files});

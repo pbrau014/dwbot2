@@ -192,3 +192,65 @@ The build-toolchain collection (workflow 48423573829, job 148731059603, artifact
 ### December 9 lxml source-modified reconstruction evidence
 
 Windows CI run 48435094360, job 148772560128, successfully rebuilt the four Windows native source candidates with one MSVC v143 compiler (14.44.35207), then built baseline and source-modified lxml 6.1.3 wheels. The verified baseline and modified builds matched the original runtime version and feature observations, ordinary Windows-1252 XML parsing, XSLT and objectify behavior. The modified libiconv accepted the laboratory-only encoding alias; the original and restored wheel rejected it. All original inputs remained unchanged. The isolated profile was removed. Artifact 16350305227 (3344 bytes, SHA-256 b06f4f2b2ddf7e567f4116163b2f9f9baeb6ccf2dd87d27e4ab8de9214db2ac9) and its exact patch were independently rehashed. This is successful source-modified static relinking against rebuilt candidate libraries, not proof that the historical PyPI wheel was built using those exact sources. Its seven native extension hashes and wheel hash differ from the rebuilt baseline; exact binary correspondence remains unresolved and the distributed runtime lock remains unchanged. The Reader builder now preserves the verified bundled Node.js notice and application license in both package layouts, subject to actual distribution verification. Unsigned installer, portable and MSIX payload experiments do not establish signed or installed package acceptance. Complete corresponding source, public asset availability, compiled attribution and final legal review remain open.
+
+## CPython 3.15.2 Windows runtime license assembly and binary evidence
+
+The original historical Windows stage (workflow 47998613420, artifact 16141566107, ZIP SHA-256 `5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210`) contains `python/LICENSE.txt`, 35,407 bytes, SHA-256 `935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68`. At CPython commit `5e58eaad7c58df58dfa8ea549c87996e01dd1077`, `PCbuild/regen.targets` assembles the CPython license, Microsoft Distributable Code terms, Bzip2, Libffi, Zstandard, OpenSSL, and conditional Tcl and Tk notices; `PC/layout/main.py` copies the result into the Windows layout. The historical aggregate was independently reproduced byte-for-byte from these eight inputs using CRLF conversion for the first two source texts and a CRLF separator after every input. The OpenSSL, Tcl and Tk input bytes recovered from the historical aggregate match the exact upstream binary-dependency Git blobs. The ledger records all eight offsets, lengths, source identities and digests. This closes historical license-assembly identification, not full notice coverage or release approval.
+
+| Component | Build applicability and notice disposition |
+|---|---|
+| CPython core and Microsoft Distributable Code | Both exact assembly inputs match the historical aggregate. Preserve the original runtime notice unchanged, including Microsoft's redistribution restrictions. |
+| Bzip2 1.0.8 | `_bz2.pyd` compiles Bzip2 sources; exact source license is in the historical aggregate. |
+| Libffi 3.4.4 | `_ctypes.pyd` uses the external library; historical `libffi-8.dll` matches the pinned upstream binary Git blob exactly. The CPython dependency's original notice is in the aggregate; the separately retained libffi mirror notice supplements it. |
+| OpenSSL 3.5.9 | Historical `libcrypto-3.dll` and `libssl-3.dll` exactly match their upstream binary blobs. The aggregate contains the exact binary-dependency license and matches the source license after whitespace normalization. Preserve applicable source notices and Apache-2.0 terms. |
+| SQLite 3.53.4 | CPython builds `sqlite3.dll` from the amalgamation and references it from `_sqlite3.pyd`; the retained `sqlite3.h` contains the public-domain declaration. Source correspondence for the exact historical DLL is not independently reproduced. |
+| Mpdecimal 4.0.0 | Directly compiled into `_decimal.pyd`; exact source copyright and disclaimer absent from the original aggregate. Retain `licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt` and the original documentation copyright file. |
+| XZ/liblzma 5.8.1.1 | The upstream project links static liblzma into `_lzma.pyd`. The 0BSD text occurs in the aggregate (including Python documentation's own 0BSD text); the assembly target does not list XZ separately. Retain `licenses/XZ-5.8.1.1-0BSD.txt` and `licenses/XZ-5.8.1.1-COPYING.txt`. GPL/LGPL terms for other XZ components are not automatically applicable to liblzma. |
+| Zstandard 1.5.7 | `_zstd.pyd` compiles Zstandard sources. Exact BSD license occurs in the aggregate; this is the library's BSD licensing path. |
+| Zlib-ng 2.2.4 | The Windows core project links zlib-ng; the exact source license is absent from the original aggregate. `licenses/ZLIB-NG-LICENSE.txt` matches the original dependency license blob. The observed `1.3.1.zlib-ng` API version alone does not identify the complete compiled source. |
+| Tcl/Tk and LibTomMath | Tcl and Tk notices are in the original aggregate, even though their separate runtime DLLs are not identified in the historical stage. The signed historical `libtommath.dll` matches the upstream unsigned DLL after removing the appended 14,048-byte certificate table and zeroing only the PE security directory and checksum. Preserve the original signed bytes and supplemental `licenses/LIBTOMMATH-LICENSE.txt`; runtime necessity is not established. |
+| Expat | The upstream `pyexpat.vcxproj` directly includes vendored Expat source. The original Expat notice is not in the aggregate, and `licenses/EXPAT-COPYING.txt` has the exact same Git blob as CPython's vendored `Modules/expat/COPYING`. |
+| HACL* and KaRaMeL | The core project compiles HACL* hash/HMAC source files. The original aggregate does not include their specific attribution. The notice below is transcribed from the exact retained CPython source headers. The KaRaMeL headers identify INRIA and Microsoft Corporation and Apache-2.0/MIT licensing. Complete transitive/per-file applicability remains subject to review. |
+
+The historical Python payload has 94 inspected native PE files. Thirty-two carry CodeView RSDS records. The ledger records each actual file's byte count, SHA-256, linker version, PDB basename, GUID and age. The linker-version counts are 14.51 (81), 14.50 (2), 14.44 (9), 14.34 (1), and 14.0 (1). Embedded PDB identifiers are not downloaded PDBs, signed build attestations, proof of historical compiler executable identity, or bit-for-bit rebuild evidence. Eight external dependency commit snapshots have been retained and their license members independently reconciled; official tag-archive byte reconciliation and complete binary correspondence remain open.
+
+### HACL* and KaRaMeL retained attribution
+
+The following MIT text is present as a leading notice in 33 C/header files of the exact retained `Modules/_hacl` tree (comment decoration removed; original copyright years and text preserved):
+
+MIT License
+
+Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+Copyright (c) 2022-2023 HACL* Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Seven KaRaMeL headers additionally carry this attribution: Copyright (c) INRIA and Microsoft Corporation. All rights reserved. Licensed under the Apache 2.0 and MIT Licenses. The complete Apache-2.0 license is retained in `licenses/APACHE-2.0.txt`; the MIT permission and disclaimer are reproduced immediately above. Seven other HACL directory C/header files have no recognized leading notice, which is not a finding that they are unlicensed. Keep the exact source and review their applicable origins and transitive headers before final legal approval.
+
+The original CPython aggregate is never overwritten or substituted by these supplemental notices. Historical assembly reproduction and upstream binary identity for the three matching DLLs do not certify the notice completeness of current EXE, Portable or MSIX distributions. The Node-only Reader does not redistribute the Python payload under its intended package contract; actual final inventory verification is required. Complete corresponding source and legal acceptance remain open.
+
+## Historical lxml 6.1.3 binary correspondence — explicitly open
+
+The actual upstream wheel release is `lxml-6.1.3-1`, commit `f9e4999ef79e1caa369f84cece0bdaf19a1ef550`, tree `8b60f7360b30d8c1233a872b6132783f890efa53`. Upstream successful workflow 33619264082, Windows cp315-win_amd64 job 100212457103, published wheel asset 541196836 with SHA-256 `33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad`, matching the locked wheel; source asset 647470612 SHA-256 `45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21` matches the retained source distribution. The final source revision restricts Cython to versions >=3.2.9 and <3.3. The original workflow logs are unavailable (HTTP 410); no build-provenance attestation or exact historical compiler identity has been verified.
+
+Laboratory artifact 16354126696, SHA-256 `96b3f02ed1751dfb83a62151585ca428c126f192127c55f5a1a824ab3fefd7d8`, records successful source-modified static relinking against rebuilt Libiconv 1.17.1, Libxml2 2.11.9, Libxslt 1.1.45 and Zlib 1.3.2 with MSVC 14.44.35207. The modified wheel accepts the lab-only encoding alias and original/restored wheels reject it. The original seven extension hashes were also independently matched to the historical application stage. The original inputs were preserved, but the rebuilt baseline wheel and all seven baseline extensions differ in SHA-256 from the original wheel. The retained historical static-library assets were verified by CI but the experiment linked the rebuilt candidate libraries rather than those historical static libraries. Functional relinking is verified; exact historical wheel correspondence is not verified. This unresolved gate cannot be converted into a passing claim by publication of a source bundle or by a successful unsigned distribution test. The runtime lock is unchanged. Complete source, installed distribution and legal acceptance remain open.
+
+## Latest verified native inventory and distribution acceptance
+
+Workflow 48465548984 passed 1,272 Windows regression tests with zero failures and 42 existing exclusions, one primary MSIX application, the Reader companion alias, 24 structured metadata checks with zero reported blocked-tool matches, and embedded PerMonitorV2 manifests. The unsigned SDK-validated MSIX contains 1,211 files; actual corrected Windows 11 WACK remains pending. Workflow 48465549042 collected 32/32 original native archives and 357 Rust archives, produced 136 independently rehashed native notice files, and reproduced the original libvips DLL. The current 99-row native inventory differs from the independently rehashed historical inventory only in node/node.exe (26.13.1 to authenticated 26.15.0). Both exact canonical SHA-256 aggregates match the immutable historical and upgraded expected digests. Actual unsigned MSIX and Portable source-modified DLL replacement/restoration passed. The EXE embedded-resource PowerShell process timed out before final extraction acceptance, and event-specific Reader verification was not reached. Complete corresponding source, actual installed-package certification, full legal acceptance, and public publication remain open.
