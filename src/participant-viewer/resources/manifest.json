@@ -34,10 +34,10 @@
       "id": "yolo-scoring-scenario-workbook",
       "file": "YOLO_Scoring_Scenario.xlsm",
       "mediaType": "application/vnd.ms-excel.sheet.macroEnabled.12",
-      "bytes": 1054797,
-      "sha256": "d3322510600d0fceeda28172eb54a56702e9ae437706a2da2930a4f5b518ec70",
+      "bytes": 1076482,
+      "sha256": "9181b387abb266ec12fac706d82e336f605d87607464191c0a698063881988e5",
       "sourceModifiedAt": "2026-11-09T11:32:36-05:00",
-      "relationship": "Byte-for-byte copy of the race-corrected scenario workbook; not the production scoring authority. VBA is not runtime-verified and known defects are disclosed in README.txt."
+      "relationship": "Distribution copy of the race-corrected scenario workbook with one losslessly re-encoded embedded JPEG. All other workbook parts match the source byte-for-byte. Official scoring uses the live scoring service. VBA remains runtime-unverified; README.txt records known defects."
     }
   ],
   "participantMaterialsArchive": {
