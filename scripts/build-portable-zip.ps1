@@ -122,6 +122,7 @@ $stageCommit = ([string]$packageManifest.sourceRevision.commitId).ToLowerInvaria
 if ($stageCommit -ne $sourceCommit -or $packageManifest.sourceRevision.worktreeDirty -ne $false) {
   throw ("Application stage provenance does not match clean HEAD {0}. Rebuild the stage from the current commit." -f $sourceCommit)
 }
+if (Test-Path -LiteralPath (Join-Path $sourceStage 'third-party/source-materials')) { throw 'Build-only source evidence must not enter the portable payload; rebuild the application stage.' }
 if ($external) {
   if ($packageManifest.signed -ne $false -or $packageManifest.productionBuildGuards.syntheticTestModeEnabled -ne $false) { throw 'External portable build requires an unsigned production-guarded source stage.' }
   Assert-PortableStage $sourceStage $packageManifest

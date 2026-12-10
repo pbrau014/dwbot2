@@ -150,7 +150,12 @@ jobs:
               notice=archive.extractfile(member).read()
           assert hashlib.sha256(notice).hexdigest()=='51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067'
           assert notice==pathlib.Path('licenses/FONTCONFIG-COPYING.txt').read_bytes()
-          result={'sourceRevision':os.environ['GITHUB_SHA'],'nativeVerified':32,'rustVerified':357,'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
+          ledger_bytes=ledger_path.read_bytes()
+          ledger_copy=root/'third-party'/'source-materials'/'provenance.json'
+          ledger_copy.parent.mkdir(parents=True,exist_ok=False)
+          ledger_copy.write_bytes(ledger_bytes)
+          assert ledger_copy.read_bytes()==ledger_bytes
+          result={'sourceRevision':os.environ['GITHUB_SHA'],'nativeVerified':32,'rustVerified':357,'provenanceLedgerSha256':hashlib.sha256(ledger_bytes).hexdigest(),'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           (root/'COMBINED-ARCHIVE-RECEIPT.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
           print(json.dumps(result))
           PY

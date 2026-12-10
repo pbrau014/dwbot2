@@ -20,6 +20,7 @@
     "docs:sqlite-schema": "node scripts/generate-sqlite-schema-reference.js"
   },
   "dependencies": {
+    "adm-zip": "0.6.1",
     "sharp": "0.35.5",
     "tesseract.js": "6.0.1",
     "tesseract.js-core": "6.0.0"

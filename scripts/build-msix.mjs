@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMsixBranding } from './lib/msix-branding.mjs';
-import { buildMsixLaunchers } from './lib/msix-launchers.mjs';
+import { buildMsixLaunchers, verifyEmbeddedLauncherManifest } from './lib/msix-launchers.mjs';
+import { readVerifiedPayloadText as readText, verifyRuntimePayloadMetadata } from './lib/runtime-payload-metadata.mjs';
 import { assertNoUnresolvedInputs } from './lib/msix-identity.mjs';
 import { assertMsixSingleApplication, renderMsixManifest } from './lib/msix-manifest.mjs';
 import { isMsixBuildMetadataPath, stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory } from './lib/msix-stage.mjs';
@@ -47,45 +48,16 @@ function publicHttps(value, label) {
   return value;
 }
 
-async function readText(root, row) {
-  if (row.bytes > 32 * 1024 * 1024) throw new Error('Text input exceeds validation limit: ' + row.path);
-  const bytes = await readFile(path.join(root, row.path));
-  if (bytes.length !== row.bytes || createHash('sha256').update(bytes).digest('hex') !== row.sha256) throw new Error('Text input changed during validation: ' + row.path);
-  const encoding = bytes[0] === 255 && bytes[1] === 254 ? 'utf-16le' : bytes[0] === 254 && bytes[1] === 255 ? 'utf-16be' : 'utf-8';
-  return new TextDecoder(encoding, { fatal: true }).decode(bytes);
-}
-
-// Target the observed WACK metadata findings without suppressing genuine runtime
-// references or removing redistribution notices. WACK remains authoritative.
+// The final MSIX also excludes its canonical staging sidecars.
 export async function verifyMsixStoreMetadata({ root, files }) {
-  let scannedMetadataFiles = 0;
-  const blocked = /(?:^|[^a-z0-9_])(?:powershell|pwsh|msbuild)(?:\.exe)?(?=$|[^a-z0-9_])/i;
-  for (const row of files) {
-    if (isMsixBuildMetadataPath(row.path)) throw new Error('Build-only metadata is not permitted in the MSIX payload: ' + row.path);
-    if (/(?:^|\/)(?:powershell|pwsh|msbuild)\.exe$/i.test(row.path)) throw new Error('Blocked executable in MSIX payload: ' + row.path);
-    if (!/\.(?:json|xml|manifest)$/i.test(row.path)) continue;
-    const content = await readText(root, row);
-    const strings = [content];
-    if (/\.json$/i.test(row.path)) {
-      const decoded = JSON.parse(content);
-      // Escaped JSON strings are also inspected.
-      const visit = value => {
-        if (typeof value === 'string') strings.push(value);
-        else if (Array.isArray(value)) value.forEach(visit);
-        else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) { strings.push(key); visit(item); }
-      };
-      visit(decoded);
-    }
-    if (strings.some(value => blocked.test(value))) throw new Error('MSIX metadata contains a blocked build-tool reference: ' + row.path);
-    scannedMetadataFiles++;
-  }
-  return Object.freeze({ scannedMetadataFiles, observedBlockedToolMetadataReferences: 0, buildMetadataExcluded: true, actualWackExecuted: false });
+  for (const row of files) if (isMsixBuildMetadataPath(row.path)) throw new Error('Build-only metadata is not permitted in the MSIX payload: ' + row.path);
+  return verifyRuntimePayloadMetadata({ root, files });
 }
 
 export async function verifyProductionInputs(canonical, env = process.env) {
   const privacyUrl = publicHttps(env.DWBOT_MSIX_PRIVACY_URL, 'Public privacy URL');
   const sourceUrl = publicHttps(env.DWBOT_MSIX_SOURCE_URL, 'Corresponding-source URL');
-  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', PROVENANCE, 'node/LICENSE', 'python/LICENSE.txt',
+  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', 'node/LICENSE', 'python/LICENSE.txt',
     'licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md', ...LICENSES.map(name => 'licenses/' + name + '.txt')];
   const byPath = new Map(canonical.files.map(row => [row.path, row]));
   for (const relative of required) if (!byPath.get(relative)?.bytes) throw new Error('Production compliance file missing or empty: ' + relative);
@@ -93,7 +65,15 @@ export async function verifyProductionInputs(canonical, env = process.env) {
     const left = byPath.get(original), right = byPath.get(alias);
     if (!left || !right || left.bytes !== right.bytes || left.sha256 !== right.sha256) throw new Error('Bundled runtime license alias differs from original: ' + alias);
   }
-  let notices, privacy, provenance;
+  // Read the exact committed ledger, not a mutable runtime payload or a caller-supplied file.
+  if (!/^[a-f0-9]{40}$/.test(canonical.sourceRevision ?? '') || !DIGEST.test(canonical.sourceComplianceLedgerSha256 ?? '')) throw new Error('Repository source compliance ledger pin is missing.');
+  const ledgerBytes = execFileSync('git', ['show', canonical.sourceRevision + ':' + PROVENANCE], { cwd: PROJECT, shell: false, windowsHide: true, timeout: 30000, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (createHash('sha256').update(ledgerBytes).digest('hex') !== canonical.sourceComplianceLedgerSha256) throw new Error('Repository source compliance ledger differs from the canonical stage pin.');
+  const ledgerText = new TextDecoder('utf-8', { fatal: true }).decode(ledgerBytes);
+  if (!Buffer.from(ledgerText, 'utf8').equals(ledgerBytes)) throw new Error('Publisher compliance material must be UTF-8 without BOM: ' + PROVENANCE);
+  assertNoUnresolvedInputs(ledgerText, PROVENANCE);
+  const provenance = JSON.parse(ledgerText);
+  let notices, privacy;
   for (const row of canonical.files) {
     if (!TEXT.test(row.path) && !required.includes(row.path)) continue;
     const content = await readText(canonical.root, row);
@@ -101,8 +81,7 @@ export async function verifyProductionInputs(canonical, env = process.env) {
     if (required.includes(row.path) && !content.trim()) throw new Error('Empty production compliance file: ' + row.path);
     if (row.path === 'THIRD-PARTY-NOTICES.md') notices = content;
     if (row.path === 'PRIVACY.md') privacy = content;
-    if (row.path === PROVENANCE) provenance = JSON.parse(content);
-    if (['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', PROVENANCE].includes(row.path)) {
+    if (['PRIVACY.md', 'THIRD-PARTY-NOTICES.md'].includes(row.path)) {
       const original = await readFile(path.join(canonical.root, row.path));
       if (!Buffer.from(content, 'utf8').equals(original)) throw new Error('Publisher compliance material must be UTF-8 without BOM: ' + row.path);
     }
@@ -115,7 +94,7 @@ export async function verifyProductionInputs(canonical, env = process.env) {
       provenance.publicPrivacyUrl !== privacyUrl || !Array.isArray(provenance.openItems) || provenance.openItems.length !== 0) {
     throw new Error('Corresponding-source collection and legal release review are incomplete.');
   }
-  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, legalReviewVerified: true });
+  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, legalReviewVerified: true });
 }
 
 function run(executable, args, cwd) {
@@ -151,7 +130,7 @@ export async function buildMsix(options, env = process.env) {
   const applicationCount = assertMsixSingleApplication(manifest.manifest, manifest.readerAlias);
   const metadataPreflight = await verifyMsixStoreMetadata({ root: canonical.root, files: canonical.files.filter(row => !isMsixBuildMetadataPath(row.path)) });
   const packageJson = JSON.parse(await readText(canonical.root, canonical.files.find(row => row.path === 'package.json')));
-  const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, compliance, applicationCount, readerAlias: manifest.readerAlias, metadataPreflight, productionQualified: false };
+  const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, compliance, applicationCount, readerAlias: manifest.readerAlias, metadataPreflight, productionQualified: false };
   if (options['validate-only']) {
     // Resolve the trusted parent before creating scratch: Windows TEMP can use an 8.3 alias.
     // The branding and inventory checks still reject linked caller-supplied paths.
@@ -170,6 +149,7 @@ export async function buildMsix(options, env = process.env) {
   const makeappx = path.join(sdkBin, 'makeappx.exe'), signtool = path.join(sdkBin, 'signtool.exe');
   const makeappxPin = await digestFile(makeappx);
   const signPin = options['sign-dev'] ? await digestFile(signtool) : null;
+  const manifestTool = path.join(sdkBin, 'mt.exe');
   const output = path.resolve(options.output), parent = path.dirname(output);
   const relation = path.relative(canonical.root, output);
   const reverse = path.relative(output, canonical.root);
@@ -193,11 +173,21 @@ export async function buildMsix(options, env = process.env) {
     const payloadManifest = payload.files.find(row => row.path === 'AppxManifest.xml');
     if (!payloadManifest || assertMsixSingleApplication(await readText(payload.outputDirectory, payloadManifest), manifest.readerAlias) !== 1 ||
         !payload.files.some(row => row.path === 'DWBOTParticipantReader.exe') ||
-        !launchers.dpiAwarenessVerified || launchers.files.length !== 3 ||
+        !launchers.dpiAwarenessVerified || launchers.files.length !== 4 ||
         launchers.files.some(row => row.dpiAwareness !== 'PerMonitorV2' || !DIGEST.test(row.embeddedManifestSha256))) {
       throw new Error('MSIX application, Reader companion or embedded launcher DPI contract failed.');
     }
     const metadataValidation = await verifyMsixStoreMetadata({ root: payload.outputDirectory, files: payload.files });
+    // Re-read RT_MANIFEST from the actual unpacked executables, not just compiler receipts.
+    async function verifyPackagedLaunchers(root) {
+      const manifestRow = payload.files.find(row => row.path === 'AppxManifest.xml');
+      assertMsixSingleApplication(await readText(root, manifestRow), manifest.readerAlias);
+      if ((await digestFile(manifestTool)).sha256 !== launchers.manifestToolSha256) throw new Error('Embedded manifest inspection tool changed.');
+      for (const row of launchers.files) {
+        const embedded = await verifyEmbeddedLauncherManifest({ filename: path.join(root, row.path), manifestTool, extracted: path.join(work, 'packaged-launcher.manifest') });
+        if (embedded !== row.embeddedManifestSha256) throw new Error('Packaged launcher embedded manifest differs: ' + row.path);
+      }
+    }
     const filename = 'DWBOT-' + payload.packageVersion + '-x64-' + options.mode + '.msix';
     const candidate = path.join(output, filename);
     run(makeappx, ['pack', '/no', '/h', 'SHA256', '/d', payload.outputDirectory, '/p', candidate], work);
@@ -206,6 +196,7 @@ export async function buildMsix(options, env = process.env) {
     run(makeappx, ['unpack', '/no', '/p', candidate, '/d', unpacked], work);
     await verifyUnpacked(unpacked, payload.files, false);
     await verifyMsixStoreMetadata({ root: unpacked, files: payload.files });
+    await verifyPackagedLaunchers(unpacked);
     if (options['sign-dev']) {
       run(signtool, ['sign', '/fd', 'SHA256', '/s', 'My', '/sha1', options['cert-sha1'], candidate], work);
       run(signtool, ['verify', '/pa', '/v', candidate], work);
@@ -213,11 +204,12 @@ export async function buildMsix(options, env = process.env) {
       run(makeappx, ['unpack', '/no', '/p', candidate, '/d', signedRoot], work);
       await verifyUnpacked(signedRoot, payload.files, true);
       await verifyMsixStoreMetadata({ root: signedRoot, files: payload.files });
+      await verifyPackagedLaunchers(signedRoot);
     }
     await verifyMsixInventory({ root: payload.outputDirectory, files: payload.files });
     await verifyMsixInventory({ root: canonical.root, files: canonical.files });
     if ((await digestFile(makeappx)).sha256 !== makeappxPin.sha256 || (signPin && (await digestFile(signtool)).sha256 !== signPin.sha256)) throw new Error('Windows SDK tool changed during packaging.');
-    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true };
+    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true, unpackedLauncherDpiAwarenessVerified: true };
     await rm(work, { recursive: true, force: true });
     await writeFile(path.join(output, 'MSIX-BUILD-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
