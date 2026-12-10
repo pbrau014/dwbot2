@@ -1219,6 +1219,9 @@
     {
       "name": "zlib-1.3.2.tar.gz",
       "url": "https://zlib.net/fossils/zlib-1.3.2.tar.gz",
+      "alternateUrls": [
+        "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
+      ],
       "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
       "archiveDownloadedAndVerified": false
     },
@@ -3717,6 +3720,72 @@
     }
   },
   "msixReadinessReview": {
+    "localWackRemediation": {
+      "reportedBy": "owner-local-Windows-11",
+      "reportId": "ed619b5f14243985787d0c33e738bbd9",
+      "sourceRevision": "08a76835dac7dc4fde3a914c90123ed8447bddcf",
+      "os": "Windows 11 Home 10.0.26300.0",
+      "wackVersion": "10.0.26100.9457",
+      "package": {
+        "name": "DWBOT-1.1.14.0-x64-dev.msix",
+        "bytes": 75704454,
+        "sha256": "4bf06500a76e7530e5b1403b95c7e672b7c03037c81b38955a85bba69bd16a3a",
+        "developmentSigned": true,
+        "sideloadAndRegistrationSucceededReported": true
+      },
+      "findings": [
+        {
+          "test": "Application count",
+          "status": "FAIL",
+          "correction": "One primary DWBOT application; Reader companion executable uses distinct dev/prod execution alias."
+        },
+        {
+          "test": "Blocked executables",
+          "status": "FAIL",
+          "file": "third-party/source-materials/provenance.json",
+          "observedReferences": [
+            "PowerShell",
+            "MSBuild"
+          ],
+          "correction": "Preserve full canonical evidence and production input validation; exclude internal source/build metadata from MSIX payload only; assert payload structured metadata and executable names against the observed findings."
+        },
+        {
+          "test": "DPIAwarenessValidation",
+          "status": "WARNING",
+          "file": "DWBOTParticipantReader.exe",
+          "correction": "Embed and extract-verify PerMonitorV2 and asInvoker Win32 manifests for all three first-party launchers."
+        }
+      ],
+      "independentWackXmlInspection": false,
+      "correctedWackExecuted": false,
+      "correctedWackPassed": false,
+      "actualReaderAliasActivationVerified": false,
+      "productionQualified": false,
+      "storeSubmissionAuthorized": false,
+      "priorCi": {
+        "sourceRun": 48456707905,
+        "conclusion": "failure",
+        "failedJob": 148846517363,
+        "failedArchive": "zlib-1.3.2.tar.gz",
+        "httpStatus": 415,
+        "verifiedArchiveCount": 31,
+        "archiveCount": 32,
+        "alternateOfficialReleaseAssetSha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+        "alternateAssetMetadataVerified": true,
+        "alternateDownloadExecutionPending": true,
+        "distributionRelinkingSkipped": true,
+        "windowsRun": 48456707914,
+        "windowsConclusion": "success",
+        "regression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42
+        },
+        "unsignedPackageSha256": "f74bd57bccd0eab653f523833a82ea409275cc054a7c138b40fefd08e55ff9e2",
+        "unsignedPackageBytes": 75704406,
+        "payloadFiles": 1214
+      }
+    },
     "nativeInventoryTransitionReconciliation": {
       "historicalStageArtifact": {
         "id": 16141566107,

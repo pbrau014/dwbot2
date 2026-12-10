@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { lstat, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MSIX_LAUNCH_CONTRACT } from './msix-manifest.mjs';
@@ -59,7 +59,8 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
   const metadata = path.join(programFiles, 'Windows Kits', '10', 'UnionMetadata', sdkVersion, 'Windows.winmd');
   const winrtAssembly = path.join(framework, 'System.Runtime.WindowsRuntime.dll');
   const runtimeAssembly = path.join(programFiles, 'Reference Assemblies', 'Microsoft', 'Framework', '.NETFramework', 'v4.8', 'Facades', 'System.Runtime.dll');
-  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly];
+  const manifestTool = path.join(programFiles, 'Windows Kits', '10', 'bin', sdkVersion, 'x64', 'mt.exe');
+  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly, manifestTool];
   await Promise.all(inputs.map(assertRegularFile));
   const inputHashes = await Promise.all(inputs.map(async filename => sha256(await readFile(filename))));
   const sourceHash = inputHashes[0];
@@ -68,33 +69,69 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
   let published = false;
   try {
     const files = [];
+    // Declare DPI awareness in each executable's RT_MANIFEST, not only in the package.
+    const nativeManifest = path.join(temporary, 'launcher.manifest');
+    async function writeNativeManifest(role) {
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">',
+        '  <assemblyIdentity version="1.0.0.0" processorArchitecture="amd64" name="DWBOT.MSIX.' + role + '" type="win32" />',
+        '  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false" /></requestedPrivileges></security></trustInfo>',
+        '  <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>',
+        '    <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>',
+        '    <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>',
+        '  </windowsSettings></application>',
+        '</assembly>', '',
+      ].join('\n');
+      await writeFile(nativeManifest, xml, { flag: 'wx' });
+    }
+    async function verifyEmbeddedManifest(filename) {
+      const extracted = path.join(temporary, 'extracted.manifest');
+      execFileSync(manifestTool, ['-nologo', '-inputresource:' + filename + ';#1', '-out:' + extracted], {
+        cwd: temporary, shell: false, windowsHide: true, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const bytes = await readFile(extracted);
+      const xml = new TextDecoder(bytes[0] === 255 && bytes[1] === 254 ? 'utf-16le' : bytes[0] === 254 && bytes[1] === 255 ? 'utf-16be' : 'utf-8', { fatal: true }).decode(bytes);
+      if (!/<(?:[\w.-]+:)?dpiAwareness(?:\s[^>]*)?>\s*PerMonitorV2\s*<\/(?:[\w.-]+:)?dpiAwareness>/u.test(xml) ||
+          !xml.includes('http://schemas.microsoft.com/SMI/2016/WindowsSettings') ||
+          !/<(?:[\w.-]+:)?requestedExecutionLevel\b[^>]*\blevel="asInvoker"/u.test(xml)) {
+        throw new Error('MSIX launcher lacks the embedded PerMonitorV2/asInvoker manifest: ' + path.basename(filename));
+      }
+      await rm(extracted);
+      await rm(nativeManifest);
+      return sha256(bytes);
+    }
     for (const [role, app] of [['administrator', MSIX_LAUNCH_CONTRACT.administrator], ['reader', MSIX_LAUNCH_CONTRACT.reader]]) {
       const filename = path.join(temporary, app.executable);
+      await writeNativeManifest(role);
       const args = ['/noconfig', '/nologo', '/target:exe', '/platform:x64', '/optimize+', '/debug-', '/utf8output',
-        '/reference:' + systemAssembly, '/out:' + filename, ...(role === 'reader' ? ['/define:READER'] : []), SOURCE];
+        '/reference:' + systemAssembly, '/win32manifest:' + nativeManifest, '/out:' + filename, ...(role === 'reader' ? ['/define:READER'] : []), SOURCE];
       execFileSync(compiler, args, { cwd: temporary, shell: false, windowsHide: true, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
       await assertRegularFile(filename);
       const bytes = await readFile(filename);
       assertX64ConsoleExecutable(bytes);
-      files.push(Object.freeze({ role, path: app.executable, bytes: bytes.length, sha256: sha256(bytes) }));
+      const embeddedManifestSha256 = await verifyEmbeddedManifest(filename);
+      files.push(Object.freeze({ role, path: app.executable, bytes: bytes.length, sha256: sha256(bytes), dpiAwareness: 'PerMonitorV2', embeddedManifestSha256 }));
     }
     const helper = path.join(temporary, 'DWBOTStartupTask.exe');
+    await writeNativeManifest('startupTask');
     execFileSync(compiler, ['/noconfig', '/nologo', '/target:exe', '/platform:x64', '/optimize+', '/debug-', '/utf8output',
       ...[systemAssembly, metadata, winrtAssembly, runtimeAssembly].map(filename => '/reference:' + filename),
-      '/out:' + helper, STARTUP_SOURCE], {
+      '/win32manifest:' + nativeManifest, '/out:' + helper, STARTUP_SOURCE], {
       cwd: temporary, shell: false, windowsHide: true, encoding: 'utf8', timeout: 120000,
       maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
     });
     await assertRegularFile(helper);
     const helperBytes = await readFile(helper);
     assertX64ConsoleExecutable(helperBytes);
-    files.push(Object.freeze({ role: 'startupTask', path: 'DWBOTStartupTask.exe', bytes: helperBytes.length, sha256: sha256(helperBytes) }));
+    const embeddedManifestSha256 = await verifyEmbeddedManifest(helper);
+    files.push(Object.freeze({ role: 'startupTask', path: 'DWBOTStartupTask.exe', bytes: helperBytes.length, sha256: sha256(helperBytes), dpiAwareness: 'PerMonitorV2', embeddedManifestSha256 }));
     const afterHashes = await Promise.all(inputs.map(async filename => sha256(await readFile(filename))));
     if (afterHashes.some((hash, i) => hash !== inputHashes[i])) throw new Error('MSIX launcher compilation input changed.');
     await assertMissing(output);
     await rename(temporary, output);
     published = true;
-    return Object.freeze({ outputDirectory: output, sourceSha256: sourceHash, compilerSha256: compilerHash, startupSourceSha256: inputHashes[1], sdkVersion, metadataSha256: inputHashes[4], winrtAssemblySha256: inputHashes[5], runtimeAssemblySha256: inputHashes[6], systemAssemblySha256: inputHashes[3], files: Object.freeze(files) });
+    return Object.freeze({ outputDirectory: output, sourceSha256: sourceHash, compilerSha256: compilerHash, startupSourceSha256: inputHashes[1], sdkVersion, metadataSha256: inputHashes[4], winrtAssemblySha256: inputHashes[5], runtimeAssemblySha256: inputHashes[6], systemAssemblySha256: inputHashes[3], manifestToolSha256: inputHashes[7], dpiAwarenessVerified: true, files: Object.freeze(files) });
   } finally {
     if (!published) await rm(temporary, { recursive: true, force: true });
   }

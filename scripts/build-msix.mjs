@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { buildMsixBranding } from './lib/msix-branding.mjs';
 import { buildMsixLaunchers } from './lib/msix-launchers.mjs';
 import { assertNoUnresolvedInputs } from './lib/msix-identity.mjs';
-import { renderMsixManifest } from './lib/msix-manifest.mjs';
-import { stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory } from './lib/msix-stage.mjs';
+import { assertMsixSingleApplication, renderMsixManifest } from './lib/msix-manifest.mjs';
+import { isMsixBuildMetadataPath, stageMsixPayload, verifyCanonicalApplicationStage, verifyMsixInventory } from './lib/msix-stage.mjs';
 
 const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -53,6 +53,33 @@ async function readText(root, row) {
   if (bytes.length !== row.bytes || createHash('sha256').update(bytes).digest('hex') !== row.sha256) throw new Error('Text input changed during validation: ' + row.path);
   const encoding = bytes[0] === 255 && bytes[1] === 254 ? 'utf-16le' : bytes[0] === 254 && bytes[1] === 255 ? 'utf-16be' : 'utf-8';
   return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+}
+
+// Target the observed WACK metadata findings without suppressing genuine runtime
+// references or removing redistribution notices. WACK remains authoritative.
+export async function verifyMsixStoreMetadata({ root, files }) {
+  let scannedMetadataFiles = 0;
+  const blocked = /(?:^|[^a-z0-9_])(?:powershell|pwsh|msbuild)(?:\.exe)?(?=$|[^a-z0-9_])/i;
+  for (const row of files) {
+    if (isMsixBuildMetadataPath(row.path)) throw new Error('Build-only metadata is not permitted in the MSIX payload: ' + row.path);
+    if (/(?:^|\/)(?:powershell|pwsh|msbuild)\.exe$/i.test(row.path)) throw new Error('Blocked executable in MSIX payload: ' + row.path);
+    if (!/\.(?:json|xml|manifest)$/i.test(row.path)) continue;
+    const content = await readText(root, row);
+    const strings = [content];
+    if (/\.json$/i.test(row.path)) {
+      const decoded = JSON.parse(content);
+      // Escaped JSON strings are also inspected.
+      const visit = value => {
+        if (typeof value === 'string') strings.push(value);
+        else if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) { strings.push(key); visit(item); }
+      };
+      visit(decoded);
+    }
+    if (strings.some(value => blocked.test(value))) throw new Error('MSIX metadata contains a blocked build-tool reference: ' + row.path);
+    scannedMetadataFiles++;
+  }
+  return Object.freeze({ scannedMetadataFiles, observedBlockedToolMetadataReferences: 0, buildMetadataExcluded: true, actualWackExecuted: false });
 }
 
 export async function verifyProductionInputs(canonical, env = process.env) {
@@ -121,8 +148,10 @@ export async function buildMsix(options, env = process.env) {
   if (!canonical.files.some(row => row.path === 'src/runtime/msix-startup-preference.mjs')) throw new Error('Canonical stage predates the MSIX runtime adapter.');
   const manifest = renderMsixManifest({ mode: options.mode, env, applicationVersion: canonical.applicationVersion });
   const compliance = options.mode === 'prod' ? await verifyProductionInputs(canonical, env) : null;
+  const applicationCount = assertMsixSingleApplication(manifest.manifest, manifest.readerAlias);
+  const metadataPreflight = await verifyMsixStoreMetadata({ root: canonical.root, files: canonical.files.filter(row => !isMsixBuildMetadataPath(row.path)) });
   const packageJson = JSON.parse(await readText(canonical.root, canonical.files.find(row => row.path === 'package.json')));
-  const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, compliance, productionQualified: false };
+  const base = { mode: options.mode, applicationVersion: canonical.applicationVersion, packageVersion: manifest.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, canonicalFileCount: canonical.files.length, compliance, applicationCount, readerAlias: manifest.readerAlias, metadataPreflight, productionQualified: false };
   if (options['validate-only']) {
     // Resolve the trusted parent before creating scratch: Windows TEMP can use an 8.3 alias.
     // The branding and inventory checks still reject linked caller-supplied paths.
@@ -161,6 +190,14 @@ export async function buildMsix(options, env = process.env) {
       await copyFile(path.join(result.outputDirectory, row.path), destination, constants.COPYFILE_EXCL);
     }
     const payload = await stageMsixPayload({ canonicalRoot: canonical.root, expectedManifestSha256: canonical.manifestSha256, expectedSourceRevision: canonical.sourceRevision, overlayRoot: overlay, overlayFiles: [...launchers.files, ...branding.files], outputDirectory: path.join(work, 'payload'), mode: options.mode, env });
+    const payloadManifest = payload.files.find(row => row.path === 'AppxManifest.xml');
+    if (!payloadManifest || assertMsixSingleApplication(await readText(payload.outputDirectory, payloadManifest), manifest.readerAlias) !== 1 ||
+        !payload.files.some(row => row.path === 'DWBOTParticipantReader.exe') ||
+        !launchers.dpiAwarenessVerified || launchers.files.length !== 3 ||
+        launchers.files.some(row => row.dpiAwareness !== 'PerMonitorV2' || !DIGEST.test(row.embeddedManifestSha256))) {
+      throw new Error('MSIX application, Reader companion or embedded launcher DPI contract failed.');
+    }
+    const metadataValidation = await verifyMsixStoreMetadata({ root: payload.outputDirectory, files: payload.files });
     const filename = 'DWBOT-' + payload.packageVersion + '-x64-' + options.mode + '.msix';
     const candidate = path.join(output, filename);
     run(makeappx, ['pack', '/no', '/h', 'SHA256', '/d', payload.outputDirectory, '/p', candidate], work);
@@ -168,17 +205,19 @@ export async function buildMsix(options, env = process.env) {
     const unpacked = path.join(work, 'unpacked');
     run(makeappx, ['unpack', '/no', '/p', candidate, '/d', unpacked], work);
     await verifyUnpacked(unpacked, payload.files, false);
+    await verifyMsixStoreMetadata({ root: unpacked, files: payload.files });
     if (options['sign-dev']) {
       run(signtool, ['sign', '/fd', 'SHA256', '/s', 'My', '/sha1', options['cert-sha1'], candidate], work);
       run(signtool, ['verify', '/pa', '/v', candidate], work);
       const signedRoot = path.join(work, 'signed-unpacked');
       run(makeappx, ['unpack', '/no', '/p', candidate, '/d', signedRoot], work);
       await verifyUnpacked(signedRoot, payload.files, true);
+      await verifyMsixStoreMetadata({ root: signedRoot, files: payload.files });
     }
     await verifyMsixInventory({ root: payload.outputDirectory, files: payload.files });
     await verifyMsixInventory({ root: canonical.root, files: canonical.files });
     if ((await digestFile(makeappx)).sha256 !== makeappxPin.sha256 || (signPin && (await digestFile(signtool)).sha256 !== signPin.sha256)) throw new Error('Windows SDK tool changed during packaging.');
-    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files };
+    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true };
     await rm(work, { recursive: true, force: true });
     await writeFile(path.join(output, 'MSIX-BUILD-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
