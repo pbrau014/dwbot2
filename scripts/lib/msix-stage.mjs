@@ -18,6 +18,13 @@ const OVERLAY = [MSIX_LAUNCH_CONTRACT.administrator.executable, MSIX_LAUNCH_CONT
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const key = value => value.toLowerCase();
 
+// Preserve the full canonical evidence outside the installed MSIX payload.
+export function isMsixBuildMetadataPath(relative) {
+  const folded = key(relative);
+  return folded === 'application-stage-manifest.json' || folded === 'application-stage.md' ||
+    folded === 'third-party/source-materials' || folded.startsWith('third-party/source-materials/');
+}
+
 function safePath(relative) {
   if (typeof relative !== 'string' || relative.length > 240 || !relative.length || relative.split('/').some(part =>
     !/^[\x20-\x7e]+$/.test(part) || /[<>:"\\|?*]/.test(part) || /[ .]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) {
@@ -146,12 +153,14 @@ export async function stageMsixPayload({ canonicalRoot, expectedManifestSha256, 
   if (overlaps(output, canonical.root) || overlaps(output, overlay) || overlaps(canonical.root, overlay)) throw new Error('MSIX input and output trees must be disjoint.');
   const rendered = renderMsixManifest({ mode, env, applicationVersion: canonical.applicationVersion });
   const generated = [['AppxManifest.xml', Buffer.from(rendered.manifest, 'utf8')], ['participant-config.json', Buffer.from('{"standalone":true}\n', 'utf8')]];
-  const files = [...canonical.files, ...extras, ...generated.map(([relative, bytes]) => ({ path: relative, bytes: bytes.length, sha256: sha(bytes) }))];
+  const runtimeFiles = canonical.files.filter(row => !isMsixBuildMetadataPath(row.path));
+  const excludedBuildMetadata = canonical.files.filter(row => isMsixBuildMetadataPath(row.path));
+  const files = [...runtimeFiles, ...extras, ...generated.map(([relative, bytes]) => ({ path: relative, bytes: bytes.length, sha256: sha(bytes) }))];
   validateRows(files);
   await mkdir(output, { mode: 0o700 });
   let completed = false;
   try {
-    for (const [root, rows] of [[canonical.root, canonical.files], [overlay, extras]]) {
+    for (const [root, rows] of [[canonical.root, runtimeFiles], [overlay, extras]]) {
       for (const row of rows) {
         const target = path.join(output, row.path);
         await mkdir(path.dirname(target), { recursive: true });
@@ -164,7 +173,7 @@ export async function stageMsixPayload({ canonicalRoot, expectedManifestSha256, 
     await verifyMsixInventory({ root: canonical.root, files: canonical.files });
     await verifyMsixInventory({ root: overlay, files: extras });
     completed = true;
-    return Object.freeze({ outputDirectory: output, mode, applicationVersion: canonical.applicationVersion, packageVersion: rendered.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, fileCount: reconciled.length, files: reconciled, productionQualified: false });
+    return Object.freeze({ outputDirectory: output, mode, applicationVersion: canonical.applicationVersion, packageVersion: rendered.packageVersion, sourceRevision: canonical.sourceRevision, canonicalManifestSha256: canonical.manifestSha256, fileCount: reconciled.length, files: reconciled, excludedBuildMetadata: Object.freeze(excludedBuildMetadata), productionQualified: false });
   } finally {
     if (!completed) await rm(output, { recursive: true, force: true });
   }

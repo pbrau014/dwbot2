@@ -15,6 +15,22 @@
   },
   "verifiedUpstreamFiles": [
     {
+      "path": "licenses/HACL-STAR-APACHE-2.0.txt",
+      "bytes": 11356,
+      "gitBlobSha1": "9c8f3ea0871e0bfe81da0fa6e7c1d7d156dc380e",
+      "upstreamRepository": "hacl-star/hacl-star",
+      "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+      "upstreamPath": "LICENSE"
+    },
+    {
+      "path": "licenses/HACL-STAR-DIST-MIT.txt",
+      "bytes": 1207,
+      "gitBlobSha1": "ffdc21a61431e8c4de5bdd83f63fc91bbf3331c3",
+      "upstreamRepository": "hacl-star/hacl-star",
+      "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+      "upstreamPath": "dist/LICENSE.txt"
+    },
+    {
       "path": "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
       "bytes": 1285,
       "gitBlobSha1": "a78c3f6abf749f384a54d1fad0a2800457cfead7",
@@ -1219,6 +1235,9 @@
     {
       "name": "zlib-1.3.2.tar.gz",
       "url": "https://zlib.net/fossils/zlib-1.3.2.tar.gz",
+      "alternateUrls": [
+        "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
+      ],
       "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
       "archiveDownloadedAndVerified": false
     },
@@ -3358,6 +3377,126 @@
       "objc_id-0.1.1"
     ],
     "rustAttributionClosure": {
+      "windowsTargetApplicabilityReview": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "combinedArchive": {
+          "artifactId": 16365677702,
+          "bytes": 193092470,
+          "sha256": "1c5977c45e8055094119bc318eb1ea75035cd77596970a68fb2419503cd1b7c2",
+          "nativeArchives": 32,
+          "rustRegistryArchives": 357,
+          "all389ConstituentArchivesPreviouslyIndependentlyRehashed": true
+        },
+        "librsvgSource": {
+          "archive": "librsvg-2.63.2.tar.xz",
+          "bytes": 6768408,
+          "sha256": "852b18e1a00b8605528825a27dc7748bff2a5dd254028f59dc22a34ea57e81b6",
+          "workspaceManifestsInspected": 12,
+          "workspaceRootManifestSha256": "1ea7ee573fc75a7c18114b23f8710975defa62edada7a65c5f765c938d5fb2c0",
+          "rsvgManifestSha256": "25bb5f80b855c6047069d252e410b8e68538190402707f396607229cfc3318a6"
+        },
+        "cargoLock": {
+          "sha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
+          "gitBlobSha1": "c78cf09e12e2a998a5ffdb4528772f95b414d73c",
+          "totalPackages": 366,
+          "registryPackages": 357,
+          "registryArchiveAndManifestCountRehashed": 357
+        },
+        "dependencyGroup": [
+          "block@0.1.6",
+          "malloc_buf@0.0.6",
+          "objc-foundation@0.1.1",
+          "objc_id@0.1.1",
+          "objc@0.2.7"
+        ],
+        "completeIncomingManifestEdges": [
+          {
+            "from": "locale_config@0.3.0",
+            "to": "objc@0.2.7",
+            "requirement": "^0.2",
+            "target": "cfg(target_os = \"macos\")",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "locale_config@0.3.0",
+            "to": "objc-foundation@0.1.1",
+            "requirement": "^0.1",
+            "target": "cfg(target_os = \"macos\")",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc@0.2.7",
+            "to": "malloc_buf@0.0.6",
+            "requirement": "0.0",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "block@0.1.6",
+            "requirement": "0.1",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "objc@0.2.7",
+            "requirement": "0.2",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc-foundation@0.1.1",
+            "to": "objc_id@0.1.1",
+            "requirement": "0.1",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          },
+          {
+            "from": "objc_id@0.1.1",
+            "to": "objc@0.2.7",
+            "requirement": "0.2.4",
+            "target": "unconditional",
+            "dependencyKind": "normal"
+          }
+        ],
+        "externalIncomingEdges": 2,
+        "externalIncomingEdgesAllMacOSOnly": true,
+        "workspaceDirectGroupDependencies": 0,
+        "manifestHashes": {
+          "locale_config": "c485513f59b62ad34dbb9aff643d8813625d145f352beb281cd79407235e33c6",
+          "objc": "d051e9534ddcac152d11d2c2b6e040136b22397fb5579867fd3de67c0c3b44f3",
+          "objc-foundation": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8",
+          "objc_id": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd"
+        },
+        "cargoCToolchainLock": {
+          "artifactId": 16348284910,
+          "sha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+          "registryPackages": 410,
+          "dependencyGroupMatches": 0
+        },
+        "scope": "Manifest-level exclusion from the locked Librsvg Windows target graph. The only incoming external normal/build/dev dependency declarations are explicitly macOS-only; all other incoming edges are internal to the group. Keep all locked source archives and documented original notice absences. Actual historical Cargo invocation, compiled feature graph, full per-component copyright and final legal review are not independently certified.",
+        "historicalCompiledFeatureGraphVerified": false,
+        "originalFullNoticeExceptionsRemain": 4,
+        "legalReviewVerified": false
+      },
+      "latestIndependentNoticeReceipt": {
+        "artifactId": 16366235552,
+        "artifactBytes": 1848283,
+        "artifactSha256": "7af200f9043703d4e6020463f6762ecbab0e33788c65cabc4fd19436ca8399d8",
+        "receiptSha256": "8ad8aa53530bb3ae0e8f99aeb14af6a38bf046a217d14f39195c9cc93a7d13b6",
+        "provenanceLedgerSha256": "d2ff78b05464a9de6fde53bb3822a92f52bc4535adefd5c2f3a90ec94221ad2b",
+        "archives": 357,
+        "namedNoticeFiles": 641,
+        "metadataAndSourceFiles": 389,
+        "allOriginalMembersRehashed": 1030,
+        "canonicalMemberInventorySha256": "6f22eb1666b19b18dc96e9fdc787d61deed9308750471d3b9c72cb09e5587dad",
+        "comparisonArtifactId": 16350641169,
+        "changedFiles": 0,
+        "noticeReviewRequired": 11,
+        "zipCrcPassed": true,
+        "completeCopyrightCoverage": false
+      },
       "investigationComplete": true,
       "documentedRecords": 4,
       "unidentifiedRecords": 0,
@@ -3717,6 +3856,72 @@
     }
   },
   "msixReadinessReview": {
+    "localWackRemediation": {
+      "reportedBy": "owner-local-Windows-11",
+      "reportId": "ed619b5f14243985787d0c33e738bbd9",
+      "sourceRevision": "08a76835dac7dc4fde3a914c90123ed8447bddcf",
+      "os": "Windows 11 Home 10.0.26300.0",
+      "wackVersion": "10.0.26100.9457",
+      "package": {
+        "name": "DWBOT-1.1.14.0-x64-dev.msix",
+        "bytes": 75704454,
+        "sha256": "4bf06500a76e7530e5b1403b95c7e672b7c03037c81b38955a85bba69bd16a3a",
+        "developmentSigned": true,
+        "sideloadAndRegistrationSucceededReported": true
+      },
+      "findings": [
+        {
+          "test": "Application count",
+          "status": "FAIL",
+          "correction": "One primary DWBOT application; Reader companion executable uses distinct dev/prod execution alias."
+        },
+        {
+          "test": "Blocked executables",
+          "status": "FAIL",
+          "file": "third-party/source-materials/provenance.json",
+          "observedReferences": [
+            "PowerShell",
+            "MSBuild"
+          ],
+          "correction": "Preserve full canonical evidence and production input validation; exclude internal source/build metadata from MSIX payload only; assert payload structured metadata and executable names against the observed findings."
+        },
+        {
+          "test": "DPIAwarenessValidation",
+          "status": "WARNING",
+          "file": "DWBOTParticipantReader.exe",
+          "correction": "Embed and extract-verify PerMonitorV2 and asInvoker Win32 manifests for all three first-party launchers."
+        }
+      ],
+      "independentWackXmlInspection": false,
+      "correctedWackExecuted": false,
+      "correctedWackPassed": false,
+      "actualReaderAliasActivationVerified": false,
+      "productionQualified": false,
+      "storeSubmissionAuthorized": false,
+      "priorCi": {
+        "sourceRun": 48456707905,
+        "conclusion": "failure",
+        "failedJob": 148846517363,
+        "failedArchive": "zlib-1.3.2.tar.gz",
+        "httpStatus": 415,
+        "verifiedArchiveCount": 31,
+        "archiveCount": 32,
+        "alternateOfficialReleaseAssetSha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+        "alternateAssetMetadataVerified": true,
+        "alternateDownloadExecutionPending": true,
+        "distributionRelinkingSkipped": true,
+        "windowsRun": 48456707914,
+        "windowsConclusion": "success",
+        "regression": {
+          "passed": 1270,
+          "failed": 0,
+          "skipped": 42
+        },
+        "unsignedPackageSha256": "f74bd57bccd0eab653f523833a82ea409275cc054a7c138b40fefd08e55ff9e2",
+        "unsignedPackageBytes": 75704406,
+        "payloadFiles": 1214
+      }
+    },
     "nativeInventoryTransitionReconciliation": {
       "historicalStageArtifact": {
         "id": 16141566107,
@@ -3749,8 +3954,8 @@
         "upstreamSignedChecksumEvidenceRun": 48359454353,
         "expectedInventoryWithOnlyAuthenticatedNodeChangeSha256": "ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa",
         "allOther98RowsMustMatchHistoricalDigest": true,
-        "actualCurrentStageRowsIndependentlyAvailable": false,
-        "actualCurrentStageExactDiffPendingCI": true,
+        "actualCurrentStageRowsIndependentlyAvailable": true,
+        "actualCurrentStageExactDiffPendingCI": false,
         "committedRuntimeLockByteIdentical": true
       },
       "sourceRevision": "0753c7511b8d80564cca8875ee88a835069a81ed",
@@ -3934,7 +4139,14 @@
       "rustNoticeErrors": 0
     },
     "storage": {
-      "sourceValidation": "Production launcher uses Windows LocalApplicationData known folder; local-data-path validates local containment and rejects synchronized folders and source checkout. Manifest requests unvirtualizedResources, desktop6 FileSystemWriteVirtualization disabled, and Windows 11 exclusions for LocalAppData/DWBOT and LocalAppData/dwbot2. Dev manifest omits production exclusions; dev launcher uses DWBOT-MSIX-DevTest. Windows Credential Manager target prefix is shared across formats, including dev; dev installation must be isolated to disposable account/VM.",
+      "developmentCredentialIsolation": {
+        "developmentTargetPrefix": "DWBOT/DWBOT.MsixDevTest/",
+        "productionAndLegacyTargetPrefix": "DWBOT/DWBOT.Local/",
+        "scope": "Launcher-supplied mode, family and role validated together. Inconsistent markers fail closed; no automatic migration or fallback to production credentials. This is accidental profile isolation, not a security boundary between processes running under the same Windows account.",
+        "windowsCoexistenceVerified": false,
+        "ownerDevelopmentProfileMayRequireFreshTestCredentials": true
+      },
+      "sourceValidation": "Production launcher uses Windows LocalApplicationData known folder; local-data-path validates local containment and rejects synchronized folders and source checkout. Manifest requests unvirtualizedResources, desktop6 FileSystemWriteVirtualization disabled, and Windows 11 exclusions for LocalAppData/DWBOT and LocalAppData/dwbot2. Dev manifest omits production exclusions; dev launcher uses DWBOT-MSIX-DevTest. The original Credential Manager prefix was shared across formats, including dev. The proposed helper correction isolates dev credentials while preserving the production and legacy prefix. Actual Windows coexistence and uninstall/reinstall remain unverified; development certification must continue in a disposable account/VM.",
       "legacyUninstall": "Separate EXE/PowerShell uninstall supports explicit keep-data/remove-data choices; does not govern MSIX removal.",
       "microsoftReference": "https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization",
       "restrictedCapabilityApproved": false,
@@ -3982,10 +4194,7 @@
       "productionQualified": false
     },
     "pending": [
-      "Original 32/32 source acquisition",
-      "December Node.js security update assessment",
       "Complete corresponding source and legal review",
-      "Fresh canonical stage and unsigned development MSIX execution",
       "Visual branding acceptance",
       "Supported Windows 10 and 11 disposable packaged storage lifecycle and startup/Reader/credential tests",
       "Restricted capability approval",
@@ -4015,14 +4224,14 @@
       "msixPackExecuted": false
     },
     "sourceCollectionLatest": {
-      "workflowRunId": 48246236313,
-      "verifiedNative": 30,
+      "workflowRunId": 48465549042,
+      "verifiedNative": 32,
       "expectedNative": 32,
       "verifiedRust": 357,
-      "nativeNoticeFiles": 133,
+      "nativeNoticeFiles": 136,
       "nativeNoticeErrors": 0,
-      "rustNoticeFiles": 1030,
-      "rustNoticeErrors": 0
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false
     },
     "latestIndependentBatch": {
       "sourceRevision": "ba1ccd25cfc3b47c22c56d626efe50af7899af7d",
@@ -4138,6 +4347,87 @@
       "legalReviewVerified": false
     },
     "latestSuccessfulCombinedSource": {
+      "draftAssetReconciliation": {
+        "releaseId": 474515642,
+        "draft": true,
+        "assets": [
+          {
+            "id": 857426636,
+            "name": "dwbot-0.1.14-original-389-archives.zip",
+            "bytes": 193092479,
+            "sha256": "852dc2e4d2ffeac31435b6e6aac947f1ff3a5cc28ebe2c039bb2b97b1164d36a",
+            "verificationScope": "GitHub asset metadata; original 389-archive bytes previously verified against CI artifact and owner-reported local copy"
+          },
+          {
+            "id": 852973269,
+            "name": "dwbot-partial-source-747acb683b8fcec8d25a6a69a082dab90bd4c01f-1.zip",
+            "bytes": 87999447,
+            "sha256": "d5c486865d0ca3c823885cb7e1f1ed808aba914c007dc8a0f31447ec4184494e",
+            "verificationScope": "GitHub asset metadata; original 389-archive bytes previously verified against CI artifact and owner-reported local copy"
+          }
+        ],
+        "latestCombinedArchiveRechecked": {
+          "id": 16365677702,
+          "sha256": "1c5977c45e8055094119bc318eb1ea75035cd77596970a68fb2419503cd1b7c2",
+          "memberCount": 389,
+          "memberIdentitiesMatchHistoricalCombinedArchive": true,
+          "outerZipDigestDiffersDueToReceiptAndPackagingMetadata": true
+        },
+        "additionalSourceArtifactCandidates": [
+          {
+            "id": 16367015013,
+            "name": "dwbot-lxml-static-relink-receipt-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 3335,
+            "sha256": "b4990f9e1763436a6cc4249ca17bb9a7474e767cc628d5c79fbbef6813c1a73e",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16366235552,
+            "name": "dwbot-partial-rust-notices-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 1848283,
+            "sha256": "7af200f9043703d4e6020463f6762ecbab0e33788c65cabc4fd19436ca8399d8",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": false
+          },
+          {
+            "id": 16365906454,
+            "name": "dwbot-partial-native-notices-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 457369,
+            "sha256": "e24ebbe4c11dd804c9807cfc0c993d648f122418a8cf7e1c64e42d4b94e3cc0b",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16365399177,
+            "name": "dwbot-build-toolchain-sources-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 475672189,
+            "sha256": "69743175aef025798b0814f523d9f925a5e56cf189f821f791f7617badeb9d68",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16364854890,
+            "name": "dwbot-repository-source-snapshots-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 464865614,
+            "sha256": "e8cbe6345c1437b084e5adb4343bbbda5f44b86c3222736dbf83030a0e5f970c",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          },
+          {
+            "id": 16364798345,
+            "name": "dwbot-cargo-c-additional-registry-sources-f92e1ab1931804051832947da0e39a9f9f2d816d-1",
+            "bytes": 16141090,
+            "sha256": "3fa9da2067d34134a06104b19b55c8896af8d3c894860b5fd495c7436596a76c",
+            "separateDraftAssetNamePresent": false,
+            "metadataOnlyForLatestArtifact": true
+          }
+        ],
+        "scope": "Compare existing draft asset metadata against currently collected artifact categories. This does not prove the contents of the older partial source release asset or certify completeness, public availability, or legal sufficiency. Do not request duplicate upload of asset 857426636. No upload or publication performed.",
+        "completeCorrespondingSource": false,
+        "publicSourceUrlVerified": false,
+        "legalReviewVerified": false
+      },
       "sourceRevision": "93c7c0c1f03c4277c7ac0a7433df30cd60f9a753",
       "workflowRunId": 48388771722,
       "runAttempt": 1,
@@ -6178,23 +6468,2472 @@
       }
     },
     "distributionRelinkLaboratory": {
-      "status": "Actual unsigned MSIX, portable preview and EXE embedded payload replacement and restoration plus both Reader package inventory checks implemented; CI evidence pending. No signing, installation or production qualification.",
+      "status": "Runs 48465549042 and 48471166204 passed actual unsigned MSIX and Portable replacement and restoration. Latest EXE signature and extraction markers passed but the reflection child did not exit; independent payload hash and functional EXE checks not reached. Metadata-only correction prepared. Event-specific Reader pending; no signed or installed acceptance.",
       "scope": "Build a fresh canonical stage and unsigned development MSIX, reconcile every extracted payload byte against the exact build receipt; execute source-modified libvips using a disposable subset of the actual unpacked MSIX payload, restore originals and verify all original payload files; build the existing standalone Reader from the same canonical stage and reconcile its actual runtime inventory and notices. No installed MSIX, signing, EXE or portable distribution acceptance is claimed.",
-      "unsignedMsixPayloadReplacementVerified": false,
-      "standaloneReaderNativeDependencyApplicabilityVerified": false,
+      "unsignedMsixPayloadReplacementVerified": true,
+      "standaloneReaderNativeDependencyApplicabilityVerified": true,
       "exeAcceptance": false,
       "portableAcceptance": false,
       "msixInstalledAcceptance": false,
       "productionQualified": false,
-      "exeUnsignedPayloadReplacementVerified": false
+      "exeUnsignedPayloadReplacementVerified": false,
+      "portableUnsignedPayloadReplacementVerified": true
     },
     "readerLicenseRemediation": {
-      "status": "Real Windows Reader builds verify bundled Node notice and retain the application LICENSE for standalone and event-specific packages; CI acceptance pending.",
+      "status": "Standalone Reader inventory and Node/application license checks passed before Portable; event-specific Reader not reached. Combined final receipt pending.",
       "runtimeVersion": "26.15.0",
       "officialWindowsLicenseSha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9",
       "eventSpecificReaderInventoryProbePending": true,
       "ciVerified": false,
-      "finalLegalAcceptance": false
+      "finalLegalAcceptance": false,
+      "standaloneReaderCiVerified": true
+    },
+    "preparedIndependentComplianceReview": {
+      "latestDistributionExitFailureAndCorrection": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "workflowJobId": 148909852005,
+        "conclusion": "failure",
+        "completedSourceJobs": 7,
+        "passedWindowsDevelopmentRun": 48471166213,
+        "windowsRegression": {
+          "passed": 1272,
+          "failed": 0,
+          "skipped": 42
+        },
+        "unsignedMsix": {
+          "bytes": 75575977,
+          "sha256": "960cc9ef8b3034fbb82e52b799ec5c19d073c57757840830bb455c8ef02e5cc7",
+          "payloadFiles": 1211,
+          "applicationCount": 1,
+          "launcherDpiAwarenessVerified": true,
+          "actualWackExecuted": false
+        },
+        "actualNativeInventory": {
+          "files": 99,
+          "sha256": "ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa",
+          "expectedDigestMatched": true
+        },
+        "isolatedSourceReplacementPassed": true,
+        "unsignedMsixReplacementAndRestorationPassed": true,
+        "portableReplacementAndRestorationPassed": true,
+        "standaloneReaderInventoryReachedAndPassed": true,
+        "exe": {
+          "signatureVerified": true,
+          "previousReflectionExtractionMarkers": [
+            "loading-resources",
+            "assembly-loaded",
+            "resource-names-verified",
+            "payload-extracted"
+          ],
+          "childExitCode": null,
+          "childKilled": true,
+          "signal": "SIGTERM",
+          "timedOut": true,
+          "timeoutMs": 300000,
+          "diagnosis": "The PowerShell reflection child reported successful resource extraction but did not exit; the subsequent independent payload hash and EXE replacement checks were not reached. The reason for delayed process exit is not independently established.",
+          "correction": "Use the existing CI PowerShell 7 host and System.Reflection.Metadata PEReader, without loading or executing the installer assembly. Validate exactly three unique embedded resource names, nonexternal implementation, section bounds, nonoverlapping lengths, exact payload size, bounded chunked extraction and original installer SHA-256; retain all original signature, payload SHA-256, extracted inventory, functional replacement and restoration assertions.",
+          "correctedExecutionVerified": false
+        },
+        "eventSpecificReaderReached": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "publicSourceUrlVerified": false,
+        "productionQualified": false
+      },
+      "latestLibvipsReconstructionReceipt": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "workflowJobId": 148896545858,
+        "artifactId": 16367149378,
+        "artifactBytes": 8248992,
+        "artifactSha256": "833a4da21718d4ee9ea7405280cd43123cbb6fd9fcd8bdeab4eb4407050f78ff",
+        "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "originalDllExactReproductionConfirmedByJobLog": true,
+        "modifiedDllIndependentlyRehashed": true,
+        "zipCrcPassed": true,
+        "allFourMemberBytesIndependentlyRehashed": true,
+        "files": [
+          {
+            "path": "libvips-42.dll",
+            "bytes": 19018240,
+            "sha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7"
+          },
+          {
+            "path": "vips-999-dwbot-lab.patch",
+            "bytes": 214,
+            "sha256": "c76615f0a9c639b2a37e4b440ab71d252541a5e04192e04042fbb0af0744668a"
+          },
+          {
+            "path": "DLL-SHA256.txt",
+            "bytes": 65,
+            "sha256": "1d3880dc51c58d06af505fec478882e234a0ca5028f509389ba7aa0379b00150"
+          },
+          {
+            "path": "REBUILD-RECEIPT.json",
+            "bytes": 264,
+            "sha256": "129fabb1726bf6f30f41e5dcc4ca256bd2bf35ff72f018dad411ca73edc3bec3"
+          }
+        ],
+        "credentialIsolationLaunchChainSourceReviewed": {
+          "launcher": "packaging/windows/msix/Launcher.cs",
+          "supervisor": "src/runtime/owner-watchdog.js",
+          "storeFactory": "src/runtime/runtime-credential-store.js",
+          "store": "src/runtime/windows-credential-store.js",
+          "helper": "src/runtime/windows-credential-helper.ps1",
+          "launcherSetsModeFamilyRole": true,
+          "supervisorForkInheritsProcessEnvironment": true,
+          "credentialStoreSpawnInheritsProcessEnvironment": true,
+          "windowsExecutionVerified": false
+        },
+        "distributionReplacementJobId": 148909852005,
+        "distributionReplacementFinalReceiptVerified": false,
+        "productionQualified": false
+      },
+      "installedReaderExportHostReconciliation": {
+        "baseRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "launcher": "packaging/windows/msix/Launcher.cs",
+        "runtimeBuilder": "src/runtime/participant-viewer-package-builder.js",
+        "observedRestrictedPath": "Windows System32 and Windows directories only",
+        "previousDefaultExecutable": "powershell.exe",
+        "finding": "The Windows PowerShell v1.0 subdirectory is absent from the packaged launcher's restricted PATH. A PATH lookup from the packaged runtime is not a reliable way to launch the required event-specific export helper. Inherited PowerShell module paths can also select incompatible modules.",
+        "preparedCorrection": "Resolve the default or explicitly named Windows PowerShell executable under the absolute SystemRoot, supply only its own module search directory, preserve an explicitly supplied absolute alternative executable, use execFile without a shell. Keep original package builder, archive verifier, digest checks, size bounds, data-root checks and cleanup.",
+        "actualInstalledExportVerified": false,
+        "windowsRegressionPending": true,
+        "productionQualified": false
+      },
+      "latestSourceTagAndArtifactReconciliation": {
+        "sourceRevision": "f92e1ab1931804051832947da0e39a9f9f2d816d",
+        "workflowRunId": 48471166204,
+        "sourceTagReconciliation": {
+          "repository": "python/cpython-source-deps",
+          "resolvedReleaseTags": [
+            {
+              "tag": "bzip2-1.0.8",
+              "resolvedCommit": "05301997b2f9590f49c672cf3dfd3d3dfa7ad521",
+              "gitTree": "933e65e88f0a28f9bcbc8abe5a4c12e3f618c043",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "0017518be46a74c42c384c2468817818dc14230eb397cc44cbec8eca49c86039",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "libffi-3.4.4",
+              "resolvedCommit": "73b247f34ef3ae1859b8c2c34d321d34ebc5db15",
+              "gitTree": "dba0e3bd6143ae50d7017850345f7053775c6677",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "a18e62be35ff1da7c89f70db372aacc8124cec74463f7fe07149f5cddc18d81c",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "openssl-3.5.9",
+              "resolvedCommit": "9781f5eb703412922b70d69b4f1e10e54e1bd303",
+              "gitTree": "218cf1783eae052d06108c7ee27762346f2c6c73",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "50ad0c39fa602965d63de789276d229e58238641b62978620990dce89bac7b01",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "sqlite-3.53.4.0",
+              "resolvedCommit": "f048e6a40879da9828ca2cf3b260f3e0a26117fb",
+              "gitTree": "447f3e53865ab61c11b25209e6f5f8fcd62bab80",
+              "annotatedTagObject": "282605fee36d3c89c6a9f110508f7032f2448542",
+              "retainedArchiveSha256": "60df61a24e28296b704b4de286739787c622882d9407b98e9c49e2226f5debe1",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "mpdecimal-4.0.0",
+              "resolvedCommit": "48316ec025c1ebe500854c332be0a12c640c7301",
+              "gitTree": "1ecd3b3fb74d2b6c93f384b553a6023a88e0de34",
+              "annotatedTagObject": "780e21d43a92832d12c2add68fcc8e03cee38bcf",
+              "retainedArchiveSha256": "e8f7989a39085dfaee00efe17bcfc0893f6bcd81bb0f35e4e62e6e9e2c2e526b",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "xz-5.8.1.1",
+              "resolvedCommit": "665d407bd6bc941944db2152e4b5dca388ea586e",
+              "gitTree": "365fd3f7eaf56fee1625ff6ec9e4bea5ea033f3c",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "1e904012b31d76fa96d072369b5413b5fc515d97e4ee0927221142f773dd81b7",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "zlib-ng-2.2.4",
+              "resolvedCommit": "a502e047655c31db29601def76ad6539acacf43d",
+              "gitTree": "897870eecd4dd0e8cc94db018ddb09bc01348671",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "f0546d4b4389ad0229a42ffa150ca5ff5cf777fd6e97d5714c4b9c2dd5bec25e",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            },
+            {
+              "tag": "zstd-1.5.7",
+              "resolvedCommit": "eef946ae8cf1591c0e5cc5f43486210768647c2e",
+              "gitTree": "65df13bfb803791fd5d2073f3ce86a8743dd05ff",
+              "annotatedTagObject": null,
+              "retainedArchiveSha256": "b24001e624455b3c02204444f830cc83ad406b419bef9ac647046d3104a4d307",
+              "revisionMatchesRetainedPin": true,
+              "treeMatchesRetainedPin": true
+            }
+          ],
+          "allEightReleaseTagCommitsAndTreesMatchRetainedPins": true,
+          "officialCompressedTagArchiveBytesIndependentlyVerified": false,
+          "historicalCompiledBinaryCorrespondenceVerified": false,
+          "scope": "Git release references resolved through annotated tags where applicable. Exact pinned source trees agree; compressed archive SHA-256 identities and historical binary reconstruction remain separate."
+        },
+        "nativeNotices": {
+          "artifactId": 16365906454,
+          "artifactBytes": 457369,
+          "artifactSha256": "e24ebbe4c11dd804c9807cfc0c993d648f122418a8cf7e1c64e42d4b94e3cc0b",
+          "receiptSha256": "5807153eb68e234ad0f919c385e76e7b55b4c703e863e3e75b8c1ef4974344c1",
+          "canonicalSortedPathSizeHashJsonSha256": "c64ad467fed0bf834dec7fa5241bc83ac7a133f6a487358ed83cad5c1e04093e",
+          "originalSourceArchiveArtifactId": 16365677702,
+          "all32SourceArchivesRehashed": true,
+          "noticeFiles": 136,
+          "sourceMemberByteMatches": 136,
+          "originalLinkedMembers": 9,
+          "originalEmptyMembers": 1,
+          "comparisonArtifactId": 16349917741,
+          "changedNoticeFiles": 0,
+          "zipCrcPassed": true,
+          "completeCopyrightCoverage": false
+        },
+        "cargoCAdditionalRegistry": {
+          "artifactId": 16364798345,
+          "artifactBytes": 16141090,
+          "artifactSha256": "3fa9da2067d34134a06104b19b55c8896af8d3c894860b5fd495c7436596a76c",
+          "receiptSha256": "e100ff75ef936717d8aa0fa2f9413da675fb88848c5a01d5350e4c3e0a17a524",
+          "originalComparisonArtifactId": 16350396866,
+          "toolchainLockArtifactId": 16348284910,
+          "cargoCLockSha256": "8a5d9bad62a910c65f542842a9df4376973f439a332da79e28bb7f818c8abe36",
+          "all79RegistryArchivesMatchOriginalLockAndPriorArtifact": true,
+          "unmatchedIdentitySha256": "f46d565ef0df91996b812600dd047a0ed40d3e1bebc425bfbbe2ae26760f3914",
+          "changedArchives": 0,
+          "zipCrcPassed": true,
+          "totalLockedRegistryIdentities": 410,
+          "previouslyVerifiedOriginalOverlap": 132,
+          "previouslyVerifiedVendoredIdentities": 199,
+          "vendoredOriginalCompressedCrateBytesVerified": false,
+          "compiledDependencyApplicabilityVerified": false
+        },
+        "lxml": {
+          "artifactId": 16367015013,
+          "artifactBytes": 3335,
+          "artifactSha256": "b4990f9e1763436a6cc4249ca17bb9a7474e767cc628d5c79fbbef6813c1a73e",
+          "receiptSha256": "213a68151e737ad8d45ee6f53c8baee69a74083c932e518c41cebd63986fd8c0",
+          "sourcePatchSha256": "94775490f07429a18f0d63fa890156ad2c3965c65ccaf404bcc5d5252ef7154d",
+          "historicalArtifactId": 16141566107,
+          "originalNativeExtensionsIndependentlyRehashed": 7,
+          "rebuiltBaselineDifferentExtensions": 7,
+          "originalAndRestoredReceiptIdentical": true,
+          "modifiedMarkerObservedInReceipt": true,
+          "sourceModifiedStaticRelinkingVerifiedInReceipt": true,
+          "historicalBinaryCorrespondenceVerified": false,
+          "zipCrcPassed": true
+        },
+        "draftPartialAsset": {
+          "releaseId": 474515642,
+          "assetId": 852973269,
+          "originalArtifactId": 16232750619,
+          "bytes": 87999447,
+          "sha256": "d5c486865d0ca3c823885cb7e1f1ed808aba914c007dc8a0f31447ec4184494e",
+          "originalCiZipIndependentlyDownloadedAndRehashed": true,
+          "draftAssetMetadataMatchesOriginalCiArtifact": true,
+          "zipCrcPassed": true,
+          "originalNativeArchiveCount": 12,
+          "allTwelveOriginalArchiveBytesMatchLatestCombinedCollection": true,
+          "latestCombinedArtifactId": 16365677702,
+          "canonicalSortedPathSizeHashJsonSha256": "9b8b1ef8185239bdef2ec992fbd7f452abbf9b564df53950f336f548a2f3ea5d",
+          "additionalDistinctOriginalArchiveCoverage": 0,
+          "retainDraftAssetUntilFinalOwnerDecision": true,
+          "draftAssetBytesDirectlyDownloaded": false,
+          "scope": "Reconciles independently downloaded original CI artifact with release asset metadata; no direct release download, removal, upload or publication."
+        },
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "publicSourceUrlVerified": false,
+        "productionQualified": false
+      },
+      "preparedAgainstRevision": "08a76835dac7dc4fde3a914c90123ed8447bddcf",
+      "historicalCpythonRuntimeLicenseAssembly": {
+        "historicalArtifact": {
+          "id": 16141566107,
+          "sha256": "5f9824d08fad5dc1dfbbfe98cd02fa7aaff951d18a51d2c4192b7482b4070210",
+          "bytes": 150022163
+        },
+        "sourceSnapshotArtifact": {
+          "id": 16349673082,
+          "sha256": "f72faceba95e600c7c3c80d3b0765822f0b1e287995cffa863656e7823a1c004"
+        },
+        "cpythonRevision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+        "aggregatePath": "python/LICENSE.txt",
+        "aggregateBytes": 35407,
+        "aggregateSha256": "935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68",
+        "aggregateGitBlobSha1": "628eeb27a6aeb4eb9d20102f9fb96ff452ff84c1",
+        "assemblyTarget": "PCbuild/regen.targets:_RegenLicense",
+        "assemblyTargetSha256": "ef1018b6afca099189fe457749ba4cdd8b5055fde2f16e1ec1fb7fc0d365b23e",
+        "layoutSourceSha256": "96031b2d43d84002c07717cb1d7bf8b52d817c3971f7041066820e4c6a1215ef",
+        "assemblySeparator": "CRLF after each of the eight inputs; first two source texts converted to CRLF, all other input bytes preserved",
+        "orderedInputs": [
+          {
+            "component": "CPython",
+            "repository": "python/cpython",
+            "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "sourcePath": "LICENSE",
+            "sourceBytes": 13804,
+            "sourceSha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+            "sourceGitBlobSha1": "20cf39097c68baa17cc566b64e76d34ebf034044",
+            "lineEndingConversion": "CRLF",
+            "aggregateOffset": 0,
+            "aggregateBytes": 14081,
+            "aggregateSha256": "db693914a7f6d42f1d3e09c10eda1482e5d94ed4c70a769476ae8d722a9be1ce"
+          },
+          {
+            "component": "Microsoft Distributable Code",
+            "repository": "python/cpython",
+            "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "sourcePath": "PC/crtlicense.txt",
+            "sourceBytes": 1738,
+            "sourceSha256": "3c71b3ae243121f6f227374cd1ef7c59ed07b1969b330d0e947f91a3a1b3fd73",
+            "sourceGitBlobSha1": "f86841f263efe824f4336d162a6662881a7aad10",
+            "lineEndingConversion": "CRLF",
+            "aggregateOffset": 14083,
+            "aggregateBytes": 1779,
+            "aggregateSha256": "f6e4378a4546519686cafb7d58e68a9a7a1a252631ada433dd287b809566f002"
+          },
+          {
+            "component": "Bzip2",
+            "repository": "python/cpython-source-deps",
+            "revision": "05301997b2f9590f49c672cf3dfd3d3dfa7ad521",
+            "sourcePath": "LICENSE",
+            "sourceBytes": 1896,
+            "sourceSha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3",
+            "sourceGitBlobSha1": "81a37eab7a5be1a34456f38adb74928cc9073e9b",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 15864,
+            "aggregateBytes": 1896,
+            "aggregateSha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3"
+          },
+          {
+            "component": "Libffi",
+            "repository": "python/cpython-source-deps",
+            "revision": "73b247f34ef3ae1859b8c2c34d321d34ebc5db15",
+            "sourcePath": "LICENSE",
+            "sourceBytes": 1132,
+            "sourceSha256": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388",
+            "sourceGitBlobSha1": "75d1bce11f9118ccfd96b24a2e49af078da1b469",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 17762,
+            "aggregateBytes": 1132,
+            "aggregateSha256": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388"
+          },
+          {
+            "component": "Zstandard BSD",
+            "repository": "python/cpython-source-deps",
+            "revision": "eef946ae8cf1591c0e5cc5f43486210768647c2e",
+            "sourcePath": "LICENSE",
+            "sourceBytes": 1549,
+            "sourceSha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+            "sourceGitBlobSha1": "75800288cc243f164b9d130f125e2ffae28f8e39",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 18896,
+            "aggregateBytes": 1549,
+            "aggregateSha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+          },
+          {
+            "component": "OpenSSL",
+            "repository": "python/cpython-bin-deps",
+            "revision": "ddb46a415b4995440723183e644f8d2c346567a2",
+            "sourcePath": "amd64/LICENSE.txt",
+            "sourceBytes": 10352,
+            "sourceSha256": "ed72ce2b51ee58f117e5a021e2e04af158857f40269fbc03491f0b2a99dbcc96",
+            "sourceGitBlobSha1": "3e705150955c622ca1e9d2c71a9c3dfe2c830fcb",
+            "verification": "Historical exact member bytes match upstream Git blob identity",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 20447,
+            "aggregateBytes": 10352,
+            "aggregateSha256": "ed72ce2b51ee58f117e5a021e2e04af158857f40269fbc03491f0b2a99dbcc96"
+          },
+          {
+            "component": "Tcl",
+            "repository": "python/cpython-bin-deps",
+            "revision": "907f3f4de820cb74fc8fb4431a39beae4c690915",
+            "sourcePath": "amd64/tcllicense.terms",
+            "sourceBytes": 2295,
+            "sourceSha256": "41613eabfc08921a7da9c4bfd7f3ce5d5406f55214b253d89f392ed86eebeb8f",
+            "sourceGitBlobSha1": "393489a07af7eccf240029f62ce513e6fdc1e96e",
+            "verification": "Historical exact member bytes match upstream Git blob identity",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 30801,
+            "aggregateBytes": 2295,
+            "aggregateSha256": "41613eabfc08921a7da9c4bfd7f3ce5d5406f55214b253d89f392ed86eebeb8f"
+          },
+          {
+            "component": "Tk",
+            "repository": "python/cpython-bin-deps",
+            "revision": "907f3f4de820cb74fc8fb4431a39beae4c690915",
+            "sourcePath": "amd64/tklicense.terms",
+            "sourceBytes": 2307,
+            "sourceSha256": "0d1e4405f6273f091732764ed89b57066be63ce64869be6c71ea337dc4f2f9b5",
+            "sourceGitBlobSha1": "393162fe6a21e09b0fbadd5945f5105e54dcac40",
+            "verification": "Historical exact member bytes match upstream Git blob identity",
+            "lineEndingConversion": "none",
+            "aggregateOffset": 33098,
+            "aggregateBytes": 2307,
+            "aggregateSha256": "0d1e4405f6273f091732764ed89b57066be63ce64869be6c71ea337dc4f2f9b5"
+          }
+        ],
+        "exactHistoricalLicenseAssemblyReproduced": true,
+        "sourceArchiveMembers": {
+          "5e58eaad7c58df58dfa8ea549c87996e01dd1077": {
+            "filename": "python-cpython-5e58eaad7c58df58dfa8ea549c87996e01dd1077.tar.gz",
+            "bytes": 36515474,
+            "sha256": "fa59207f86b103380e1a7d1788207e49ba6f4f81ed46db0acab542f6179aaf11"
+          },
+          "05301997b2f9590f49c672cf3dfd3d3dfa7ad521": {
+            "filename": "python-cpython-source-deps-05301997b2f9590f49c672cf3dfd3d3dfa7ad521.tar.gz",
+            "bytes": 817240,
+            "sha256": "0017518be46a74c42c384c2468817818dc14230eb397cc44cbec8eca49c86039"
+          },
+          "73b247f34ef3ae1859b8c2c34d321d34ebc5db15": {
+            "filename": "python-cpython-source-deps-73b247f34ef3ae1859b8c2c34d321d34ebc5db15.tar.gz",
+            "bytes": 1376038,
+            "sha256": "a18e62be35ff1da7c89f70db372aacc8124cec74463f7fe07149f5cddc18d81c"
+          },
+          "eef946ae8cf1591c0e5cc5f43486210768647c2e": {
+            "filename": "python-cpython-source-deps-eef946ae8cf1591c0e5cc5f43486210768647c2e.tar.gz",
+            "bytes": 2439949,
+            "sha256": "b24001e624455b3c02204444f830cc83ad406b419bef9ac647046d3104a4d307"
+          },
+          "9781f5eb703412922b70d69b4f1e10e54e1bd303": {
+            "filename": "python-cpython-source-deps-9781f5eb703412922b70d69b4f1e10e54e1bd303.tar.gz",
+            "bytes": 53483463,
+            "sha256": "50ad0c39fa602965d63de789276d229e58238641b62978620990dce89bac7b01"
+          },
+          "48316ec025c1ebe500854c332be0a12c640c7301": {
+            "filename": "python-cpython-source-deps-48316ec025c1ebe500854c332be0a12c640c7301.tar.gz",
+            "bytes": 319520,
+            "sha256": "e8f7989a39085dfaee00efe17bcfc0893f6bcd81bb0f35e4e62e6e9e2c2e526b"
+          },
+          "665d407bd6bc941944db2152e4b5dca388ea586e": {
+            "filename": "python-cpython-source-deps-665d407bd6bc941944db2152e4b5dca388ea586e.tar.gz",
+            "bytes": 589571,
+            "sha256": "1e904012b31d76fa96d072369b5413b5fc515d97e4ee0927221142f773dd81b7"
+          },
+          "a502e047655c31db29601def76ad6539acacf43d": {
+            "filename": "python-cpython-source-deps-a502e047655c31db29601def76ad6539acacf43d.tar.gz",
+            "bytes": 2417853,
+            "sha256": "f0546d4b4389ad0229a42ffa150ca5ff5cf777fd6e97d5714c4b9c2dd5bec25e"
+          },
+          "f048e6a40879da9828ca2cf3b260f3e0a26117fb": {
+            "filename": "python-cpython-source-deps-f048e6a40879da9828ca2cf3b260f3e0a26117fb.tar.gz",
+            "bytes": 2946637,
+            "sha256": "60df61a24e28296b704b4de286739787c622882d9407b98e9c49e2226f5debe1"
+          }
+        },
+        "coverage": [
+          {
+            "component": "CPython",
+            "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "sourcePath": "LICENSE",
+            "bytes": 13804,
+            "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+            "gitBlobSha1": "20cf39097c68baa17cc566b64e76d34ebf034044",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Original aggregate and retained upstream notice",
+            "supplementalRepositoryPath": "licenses/CPYTHON-UPSTREAM-LICENSE.txt"
+          },
+          {
+            "component": "Microsoft Distributable Code",
+            "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "sourcePath": "PC/crtlicense.txt",
+            "bytes": 1738,
+            "sha256": "3c71b3ae243121f6f227374cd1ef7c59ed07b1969b330d0e947f91a3a1b3fd73",
+            "gitBlobSha1": "f86841f263efe824f4336d162a6662881a7aad10",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Original aggregate"
+          },
+          {
+            "component": "Bzip2 1.0.8",
+            "revision": "05301997b2f9590f49c672cf3dfd3d3dfa7ad521",
+            "sourcePath": "LICENSE",
+            "bytes": 1896,
+            "sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3",
+            "gitBlobSha1": "81a37eab7a5be1a34456f38adb74928cc9073e9b",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Original aggregate"
+          },
+          {
+            "component": "Libffi 3.4.4",
+            "revision": "73b247f34ef3ae1859b8c2c34d321d34ebc5db15",
+            "sourcePath": "LICENSE",
+            "bytes": 1132,
+            "sha256": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388",
+            "gitBlobSha1": "75d1bce11f9118ccfd96b24a2e49af078da1b469",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Original aggregate contains exact CPython dependency notice; separately retained upstream mirror is not the same Git blob",
+            "supplementalRepositoryPath": "licenses/LIBFFI-LICENSE.txt"
+          },
+          {
+            "component": "OpenSSL 3.5.9",
+            "revision": "9781f5eb703412922b70d69b4f1e10e54e1bd303",
+            "sourcePath": "LICENSE.txt",
+            "bytes": 10175,
+            "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+            "gitBlobSha1": "49cc83d2ee29d13453188217f0e4edd70c7f842f",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Source notice matches aggregate after whitespace normalization; binary dependency notice matches exact aggregate bytes"
+          },
+          {
+            "component": "Mpdecimal 4.0.0",
+            "revision": "48316ec025c1ebe500854c332be0a12c640c7301",
+            "sourcePath": "COPYRIGHT.txt",
+            "bytes": 1285,
+            "sha256": "2713324211652ce4a60e6e21e54f9dc3004299e591b0933a352f1a89c5fb53c2",
+            "gitBlobSha1": "a78c3f6abf749f384a54d1fad0a2800457cfead7",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Absent in aggregate; exact supplemental notice retained",
+            "supplementalRepositoryPath": "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt"
+          },
+          {
+            "component": "Mpdecimal documentation",
+            "revision": "48316ec025c1ebe500854c332be0a12c640c7301",
+            "sourcePath": "doc/COPYRIGHT.txt",
+            "bytes": 2943,
+            "sha256": "25329ef0e2a8823b88786a39f168304a65a3138f720ab39ffc1e9fbee67b74a9",
+            "gitBlobSha1": "fd3c2764bf2178d91785f2493aeb514eea5a28f1",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Absent in aggregate; exact supplemental notice retained",
+            "supplementalRepositoryPath": "licenses/MPDECIMAL-4.0.0-DOCUMENTATION-COPYRIGHT.txt"
+          },
+          {
+            "component": "XZ/liblzma 0BSD",
+            "revision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+            "sourcePath": "COPYING.0BSD",
+            "bytes": 618,
+            "sha256": "54a423f7b2c890a1e4d6541f88f4e5702c0414988ba3f6247f4578d3b8bca5b7",
+            "gitBlobSha1": "4a9be38928b35bb910d58d63aa91eb1963c7784a",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Text occurs in aggregate (also Python documentation license); upstream assembly does not append XZ separately; supplemental exact text retained",
+            "supplementalRepositoryPath": "licenses/XZ-5.8.1.1-0BSD.txt"
+          },
+          {
+            "component": "XZ licensing applicability",
+            "revision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+            "sourcePath": "COPYING",
+            "bytes": 3119,
+            "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8",
+            "gitBlobSha1": "ef3371389d7d45db6593a146fd9e027347f3122c",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Absent in aggregate; exact supplemental notice retained",
+            "supplementalRepositoryPath": "licenses/XZ-5.8.1.1-COPYING.txt"
+          },
+          {
+            "component": "Zstandard 1.5.7 BSD",
+            "revision": "eef946ae8cf1591c0e5cc5f43486210768647c2e",
+            "sourcePath": "LICENSE",
+            "bytes": 1549,
+            "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+            "gitBlobSha1": "75800288cc243f164b9d130f125e2ffae28f8e39",
+            "normalizedFullSourceTextOccursInAggregate": true,
+            "disposition": "Original aggregate; BSD election not GPL for libzstd"
+          },
+          {
+            "component": "Zlib-ng 2.2.4",
+            "revision": "a502e047655c31db29601def76ad6539acacf43d",
+            "sourcePath": "LICENSE.md",
+            "bytes": 867,
+            "sha256": "6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee",
+            "gitBlobSha1": "e866d7ac18620a2229727e3a0512ab688176cbd8",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Absent in aggregate; exact supplemental license matches retained zlib-ng 2.3.3 license blob",
+            "supplementalRepositoryPath": "licenses/ZLIB-NG-LICENSE.txt"
+          },
+          {
+            "component": "Expat",
+            "revision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "sourcePath": "Modules/expat/COPYING",
+            "bytes": 1144,
+            "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+            "gitBlobSha1": "c6d184a8aae845ce7bf4d195b214d8244d457f8f",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Absent in aggregate; retained notice Git blob matches vendored CPython notice",
+            "supplementalRepositoryPath": "licenses/EXPAT-COPYING.txt"
+          },
+          {
+            "component": "SQLite 3.53.4",
+            "revision": "f048e6a40879da9828ca2cf3b260f3e0a26117fb",
+            "sourcePath": "sqlite3.h",
+            "bytes": 690838,
+            "sha256": "919e7f2e8ed1d8f56ac17b412b8971c76aa5d1a879752cc6058f75e7d5910e1d",
+            "gitBlobSha1": "c91b81c08f55c362db136d3b0c123b8c03021423",
+            "normalizedFullSourceTextOccursInAggregate": false,
+            "disposition": "Public-domain declaration in retained source; no separate aggregate assembly input"
+          }
+        ],
+        "actualBinaryCorrespondence": [
+          {
+            "path": "python/libffi-8.dll",
+            "bytes": 39696,
+            "sha256": "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a",
+            "upstreamRepository": "python/cpython-bin-deps",
+            "upstreamRevision": "94cb9a1c7feb608adf2b9f8fe2dbd6925ffbf90d",
+            "upstreamPath": "amd64/libffi-8.dll",
+            "upstreamGitBlobSha1": "8ebbbe8d5f3be43c2c27a2454e76d809954185fd",
+            "exactBytesMatch": true
+          },
+          {
+            "path": "python/libcrypto-3.dll",
+            "bytes": 6021880,
+            "sha256": "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319",
+            "upstreamRepository": "python/cpython-bin-deps",
+            "upstreamRevision": "ddb46a415b4995440723183e644f8d2c346567a2",
+            "upstreamPath": "amd64/libcrypto-3.dll",
+            "upstreamGitBlobSha1": "399f1cf5996d1d08fcbefd27ad62cb18dd48cfd7",
+            "exactBytesMatch": true
+          },
+          {
+            "path": "python/libssl-3.dll",
+            "bytes": 1308920,
+            "sha256": "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32",
+            "upstreamRepository": "python/cpython-bin-deps",
+            "upstreamRevision": "ddb46a415b4995440723183e644f8d2c346567a2",
+            "upstreamPath": "amd64/libssl-3.dll",
+            "upstreamGitBlobSha1": "3bb676be4071a5dcc54b53a605760c64fec66880",
+            "exactBytesMatch": true
+          },
+          {
+            "path": "python/libtommath.dll",
+            "bytes": 95456,
+            "sha256": "a3a456c80ff33b80e87891ec77f796df350b0739f3354fd0fa33f894fc656ddb",
+            "upstreamRepository": "python/cpython-bin-deps",
+            "upstreamRevision": "907f3f4de820cb74fc8fb4431a39beae4c690915",
+            "upstreamPath": "amd64/bin/libtommath.dll",
+            "upstreamGitBlobSha1": "856af88d7e51af58d705d9b187a0b151880bafee",
+            "normalizedBytes": 81408,
+            "certificateTableBytes": 14048,
+            "normalization": "Remove appended certificate table; zero PE security-directory offset/size and checksum. No original file changed.",
+            "exactBytesMatch": false,
+            "normalizedBytesMatch": true,
+            "sourceRebuildVerified": false
+          }
+        ],
+        "pdbEvidence": {
+          "nativeFilesInspected": 94,
+          "recordsRecovered": 32,
+          "linkerVersionCounts": {
+            "14.0": 1,
+            "14.34": 1,
+            "14.44": 9,
+            "14.50": 2,
+            "14.51": 81
+          },
+          "records": [
+            {
+              "path": "python/libcrypto-3.dll",
+              "bytes": 6021880,
+              "sha256": "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319",
+              "linkerVersion": "14.44",
+              "pdbBasename": "libcrypto-3.pdb",
+              "pdbGuid": "c063627f-f580-4593-97b5-5db250f85a6a",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/libssl-3.dll",
+              "bytes": 1308920,
+              "sha256": "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32",
+              "linkerVersion": "14.44",
+              "pdbBasename": "libssl-3.pdb",
+              "pdbGuid": "36ca3705-5bb0-4e0a-a403-2a520772cfb9",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/pyexpat.pyd",
+              "bytes": 215264,
+              "sha256": "2970cef7642e14721b4791bf40720d25f5c9fb8df4d78c725bd859391d6dec51",
+              "linkerVersion": "14.51",
+              "pdbBasename": "pyexpat.pdb",
+              "pdbGuid": "5a4e440f-1f2a-479c-8841-8d9c24fb9929",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/python.exe",
+              "bytes": 105696,
+              "sha256": "d4e19e9a33268fb0ce575a24ab2d4b85972524f1933df008a6befc14dce19fbd",
+              "linkerVersion": "14.51",
+              "pdbBasename": "python.pdb",
+              "pdbGuid": "a5a97cb7-1cdf-41d9-bc8e-5e4ed833ff44",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/python3.dll",
+              "bytes": 76512,
+              "sha256": "e394c32bb9e2f0d813f4ed5b858ba717e54e3e6547cd36a8d8aaee66b9ca347f",
+              "linkerVersion": "14.51",
+              "pdbBasename": "python3.pdb",
+              "pdbGuid": "a26ea0ab-5052-49cf-ad2d-bbd872abe880",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/python315.dll",
+              "bytes": 7910624,
+              "sha256": "9862572fd449f32a62c1eaec2c6750a9c9fa512f4c9c2ea0e66776cf9212b7c2",
+              "linkerVersion": "14.51",
+              "pdbBasename": "python315.pdb",
+              "pdbGuid": "cd14fb8e-b3c2-4e4c-a214-dc675b4cae92",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/python3t.dll",
+              "bytes": 76512,
+              "sha256": "c4c1db006228553e4b728b7856b74a007384e608c7b07e6ae8e0d8251d077e5b",
+              "linkerVersion": "14.51",
+              "pdbBasename": "python3t.pdb",
+              "pdbGuid": "b2ce9307-ab69-422d-b478-3cd944f9faab",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/pythonw.exe",
+              "bytes": 104160,
+              "sha256": "eec71feb5d41f43b707a1736e8c3a510bd667bc5e1062de924cc24a7713eace0",
+              "linkerVersion": "14.51",
+              "pdbBasename": "pythonw.pdb",
+              "pdbGuid": "edb57c98-c66e-4ae9-a4ff-87c6babbe987",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/select.pyd",
+              "bytes": 32992,
+              "sha256": "d39e00967809d2d2cf8aea78f6fd39923cfb4ad426ccd19bbfe7163020dafffe",
+              "linkerVersion": "14.51",
+              "pdbBasename": "select.pdb",
+              "pdbGuid": "b94abd7f-d44c-4833-8824-8db06ace15c4",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/sqlite3.dll",
+              "bytes": 1683680,
+              "sha256": "73530e8f4555605d716352ee98fe0ce205a09e5eec57e7e6360d4c915efcacd8",
+              "linkerVersion": "14.51",
+              "pdbBasename": "sqlite3.pdb",
+              "pdbGuid": "280759ab-93ea-49e0-8049-eaae79b5a432",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/unicodedata.pyd",
+              "bytes": 753376,
+              "sha256": "ba69f643918cc520331c6a13d489d642131be23dd649d05e0cd1068fae92e76d",
+              "linkerVersion": "14.51",
+              "pdbBasename": "unicodedata.pdb",
+              "pdbGuid": "7dc501eb-b84d-4ea2-ac18-69e4865fbac2",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/vcruntime140.dll",
+              "bytes": 178616,
+              "sha256": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+              "linkerVersion": "14.50",
+              "pdbBasename": "vcruntime140.amd64.pdb",
+              "pdbGuid": "372a71f2-0351-d8e0-3fdd-ea56aab7f238",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/vcruntime140_1.dll",
+              "bytes": 50112,
+              "sha256": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+              "linkerVersion": "14.50",
+              "pdbBasename": "vcruntime140_1.amd64.pdb",
+              "pdbGuid": "9aea08d0-3bc4-d555-680b-b28b6896ed92",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/winsound.pyd",
+              "bytes": 32480,
+              "sha256": "7db6013f33689d7f56e218073fc6af7a3c1548b2089915b6ef558722826eec8b",
+              "linkerVersion": "14.51",
+              "pdbBasename": "winsound.pdb",
+              "pdbGuid": "5b88922b-90ff-49e2-a9d2-4a374793fb94",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_asyncio.pyd",
+              "bytes": 78048,
+              "sha256": "fb0768cc8b00cee43638bea2770cae08f2076298ec3db07634818448b6ad67c9",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_asyncio.pdb",
+              "pdbGuid": "73eb87cb-452d-4b03-b9e0-62bd0f3f284d",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_bz2.pyd",
+              "bytes": 86240,
+              "sha256": "2ae45b2ff932dc8a864c862d8150eb3f5b55e60e3e74ec554c4f52c4f1ad81e0",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_bz2.pdb",
+              "pdbGuid": "6b474d8c-55d1-4a23-a2cd-3a70f7256666",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_ctypes.pyd",
+              "bytes": 144096,
+              "sha256": "8bb22628ae859877b1cf55381c1a8cf54bb0aa70c56295053bc3303262e21c87",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_ctypes.pdb",
+              "pdbGuid": "bc9edc78-355a-4b2e-a7cd-aa766366fefe",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_decimal.pyd",
+              "bytes": 326368,
+              "sha256": "93360ba1650bf5f1a673aac22d444ad2d33a039550926f325ad19dafd950e04c",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_decimal.pdb",
+              "pdbGuid": "d0822ff6-deff-4643-a959-9d3340c76e99",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_elementtree.pyd",
+              "bytes": 145632,
+              "sha256": "7176037f79c25da745403e0f9db184f0d2046eef84ce976c790ff684a202e610",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_elementtree.pdb",
+              "pdbGuid": "1a5a580a-d625-4c2c-8bf2-be24d8bcfa1c",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_hashlib.pyd",
+              "bytes": 72928,
+              "sha256": "3cfb95355576805d6362b878d2207e254125887fce12ff8199becab34beb0694",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_hashlib.pdb",
+              "pdbGuid": "1b1582c3-eac7-4118-8313-7c8eda40423e",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_lzma.pyd",
+              "bytes": 171744,
+              "sha256": "d9033e94387aa70777d23514263d342486899256ffc14478be6bb1e6a0b05683",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_lzma.pdb",
+              "pdbGuid": "f67b17dc-8f63-48ed-a778-5ddff10979e0",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_multiprocessing.pyd",
+              "bytes": 38112,
+              "sha256": "df1c1a1226a481db6536b6ed697150bc6a34052e4c2cc2ddde59ebda84a68fd6",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_multiprocessing.pdb",
+              "pdbGuid": "6085c269-8a4a-488f-914d-7a69a860b7c5",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_overlapped.pyd",
+              "bytes": 58080,
+              "sha256": "077d6a9ce8a3d379a06d78ac4be2efcf35006fff6cd5be4cd5f574d83e7a9c01",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_overlapped.pdb",
+              "pdbGuid": "6a4bd825-bad2-4b75-a58a-3373209d18a3",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_queue.pyd",
+              "bytes": 36064,
+              "sha256": "00206e5ea1be8b648ca07d1e68ee244a8d0ee1f4126661187dbe3551c68f6e3b",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_queue.pdb",
+              "pdbGuid": "9723d404-a997-4041-8a92-d4befa972fb0",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_remote_debugging.pyd",
+              "bytes": 188640,
+              "sha256": "dda2ce527761371a7acaa0fb5f7e96489b782ffc68dd1f582c04ad6bd967def8",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_remote_debugging.pdb",
+              "pdbGuid": "2c637960-366a-4a25-a3a7-ac3e17adc401",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_socket.pyd",
+              "bytes": 88288,
+              "sha256": "ba52c110c0cbc429add306acccf86dd2f77c777a9db68df7cddfc4489e91bce7",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_socket.pdb",
+              "pdbGuid": "9f3ece98-9118-4286-92c0-b58b78ab3786",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_sqlite3.pyd",
+              "bytes": 132320,
+              "sha256": "851e8bfa65328162ddad2dff9f7c213f8eceb2d90baf179aa472704ec3ca6295",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_sqlite3.pdb",
+              "pdbGuid": "f91d7ce3-5ce9-45f0-82ff-23ecf35fa269",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_ssl.pyd",
+              "bytes": 200416,
+              "sha256": "a9c54ec4d115597880e0e44ff26b740328d0388a777dfb613d3aa2eb66b31e49",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_ssl.pdb",
+              "pdbGuid": "4c316178-44cd-4398-92b8-1acdceca64fc",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_uuid.pyd",
+              "bytes": 27872,
+              "sha256": "a3380826957922fae7350f5ea64fface688bf55c79e086823a4b1d50455a9bfa",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_uuid.pdb",
+              "pdbGuid": "35b69dfa-25d1-4fc5-8ea1-10a8808b5392",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_wmi.pyd",
+              "bytes": 39648,
+              "sha256": "0650bf237b3f556ba844ba372fef6de1b65d618a608014405360aef83f8a4e34",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_wmi.pdb",
+              "pdbGuid": "bfd5dda9-a09c-488a-acc8-d31925133f0a",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_zoneinfo.pyd",
+              "bytes": 51424,
+              "sha256": "d2e531fb814650d3128779f92e032127e0082258441b255e81dadcc0cda13d33",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_zoneinfo.pdb",
+              "pdbGuid": "3dead6a5-b434-4fde-ae3d-2e5877a32e0c",
+              "pdbAge": 1
+            },
+            {
+              "path": "python/_zstd.pyd",
+              "bytes": 506592,
+              "sha256": "a977471edf7b6712a9e89ada98b79b1973c79740632f820b67365f242b5e05cc",
+              "linkerVersion": "14.51",
+              "pdbBasename": "_zstd.pdb",
+              "pdbGuid": "a3374eeb-dc78-42a0-a42c-de70a5148085",
+              "pdbAge": 1
+            }
+          ],
+          "pdbSymbolFilesVerified": false,
+          "historicalCompilerExecutablesVerified": false,
+          "meaning": "CodeView identifiers are embedded in the examined PE bytes; they do not establish compiler identity or exact source correspondence."
+        },
+        "buildDefinitionEvidence": [
+          {
+            "path": "PCbuild/regen.targets",
+            "sha256": "ef1018b6afca099189fe457749ba4cdd8b5055fde2f16e1ec1fb7fc0d365b23e",
+            "gitBlobSha1": "9552e73ef6a2eca91868cfca7921290da5447709"
+          },
+          {
+            "path": "PC/layout/main.py",
+            "sha256": "96031b2d43d84002c07717cb1d7bf8b52d817c3971f7041066820e4c6a1215ef",
+            "gitBlobSha1": "f70a26b2b296591b20cc9e022aff626ad16f755b"
+          },
+          {
+            "path": "PCbuild/pythoncore.vcxproj",
+            "sha256": "5ae474f817d503567fbecb68c1d84f9a81cd4851d10029ed84d13d596d5a0a9c",
+            "gitBlobSha1": "dfe31aa8417262f152265a3c53224d0f667412c9"
+          },
+          {
+            "path": "PCbuild/pyexpat.vcxproj",
+            "sha256": "fa4aa43bdc0f02542ea9d0829ce909858fea42c20ef1df1863680545947b5cb1",
+            "gitBlobSha1": "ae9ad59197b591505b149d6036cd2507e11d8f88"
+          },
+          {
+            "path": "PCbuild/_decimal.vcxproj",
+            "sha256": "40247312375109d52ea530be3ce41ee7e1195766d9270696e21d799dabab28b8",
+            "gitBlobSha1": "3ba49370d583ddc39b38a20b2abc0fab16203000"
+          },
+          {
+            "path": "PCbuild/_bz2.vcxproj",
+            "sha256": "c06825037ba88e3a9604ab68a1684823b6c90af39888204377227131c82efce9",
+            "gitBlobSha1": "e0dc6ec187a08d4b7afe95ccfee47b36760f89ce"
+          },
+          {
+            "path": "PCbuild/_lzma.vcxproj",
+            "sha256": "ecd55a553123a8c7754bd8a52c6e12369662afcbdf67d31827cf81b5201b115b",
+            "gitBlobSha1": "40107d4b76cd53b339a1acba0885e72449743f6b"
+          },
+          {
+            "path": "PCbuild/liblzma.vcxproj",
+            "sha256": "bf78ea0796515a418f7da49c5dbf42073236751a7e9410917c7e26fff5352d10",
+            "gitBlobSha1": "75d4e16234618e4ba8f956ba642abba291f0c6a8"
+          },
+          {
+            "path": "PCbuild/_zstd.vcxproj",
+            "sha256": "775c8eb6c130f62656607e3343e8582b993e399e22313f889eb73e09fe11e4cb",
+            "gitBlobSha1": "6f91b8d05cca20b7eb648c6a8b906ed086cf2eb6"
+          },
+          {
+            "path": "PCbuild/sqlite3.vcxproj",
+            "sha256": "5f74c36367af63abecc33bce3ee3fa3ee5fa40c1a96cb3d57cce0f8a00234650",
+            "gitBlobSha1": "0673e03a59fc1e1e747193f20c5700567442371e"
+          },
+          {
+            "path": "PCbuild/_sqlite3.vcxproj",
+            "sha256": "ceccb98e0c4b1aa31ec62280ecee03ef93190fbe59569a538bb16745620aec98",
+            "gitBlobSha1": "9ae0a0fc3a009db7c4376c442d45e53c6a8acedb"
+          },
+          {
+            "path": "PCbuild/libffi.props",
+            "sha256": "0d0857e98b277e82d7184ac04db86f3d6f5a28b99c0223765cc8651fb071b41c",
+            "gitBlobSha1": "22c9550e2c09b8b6fa3e8a335fa9a5e81940c1a7"
+          },
+          {
+            "path": "PCbuild/openssl.props",
+            "sha256": "31fddd41b4354300dab069726dd7a71c08580bac70ea642b490c39b18cc29f76",
+            "gitBlobSha1": "5fd708b211e42d3373c2e8cc47cea648fcc4bdac"
+          },
+          {
+            "path": "PCbuild/get_externals.bat",
+            "sha256": "16d02f30466b9b60f3e637030bf670c7cbf528991d40c3d8554d3d2f3c6ad02f",
+            "gitBlobSha1": "b5f070ca2d858d3be173b490f2fbb33b27e9e299"
+          }
+        ],
+        "haclSourceNoticeReview": {
+          "upstreamRefreshReconciliation": {
+            "cpythonRevision": "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "upstreamRepository": "hacl-star/hacl-star",
+            "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+            "upstreamTree": "8efcb9246e0bf2593dca9fbfd94a34f7cee50fda",
+            "refreshScript": {
+              "path": "Modules/_hacl/refresh.sh",
+              "gitBlobSha1": "72ceb27b7f70e8ecb119e9c1e99a56436ded766a"
+            },
+            "retainedHistoricalSourceArtifact": {
+              "id": 16349673082,
+              "sha256": "f72faceba95e600c7c3c80d3b0765822f0b1e287995cffa863656e7823a1c004",
+              "cpythonArchiveSha256": "fa59207f86b103380e1a7d1788207e49ba6f4f81ed46db0acab542f6179aaf11"
+            },
+            "retainedRowsCanonicalFormat": "ordinal-path-tab-byte-count-tab-Git-blob-SHA1-lf-utf8",
+            "retainedRowsCanonicalSha256": "169355cf4af8cd2c6ec7df8a54d73dbb0d4de8cf19cc8d698f75efe1be348d94",
+            "retainedRowsCanonicalGitBlobSha1": "c11b3f7a37ca2debf9dbe7bd9f485c1ed00c417d",
+            "all47ArchivedFileBytesRehashedAndMatchPinnedCpythonTree": true,
+            "vendoredSourceFiles": 47,
+            "refreshInputs": 44,
+            "exactUpstreamBlobMatches": 26,
+            "exactReproducedTransforms": 18,
+            "cpythonSpecificFiles": [
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256_universal2.c",
+                "bytes": 770,
+                "gitBlobSha1": "116499fedb3bd018ebe06d47feaa3fb405535ed9",
+                "origin": "CPython macOS universal2 wrapper; not selected by Windows pythoncore.vcxproj"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128_universal2.c",
+                "bytes": 723,
+                "gitBlobSha1": "951306db494833a322ef2128ebc21675ce4ff6d8",
+                "origin": "CPython macOS universal2 wrapper; not selected by Windows pythoncore.vcxproj"
+              },
+              {
+                "path": "Modules/_hacl/python_hacl_namespaces.h",
+                "bytes": 17875,
+                "gitBlobSha1": "d0b4500395e7c3b5c5578fea6a077ec6f58c8354",
+                "origin": "CPython symbol namespace header referenced by refresh transformations"
+              }
+            ],
+            "sourceFiles": [
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_Types.h",
+                "bytes": 2595,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_Types.h",
+                "upstreamGitBlobSha1": "cce25eb794675020b22d852444b4cb20265dff88",
+                "retainedGitBlobSha1": "cce25eb794675020b22d852444b4cb20265dff88",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Streaming_Types.h",
+                "bytes": 2435,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Streaming_Types.h",
+                "upstreamGitBlobSha1": "d6c4fc0d6255f73972af324be691360813341abc",
+                "retainedGitBlobSha1": "d6c4fc0d6255f73972af324be691360813341abc",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_MD5.h",
+                "bytes": 2248,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_MD5.h",
+                "upstreamGitBlobSha1": "912d8ee7e6c52c28cea98e21daf9d2ad51d1ecca",
+                "retainedGitBlobSha1": "b220bbf6890ffad286632576f3b153864c31d03c",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA1.h",
+                "bytes": 2260,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA1.h",
+                "upstreamGitBlobSha1": "e6fd113817f4281d136e948380ce6b35b796add6",
+                "retainedGitBlobSha1": "7fc8c8cfd205d974879a239fd6c3ee35346de1ce",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA2.h",
+                "bytes": 6928,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA2.h",
+                "upstreamGitBlobSha1": "51ca9febdfdb3f7041eb9bf725e29f1ba3054b87",
+                "retainedGitBlobSha1": "dd168b8aa1a424bf45926a3982608960de7fc351",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA3.h",
+                "bytes": 5219,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA3.h",
+                "upstreamGitBlobSha1": "1a8c45f367d1e82a62fbecbd0ce021cd49ee1c0f",
+                "retainedGitBlobSha1": "df6ebe439e98b115585b51d7aa03da1c9454ed6c",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b.h",
+                "bytes": 7873,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b.h",
+                "upstreamGitBlobSha1": "11c362002fdfe0c43ea6918a67f2efb2fe9b687b",
+                "retainedGitBlobSha1": "b07893ba339245a22d0c6e0b8e452eb1b3e74c45",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s.h",
+                "bytes": 7464,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s.h",
+                "upstreamGitBlobSha1": "ce7328492dc0f045d2a23ee3c2c0c9c08ecc948b",
+                "retainedGitBlobSha1": "2582a3d34e34fcefa158831daff34cbffd72ed23",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.h",
+                "bytes": 7784,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b_Simd256.h",
+                "upstreamGitBlobSha1": "a7c393a09b251f1767de51715b326a4b77567fbb",
+                "retainedGitBlobSha1": "8be8f32db62b15134aea8dd0579dc0f3bdd21067",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.h",
+                "bytes": 7781,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s_Simd128.h",
+                "upstreamGitBlobSha1": "e1166ba86d7a25158b07da9c5a42edd311a240d9",
+                "retainedGitBlobSha1": "4b3b4e4fbb56307f48dd9458398e80d770583518",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_HMAC.h",
+                "bytes": 5898,
+                "upstreamPath": "dist/gcc-compatible/Hacl_HMAC.h",
+                "upstreamGitBlobSha1": "4ceaeda9d6d5798dadf98f6ce75a4dda4c7e20f5",
+                "retainedGitBlobSha1": "7dca53c92545469251cd1ee37a638ce1e3752989",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_HMAC.h",
+                "bytes": 3927,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_HMAC.h",
+                "upstreamGitBlobSha1": "ff813c4ca92dd2c307238b24233c791649e53390",
+                "retainedGitBlobSha1": "6c302b1f92d6a36b21987b9e8df6307c5486da83",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_MD5.h",
+                "bytes": 1991,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_MD5.h",
+                "upstreamGitBlobSha1": "d8761de99f5e2a7187f92b79316faadda094e33e",
+                "retainedGitBlobSha1": "d8761de99f5e2a7187f92b79316faadda094e33e",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA1.h",
+                "bytes": 1967,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA1.h",
+                "upstreamGitBlobSha1": "0e9f1c911f6165777d7011ab7985b771df136dac",
+                "retainedGitBlobSha1": "0e9f1c911f6165777d7011ab7985b771df136dac",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA2.h",
+                "bytes": 6575,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA2.h",
+                "upstreamGitBlobSha1": "e6750207980aef902e1a56aba02d21b81161776f",
+                "retainedGitBlobSha1": "e6750207980aef902e1a56aba02d21b81161776f",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_SHA3.h",
+                "bytes": 2411,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_SHA3.h",
+                "upstreamGitBlobSha1": "c08a4e7858bbabe9d502da7abbd5e3b558b2eff9",
+                "retainedGitBlobSha1": "c08a4e7858bbabe9d502da7abbd5e3b558b2eff9",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b.h",
+                "bytes": 2600,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2b.h",
+                "upstreamGitBlobSha1": "7ca8e10e34cbbc5f74d370f04e0bfa52dadb662f",
+                "retainedGitBlobSha1": "7ca8e10e34cbbc5f74d370f04e0bfa52dadb662f",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s.h",
+                "bytes": 2487,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2s.h",
+                "upstreamGitBlobSha1": "5fa5bb34efc0e025795aa750b5c98875227ce112",
+                "retainedGitBlobSha1": "5fa5bb34efc0e025795aa750b5c98875227ce112",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b_Simd256.h",
+                "bytes": 3670,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2b_Simd256.h",
+                "upstreamGitBlobSha1": "6507d287922eecae16b0b0c91eb85fa0d4c961d3",
+                "retainedGitBlobSha1": "6507d287922eecae16b0b0c91eb85fa0d4c961d3",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s_Simd128.h",
+                "bytes": 3618,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Hash_Blake2s_Simd128.h",
+                "upstreamGitBlobSha1": "3220cddac30288878cc78d400fa94c9ec8487dc8",
+                "retainedGitBlobSha1": "3220cddac30288878cc78d400fa94c9ec8487dc8",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Impl_Blake2_Constants.h",
+                "bytes": 2843,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Impl_Blake2_Constants.h",
+                "upstreamGitBlobSha1": "2726cc484780e8ce09365fc6bebd3f0fad84e27a",
+                "retainedGitBlobSha1": "2726cc484780e8ce09365fc6bebd3f0fad84e27a",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_HMAC.h",
+                "bytes": 1671,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_HMAC.h",
+                "upstreamGitBlobSha1": "ef9f25f5d420d34e31d2f36c2b1151dc41d415b2",
+                "retainedGitBlobSha1": "ef9f25f5d420d34e31d2f36c2b1151dc41d415b2",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/internal/Hacl_Streaming_HMAC.h",
+                "bytes": 3000,
+                "upstreamPath": "dist/gcc-compatible/internal/Hacl_Streaming_HMAC.h",
+                "upstreamGitBlobSha1": "fb44f707463e04458746cb3ba5fcea6e5d9afa9e",
+                "retainedGitBlobSha1": "fb44f707463e04458746cb3ba5fcea6e5d9afa9e",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_MD5.c",
+                "bytes": 40719,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_MD5.c",
+                "upstreamGitBlobSha1": "305c75483c06ea8bb26146c8747935ba8d003c21",
+                "retainedGitBlobSha1": "305c75483c06ea8bb26146c8747935ba8d003c21",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA1.c",
+                "bytes": 15783,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA1.c",
+                "upstreamGitBlobSha1": "97bd4f2204cf246243d192cd5e32ba362a450724",
+                "retainedGitBlobSha1": "97bd4f2204cf246243d192cd5e32ba362a450724",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA2.c",
+                "bytes": 44266,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA2.c",
+                "upstreamGitBlobSha1": "7427e7e42831714f5207829fae206b2f5e8ff9e7",
+                "retainedGitBlobSha1": "d2ee0c9ef5172104df324002881df9da700619bd",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_SHA3.c",
+                "bytes": 72622,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_SHA3.c",
+                "upstreamGitBlobSha1": "466d2b96c0cdfa18ea3f4046f745afc813eece0d",
+                "retainedGitBlobSha1": "466d2b96c0cdfa18ea3f4046f745afc813eece0d",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b.c",
+                "bytes": 48852,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b.c",
+                "upstreamGitBlobSha1": "b01a19ce80af6117635c900a0fe2e73637ff58e3",
+                "retainedGitBlobSha1": "a5b75d61798949cd87513b3a05f69fc8f5ca26be",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s.c",
+                "bytes": 47943,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s.c",
+                "upstreamGitBlobSha1": "0d4fcc7f3951fcecaaae97b5c7747318cfab9952",
+                "retainedGitBlobSha1": "0d4fcc7f3951fcecaaae97b5c7747318cfab9952",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.c",
+                "bytes": 54551,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2b_Simd256.c",
+                "upstreamGitBlobSha1": "f422f2e83465426868f42ee9a0487c003911c372",
+                "retainedGitBlobSha1": "f955f1c6115b1e6e6a1259a1c893428842e7b396",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.c",
+                "bytes": 53595,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Hash_Blake2s_Simd128.c",
+                "upstreamGitBlobSha1": "fa46be045f34412b8a3a338348984d718f475970",
+                "retainedGitBlobSha1": "fa46be045f34412b8a3a338348984d718f475970",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_HMAC.c",
+                "bytes": 45493,
+                "upstreamPath": "dist/gcc-compatible/Hacl_HMAC.c",
+                "upstreamGitBlobSha1": "d5aab54ab48a6ab785d1a71f1432d9a214dea555",
+                "retainedGitBlobSha1": "5299830865448a2d5b5d6f4cd8ea561374a004dd",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Hacl_Streaming_HMAC.c",
+                "bytes": 68898,
+                "upstreamPath": "dist/gcc-compatible/Hacl_Streaming_HMAC.c",
+                "upstreamGitBlobSha1": "feabe1e7a00c7ae7bde9f6b303833ecd02ee19f8",
+                "retainedGitBlobSha1": "f89c00ee1ae41622783b5659c8588bda262587e4",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/libintvector.h",
+                "bytes": 36779,
+                "upstreamPath": "dist/gcc-compatible/libintvector.h",
+                "upstreamGitBlobSha1": "6db5253eee4f24c422f463f469c0ec1958238ee9",
+                "retainedGitBlobSha1": "6db5253eee4f24c422f463f469c0ec1958238ee9",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/libintvector-shim.h",
+                "bytes": 1834,
+                "upstreamPath": "dist/gcc-compatible/libintvector-shim.h",
+                "upstreamGitBlobSha1": "174ab6eec66a93d7214e4927b628c38e093383dc",
+                "retainedGitBlobSha1": "34e0161b33b951ed6f990a6ddd58ac5057d22a65",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/lib_memzero0.h",
+                "bytes": 207,
+                "upstreamPath": "dist/gcc-compatible/lib_memzero0.h",
+                "upstreamGitBlobSha1": "fea3e41c907f4401f83cf44fcc5f2ed27880647e",
+                "retainedGitBlobSha1": "2043834b9bbe0824e8627b4de3ae4d2deb960a29",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/Lib_Memzero0.c",
+                "bytes": 2671,
+                "upstreamPath": "dist/gcc-compatible/Lib_Memzero0.c",
+                "upstreamGitBlobSha1": "f94e0e2254a9128b68fd1c70f6c3620aa4af11af",
+                "retainedGitBlobSha1": "f94e0e2254a9128b68fd1c70f6c3620aa4af11af",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/lowstar_endianness.h",
+                "bytes": 7825,
+                "upstreamPath": "dist/karamel/include/krml/lowstar_endianness.h",
+                "upstreamGitBlobSha1": "5f706fa51aad1083279570705181def65ebd85f5",
+                "retainedGitBlobSha1": "5f706fa51aad1083279570705181def65ebd85f5",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/compat.h",
+                "bytes": 1320,
+                "upstreamPath": "dist/karamel/include/krml/internal/compat.h",
+                "upstreamGitBlobSha1": "f206520fc0f4a4a007860c1b8e80a6d1892ee2c6",
+                "retainedGitBlobSha1": "f206520fc0f4a4a007860c1b8e80a6d1892ee2c6",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/target.h",
+                "bytes": 15309,
+                "upstreamPath": "dist/karamel/include/krml/internal/target.h",
+                "upstreamGitBlobSha1": "73555ab5ca19a430c6116e2fb3c3624230587720",
+                "retainedGitBlobSha1": "73555ab5ca19a430c6116e2fb3c3624230587720",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/internal/types.h",
+                "bytes": 3649,
+                "upstreamPath": "dist/karamel/include/krml/internal/types.h",
+                "upstreamGitBlobSha1": "21dadeb0afa8c9994421bdbab6fc75a1224f8c10",
+                "retainedGitBlobSha1": "d96ed19fcca5ac74812a9b65f97e3d640cb8c26e",
+                "correspondence": "exact-CPython-refresh-transform"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/FStar_UInt_8_16_32_64.h",
+                "bytes": 6335,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/FStar_UInt_8_16_32_64.h",
+                "upstreamGitBlobSha1": "2720348bbb79e664e91a4a656bb02cd935aa4f7b",
+                "retainedGitBlobSha1": "2720348bbb79e664e91a4a656bb02cd935aa4f7b",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/fstar_uint128_struct_endianness.h",
+                "bytes": 1658,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/fstar_uint128_struct_endianness.h",
+                "upstreamGitBlobSha1": "bb736add318aa81d456ee65a31283f3080159e0a",
+                "retainedGitBlobSha1": "bb736add318aa81d456ee65a31283f3080159e0a",
+                "correspondence": "exact-upstream-blob"
+              },
+              {
+                "path": "Modules/_hacl/include/krml/FStar_UInt128_Verified.h",
+                "bytes": 9331,
+                "upstreamPath": "dist/karamel/krmllib/dist/minimal/FStar_UInt128_Verified.h",
+                "upstreamGitBlobSha1": "7aa2a6d83f9c4b922f65a310c59c60d8147644f7",
+                "retainedGitBlobSha1": "7aa2a6d83f9c4b922f65a310c59c60d8147644f7",
+                "correspondence": "exact-upstream-blob"
+              }
+            ],
+            "upstreamLicenseFiles": [
+              {
+                "path": "licenses/HACL-STAR-APACHE-2.0.txt",
+                "bytes": 11356,
+                "gitBlobSha1": "9c8f3ea0871e0bfe81da0fa6e7c1d7d156dc380e",
+                "upstreamRepository": "hacl-star/hacl-star",
+                "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+                "upstreamPath": "LICENSE"
+              },
+              {
+                "path": "licenses/HACL-STAR-DIST-MIT.txt",
+                "bytes": 1207,
+                "gitBlobSha1": "ffdc21a61431e8c4de5bdd83f63fc91bbf3331c3",
+                "upstreamRepository": "hacl-star/hacl-star",
+                "upstreamRevision": "8ba599b2f6c9701b3dc961db895b0856a2210f76",
+                "upstreamPath": "dist/LICENSE.txt"
+              }
+            ],
+            "compiledWindowsCFiles": 11,
+            "sourceOriginReconciled": true,
+            "fullUpstreamRepositoryArchiveAcquired": false,
+            "historicalCompiledBinaryCorrespondenceVerified": false,
+            "finalTransitiveAttributionAndLegalReviewComplete": false
+          },
+          "sourceDirectory": "Modules/_hacl",
+          "candidateCAndHeaderFiles": 47,
+          "leadingNoticeFiles": 40,
+          "noticeGroups": [
+            {
+              "normalizedNoticeSha256": "8c188a57d5cc9ff04e24e982b352171f109c401902d91441aeb43d7c07f0a972",
+              "fileCount": 33,
+              "paths": [
+                {
+                  "path": "Modules/_hacl/Hacl_HMAC.c",
+                  "sha256": "142adb769ff02b8a5327f0eb837e1f9a797bdf9a1684d21acd749dbb5b2e5be2",
+                  "gitBlobSha1": "5299830865448a2d5b5d6f4cd8ea561374a004dd"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_HMAC.h",
+                  "sha256": "d68209032703137326f9aadd9abac8fe4a5c92d391e2f43b0414fa63087adc6b",
+                  "gitBlobSha1": "7dca53c92545469251cd1ee37a638ce1e3752989"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2b.c",
+                  "sha256": "6a492aa586f2d10b1b300ce8ce4c72c976ff7548fee667aded2253f99969ac87",
+                  "gitBlobSha1": "a5b75d61798949cd87513b3a05f69fc8f5ca26be"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2b.h",
+                  "sha256": "fac493e96af252abcf5705f0ab4eec59c1f3bc8244e105d75a57c43552dd1569",
+                  "gitBlobSha1": "b07893ba339245a22d0c6e0b8e452eb1b3e74c45"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.c",
+                  "sha256": "9eb22953ce60dde9dc970fec9dfce9d94235f4b7ccd8f0151cad4707dc835d1d",
+                  "gitBlobSha1": "f955f1c6115b1e6e6a1259a1c893428842e7b396"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2b_Simd256.h",
+                  "sha256": "817dcd05d06d804587fce7d8f2f3f42a6fcf6818d2419a3551ef0df70cb7125a",
+                  "gitBlobSha1": "8be8f32db62b15134aea8dd0579dc0f3bdd21067"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2s.c",
+                  "sha256": "f3204f3e60734d811b6630f879b69ce54eaf367f3fca5889c1026e7a1f3ee1e4",
+                  "gitBlobSha1": "0d4fcc7f3951fcecaaae97b5c7747318cfab9952"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2s.h",
+                  "sha256": "5cc96313f8c066f055c2819e473c79aeff086ba91a1449d54aa569127cd8601e",
+                  "gitBlobSha1": "2582a3d34e34fcefa158831daff34cbffd72ed23"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.c",
+                  "sha256": "c93746df2f219cbb1634ee6fb0ab1c4cbd381d1f36c637114c68346c9935326d",
+                  "gitBlobSha1": "fa46be045f34412b8a3a338348984d718f475970"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_Blake2s_Simd128.h",
+                  "sha256": "fe3f17bf237166f872ba88c8204333c4f64bdc4bb29c265448581c7bfea4b151",
+                  "gitBlobSha1": "4b3b4e4fbb56307f48dd9458398e80d770583518"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_MD5.c",
+                  "sha256": "5b91ed0339074e2e546119833398e2cdb7190c33a59c405bf43b2417c789547d",
+                  "gitBlobSha1": "305c75483c06ea8bb26146c8747935ba8d003c21"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_MD5.h",
+                  "sha256": "a34534ef36bc8428ac1169ca5f4f1c17a0817507ebae388e3dd825d1a331f28d",
+                  "gitBlobSha1": "b220bbf6890ffad286632576f3b153864c31d03c"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA1.c",
+                  "sha256": "ce08721d491f3b8a9bd4cde6c27bfcc8fc01471512ccca4bd3c0b764cb551d29",
+                  "gitBlobSha1": "97bd4f2204cf246243d192cd5e32ba362a450724"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA1.h",
+                  "sha256": "2d5cae94382f5473cf6d2654760375ff1ee9cebdb8d4506b63ba33f488de1559",
+                  "gitBlobSha1": "7fc8c8cfd205d974879a239fd6c3ee35346de1ce"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA2.c",
+                  "sha256": "f8af382de7e29a73c726f9c70770498ddd99e2c4702489ed6e634f0b68597c95",
+                  "gitBlobSha1": "d2ee0c9ef5172104df324002881df9da700619bd"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA2.h",
+                  "sha256": "442d8997d2bcda20ddf628665e2e69945400e1ab3019bc14fc7c8e20db20c320",
+                  "gitBlobSha1": "dd168b8aa1a424bf45926a3982608960de7fc351"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA3.c",
+                  "sha256": "8744f5b6e054c3e5c44f413a60f9154b76dd7230135dcee26fd063755ec64be1",
+                  "gitBlobSha1": "466d2b96c0cdfa18ea3f4046f745afc813eece0d"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Hash_SHA3.h",
+                  "sha256": "961a686186b76a1cd6a64bcfd06afdc8657b1f901bac991166f498ed16f9349a",
+                  "gitBlobSha1": "df6ebe439e98b115585b51d7aa03da1c9454ed6c"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Streaming_HMAC.c",
+                  "sha256": "29fcf948a3715e09cbbd434cebb6105f276236a6e4947d237b7bf06634bf2432",
+                  "gitBlobSha1": "f89c00ee1ae41622783b5659c8588bda262587e4"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Streaming_HMAC.h",
+                  "sha256": "6450aef92f507fb0a8a3086b1d2792e7fca07121580c24fdaedd1b32e9ad0a76",
+                  "gitBlobSha1": "6c302b1f92d6a36b21987b9e8df6307c5486da83"
+                },
+                {
+                  "path": "Modules/_hacl/Hacl_Streaming_Types.h",
+                  "sha256": "efc7bd11460744768425aedf4e004d3ad3397a5489752b80044ae785f30b78d4",
+                  "gitBlobSha1": "cce25eb794675020b22d852444b4cb20265dff88"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_HMAC.h",
+                  "sha256": "96c2a973bc01b1295f7af67c7de3839facfeee36c8848d7d88c62695de98ab21",
+                  "gitBlobSha1": "ef9f25f5d420d34e31d2f36c2b1151dc41d415b2"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b.h",
+                  "sha256": "f262738390f56e8e9692acadecd1434c688075047d788283e1fb45d920ea6956",
+                  "gitBlobSha1": "7ca8e10e34cbbc5f74d370f04e0bfa52dadb662f"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_Blake2b_Simd256.h",
+                  "sha256": "f22e088ad9c2eb739aefc3685ef3ab1ccaab3c5ef2e5d06cc846ad9f8e3d2669",
+                  "gitBlobSha1": "6507d287922eecae16b0b0c91eb85fa0d4c961d3"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s.h",
+                  "sha256": "a4728e43deb0a9d8213b8ddcbda68a63bc73a12fb99aad54b7d28b314776a0d4",
+                  "gitBlobSha1": "5fa5bb34efc0e025795aa750b5c98875227ce112"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_Blake2s_Simd128.h",
+                  "sha256": "dad568d256a2ccbbbcdd419fe0543ea7137d8065a713a5f009aa52521c0f7f6a",
+                  "gitBlobSha1": "3220cddac30288878cc78d400fa94c9ec8487dc8"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_MD5.h",
+                  "sha256": "305af1422213ed97e8e5d3d8a9dfee4f21cb2fcd2acf65ee7303ce00b2b4bd2a",
+                  "gitBlobSha1": "d8761de99f5e2a7187f92b79316faadda094e33e"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_SHA1.h",
+                  "sha256": "63c58363ff95e8146d5628dab2da25bc2fd0e8b590fd4823b512c33f843355bb",
+                  "gitBlobSha1": "0e9f1c911f6165777d7011ab7985b771df136dac"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_SHA2.h",
+                  "sha256": "709c6272f77e2368f6cc0bf36527e3b16dd5d5f3dc26a2afdef8238200af8770",
+                  "gitBlobSha1": "e6750207980aef902e1a56aba02d21b81161776f"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Hash_SHA3.h",
+                  "sha256": "cf49d536a5663379fb4517018b4b3f8a232f8d4c7ddc7edfd60163d13f98a530",
+                  "gitBlobSha1": "c08a4e7858bbabe9d502da7abbd5e3b558b2eff9"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Impl_Blake2_Constants.h",
+                  "sha256": "916d54d7217517f0360edea920dc21585fbe6d1c2458eac86826182e12c82ec2",
+                  "gitBlobSha1": "2726cc484780e8ce09365fc6bebd3f0fad84e27a"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Streaming_HMAC.h",
+                  "sha256": "059cf0d31427abf84c626797a97c140630a1a6ead578005162f46fad46663389",
+                  "gitBlobSha1": "fb44f707463e04458746cb3ba5fcea6e5d9afa9e"
+                },
+                {
+                  "path": "Modules/_hacl/internal/Hacl_Streaming_Types.h",
+                  "sha256": "76997c7069a347ac78b65d26354a0324d54add4ca7a02e7be36d6d5e1c9702e0",
+                  "gitBlobSha1": "d6c4fc0d6255f73972af324be691360813341abc"
+                }
+              ]
+            },
+            {
+              "normalizedNoticeSha256": "c1cb595a30308774d83d53f9130e11b62c3a0d4bad75ad31cf6376a36e7c6e56",
+              "fileCount": 2,
+              "paths": [
+                {
+                  "path": "Modules/_hacl/include/krml/FStar_UInt128_Verified.h",
+                  "sha256": "69dc2e78411e9b271100eb0d2a2d8dc39dd2348afc26f8b4cfba14c025102c7f",
+                  "gitBlobSha1": "7aa2a6d83f9c4b922f65a310c59c60d8147644f7"
+                },
+                {
+                  "path": "Modules/_hacl/include/krml/FStar_UInt_8_16_32_64.h",
+                  "sha256": "f01e3f0892935f3f659019875f580445b9ea23482afbe11ffbe7cdbd22dbd4d2",
+                  "gitBlobSha1": "2720348bbb79e664e91a4a656bb02cd935aa4f7b"
+                }
+              ]
+            },
+            {
+              "normalizedNoticeSha256": "a65a31d865f8f3b25757f14a0bbfad1da162206032ba9eece956a39a30870089",
+              "fileCount": 5,
+              "paths": [
+                {
+                  "path": "Modules/_hacl/include/krml/fstar_uint128_struct_endianness.h",
+                  "sha256": "1c9bee7ac4b987c73cc3aba6b7ceed8ec7e75c9a741810e4411f35602490e0d8",
+                  "gitBlobSha1": "bb736add318aa81d456ee65a31283f3080159e0a"
+                },
+                {
+                  "path": "Modules/_hacl/include/krml/internal/compat.h",
+                  "sha256": "c5a04a1f99807cea29ac1832ba17d8a3d3805862d3a713642583be2106e04edb",
+                  "gitBlobSha1": "f206520fc0f4a4a007860c1b8e80a6d1892ee2c6"
+                },
+                {
+                  "path": "Modules/_hacl/include/krml/internal/target.h",
+                  "sha256": "08bb43ef5626a8450f985da0af345b6658ac8bcc4585f77271decd0e41fc02e0",
+                  "gitBlobSha1": "73555ab5ca19a430c6116e2fb3c3624230587720"
+                },
+                {
+                  "path": "Modules/_hacl/include/krml/internal/types.h",
+                  "sha256": "404691cf9b2269ecc754ceca27bb8f8f029f1c8deaa4d967990dcf5ce08cd016",
+                  "gitBlobSha1": "d96ed19fcca5ac74812a9b65f97e3d640cb8c26e"
+                },
+                {
+                  "path": "Modules/_hacl/include/krml/lowstar_endianness.h",
+                  "sha256": "6d1a350ec272c83761f1789611d8f60947a4d69fed3d23d8eee38709a0ad2c0a",
+                  "gitBlobSha1": "5f706fa51aad1083279570705181def65ebd85f5"
+                }
+              ]
+            }
+          ],
+          "otherFilesWithoutRecognizedLeadingNotice": [
+            "Modules/_hacl/Hacl_Hash_Blake2b_Simd256_universal2.c",
+            "Modules/_hacl/Hacl_Hash_Blake2s_Simd128_universal2.c",
+            "Modules/_hacl/Lib_Memzero0.c",
+            "Modules/_hacl/lib_memzero0.h",
+            "Modules/_hacl/libintvector-shim.h",
+            "Modules/_hacl/libintvector.h",
+            "Modules/_hacl/python_hacl_namespaces.h"
+          ],
+          "exactMitHeaderReproducedInThirdPartyNotices": true,
+          "headerApplicabilityAndTransitiveNoticeReviewComplete": false
+        },
+        "libTomMathNoticePath": "licenses/LIBTOMMATH-LICENSE.txt",
+        "sourceTagArchiveBytesReconciled": false,
+        "currentFinalDistributionNoticeInclusionVerified": false,
+        "exactAllRedistributedCpythonBinaryCorrespondenceVerified": false,
+        "completeCopyrightCoverage": false,
+        "legalReviewVerified": false,
+        "productionQualified": false
+      },
+      "historicalLxmlCorrespondenceDisclosure": {
+        "release": "lxml-6.1.3-1",
+        "upstreamRevision": "f9e4999ef79e1caa369f84cece0bdaf19a1ef550",
+        "upstreamTree": "8b60f7360b30d8c1233a872b6132783f890efa53",
+        "upstreamReleaseId": 381272281,
+        "upstreamWheelAssetId": 541196836,
+        "upstreamSourceAssetId": 647470612,
+        "upstreamBuildRunId": 33619264082,
+        "upstreamBuildJobId": 100212457103,
+        "upstreamBuildLogsUnavailableHttpStatus": 410,
+        "wheelBuildProvenanceAttestationVerified": false,
+        "upstreamSourceArchiveSha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "upstreamWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "sourceArchiveAndWheelReleaseMetadataMatchesRetainedPins": true,
+        "laboratoryArtifactId": 16354126696,
+        "laboratoryArtifactSha256": "96b3f02ed1751dfb83a62151585ca428c126f192127c55f5a1a824ab3fefd7d8",
+        "laboratorySourceRevision": "0753c7511b8d80564cca8875ee88a835069a81ed",
+        "laboratoryReceiptSha256": "efba02227e6bba615aeff6abeaace7310c3cf48b02d570a4147605299bf5bd5e",
+        "originalWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+        "rebuiltBaselineWheelSha256": "044ba7e66c1b1e4af18cfc3c294d6a4a6723b60b59966c9fa2fdf6248d7e0f3f",
+        "sourceModifiedWheelSha256": "3a7c8923dfbaceb4e83180d16ef8ee96462b6497cf49260fbd5785abf0cc8b26",
+        "historicalNativeExtensionHashes": {
+          "lxml/_elementpath.cp315-win_amd64.pyd": "3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f",
+          "lxml/builder.cp315-win_amd64.pyd": "1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7",
+          "lxml/etree.cp315-win_amd64.pyd": "6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605",
+          "lxml/html/_difflib.cp315-win_amd64.pyd": "b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff",
+          "lxml/html/diff.cp315-win_amd64.pyd": "4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d",
+          "lxml/objectify.cp315-win_amd64.pyd": "ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67",
+          "lxml/sax.cp315-win_amd64.pyd": "f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367"
+        },
+        "rebuiltBaselineNativeExtensionHashes": {
+          "lxml/_elementpath.cp315-win_amd64.pyd": "a311e6e615072d23040c4b0c8d29f6e325ccea191c01c48d13bb89f33072ea24",
+          "lxml/builder.cp315-win_amd64.pyd": "89b09b5e6882071ea06a23bf1aef4e4cd0a5ee5642f17a8daee23df1a1c68605",
+          "lxml/etree.cp315-win_amd64.pyd": "d62a1a9600c858736fd5c0fdb1639fefea4160af443aaa818924bc226602fe2e",
+          "lxml/html/_difflib.cp315-win_amd64.pyd": "251f90492fdabcade4217c915c508470143777de355d075db09be8c64e588202",
+          "lxml/html/diff.cp315-win_amd64.pyd": "1bdbe389b6ca7049583c3b843a17be5ce736d11373560eb94bc632adcbbfd6e1",
+          "lxml/objectify.cp315-win_amd64.pyd": "74150dc8471269a248c49c842bf835335dc8f56f4ab62b9cc1875c1e1fb3f028",
+          "lxml/sax.cp315-win_amd64.pyd": "2879ae88799211df46a85a7ae9dbb0ae74e1aa0ad19e0c2981ad2da202da75b2"
+        },
+        "allHistoricalNativeExtensionBytesMatchedHistoricalStage": true,
+        "originalNativeExtensionsRestoredInLaboratory": true,
+        "sourceModifiedStaticRelinkVerified": true,
+        "historicalStaticLibraryAssets": [
+          {
+            "library": "iconv",
+            "assetId": 422673223,
+            "filename": "iconv-1.17.1.win64.zip",
+            "bytes": 992481,
+            "sha256": "090225898fc0b37fe1f0d3ecc3938c926de77cd7f8c3636a5c9712b61e7af849",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/iconv-1.17.1.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "libxml2",
+            "assetId": 422673222,
+            "filename": "libxml2-2.11.9.win64.zip",
+            "bytes": 3455109,
+            "sha256": "ff23c75d4b3991042f9bbe7fd38ccc50616349a3c1b583c328d996be22e52b64",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxml2-2.11.9.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "libxslt",
+            "assetId": 422673224,
+            "filename": "libxslt-1.1.45.win64.zip",
+            "bytes": 461024,
+            "sha256": "e6fcfa1cf6719630e83c39a5448687db65084b0a375af366c9a857b62c3e4bf7",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/libxslt-1.1.45.win64.zip",
+            "sha256Verified": true
+          },
+          {
+            "library": "zlib",
+            "assetId": 422673225,
+            "filename": "zlib-1.3.2.win64.zip",
+            "bytes": 206914,
+            "sha256": "e1c1bcaa1dea202057f96614565c5773ee9c9be7033b470f2b746ab8a9070f01",
+            "url": "https://github.com/lxml/libxml2-win-binaries/releases/download/2026.05.17/zlib-1.3.2.win64.zip",
+            "sha256Verified": true
+          }
+        ],
+        "historicalStaticLibrariesUsedForLinking": false,
+        "nativeBuildHost": {
+          "msbuildVersion": "18.12.3.55912",
+          "msbuildSha256": "2b6db2db3cd988c8d385266f952ecf970084f729a14573e5671866a3c800faab",
+          "arguments": [
+            "/nologo",
+            "/m:1",
+            "/nr:false",
+            "/t:Rebuild",
+            "/p:Configuration=Release",
+            "/p:Platform=x64",
+            "/p:TrackFileAccess=false",
+            "/p:MinimalRebuildFromTracking=false",
+            "/p:UseMultiToolTask=false",
+            "/p:BuildInParallel=false",
+            "/p:WholeProgramOptimization=false",
+            "/p:VCToolsVersion=14.44.35207",
+            "/p:WindowsTargetPlatformVersion=10.0.26100.0"
+          ],
+          "selectedCompilerVersion": "14.44.35207",
+          "selectedCompilerSha256": "e87e78b3ef6580b75aebda843f8a22e874612d9f766344046551399f898eb226",
+          "historicalCompilerIdentityVerified": false
+        },
+        "historicalCompilerIdentityVerified": false,
+        "bitForBitHistoricalWheelReproduced": false,
+        "exactHistoricalBinaryCorrespondenceVerified": false,
+        "completeCorrespondingSource": false,
+        "legalReviewVerified": false,
+        "productionQualified": false
+      },
+      "zlibCollectionEndpointRecovery": {
+        "failedRunId": 48456707905,
+        "failedJobId": 148846517363,
+        "originalEndpointHttpStatus": 415,
+        "verifiedNativeArchives": 31,
+        "expectedNativeArchives": 32,
+        "archive": "zlib-1.3.2.tar.gz",
+        "originalSha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+        "alternateEndpoint": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+        "releaseAssetMetadataBytes": 1502830,
+        "releaseAssetMetadataSha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+        "previouslyRetainedExactArchiveArtifactId": 16350775390,
+        "previouslyRetainedExactArchiveRehashed": true,
+        "alternateEndpointFreshDownloadVerified": false,
+        "latestNativeRebuildAndDistributionVerificationSkipped": true,
+        "checksumChanged": false
+      },
+      "ownerAcceptanceSequence": {
+        "currentDraftSourceReleaseId": 474515642,
+        "tag": "third-party-source-0.1.14",
+        "knownOriginalArchiveAssetId": 857426636,
+        "draftOnly": true,
+        "publicPublicationReady": false,
+        "pr17AlreadyMerged": true,
+        "pr17Base": "release/0.1.14-msix-identity",
+        "pr17MergeCommit": "d3cd5b4ec6ad66ad20bfdeaad7a65c01f21b4a48",
+        "mainIntegrationRequiresCurrentVerifiedHeadReview": true,
+        "windows11ClientWackPassed": false,
+        "storeProductionIdentity": "dwbot.dwbot",
+        "storePublisher": "CN=05B2F5E6-AC45-4AD0-A80F-D968736A980A",
+        "storeProductId": "9NSSNWPV16DV",
+        "steps": [
+          "Complete current distribution checks and independently rehash receipts; reconcile all notices, exact source scope and artifact inventory.",
+          "Assemble exact source assets under draft release 474515642; approve legal and privacy review; publish only after owner authorization and independently verify public accessibility and hashes.",
+          "Use a clean disposable Windows 11 client, separate dev identity and local development certificate; verify the exact signed candidate, installed lifecycle and WACK XML report.",
+          "Review the current source-compliance head and actual open PR targeting main; do not attempt to merge already-merged PR 17.",
+          "Create the production Store candidate only after acceptance gates pass; verify exact Store identity, public URLs and restrictions; owner authorizes Partner Center submission."
+        ],
+        "productionQualified": false
+      }
+    },
+    "latestCompletedIndependentReconciliation": {
+      "sourceRevision": "7b82ec2bdeee05444c58f1b52dc88b27359ef393",
+      "sourceRunId": 48465549042,
+      "distributionJobId": 148891011237,
+      "sourceRunConclusion": "failure",
+      "windowsRunId": 48465548984,
+      "windowsRunConclusion": "success",
+      "nativeInventory": {
+        "currentRows": [
+          {
+            "path": "node/node.exe",
+            "bytes": 99943752,
+            "sha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73"
+          },
+          {
+            "path": "node_modules/@img/sharp-win32-x64/lib/libvips-42.dll",
+            "bytes": 19018240,
+            "sha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f"
+          },
+          {
+            "path": "node_modules/@img/sharp-win32-x64/lib/libvips-cpp-8.18.7.dll",
+            "bytes": 333312,
+            "sha256": "25001dbd05305a0a29119ab49933622c70b4a20ea12ef1d5d20ca40181db53bf"
+          },
+          {
+            "path": "node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64-0.35.5.node",
+            "bytes": 443904,
+            "sha256": "971048779f9c8598df14641dfc03c625885c93f473a788e65ca2deb50d0b083e"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_ARC4.pyd",
+            "bytes": 10752,
+            "sha256": "2f07eb218f9408276e51e3a046d8a8beba842c60d26c306c60a35bac7ad36fbc"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_Salsa20.pyd",
+            "bytes": 13824,
+            "sha256": "0e41d79a7a0a2e9a72cf84fa916f3a29f7197ba115d186f9c4164a6ec97c80ce"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_Salsa20_avx2_bmi2.pyd",
+            "bytes": 13824,
+            "sha256": "2e4e89e0b6f31072fb809a3eb661bbf12e7563c66e510637e4474bc38497fbdc"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_chacha20.pyd",
+            "bytes": 16384,
+            "sha256": "55f231a9be92530f0959c0eaeec19d6d88132f2978b924f6d5b21ba6a0b9130e"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_chacha20_avx2_bmi2.pyd",
+            "bytes": 16896,
+            "sha256": "18b0ee97e383cfab5884e56b8eab6adec53a96c903cc11063fbde866ff21cbfb"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_pkcs1_decode.pyd",
+            "bytes": 14848,
+            "sha256": "2d4a9c373ec634e95efc44ed505f8cb7b06e14c6f8a36c52b77081f7c4adfade"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_aes.pyd",
+            "bytes": 30208,
+            "sha256": "043e0680a4dc70853f06554b753fbfb1b25c6d8cb13b724a37ef33cdd79e49a9"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_aesni.pyd",
+            "bytes": 15360,
+            "sha256": "6ee1d324f3a96401271f2a5aed6799e7e7030a6d1b1aa27d1d9112802a777b44"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_arc2.pyd",
+            "bytes": 16384,
+            "sha256": "49409561231bdd38bbb8c5db2b3877f380f914382eb49ae80b80d34e7dc46cb5"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_blowfish.pyd",
+            "bytes": 17920,
+            "sha256": "d5438d62c7970809dab9e61fe5c6b78929a3d7229f93e0e76095ad3aaae6c268"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_cast.pyd",
+            "bytes": 20992,
+            "sha256": "6ff25553ca8f930003f04eb194db1400c8cc360fc37025e819b5bc05a87b2008"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_cbc.pyd",
+            "bytes": 11264,
+            "sha256": "ba46212effc8c4b1438eefe8137c8e9c6b80370474e2146b2397c24c9d439c2f"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_cfb.pyd",
+            "bytes": 11264,
+            "sha256": "ec07ac66eeb9256e40ded9b47cf6a073c74035583e9213c8ab6a532ce594a2ba"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_ctr.pyd",
+            "bytes": 13824,
+            "sha256": "27186a0a93ca11a50b7b4b4381c4ca88f4ba1559040205221ccc173d3b28d83b"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_des.pyd",
+            "bytes": 12800,
+            "sha256": "dd07f485ff5bbfd2720b4f093266339a6024b1d54c2e26c1b79fe82758b34e4e"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_des3.pyd",
+            "bytes": 12800,
+            "sha256": "caf2e90816860e73f17c4ec4d91cc892e2492b07250bf131b7caade28cd6d69b"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_ecb.pyd",
+            "bytes": 9728,
+            "sha256": "963220eb8ecedb6227f9e5b8143feb857c3b0bf932050ef88fad23abff46c794"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_eksblowfish.pyd",
+            "bytes": 24576,
+            "sha256": "56459b6e90d4b69139927b801dc926e51dbd8c7fa47ea5fc07bc6cc561e8ec98"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_ocb.pyd",
+            "bytes": 16896,
+            "sha256": "3164533e4b8f537a8c15381b4335eab8cbf054dd06c27b10c35c30918ab2925b"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Cipher/_raw_ofb.pyd",
+            "bytes": 10752,
+            "sha256": "d89184d96fe8f6699d91dbe08bfa097b3dd82980e4a3622b7b9cb27dab23404d"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_BLAKE2b.pyd",
+            "bytes": 12288,
+            "sha256": "cedd6e4b5858eedd6f41f0ee6b9b2af7d44d5c25096b46cf69103f8a6cf96021"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_BLAKE2s.pyd",
+            "bytes": 12288,
+            "sha256": "70a4786df253d1151a4dddba7a7e55197400eaac4e05557e89caf1389e9ef7c9"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_MD2.pyd",
+            "bytes": 12800,
+            "sha256": "a7aaa95f5a6a2782b36df1108cd143a613bcd67f5f87a8b11ee1c5ccf8577e62"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_MD4.pyd",
+            "bytes": 11776,
+            "sha256": "ca11d1cd6046d9d18bb008a04c20254c592da1d7a712e827ac9d0db9a03019c3"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_MD5.pyd",
+            "bytes": 14336,
+            "sha256": "1d4e89463ed777ad8ddbe2f0249d63eccc97c9b62f352df4f8a89b38b62fb054"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_RIPEMD160.pyd",
+            "bytes": 17920,
+            "sha256": "e6f648f65fd0e6f8736675973e4c6586be82ac840104c43683487165022f6b33"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA1.pyd",
+            "bytes": 16384,
+            "sha256": "7b9022329e03da0ee7dcdfdaf149a3f0760b145ad4f4c44a470b8ab2af2da50d"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA224.pyd",
+            "bytes": 23552,
+            "sha256": "3b40e5ce6f2e7ff5c3a16ad29f8c7f216ac2d1e84d35cbd9a0a69c01d321b0ea"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA224_shani.pyd",
+            "bytes": 14848,
+            "sha256": "f74b8fafae6b57c9fdcc8f207ef71126f982620bd9c10ee0449592e82d5e544f"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA256.pyd",
+            "bytes": 23552,
+            "sha256": "97bdcfdaedf2d687fd432dbc55b911a78a86ff23c8bfc5463bc91c6adf1a3b36"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA256_shani.pyd",
+            "bytes": 14848,
+            "sha256": "4589e6c03ccab9b8171c20275db5c9ed9f81982bf71bef7617486b28928df267"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA384.pyd",
+            "bytes": 27648,
+            "sha256": "8cfc7299ab1db61dc6578fd6c8a57bd7ec85ad748ddaf39b64438cbc153ddb88"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_SHA512.pyd",
+            "bytes": 28160,
+            "sha256": "3829adfb85c0f6c3ed57546104040371d9b041ae2386b77a802c11530db9b900"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_ghash_clmul.pyd",
+            "bytes": 12800,
+            "sha256": "a9fdbd30e966e609a697092a3fb89e7e00ef85e27f8ba62756c7597fd4b4b301"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_ghash_portable.pyd",
+            "bytes": 14848,
+            "sha256": "8bb467f1f8c0bf992854276a86aa77c9b40c96bc34640b7fb3bbd0694bab0096"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_k12.pyd",
+            "bytes": 17920,
+            "sha256": "bd84b8d343737b05c1cff8adce3fb6d7d0ef577f1abd0cf31e1b5c58122f8770"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_k12_avx2_bmi2.pyd",
+            "bytes": 24064,
+            "sha256": "db291d03e0b62bf2fa9dc3b4c60aea7920b8975784e205d3253db5dbd601ec72"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_keccak.pyd",
+            "bytes": 16384,
+            "sha256": "32758c2607afc012334f1528772183b6e134fa6e8138e347dd76e839a1ebfcc7"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_keccak_avx2_bmi2.pyd",
+            "bytes": 15872,
+            "sha256": "06fd235bba3c259eff9481436c23bce95faca7f29c1c5d602c3e7d665f37ec57"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Hash/_poly1305.pyd",
+            "bytes": 11776,
+            "sha256": "1c9a7ffb301a2a6e5bab233bc3833252196639689eb4ecfa14b73e5273f00ed4"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Math/_nat.pyd",
+            "bytes": 41984,
+            "sha256": "317443c41880ea85fe85b6a9ba04f11acb8039f1816e84f2aef43bc75e0b31be"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Math/_nat_bmi2_adx.pyd",
+            "bytes": 57344,
+            "sha256": "2a0d8f23e627227e080dfaf99444cbeda63cd2b4f49d221056040c3849949924"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Protocol/_scrypt.pyd",
+            "bytes": 13312,
+            "sha256": "a078e3e28bd22d97f5c62fc67884f65578953ac96ab3bf6cbe23da34bf18e3ce"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_curve25519.pyd",
+            "bytes": 23552,
+            "sha256": "24c3ff5e4977a60c66532d80798ca2d4d308dd612a323b6aaead2eeb1f6db318"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_ec_nat.pyd",
+            "bytes": 150528,
+            "sha256": "f0352faeaf2c2e0835916d059f6436dd942e1354a4b3fbdff80682099078d4f3"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_ec_nat_bmi2_adx.pyd",
+            "bytes": 135680,
+            "sha256": "22aa9a053d039ed0894781efe4920b362f9e116830088151743e67d1c0c85717"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_ed25519.pyd",
+            "bytes": 79360,
+            "sha256": "0e8027f08e3f6ec24ab606729b8ef36a96b7053dd71eeb09404d8469a20fe1bc"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_mldsa.pyd",
+            "bytes": 143360,
+            "sha256": "7161f8843b22b938ab37871d34be48d5c14d0b721954e01a4e679dca3c952e9b"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_mldsa_avx2_bmi2.pyd",
+            "bytes": 226816,
+            "sha256": "2c9a34cafa75873a219f69d244bd6930a57e7c427f8511376b77c87c9a3e387e"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_mlkem.pyd",
+            "bytes": 185344,
+            "sha256": "f9f26f7aba9de5c02331a4eff8b07b243f776e9c5366f74e943b5996e206534d"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/PublicKey/_mlkem_avx2_bmi2.pyd",
+            "bytes": 235008,
+            "sha256": "7a155418c5548f41bf930cfde501092b00d4e9c53444d09df95614e50348cde8"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Util/_cpuid_c.pyd",
+            "bytes": 10240,
+            "sha256": "3a864813d3b06365efd9ac52951cb6ce64b588eed77c227c0df4a193078e3d09"
+          },
+          {
+            "path": "python/Lib/site-packages/Crypto/Util/_strxor.pyd",
+            "bytes": 10752,
+            "sha256": "4c88708460d91badfd5f7ac29caf59128fbdeb3183124521f6532cef4bac2a3a"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/_elementpath.cp315-win_amd64.pyd",
+            "bytes": 149504,
+            "sha256": "3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/builder.cp315-win_amd64.pyd",
+            "bytes": 88576,
+            "sha256": "1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/etree.cp315-win_amd64.pyd",
+            "bytes": 4092416,
+            "sha256": "6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/html/_difflib.cp315-win_amd64.pyd",
+            "bytes": 376832,
+            "sha256": "b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/html/diff.cp315-win_amd64.pyd",
+            "bytes": 239104,
+            "sha256": "4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/objectify.cp315-win_amd64.pyd",
+            "bytes": 1754624,
+            "sha256": "ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67"
+          },
+          {
+            "path": "python/Lib/site-packages/lxml/sax.cp315-win_amd64.pyd",
+            "bytes": 121344,
+            "sha256": "f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367"
+          },
+          {
+            "path": "python/_asyncio.pyd",
+            "bytes": 78048,
+            "sha256": "fb0768cc8b00cee43638bea2770cae08f2076298ec3db07634818448b6ad67c9"
+          },
+          {
+            "path": "python/_bz2.pyd",
+            "bytes": 86240,
+            "sha256": "2ae45b2ff932dc8a864c862d8150eb3f5b55e60e3e74ec554c4f52c4f1ad81e0"
+          },
+          {
+            "path": "python/_ctypes.pyd",
+            "bytes": 144096,
+            "sha256": "8bb22628ae859877b1cf55381c1a8cf54bb0aa70c56295053bc3303262e21c87"
+          },
+          {
+            "path": "python/_decimal.pyd",
+            "bytes": 326368,
+            "sha256": "93360ba1650bf5f1a673aac22d444ad2d33a039550926f325ad19dafd950e04c"
+          },
+          {
+            "path": "python/_elementtree.pyd",
+            "bytes": 145632,
+            "sha256": "7176037f79c25da745403e0f9db184f0d2046eef84ce976c790ff684a202e610"
+          },
+          {
+            "path": "python/_hashlib.pyd",
+            "bytes": 72928,
+            "sha256": "3cfb95355576805d6362b878d2207e254125887fce12ff8199becab34beb0694"
+          },
+          {
+            "path": "python/_lzma.pyd",
+            "bytes": 171744,
+            "sha256": "d9033e94387aa70777d23514263d342486899256ffc14478be6bb1e6a0b05683"
+          },
+          {
+            "path": "python/_multiprocessing.pyd",
+            "bytes": 38112,
+            "sha256": "df1c1a1226a481db6536b6ed697150bc6a34052e4c2cc2ddde59ebda84a68fd6"
+          },
+          {
+            "path": "python/_overlapped.pyd",
+            "bytes": 58080,
+            "sha256": "077d6a9ce8a3d379a06d78ac4be2efcf35006fff6cd5be4cd5f574d83e7a9c01"
+          },
+          {
+            "path": "python/_queue.pyd",
+            "bytes": 36064,
+            "sha256": "00206e5ea1be8b648ca07d1e68ee244a8d0ee1f4126661187dbe3551c68f6e3b"
+          },
+          {
+            "path": "python/_remote_debugging.pyd",
+            "bytes": 188640,
+            "sha256": "dda2ce527761371a7acaa0fb5f7e96489b782ffc68dd1f582c04ad6bd967def8"
+          },
+          {
+            "path": "python/_socket.pyd",
+            "bytes": 88288,
+            "sha256": "ba52c110c0cbc429add306acccf86dd2f77c777a9db68df7cddfc4489e91bce7"
+          },
+          {
+            "path": "python/_sqlite3.pyd",
+            "bytes": 132320,
+            "sha256": "851e8bfa65328162ddad2dff9f7c213f8eceb2d90baf179aa472704ec3ca6295"
+          },
+          {
+            "path": "python/_ssl.pyd",
+            "bytes": 200416,
+            "sha256": "a9c54ec4d115597880e0e44ff26b740328d0388a777dfb613d3aa2eb66b31e49"
+          },
+          {
+            "path": "python/_uuid.pyd",
+            "bytes": 27872,
+            "sha256": "a3380826957922fae7350f5ea64fface688bf55c79e086823a4b1d50455a9bfa"
+          },
+          {
+            "path": "python/_wmi.pyd",
+            "bytes": 39648,
+            "sha256": "0650bf237b3f556ba844ba372fef6de1b65d618a608014405360aef83f8a4e34"
+          },
+          {
+            "path": "python/_zoneinfo.pyd",
+            "bytes": 51424,
+            "sha256": "d2e531fb814650d3128779f92e032127e0082258441b255e81dadcc0cda13d33"
+          },
+          {
+            "path": "python/_zstd.pyd",
+            "bytes": 506592,
+            "sha256": "a977471edf7b6712a9e89ada98b79b1973c79740632f820b67365f242b5e05cc"
+          },
+          {
+            "path": "python/libcrypto-3.dll",
+            "bytes": 6021880,
+            "sha256": "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319"
+          },
+          {
+            "path": "python/libffi-8.dll",
+            "bytes": 39696,
+            "sha256": "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a"
+          },
+          {
+            "path": "python/libssl-3.dll",
+            "bytes": 1308920,
+            "sha256": "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32"
+          },
+          {
+            "path": "python/libtommath.dll",
+            "bytes": 95456,
+            "sha256": "a3a456c80ff33b80e87891ec77f796df350b0739f3354fd0fa33f894fc656ddb"
+          },
+          {
+            "path": "python/pyexpat.pyd",
+            "bytes": 215264,
+            "sha256": "2970cef7642e14721b4791bf40720d25f5c9fb8df4d78c725bd859391d6dec51"
+          },
+          {
+            "path": "python/python.cat",
+            "bytes": 641208,
+            "sha256": "00a0016709d6fa1cf7bdbc1907f5e61fdb8f729598990fb1bf32a075162b6dd1"
+          },
+          {
+            "path": "python/python.exe",
+            "bytes": 105696,
+            "sha256": "d4e19e9a33268fb0ce575a24ab2d4b85972524f1933df008a6befc14dce19fbd"
+          },
+          {
+            "path": "python/python3.dll",
+            "bytes": 76512,
+            "sha256": "e394c32bb9e2f0d813f4ed5b858ba717e54e3e6547cd36a8d8aaee66b9ca347f"
+          },
+          {
+            "path": "python/python315.dll",
+            "bytes": 7910624,
+            "sha256": "9862572fd449f32a62c1eaec2c6750a9c9fa512f4c9c2ea0e66776cf9212b7c2"
+          },
+          {
+            "path": "python/python3t.dll",
+            "bytes": 76512,
+            "sha256": "c4c1db006228553e4b728b7856b74a007384e608c7b07e6ae8e0d8251d077e5b"
+          },
+          {
+            "path": "python/pythonw.exe",
+            "bytes": 104160,
+            "sha256": "eec71feb5d41f43b707a1736e8c3a510bd667bc5e1062de924cc24a7713eace0"
+          },
+          {
+            "path": "python/select.pyd",
+            "bytes": 32992,
+            "sha256": "d39e00967809d2d2cf8aea78f6fd39923cfb4ad426ccd19bbfe7163020dafffe"
+          },
+          {
+            "path": "python/sqlite3.dll",
+            "bytes": 1683680,
+            "sha256": "73530e8f4555605d716352ee98fe0ce205a09e5eec57e7e6360d4c915efcacd8"
+          },
+          {
+            "path": "python/unicodedata.pyd",
+            "bytes": 753376,
+            "sha256": "ba69f643918cc520331c6a13d489d642131be23dd649d05e0cd1068fae92e76d"
+          },
+          {
+            "path": "python/vcruntime140.dll",
+            "bytes": 178616,
+            "sha256": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7"
+          },
+          {
+            "path": "python/vcruntime140_1.dll",
+            "bytes": 50112,
+            "sha256": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+          },
+          {
+            "path": "python/winsound.pyd",
+            "bytes": 32480,
+            "sha256": "7db6013f33689d7f56e218073fc6af7a3c1548b2089915b6ef558722826eec8b"
+          }
+        ],
+        "actualCurrentSha256": "ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa",
+        "reverseProjectedHistoricalSha256": "b482722deae5caf34b715d826147dbed77524413f1c3cb909c4aeb34edaa497c",
+        "originalHistoricalArchiveId": 16141566107,
+        "allHistoricalNativeFileBytesIndependentlyRehashed": true,
+        "individualCanonicalRowSha256PrefixBits": 128,
+        "historicalRowsCompared": 99,
+        "matchingRows": 98,
+        "changedRows": [
+          {
+            "before": {
+              "path": "node/node.exe",
+              "bytes": 100089160,
+              "sha256": "f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb"
+            },
+            "after": {
+              "path": "node/node.exe",
+              "bytes": 99943752,
+              "sha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73"
+            }
+          }
+        ],
+        "addedRows": 0,
+        "removedRows": 0,
+        "fullAggregateDigestsVerified": true
+      },
+      "windows": {
+        "passed": 1272,
+        "failed": 0,
+        "existingExcluded": 42,
+        "canonicalFiles": 1202,
+        "payloadFiles": 1211,
+        "packageSha256": "6aef851de02fa13597d36e2b9289c3906efe16008b675d1ed204636f82b1e1a5",
+        "packageBytes": 75572167,
+        "applicationCount": 1,
+        "metadataScanned": 24,
+        "blockedMetadataReferences": 0,
+        "embeddedLauncherDpiVerified": true,
+        "actualWackPassed": false
+      },
+      "sourceCollection": {
+        "nativeArchivesVerified": 32,
+        "rustRegistryArchivesVerifiedByCI": 357,
+        "nativeNoticeFiles": 136,
+        "nativeNoticeExtractionErrors": 0,
+        "zlibOriginalEndpointPassed": true,
+        "zlibAlternateDownloadStillNotExercised": true,
+        "artifacts": [
+          {
+            "id": 16363508046,
+            "bytes": 457368,
+            "sha256": "727f9008f6937dfd7e497b1f0372e7ffd0d70d6d5021c25358e571705147bc5a",
+            "all136NoticeMembersIndependentlyRehashed": true
+          },
+          {
+            "id": 16363118441,
+            "bytes": 3337,
+            "sha256": "502a6ab76fc80fd723bfbf1add7320457b423a7d733c4d1e4bdba59e38757125",
+            "originalRestorationVerifiedInReceipt": true,
+            "patchSha256": "94775490f07429a18f0d63fa890156ad2c3965c65ccaf404bcc5d5252ef7154d",
+            "historicalBinaryCorrespondence": false
+          },
+          {
+            "id": 16365638664,
+            "bytes": 8248992,
+            "sha256": "b603e60b4de9de67990ba3a95db7219ced60efdb4b4ac95f068e934938a6be0f",
+            "modifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+            "modifiedDllIndependentlyRehashed": true
+          }
+        ],
+        "combinedArchiveArtifactId": 16361759788,
+        "combinedArchiveOuterDigestFromGitHub": "2da25f204dcd94e8aa156f2d1415759cbb0a85425050d84743823e7a2bf6ef09",
+        "combinedArchiveLatestBytesIndependentlyRehashed": false
+      },
+      "replacementReceipts": [
+        {
+          "scope": "isolated locked-input subset, existing image transformer only; no final distribution or activated held feature",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "functionalSourceModificationVerified": true,
+          "originalInputsUnchanged": true
+        },
+        {
+          "scope": "Source-modified DLL experiment using verified actual unsigned MSIX payload bytes; disposable subset, no installation or Store qualification",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "functionalSourceModificationVerified": true,
+          "originalInputsUnchanged": true
+        },
+        {
+          "scope": "Actual unsigned portable preview application payload; isolated replacement and restoration only",
+          "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "variantDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+          "restoredDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "functionalSourceModificationVerified": true,
+          "originalInputsUnchanged": true
+        }
+      ],
+      "exe": {
+        "failure": "PowerShell child timed out during combined signature check and embedded resource extraction; exact stalled subphase unknown",
+        "exitCode": null,
+        "timedOut": true,
+        "timeoutMs": 120000,
+        "correctiveAction": "Separate signature verification and resource extraction with bounded five-minute timeouts and phase receipts, preserve all signature, original installer, resource names, size and checksum checks.",
+        "correctedExecutionPassed": false
+      },
+      "standaloneReader": {
+        "buildAndInventoryReachedBeforePortable": true,
+        "finalCombinedReceiptPending": true
+      },
+      "eventSpecificReaderReached": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
     }
   }
 }

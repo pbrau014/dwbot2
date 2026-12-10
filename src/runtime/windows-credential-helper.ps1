@@ -76,7 +76,21 @@ $nativeReady = $false
 try {
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
       if ($request.key -notin @('discord-bot-token', 'dwbot-discord-token-verification', 'ocr-space-api-key', 'azure-document-intelligence-key', 'participant-feed-publisher-token', 'participant-operation-relay-token', 'discord-replay-intake-webhook-url', 'participant-snapshot-signing-private-key') -and $request.key -cnotmatch '^participant-snapshot-sequence-[A-Z0-9][A-Z0-9_-]{0,39}$') { throw 'invalid_request' }
-    $target = 'DWBOT/DWBOT.Local/' + $request.key
+    # The packaged development launcher uses a distinct local profile.
+    # Do not let it fall back to credentials used by existing production installs.
+    $prefix = 'DWBOT/DWBOT.Local/'
+    $mode = $env:DWBOT_MSIX_MODE
+    $family = $env:DWBOT_MSIX_PACKAGE_FAMILY
+    $role = $env:DWBOT_MSIX_LAUNCHER_ROLE
+    if ($null -ne $mode -or $null -ne $family -or $null -ne $role) {
+        if ($role -cnotin @('administrator', 'reader')) { throw 'invalid_request' }
+        if ($mode -ceq 'dev' -and $family -imatch '^DWBOT\.DevTest_[a-z0-9]{13}$') {
+            $prefix = 'DWBOT/DWBOT.MsixDevTest/'
+        } elseif ($mode -ceq 'prod' -and $family -ieq 'dwbot.dwbot_nm40pedy35taa') {
+            # Preserve the established production/EXE/Portable credential names.
+        } else { throw 'invalid_request' }
+    }
+    $target = $prefix + $request.key
     $null = Add-Type -TypeDefinition $nativeSource -Language CSharp
     $nativeReady = $true
     switch ($request.action) {

@@ -17,12 +17,17 @@ export const MSIX_REQUIRED_ASSETS = Object.freeze([
     LOGO_DIMENSIONS.map(([filename, width, height]) => Object.freeze({ path: `${app.assets.replaceAll('\\', '/')}/${filename}`, width, height }))),
 ]);
 
-function renderApplication(app, { displayName, description, startup = false }) {
+function renderApplication(app, { displayName, description, startup = false, readerAlias }) {
   const startupLines = startup ? [
     '      <Extensions>',
     `        <desktop:Extension Category="windows.startupTask" Executable="${app.executable}" EntryPoint="Windows.FullTrustApplication">`,
     `          <desktop:StartupTask TaskId="${MSIX_LAUNCH_CONTRACT.startupTaskId}" Enabled="false" DisplayName="${displayName}" />`,
     '        </desktop:Extension>',
+    `        <uap3:Extension Category="windows.appExecutionAlias" Executable="${MSIX_LAUNCH_CONTRACT.reader.executable}" EntryPoint="Windows.FullTrustApplication">`,
+    '          <uap3:AppExecutionAlias>',
+    `            <desktop:ExecutionAlias Alias="${readerAlias}" />`,
+    '          </uap3:AppExecutionAlias>',
+    '        </uap3:Extension>',
     '      </Extensions>',
   ] : [];
   return [
@@ -43,7 +48,7 @@ export function renderMsixManifest({ mode, env = process.env, applicationVersion
   const rendered = renderMsixIdentity({ mode, env, applicationVersion });
   const production = mode === 'prod';
   const name = production ? 'DWBOT' : 'DWBOT Development';
-  const readerName = production ? 'DWBOT Participant Reader' : 'DWBOT Participant Reader Development';
+  const readerAlias = production ? 'DWBOTParticipantReader.exe' : 'DWBOTParticipantReaderDev.exe';
   const storage = production ? [
     '    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>',
     '    <virtualization:FileSystemWriteVirtualization>',
@@ -57,11 +62,12 @@ export function renderMsixManifest({ mode, env = process.env, applicationVersion
     '<?xml version="1.0" encoding="utf-8"?>',
     '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"',
     '         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"',
+    '         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"',
     '         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"',
     '         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"',
     '         xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"',
     '         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"',
-    '         IgnorableNamespaces="uap desktop desktop6 virtualization rescap">',
+    '         IgnorableNamespaces="uap uap3 desktop desktop6 virtualization rescap">',
     `  ${rendered.identityXml}`,
     '  <Properties>',
     `    <DisplayName>${name}</DisplayName>`,
@@ -76,8 +82,7 @@ export function renderMsixManifest({ mode, env = process.env, applicationVersion
     '    <Resource Language="en-us" />',
     '  </Resources>',
     '  <Applications>',
-    ...renderApplication(MSIX_LAUNCH_CONTRACT.administrator, { displayName: name, description: 'DWBOT tournament administration', startup: true }),
-    ...renderApplication(MSIX_LAUNCH_CONTRACT.reader, { displayName: readerName, description: 'DWBOT read-only participant interface' }),
+    ...renderApplication(MSIX_LAUNCH_CONTRACT.administrator, { displayName: name, description: 'DWBOT tournament administration', startup: true, readerAlias }),
     '  </Applications>',
     '  <Capabilities>',
     '    <rescap:Capability Name="runFullTrust" />',
@@ -87,5 +92,21 @@ export function renderMsixManifest({ mode, env = process.env, applicationVersion
     '',
   ].join('\n');
   if (production) assertNoUnresolvedInputs(manifest, 'AppxManifest.xml');
-  return Object.freeze({ ...rendered, manifest });
+  assertMsixSingleApplication(manifest, readerAlias);
+  return Object.freeze({ ...rendered, manifest, readerAlias });
+}
+
+/** The generated document and SDK-validated payload must have one Store application. */
+export function assertMsixSingleApplication(manifest, readerAlias) {
+  const groups = [...manifest.matchAll(/<Applications>([\s\S]*?)<\/Applications>/g)];
+  const entries = [...manifest.matchAll(/<Application(?=\s|>)[^>]*>/g)];
+  if (groups.length !== 1 || entries.length !== 1 || !groups[0][1].includes(entries[0][0]) ||
+      !entries[0][0].includes('Id="DWBOT"') || !entries[0][0].includes('Executable="DWBOT.exe"') ||
+      (manifest.match(/<\/Application>/g) ?? []).length !== 1 ||
+      !['DWBOTParticipantReader.exe', 'DWBOTParticipantReaderDev.exe'].includes(readerAlias) ||
+      !groups[0][1].includes('<uap3:Extension Category="windows.appExecutionAlias" Executable="DWBOTParticipantReader.exe" EntryPoint="Windows.FullTrustApplication">') ||
+      !groups[0][1].includes('<desktop:ExecutionAlias Alias="' + readerAlias + '" />')) {
+    throw new Error('MSIX must contain exactly one primary application and the packaged Reader execution alias.');
+  }
+  return 1;
 }

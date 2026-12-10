@@ -183,3 +183,43 @@ test('refuses a runtime stage without passed replay smoke provenance', async () 
     await rm(f.root, { recursive: true, force: true });
   }
 });
+
+test('MSIX registers only the Administrator and retains a separate Reader execution alias', async () => {
+  const { renderMsixManifest, assertMsixSingleApplication } = await import('../scripts/lib/msix-manifest.mjs');
+  for (const mode of ['dev', 'prod']) {
+    const result = renderMsixManifest({ mode, env: {}, applicationVersion: '0.1.14' });
+    assert.equal((result.manifest.match(/<Application(?=\s|>)/g) ?? []).length, 1);
+    assert.equal(assertMsixSingleApplication(result.manifest, result.readerAlias), 1);
+    assert.equal(result.readerAlias, mode === 'dev' ? 'DWBOTParticipantReaderDev.exe' : 'DWBOTParticipantReader.exe');
+    assert.match(result.manifest, /Executable="DWBOTParticipantReader\.exe"/);
+    assert.throws(() => assertMsixSingleApplication(result.manifest.replace('</Applications>', '<Application Id="Extra"></Application></Applications>'), result.readerAlias), /exactly one/);
+  }
+});
+
+test('MSIX retains runtime notices but rejects build provenance and blocked tool references in payload metadata', async () => {
+  const { isMsixBuildMetadataPath } = await import('../scripts/lib/msix-stage.mjs');
+  const { verifyMsixStoreMetadata } = await import('../scripts/build-msix.mjs');
+  assert.equal(isMsixBuildMetadataPath('third-party/source-materials/provenance.json'), true);
+  assert.equal(isMsixBuildMetadataPath('THIRD-PARTY/SOURCE-MATERIALS/other.json'), true);
+  assert.equal(isMsixBuildMetadataPath('application-stage-manifest.json'), true);
+  for (const name of ['THIRD-PARTY-NOTICES.md', 'LICENSE', 'node/LICENSE', 'python/LICENSE.txt', 'runtime-stage-manifest.json', 'packaging/windows/runtime-lock.json']) assert.equal(isMsixBuildMetadataPath(name), false);
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-msix-metadata-'));
+  try {
+    const makeRow = async (relative, content) => {
+      const bytes = Buffer.from(content, 'utf8');
+      await mkdir(path.dirname(path.join(root, relative)), { recursive: true });
+      await writeFile(path.join(root, relative), bytes);
+      return { path: relative, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    };
+    const safe = await makeRow('runtime.json', '{"version":"0.1.14"}');
+    assert.equal((await verifyMsixStoreMetadata({ root, files: [safe] })).observedBlockedToolMetadataReferences, 0);
+    for (const name of ['PowerShell', 'MSBuild', 'Power\\u0053hell']) {
+      const row = await makeRow('runtime.json', '{"tool":"' + name + '"}');
+      await assert.rejects(verifyMsixStoreMetadata({ root, files: [row] }), /blocked build-tool reference/);
+    }
+    const excluded = await makeRow('third-party/source-materials/provenance.json', '{}');
+    await assert.rejects(verifyMsixStoreMetadata({ root, files: [excluded] }), /Build-only metadata/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
