@@ -173,7 +173,7 @@ export async function buildMsix(options, env = process.env) {
     const payloadManifest = payload.files.find(row => row.path === 'AppxManifest.xml');
     if (!payloadManifest || assertMsixSingleApplication(await readText(payload.outputDirectory, payloadManifest), manifest.readerAlias) !== 1 ||
         !payload.files.some(row => row.path === 'DWBOTParticipantReader.exe') ||
-        !launchers.dpiAwarenessVerified || launchers.files.length !== 3 ||
+        !launchers.dpiAwarenessVerified || launchers.files.length !== 4 ||
         launchers.files.some(row => row.dpiAwareness !== 'PerMonitorV2' || !DIGEST.test(row.embeddedManifestSha256))) {
       throw new Error('MSIX application, Reader companion or embedded launcher DPI contract failed.');
     }

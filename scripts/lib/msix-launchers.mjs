@@ -7,6 +7,7 @@ import { MSIX_LAUNCH_CONTRACT } from './msix-manifest.mjs';
 
 const SOURCE = fileURLToPath(new URL('../../packaging/windows/msix/Launcher.cs', import.meta.url));
 const STARTUP_SOURCE = fileURLToPath(new URL('../../packaging/windows/msix/StartupTaskControl.cs', import.meta.url));
+const CREDENTIAL_SOURCE = fileURLToPath(new URL('../../packaging/windows/msix/CredentialManager.cs', import.meta.url));
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function assertX64ConsoleExecutable(bytes) {
@@ -84,7 +85,8 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
   const winrtAssembly = path.join(framework, 'System.Runtime.WindowsRuntime.dll');
   const runtimeAssembly = path.join(programFiles, 'Reference Assemblies', 'Microsoft', 'Framework', '.NETFramework', 'v4.8', 'Facades', 'System.Runtime.dll');
   const manifestTool = path.join(programFiles, 'Windows Kits', '10', 'bin', sdkVersion, 'x64', 'mt.exe');
-  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly, manifestTool];
+  const webAssembly = path.join(framework, 'System.Web.Extensions.dll');
+  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly, manifestTool, CREDENTIAL_SOURCE, webAssembly];
   await Promise.all(inputs.map(assertRegularFile));
   const inputHashes = await Promise.all(inputs.map(async filename => sha256(await readFile(filename))));
   const sourceHash = inputHashes[0];
@@ -114,17 +116,23 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
       await rm(nativeManifest);
       return digest;
     }
-    for (const [role, app] of [['administrator', MSIX_LAUNCH_CONTRACT.administrator], ['reader', MSIX_LAUNCH_CONTRACT.reader]]) {
-      const filename = path.join(temporary, app.executable);
+    for (const [role, executable, source] of [
+      ['administrator', MSIX_LAUNCH_CONTRACT.administrator.executable, SOURCE],
+      ['reader', MSIX_LAUNCH_CONTRACT.reader.executable, SOURCE],
+      ['credentialManager', 'DWBOTCredentialManager.exe', CREDENTIAL_SOURCE],
+    ]) {
+      const filename = path.join(temporary, executable);
       await writeNativeManifest(role);
       const args = ['/noconfig', '/nologo', '/target:exe', '/platform:x64', '/optimize+', '/debug-', '/utf8output',
-        '/reference:' + systemAssembly, '/win32manifest:' + nativeManifest, '/out:' + filename, ...(role === 'reader' ? ['/define:READER'] : []), SOURCE];
+        '/reference:' + systemAssembly, '/win32manifest:' + nativeManifest, '/out:' + filename,
+        ...(role === 'reader' ? ['/define:READER'] : []),
+        ...(role === 'credentialManager' ? ['/reference:' + webAssembly] : []), source];
       execFileSync(compiler, args, { cwd: temporary, shell: false, windowsHide: true, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
       await assertRegularFile(filename);
       const bytes = await readFile(filename);
       assertX64ConsoleExecutable(bytes);
       const embeddedManifestSha256 = await verifyEmbeddedManifest(filename);
-      files.push(Object.freeze({ role, path: app.executable, bytes: bytes.length, sha256: sha256(bytes), dpiAwareness: 'PerMonitorV2', embeddedManifestSha256 }));
+      files.push(Object.freeze({ role, path: executable, bytes: bytes.length, sha256: sha256(bytes), dpiAwareness: 'PerMonitorV2', embeddedManifestSha256 }));
     }
     const helper = path.join(temporary, 'DWBOTStartupTask.exe');
     await writeNativeManifest('startupTask');

@@ -32,12 +32,15 @@ function createPowerShellPath(systemRoot) {
   const root = typeof systemRoot === 'string' && systemRoot.trim() ? systemRoot : 'C:\\Windows';
   return path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
-function runPowerShellRequest({ payload, spawnProcess, helperPath, systemRoot, timeoutMs }) {
+function runCredentialRequest({ payload, spawnProcess, helperPath, systemRoot, timeoutMs }) {
   return new Promise((resolve, reject) => {
-    const command = createPowerShellPath(systemRoot);
+    const packaged = process.env.DWBOT_MSIX_MODE !== undefined || process.env.DWBOT_MSIX_PACKAGE_FAMILY !== undefined ||
+      process.env.DWBOT_MSIX_LAUNCHER_ROLE !== undefined;
+    const command = packaged ? path.resolve(moduleDirectory, '..', '..', 'DWBOTCredentialManager.exe') : createPowerShellPath(systemRoot);
+    const args = packaged ? [] : ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helperPath];
     let child;
     try {
-      child = spawnProcess(command, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helperPath], {
+      child = spawnProcess(command, args, {
         windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch {
@@ -116,7 +119,7 @@ export function createWindowsCredentialStore({
     if (platform !== 'win32') throw new Error('DWBOT credential storage requires Windows Credential Manager.');
     assertCredentialName(name);
     if (action === 'set') assertSecret(secret);
-    return runPowerShellRequest({
+    return runCredentialRequest({
       payload: { action, key: name, ...(action === 'set' ? { secret } : {}) },
       spawnProcess, helperPath, systemRoot, timeoutMs,
     });

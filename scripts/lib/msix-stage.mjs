@@ -15,7 +15,8 @@ const DIGEST = /^[a-f0-9]{64}$/;
 const PRIVATE = /(^|\/)(?:\.env(?:\..*)?|backups?|screenshots?|private|secrets?)(?:\/|$)|(?:^|\/)(?:python\.log|[^/]*\.wowsreplay|[^/]*\.sqlite3?(?:-wal|-shm)?|[^/]*\.db|[^/]*\.bak|[^/]*\.(?:pem|key|pfx|p12))$/i;
 const PACKAGE_RESERVED = /^(?:appxmanifest\.xml|appxblockmap\.xml|appxsignature\.p7x|\[content_types\]\.xml|appxmetadata|assets|participant-config\.json|dwbot\.exe|dwbotparticipantreader\.exe|dwbotstartuptask\.exe)(?:\/|$)/i;
 const MUST_HAVE = ['LICENSE', 'PRIVACY.md', 'package.json', 'package-lock.json', 'packaging/windows/runtime-lock.json', 'runtime-stage-manifest.json', 'node/node.exe', 'node/LICENSE', 'python/python.exe', 'src/runtime/start.js', 'src/runtime/participant-viewer.js'];
-const OVERLAY = [MSIX_LAUNCH_CONTRACT.administrator.executable, MSIX_LAUNCH_CONTRACT.reader.executable, 'DWBOTStartupTask.exe', ...MSIX_REQUIRED_ASSETS.map(asset => asset.path)].sort();
+const EXECUTABLES = [MSIX_LAUNCH_CONTRACT.administrator.executable, MSIX_LAUNCH_CONTRACT.reader.executable, 'DWBOTStartupTask.exe', 'DWBOTCredentialManager.exe'];
+const OVERLAY = [...EXECUTABLES, ...MSIX_REQUIRED_ASSETS.map(asset => asset.path)].sort();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const key = value => value.toLowerCase();
 
@@ -139,7 +140,7 @@ async function verifyOverlayFormats(root) {
   for (const asset of MSIX_REQUIRED_ASSETS) {
     assertMsixPng(await readBounded(root, asset.path), asset);
   }
-  for (const filename of [MSIX_LAUNCH_CONTRACT.administrator.executable, MSIX_LAUNCH_CONTRACT.reader.executable, 'DWBOTStartupTask.exe']) {
+  for (const filename of EXECUTABLES) {
     assertX64ConsoleExecutable(await readBounded(root, filename, 16 * 1024 * 1024));
   }
 }
