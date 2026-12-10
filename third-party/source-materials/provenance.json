@@ -8996,6 +8996,7 @@
       "sourceRunConclusion": "failure",
       "windowsRunId": 48465548984,
       "windowsRunConclusion": "success",
+      "historicalBuildSummary": "Workflow 48465548984 passed 1,272 Windows regression tests with zero failures and 42 existing exclusions, one primary MSIX application, the Reader companion alias, 24 structured metadata checks with zero reported blocked-tool matches, and embedded PerMonitorV2 manifests. The unsigned SDK-validated MSIX contains 1,211 files; actual corrected Windows 11 WACK remains pending. Workflow 48465549042 collected 32/32 original native archives and 357 Rust archives, produced 136 independently rehashed native notice files, and reproduced the original libvips DLL. The current 99-row native inventory differs from the independently rehashed historical inventory only in node/node.exe (26.13.1 to authenticated 26.15.0). Both exact canonical SHA-256 aggregates match the immutable historical and upgraded expected digests. Actual unsigned MSIX and Portable source-modified DLL replacement/restoration passed. The EXE embedded-resource PowerShell process timed out before final extraction acceptance, and event-specific Reader verification was not reached. Complete corresponding source, actual installed-package certification, full legal acceptance, and public publication remain open.",
       "nativeInventory": {
         "currentRows": [
           {
