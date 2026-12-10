@@ -587,6 +587,15 @@ async function verifyDistributionReplacement() {
   const stage = path.join(root, 'packaging', 'windows', 'dist', 'application-stage-ci');
   const stagePin = sha256(await regular('packaging/windows/dist/application-stage-ci/application-stage-manifest.json'));
   const canonicalStage = await verifyCanonicalApplicationStage({root: stage, expectedManifestSha256: stagePin, expectedSourceRevision: process.env.GITHUB_SHA});
+  // Capture the verified actual stage rows before any distribution builder can fail.
+  const nativeRows = canonicalStage.files.filter(row => /^(node|python|node_modules)\//.test(row.path) &&
+    /\.(exe|dll|pyd|sys|ocx|ps1|psm1|psd1|node|cat)$/i.test(row.path) &&
+    row.path !== 'python/Lib/site-packages/bin/wowsreplay.exe')
+    .map(({path,bytes,sha256}) => ({path,bytes,sha256}))
+    .sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const nativeCanonical = nativeRows.map(row => [row.path,row.bytes,row.sha256].join('\t')).join('\n')+'\n';
+  console.log(JSON.stringify({check:'actual-stage-upstream-native-inventory',sourceRevision:process.env.GITHUB_SHA,
+    fileCount:nativeRows.length,sha256:sha256(Buffer.from(nativeCanonical,'utf8')),files:nativeRows}));
   const dist = path.dirname(stage);
   assert.equal(canonical(await realpath(dist)), canonical(dist));
   const scratch = await mkdtemp(path.join(dist, 'relink-distributions-'));

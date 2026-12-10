@@ -120,7 +120,8 @@ if ($FoundationReview) {
       (Get-FileSha256 $projectLockPath) -cne (Get-FileSha256 $stagedLockPath)) {
     throw 'Foundation review requires the staged runtime lock to match the source checkout.'
   }
-  $lock = (Get-Content -LiteralPath $projectLockPath -Raw | ConvertFrom-Json).upstreamNativeInventory
+  $runtimeLock = Get-Content -LiteralPath $projectLockPath -Raw | ConvertFrom-Json
+  $lock = $runtimeLock.upstreamNativeInventory
   if ($lock.schemaVersion -ne 1 -or
       $lock.canonicalFormat -cne 'ordinal-path-tab-decimal-size-tab-lowercase-sha256-lf-utf8' -or
       [int]$lock.fileCount -lt 1 -or [string]$lock.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
@@ -154,7 +155,38 @@ if ($FoundationReview) {
   $algorithm = [Security.Cryptography.SHA256]::Create()
   try { $inventoryHash = ([BitConverter]::ToString($algorithm.ComputeHash($canonical))).Replace('-', '').ToLowerInvariant() }
   finally { $algorithm.Dispose() }
-  if ($inventoryHash -cne $lock.sha256) { throw 'Upstream native file paths, sizes or hashes differ from the committed inventory.' }
+  # The original 99-row inventory authenticates Node 26.13.1. Preserve its digest
+  # and prove that the independently authenticated 26.15.0 ZIP executable is the
+  # only changed row; never infer approval from the current staged inventory.
+  $historicalInventoryHash = $inventoryHash
+  if ($runtimeLock.runtime.version -ceq '26.15.0') {
+    if ($lock.sha256 -cne 'b482722deae5caf34b715d826147dbed77524413f1c3cb909c4aeb34edaa497c' -or [int]$lock.fileCount -ne 99 -or
+        $runtimeLock.runtime.officialShasumsSignatureIndependentlyVerified -ne $true -or
+        $runtimeLock.runtime.archiveSha256FromOfficialSignedShasums -cne '879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53' -or
+        $runtimeLock.runtime.nodeExeSha256 -cne '0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73' -or
+        [long]$runtimeLock.runtime.independentCandidateVerification.zipNodeExeBytes -ne 99943752) {
+      throw 'Authenticated Node inventory transition does not match the locked release evidence.'
+    }
+    $nodeRows = @($upstream | Where-Object { $_.path -ceq 'node/node.exe' })
+    if ($nodeRows.Count -ne 1 -or [long]$nodeRows[0].bytes -ne 99943752 -or $nodeRows[0].sha256 -cne $runtimeLock.runtime.nodeExeSha256) {
+      throw 'Staged Node executable does not match the authenticated 26.15.0 ZIP executable.'
+    }
+    $currentNodeLine = 'node/node.exe' + [char]9 + '99943752' + [char]9 + '0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73'
+    $historicalNodeLine = 'node/node.exe' + [char]9 + '100089160' + [char]9 + 'f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb'
+    $historicalLines = [string[]]@($lines | ForEach-Object {
+      if ($_ -ceq $currentNodeLine) { $historicalNodeLine } else { $_ }
+    })
+    [Array]::Sort($historicalLines, [StringComparer]::Ordinal)
+    $historicalCanonical = [Text.UTF8Encoding]::new($false).GetBytes(($historicalLines -join [char]10) + [char]10)
+    $historicalAlgorithm = [Security.Cryptography.SHA256]::Create()
+    try { $historicalInventoryHash = ([BitConverter]::ToString($historicalAlgorithm.ComputeHash($historicalCanonical))).Replace('-', '').ToLowerInvariant() }
+    finally { $historicalAlgorithm.Dispose() }
+    if ($historicalInventoryHash -cne $lock.sha256 -or $inventoryHash -cne 'ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa') {
+      throw 'Upstream native inventory differs beyond the exact authenticated Node 26.15.0 transition.'
+    }
+  } elseif ($inventoryHash -cne $lock.sha256) {
+    throw 'Upstream native file paths, sizes or hashes differ from the committed inventory.'
+  }
   $invalidSignatures = @($upstream | Where-Object {
     $_.signatureStatus -notin @('Valid', 'NotSigned') -or ($_.signatureStatus -eq 'Valid' -and -not $_.timestampSubject)
   })
@@ -168,6 +200,7 @@ if ($FoundationReview) {
     schemaVersion = 1
     upstreamNativeFileCount = $upstream.Count
     upstreamNativeInventorySha256 = $inventoryHash
+    historicalUpstreamNativeInventorySha256 = $historicalInventoryHash
     upstreamNativeIntegrityVerified = $true
     firstPartySigningTargets = @($firstPartyEntries | ForEach-Object { $_.path })
     upstreamPreserveWithoutPublisherSigning = @($upstream | ForEach-Object { $_.path })
