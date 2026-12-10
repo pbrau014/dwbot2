@@ -663,7 +663,12 @@ async function verifyDistributionReplacement() {
     }
     const portableDir=path.join(scratch,'portable-preview');
     const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
-    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-portable-zip.ps1'),'-StagePath',stage,'-OutputDirectory',portableDir,'-PreviewExternalSigning'],{cwd:root,windowsHide:true,timeout:240000,maxBuffer:1024*1024});
+    // The CI parent can be pwsh; its PSModulePath is not valid for Windows PowerShell 5.1.
+    const psModules=path.join(path.dirname(ps),'Modules');
+    assert(path.isAbsolute(psModules));
+    assert((await lstat(path.join(psModules,'Microsoft.PowerShell.Utility','Microsoft.PowerShell.Utility.psd1'))).isFile(),'Windows PowerShell Utility module is missing');
+    const psEnv={...Object.fromEntries(Object.entries(process.env).filter(([key])=>key.toLowerCase()!=='psmodulepath')),PSModulePath:psModules};
+    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-portable-zip.ps1'),'-StagePath',stage,'-OutputDirectory',portableDir,'-PreviewExternalSigning'],{cwd:root,env:psEnv,windowsHide:true,timeout:240000,maxBuffer:1024*1024});
     const zipNames=(await readdir(portableDir)).filter(name=>name.endsWith('.zip'));
     assert.equal(zipNames.length,1);
     const portableFile=path.join(portableDir,zipNames[0]);
@@ -683,7 +688,7 @@ async function verifyDistributionReplacement() {
     await verifyMsixInventory({root:portableApp,files:canonicalStage.files});
     assert.equal(sha256(await regular(portableRelative)),portableSha);
     const installerDir=path.join(scratch,'installer-preview');
-    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-windows-installer.ps1'),'-StagePath',stage,'-OutputDirectory',installerDir,'-PreviewExternalInstaller'],{cwd:root,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
+    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','build-windows-installer.ps1'),'-StagePath',stage,'-OutputDirectory',installerDir,'-PreviewExternalInstaller'],{cwd:root,env:psEnv,windowsHide:true,timeout:300000,maxBuffer:1024*1024});
     const installerNames=(await readdir(installerDir)).filter(name=>name.endsWith('.exe'));
     assert.equal(installerNames.length,1);
     const installer=path.join(installerDir,installerNames[0]);
@@ -710,7 +715,7 @@ async function verifyDistributionReplacement() {
       "try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }",
     ].join('; ');
     // Read the embedded managed resources without invoking the installer entry point.
-    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:{...process.env,DWBOT_LAB_INSTALLER:installer,DWBOT_LAB_EMBEDDED:embedded,DWBOT_LAB_PAYLOAD_BYTES:String(installerManifest.payloadZipBytes)},windowsHide:true,timeout:120000,maxBuffer:1024*1024});
+    await promisify(execFile)(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',extractResource],{cwd:scratch,env:{...psEnv,DWBOT_LAB_INSTALLER:installer,DWBOT_LAB_EMBEDDED:embedded,DWBOT_LAB_PAYLOAD_BYTES:String(installerManifest.payloadZipBytes)},windowsHide:true,timeout:120000,maxBuffer:1024*1024});
     const embeddedBytes=await regular(path.relative(root,embedded).split(path.sep).join('/'));
     assert.equal(embeddedBytes.length,installerManifest.payloadZipBytes);
     assert.equal(sha256(embeddedBytes),installerManifest.payloadZipSha256);

@@ -15,6 +15,46 @@
   },
   "verifiedUpstreamFiles": [
     {
+      "path": "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
+      "bytes": 1285,
+      "gitBlobSha1": "a78c3f6abf749f384a54d1fad0a2800457cfead7",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "48316ec025c1ebe500854c332be0a12c640c7301",
+      "upstreamPath": "COPYRIGHT.txt"
+    },
+    {
+      "path": "licenses/LIBTOMMATH-LICENSE.txt",
+      "bytes": 1257,
+      "gitBlobSha1": "b23b3c8672b1937923c7f800b5f1d0ddd1c6cc28",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "53c758cbf2cc178b359abc03fdd912c5e66ed74f",
+      "upstreamPath": "libtommath/LICENSE"
+    },
+    {
+      "path": "licenses/XZ-5.8.1.1-COPYING.txt",
+      "bytes": 3119,
+      "gitBlobSha1": "ef3371389d7d45db6593a146fd9e027347f3122c",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+      "upstreamPath": "COPYING"
+    },
+    {
+      "path": "licenses/XZ-5.8.1.1-0BSD.txt",
+      "bytes": 618,
+      "gitBlobSha1": "4a9be38928b35bb910d58d63aa91eb1963c7784a",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "665d407bd6bc941944db2152e4b5dca388ea586e",
+      "upstreamPath": "COPYING.0BSD"
+    },
+    {
+      "path": "licenses/MPDECIMAL-4.0.0-DOCUMENTATION-COPYRIGHT.txt",
+      "bytes": 2943,
+      "gitBlobSha1": "fd3c2764bf2178d91785f2493aeb514eea5a28f1",
+      "upstreamRepository": "python/cpython-source-deps",
+      "upstreamRevision": "48316ec025c1ebe500854c332be0a12c640c7301",
+      "upstreamPath": "doc/COPYRIGHT.txt"
+    },
+    {
       "path": "licenses/APACHE-2.0.txt",
       "bytes": 10273,
       "gitBlobSha1": "37ec93a14fdcd0d6e525d97c0cfa6b314eaa98d8",
@@ -3283,7 +3323,7 @@
   },
   "licenseCollectionReview": {
     "additionalReleaseTagFiles": 36,
-    "verifiedUpstreamFileCount": 119,
+    "verifiedUpstreamFileCount": 124,
     "coverageComplete": false,
     "remainingTopLevelOrArchiveSpecificNotices": [
       "All per-file and Rust crate notices; reconcile actual compiled features and final distributed binary set"
@@ -3677,6 +3717,44 @@
     }
   },
   "msixReadinessReview": {
+    "latestCorrectiveBatch": {
+      "sourceRevision": "27986b712162dc8c8221143254a629c0163ff57e",
+      "workflowRunId": 48436997063,
+      "windowsWorkflowRunId": 48436998833,
+      "sourceCollectionConclusion": "failure",
+      "windowsWorkflowConclusion": "success",
+      "passedSourceJobs": 7,
+      "failedJobId": 148795693491,
+      "failure": "Windows PowerShell child portable preview: Get-FileHash not recognized",
+      "libvipsRebuildJobId": 148779319458,
+      "originalDllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+      "modifiedDllSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "sourceModifiedMsixPayloadExecutionObserved": true,
+      "windowsRegression": {
+        "passed": 1270,
+        "failed": 0,
+        "skipped": 42
+      },
+      "canonicalFiles": 1197,
+      "msixPayloadFiles": 1209,
+      "msixUnsignedPackUnpackVerified": true,
+      "windowsClientCertificationVerified": false,
+      "correction": "Use the Windows PowerShell 5.1 system module directory only for existing distribution preview child processes; retain all original integrity checks.",
+      "supplementalNoticePaths": [
+        "licenses/MPDECIMAL-4.0.0-COPYRIGHT.txt",
+        "licenses/LIBTOMMATH-LICENSE.txt",
+        "licenses/XZ-5.8.1.1-COPYING.txt",
+        "licenses/XZ-5.8.1.1-0BSD.txt",
+        "licenses/MPDECIMAL-4.0.0-DOCUMENTATION-COPYRIGHT.txt"
+      ],
+      "supplementalNoticeScope": "Exact immutable upstream Git blobs; package inclusion and compiled applicability pending.",
+      "portableVerified": false,
+      "exeVerified": false,
+      "eventReaderVerified": false,
+      "completeCorrespondingSource": false,
+      "legalReviewVerified": false,
+      "productionQualified": false
+    },
     "reviewDate": "2026-12-09",
     "pr16": {
       "url": "https://github.com/pbrau014/dwbot2/pull/16",
