@@ -84,9 +84,23 @@ public static class DwbotCredentialNative {
         throw new ArgumentException();
     }
 
-    public static int Main() {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    private static int HoldSystemAwake() {
+        const uint continuous = 0x80000000;
+        const uint systemRequired = 1;
+        if (SetThreadExecutionState(continuous | systemRequired) == 0) return 3;
+        try {
+            Console.Out.WriteLine("ready");
+            return Console.In.Read() == -1 ? 0 : 2;
+        } finally { SetThreadExecutionState(continuous); }
+    }
+
+    public static int Main(string[] args) {
         Console.InputEncoding = new UTF8Encoding(false);
         Console.OutputEncoding = new UTF8Encoding(false);
+        if (args.Length != 0) return args.Length == 1 && args[0] == "--hold-system-awake" ? HoldSystemAwake() : 2;
         try {
             var json = new JavaScriptSerializer { MaxJsonLength = 16384, RecursionLimit = 4 };
             char[] input = new char[16385];
