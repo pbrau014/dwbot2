@@ -1,15 +1,18 @@
 # DWBOT privacy notice
 
-**Version:** 0.1.12 pre-release source
-**Last reviewed:** 2026-12-01
+**Version:** 0.1.14 pre-release source
+**Last reviewed:** 2026-12-08
+**Microsoft Store publisher display name:** dwbot
+**Store product:** [DWBOT](https://apps.microsoft.com/detail/9NSSNWPV16DV) (9NSSNWPV16DV)
+**Store package:** `dwbot.dwbot`
 
-This notice describes the DWBOT Windows local client based on its current source and packaging configuration. It must be reviewed with the release owner and updated with a support contact and applicable legal entity before public distribution.
+This notice describes the DWBOT Windows local client based on its current source and packaging configuration. The publisher has designated the contact below for privacy and technical support. Applicable publisher legal details and MSIX data handling remain subject to release review before public distribution.
 
 ## Information DWBOT stores
 
 DWBOT stores the information an organizer or participant enters or imports to operate an event. Depending on enabled features, this can include event and tournament settings, participant names and game/Discord identifiers, schedules, submitted results, score inputs and calculations, review and correction history, screenshots or other evidence, application logs, and local backups. The application also stores operational state needed to resume work.
 
-By default, program files are installed under `%LOCALAPPDATA%\Programs\DWBOT`. The local database and evidence are stored under `%LOCALAPPDATA%\DWBOT\data`. Runtime startup logs are stored under `%LOCALAPPDATA%\DWBOT\data\logs`, capped at 5 MiB per file with up to three files per stream. Installer transcripts are stored separately under `%LOCALAPPDATA%\DWBOT\logs` and may include local paths or setup error details. Rolling backups are stored separately under `%LOCALAPPDATA%\DWBOT\backups`. Exports are created only when an organizer requests an export. The organizer web interface binds to the local loopback address and opens in the default browser. Normal installation and use do not require administrator privileges.
+The existing EXE installer defaults to `%LOCALAPPDATA%\Programs\DWBOT`; portable copies run from their extracted location. The planned Microsoft Store MSIX installation uses a Windows-managed program directory. The local database and evidence are stored under `%LOCALAPPDATA%\DWBOT\data`. Runtime startup logs are stored under `%LOCALAPPDATA%\DWBOT\data\logs`, capped at 5 MiB per file with up to three files per stream. Installer transcripts are stored separately under `%LOCALAPPDATA%\DWBOT\logs` and may include local paths or setup error details. Rolling backups are stored separately under `%LOCALAPPDATA%\DWBOT\backups`. Exports are created only when an organizer requests an export. The organizer web interface binds to the local loopback address and opens in the default browser. Normal installation and use do not require administrator privileges.
 
 Credentials used by configured integrations are stored through Windows Credential Manager. They are not intended to be written into application configuration files or included in backups. **DWBOT data and backup files are not encrypted by the application.** Protect the Windows account and backup locations accordingly. A person with access to the Windows profile or an exported backup may be able to read its contents.
 
@@ -25,7 +28,7 @@ Do not enter participant or event information unless you have permission to proc
 
 ## Retention and deletion
 
-Event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Requested participant roster exports are saved to Desktop, then Documents, with `%LOCALAPPDATA%\DWBOT\Exports` as the fallback when Windows blocks the first locations. Backups are retained according to the local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
+For the existing unpackaged installer, event data remains on the computer until the organizer deletes it or chooses the data-removal option during uninstall. Uninstalling while keeping data leaves the local data directory in place. Microsoft Store MSIX app reset or uninstall may delete package-managed or virtualized data; persistence of the DWBOT database, WAL, evidence, logs, and backups across MSIX reset or uninstall has not yet been verified. Before resetting, uninstalling, or changing distribution channels, close DWBOT cleanly and use its backup/export functions to save a recoverable copy in a user-controlled location outside the package-managed data directories. Verify that the backup can be restored before removing the installation. Requested participant roster exports are saved to Desktop, then Documents, with `%LOCALAPPDATA%\DWBOT\Exports` as the fallback when Windows blocks the first locations. Backups are retained according to the local backup policy and may contain readable copies of application records. Deleting a local record does not delete copies already exported, backed up, or sent to an external service.
 
 ## Security and access
 
@@ -33,4 +36,10 @@ Use a password-protected Windows account, keep Windows and DWBOT updated, restri
 
 ## Contact and release review
 
-Before public release, the publisher must add a monitored privacy/support contact and confirm the applicable retention, jurisdiction, and legal-entity details. No contact information has been invented in this repository.
+The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. For privacy questions, requests concerning personal information, or technical support, email dwbot.support@gmail.com. Do not include passwords, bot tokens, or private event records in an initial message. Before public release, verify the updated notice at its public URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.
+
+**Public privacy policy:** https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md (canonical publication location; this updated revision is not yet merged to main)
+
+**Monitored privacy/support contact:** [dwbot.support@gmail.com](mailto:dwbot.support@gmail.com)
+
+**Applicable publisher legal entity and jurisdiction:** [USER-SUPPLIED: confirmed publisher legal details]

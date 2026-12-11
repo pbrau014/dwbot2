@@ -13,14 +13,14 @@ function within(parent, child) {
   return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, runtimeRoot, powershellPath = 'powershell.exe', platform = process.platform } = {}) {
+export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, runtimeRoot, platform = process.platform } = {}) {
   if (typeof projectRoot !== 'string' || typeof dataDir !== 'string') throw new Error('Project and owner data directories are required for participant package export.');
   if (platform !== 'win32') return async () => { throw new Error('Participant package export is available only in the Windows installation.'); };
 
   const project = path.resolve(projectRoot);
   const data = path.resolve(dataDir);
   const outputBase = path.join(data, 'exports', 'participant-viewer');
-  const script = path.join(project, 'scripts', 'build-participant-viewer-package.ps1');
+  const script = path.join(project, 'src', 'runtime', 'participant-export-worker.js');
   const installedRuntime = path.join(project, 'node');
   const selectedRuntime = path.resolve(runtimeRoot ||
     (existsSync(path.join(installedRuntime, 'dwbot-node-runtime-manifest.json'))
@@ -43,13 +43,9 @@ export function createParticipantViewerPackageBuilder({ projectRoot, dataDir, ru
     const initialSnapshotPath = path.join(outputRoot, `.${packageName}.initial-snapshot.json`);
     try {
       if (initialSnapshotEnvelope) await writeFile(initialSnapshotPath, JSON.stringify(initialSnapshotEnvelope), { flag: 'wx', mode: 0o600 });
-      await execFile(powershellPath, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
-        ...(gatewayUrl ? ['-GatewayUrl', gatewayUrl] : []), '-EventCode', eventCode, '-PackageName', packageName,
-        '-DisplayName', displayName,
-        ...(snapshotPublicKeyPem && snapshotKeyId ? ['-SnapshotPublicKeyPem', snapshotPublicKeyPem, '-SnapshotKeyId', snapshotKeyId] : []),
-        ...(initialSnapshotEnvelope ? ['-InitialSnapshotPath', initialSnapshotPath] : []),
-        '-OutputRoot', outputRoot, '-RuntimeRoot', selectedRuntime],
-      { windowsHide: true, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
+      await execFile(process.execPath, [script, project, selectedRuntime, packagePath, eventCode, displayName,
+        gatewayUrl || '', snapshotPublicKeyPem || '', snapshotKeyId || '', initialSnapshotEnvelope ? initialSnapshotPath : ''],
+      { shell: false, windowsHide: true, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
       for (const candidate of [packagePath, archivePath, sidecarPath]) {
         const resolved = path.resolve(candidate);
         if (!within(outputRoot, resolved) || path.dirname(resolved) !== outputRoot) throw new Error('Package build output escaped its owner data directory.');

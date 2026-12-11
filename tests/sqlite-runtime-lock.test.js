@@ -11,7 +11,7 @@ const packageLock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package-lock
 const nvmrc = fs.readFileSync(path.join(repoRoot, '.nvmrc'), 'utf8').trim();
 
 test('SQLite development runtime lock matches the package pin and active runtime major', () => {
-  assert.equal(lock.runtime.version, '26.13.1');
+  assert.equal(lock.runtime.version, '26.15.0');
   assert.equal(lock.runtime.version, packageJson.engines.node);
   assert.equal(lock.runtime.version, packageLock.packages[''].engines.node);
   assert.equal(lock.runtime.version, nvmrc);
@@ -22,11 +22,11 @@ test('SQLite development runtime lock matches the package pin and active runtime
   assert.match(process.versions.sqlite, /^\d+\.\d+\.\d+$/);
   assert.equal(lock.sqlite.apiStability, '1.2 release candidate');
   assert.match(lock.runtime.sha256FromOfficialSignedShasums, /^[a-f0-9]{64}$/);
-  assert.equal(lock.runtime.locallyDownloaded, true);
-  assert.equal(lock.runtime.runtimeArtifactBuilt, true);
-  assert.equal(lock.runtime.officialShasumsSignatureIndependentlyVerified, false);
+  assert.equal(lock.runtime.locallyDownloaded, false);
+  assert.equal(lock.runtime.runtimeArtifactBuilt, false);
+  assert.equal(lock.runtime.officialShasumsSignatureIndependentlyVerified, true);
   assert.equal(lock.replayParser.python.pythonExeSha256, 'd4e19e9a33268fb0ce575a24ab2d4b85972524f1933df008a6befc14dce19fbd');
-  assert.equal(lock.runtime.archiveSha256FromOfficialSignedShasums, 'e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7');
+  assert.equal(lock.runtime.archiveSha256FromOfficialSignedShasums, '879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53');
   assert.match(lock.source.sqliteReleaseHistory, /^https:\/\/www\.sqlite\.org\//);
 });
 

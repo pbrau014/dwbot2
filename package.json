@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Local DWBOT; python.log is the only permitted automatic score-field candidate source, while replay parsing and screenshots are evidence-only and OCR is held.",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.0"
   },
   "scripts": {
     "start": "node src/runtime/start.js",
@@ -20,6 +20,7 @@
     "docs:sqlite-schema": "node scripts/generate-sqlite-schema-reference.js"
   },
   "dependencies": {
+    "adm-zip": "0.6.1",
     "sharp": "0.35.5",
     "tesseract.js": "6.0.1",
     "tesseract.js-core": "6.0.0"

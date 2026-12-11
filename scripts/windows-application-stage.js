@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SCORING_VERSION, SCORING_SOURCE_SHA256 } from '../src/scoring/workbook-scorer.js';
 import { SCORING_GOVERNANCE_VERSION } from '../src/scoring/governance.js';
+import { verifyRuntimePayloadMetadata } from './lib/runtime-payload-metadata.mjs';
 
 const CONFIG_FILES = Object.freeze([
   'defaults.example.json',
@@ -13,6 +14,11 @@ const CONFIG_FILES = Object.freeze([
 ]);
 
 const HELD_READER_PACKAGES = new Set(['tesseract.js', 'tesseract.js-core']);
+const HELD_READER_TRANSITIVE_PACKAGES = new Set([
+  'bmp-js', 'idb-keyval', 'is-url', 'node-fetch', 'opencollective-postinstall',
+  'regenerator-runtime', 'wasm-feature-detect', 'zlibjs', 'whatwg-url', 'tr46',
+  'webidl-conversions',
+]);
 
 const FORBIDDEN_FILE = /(^|\/)(?:\.env(?:\..*)?|backups?|screenshots?|private|secrets?)(?:\/|$)|(?:^|\/)(?:python\.log|[^/]*\.wowsreplay|[^/]*\.sqlite3?(?:-wal|-shm)?|[^/]*\.db|[^/]*\.bak|[^/]*\.(?:pem|key|pfx|p12))$/i;
 
@@ -91,11 +97,27 @@ async function applyProductionRuntimeGuards(stageRoot) {
 }
 
 async function copyRuntimeDependencies(source, destination) {
+  const excluded = new Set(HELD_READER_PACKAGES);
+  const lock = JSON.parse(await readFile(path.join(path.dirname(source), 'package-lock.json'), 'utf8'));
+  const root = lock.packages?.[''];
+  if (root) {
+    const held = new Set([...HELD_READER_PACKAGES, ...HELD_READER_TRANSITIVE_PACKAGES]);
+    for (const [relative, metadata] of Object.entries(lock.packages)) {
+      if (relative && held.has(relative.split('node_modules/').at(-1))) continue;
+      for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+        for (const name of Object.keys(metadata[field] || {})) {
+          if (!relative && HELD_READER_PACKAGES.has(name)) continue;
+          if (held.has(name)) throw new Error(`Retained dependency ${relative || 'application'} requires held OCR dependency ${name}; review distribution scope.`);
+        }
+      }
+    }
+    for (const name of HELD_READER_TRANSITIVE_PACKAGES) excluded.add(name);
+  }
   await mkdir(destination, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {
     // npm's root .bin directory contains development command shims, not runtime dependencies.
     if (entry.name === '.bin' || entry.name === '.cache' || entry.name === '__pycache__') continue;
-    if (HELD_READER_PACKAGES.has(entry.name)) continue;
+    if (excluded.has(entry.name)) continue;
     await copyRegularTree(path.join(source, entry.name), path.join(destination, entry.name), entry.name);
   }
 }
@@ -194,6 +216,25 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       return null;
     });
     if (releaseNotes) await copyFile(project, temporary, 'RELEASE_NOTES.md');
+    // Ship the approved third-party notices in every distribution built from this stage.
+    // Older isolated fixtures without compliance materials retain their original layout.
+    const compliancePaths = ['THIRD-PARTY-NOTICES.md', 'third-party/source-materials/provenance.json', 'licenses'];
+    const complianceInputs = await Promise.all(compliancePaths.map(relative => lstat(path.join(project, relative)).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    })));
+    let sourceComplianceLedgerSha256 = null;
+    if (complianceInputs.some(Boolean)) {
+      if (complianceInputs.some((info, index) => !info || info.isSymbolicLink() || (index === 2 ? !info.isDirectory() : !info.isFile()))) {
+        throw new Error('Third-party compliance materials must be present as a complete regular-file set.');
+      }
+      // Bind the repository ledger to the stage without redistributing build evidence.
+      const ledgerBytes = await readFile(path.join(project, compliancePaths[1]));
+      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(ledgerBytes));
+      sourceComplianceLedgerSha256 = createHash('sha256').update(ledgerBytes).digest('hex');
+      await copyFile(project, temporary, compliancePaths[0]);
+      await copyRegularTree(path.join(project, 'licenses'), path.join(temporary, 'licenses'), 'licenses');
+    }
     // The installed organizer exports signed participant packages locally.
     // Include only these public build tools, never development/live helper scripts.
     for (const relative of ['scripts/build-participant-viewer-package.ps1', 'scripts/participant-viewer-package.js',
@@ -201,6 +242,17 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     for (const name of CONFIG_FILES) await copyFile(project, temporary, `config/${name}`);
     await copyRegularTree(path.join(runtime, 'node'), path.join(temporary, 'node'));
     await copyRegularTree(path.join(runtime, 'python'), path.join(temporary, 'python'));
+    // Use the exact notices shipped with the cryptographically pinned runtime
+    // distributions, including bundled-library notices absent from source-tree LICENSE files.
+    if (complianceInputs.every(Boolean)) {
+      for (const [source, destination] of [['node/LICENSE', 'licenses/NODEJS-LICENSE.txt'], ['python/LICENSE.txt', 'licenses/PYTHON-LICENSE.txt']]) {
+        await requireRegularFile(path.join(temporary, source), 'bundled runtime license');
+        await cp(path.join(temporary, source), path.join(temporary, destination), { errorOnExist: true, force: false });
+      }
+    }
+    // pip creates a console-script EXE bound to the build host's Python.
+    // DWBOT invokes its own bridge with the staged Python executable instead.
+    await rm(path.join(temporary, 'python', 'Lib', 'site-packages', 'bin', 'wowsreplay.exe'), { force: true });
     await copyFile(runtime, temporary, 'runtime-stage-manifest.json');
 
     const launcher = '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\nif not defined DWBOT_DATA_DIR set "DWBOT_DATA_DIR=%LOCALAPPDATA%\\DWBOT\\data"\r\nif not defined DWBOT_LOG_DIRECTORY set "DWBOT_LOG_DIRECTORY=%DWBOT_DATA_DIR%\\logs"\r\nif not exist "%DWBOT_DATA_DIR%" mkdir "%DWBOT_DATA_DIR%" >nul 2>&1\r\npowershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0launch-dwbot.ps1"\r\n';
@@ -236,7 +288,8 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       '$process.Dispose()',
       '',
     ].join('\r\n');
-    await writeFile(path.join(temporary, 'launch-dwbot.ps1'), hiddenLauncher, 'utf8');
+    // Windows PowerShell 5.1 needs a BOM to interpret non-ASCII UTF-8 source reliably.
+    await writeFile(path.join(temporary, 'launch-dwbot.ps1'), '\uFEFF' + hiddenLauncher, 'utf8');
     const stageReadme = [
       '# DWBOT Windows application stage',
       '',
@@ -251,6 +304,7 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
     ].join('\n');
     await writeFile(path.join(temporary, 'APPLICATION-STAGE.md'), stageReadme, 'utf8');
     const files = await inventoryFiles(temporary);
+    await verifyRuntimePayloadMetadata({ root: temporary, files });
     const manifest = {
       schemaVersion: 1,
       packageKind: 'windows-application-stage',
@@ -265,10 +319,11 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       shipCatalogIncluded: false,
       shipCatalogState: 'local_game_data_required',
       sourceRevision: getSourceRevision(project),
+      sourceComplianceLedgerSha256,
       databaseSchemaMigrationVersion: getLatestSchemaMigration(files),
       scoring: Object.freeze({ formulaVersion: SCORING_VERSION, governanceVersion: SCORING_GOVERNANCE_VERSION, policySha256: SCORING_SOURCE_SHA256 }),
       dependencies: Object.freeze({ packageLockSha256: getFileHash(files, 'package-lock.json'), runtimeLockSha256: getFileHash(files, 'packaging/windows/runtime-lock.json') }),
-      excludedSourcePaths: ['data/', 'docs/evidence/', '.env', 'live SQLite and journal files', 'credentials', 'screenshots', 'replays', 'python.log files', 'backups'],
+      excludedSourcePaths: ['third-party/source-materials/', 'data/', 'docs/evidence/', '.env', 'live SQLite and journal files', 'credentials', 'screenshots', 'replays', 'python.log files', 'backups'],
       runtimes: { node: runtimeManifest.node?.version || null, python: runtimeManifest.python?.version || null },
       sourceRuntimeStage: path.basename(runtime),
       files,

@@ -148,6 +148,32 @@ test('stages a hash-manifested Windows app without held OCR assets and excludes 
   }
 });
 
+test('application staging keeps the source compliance ledger outside every runtime payload', async () => {
+  const f = await fixture();
+  const relative = 'third-party/source-materials/provenance.json';
+  const evidence = JSON.stringify({ historicalBuildTools: ['PowerShell', 'MSBuild'] });
+  try {
+    await f.put(relative, evidence);
+    await f.put('THIRD-PARTY-NOTICES.md', 'Third-party redistribution notices\n');
+    await f.put('licenses/EXAMPLE.txt', 'License terms\n');
+    await f.put('packaging/windows/dist/runtime-root-fixture/node/LICENSE', 'Node license\n');
+    await f.put('packaging/windows/dist/runtime-root-fixture/python/LICENSE.txt', 'Python license\n');
+    const result = await stage({ projectRoot: f.root, runtimeRoot: f.runtime, outputPath: f.output });
+    assert.equal(result.manifest.sourceComplianceLedgerSha256, createHash('sha256').update(evidence).digest('hex'));
+    assert.equal(await readFile(path.join(f.root, relative), 'utf8'), evidence);
+    assert(!result.manifest.files.some(row => row.path.startsWith('third-party/source-materials/')));
+    await assert.rejects(readFile(path.join(f.output, relative)), { code: 'ENOENT' });
+    assert.equal(await readFile(path.join(f.output, 'licenses/EXAMPLE.txt'), 'utf8'), 'License terms\n');
+    assert.equal(await readFile(path.join(f.output, 'licenses/NODEJS-LICENSE.txt'), 'utf8'), 'Node license\n');
+    assert.equal(await readFile(path.join(f.output, 'THIRD-PARTY-NOTICES.md'), 'utf8'), 'Third-party redistribution notices\n');
+    await f.put('config/defaults.example.json', '{"buildTool":"MSBuild"}');
+    await assert.rejects(stage({ projectRoot: f.root, runtimeRoot: f.runtime, outputPath: f.output + '-blocked' }), /blocked build-tool reference/);
+    await assert.rejects(readFile(path.join(f.output + '-blocked', 'application-stage-manifest.json')), { code: 'ENOENT' });
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test('temporary launch detection identifies temp descendants without matching similarly prefixed permanent folders', { skip: process.platform !== 'win32' }, async (t) => {
   const helper = path.resolve('scripts/launch-location.ps1');
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'dwbot-zip-preview-root-'));
@@ -181,5 +207,60 @@ test('refuses a runtime stage without passed replay smoke provenance', async () 
     await assert.rejects(readdir(f.output));
   } finally {
     await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test('MSIX registers only the Administrator and retains a separate Reader execution alias', async () => {
+  const { renderMsixManifest, assertMsixSingleApplication } = await import('../scripts/lib/msix-manifest.mjs');
+  for (const mode of ['dev', 'prod']) {
+    const result = renderMsixManifest({ mode, env: {}, applicationVersion: '0.1.14' });
+    assert.equal((result.manifest.match(/<Application(?=\s|>)/g) ?? []).length, 1);
+    assert.equal(assertMsixSingleApplication(result.manifest, result.readerAlias), 1);
+    assert.equal(result.readerAlias, mode === 'dev' ? 'DWBOTParticipantReaderDev.exe' : 'DWBOTParticipantReader.exe');
+    assert.match(result.manifest, /Executable="DWBOTParticipantReader\.exe"/);
+    assert.throws(() => assertMsixSingleApplication(result.manifest.replace('</Applications>', '<Application Id="Extra"></Application></Applications>'), result.readerAlias), /exactly one/);
+  }
+});
+
+test('MSIX retains runtime notices but rejects build provenance and blocked tool references in payload metadata', async () => {
+  const { isMsixBuildMetadataPath } = await import('../scripts/lib/msix-stage.mjs');
+  const { verifyMsixStoreMetadata } = await import('../scripts/build-msix.mjs');
+  assert.equal(isMsixBuildMetadataPath('third-party/source-materials/provenance.json'), true);
+  assert.equal(isMsixBuildMetadataPath('THIRD-PARTY/SOURCE-MATERIALS/other.json'), true);
+  assert.equal(isMsixBuildMetadataPath('application-stage-manifest.json'), true);
+  for (const name of ['THIRD-PARTY-NOTICES.md', 'LICENSE', 'node/LICENSE', 'python/LICENSE.txt', 'runtime-stage-manifest.json', 'packaging/windows/runtime-lock.json']) assert.equal(isMsixBuildMetadataPath(name), false);
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-msix-metadata-'));
+  try {
+    const makeRow = async (relative, content) => {
+      const bytes = Buffer.from(content, 'utf8');
+      await mkdir(path.dirname(path.join(root, relative)), { recursive: true });
+      await writeFile(path.join(root, relative), bytes);
+      return { path: relative, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    };
+    const safe = await makeRow('runtime.json', '{"version":"0.1.14"}');
+    assert.equal((await verifyMsixStoreMetadata({ root, files: [safe] })).observedBlockedToolMetadataReferences, 0);
+    for (const name of ['PowerShell', 'MSBuild', 'Power\\u0053hell']) {
+      const row = await makeRow('runtime.json', '{"tool":"' + name + '"}');
+      await assert.rejects(verifyMsixStoreMetadata({ root, files: [row] }), /blocked build-tool reference/);
+    }
+    const internal = await makeRow('build-provenance.txt', 'MSBuild');
+    await assert.rejects(verifyMsixStoreMetadata({ root, files: [internal] }), /blocked build-tool reference/);
+    const executable = await makeRow('tools/PowerShell.exe', 'binary');
+    await assert.rejects(verifyMsixStoreMetadata({ root, files: [executable] }), /Blocked executable/);
+    const excluded = await makeRow('third-party/source-materials/provenance.json', '{}');
+    await assert.rejects(verifyMsixStoreMetadata({ root, files: [excluded] }), /Build-only metadata/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test('embedded Reader DPI manifest requires one PerMonitorV2 declaration and asInvoker', async () => {
+  const { assertPerMonitorV2Manifest } = await import('../scripts/lib/msix-launchers.mjs');
+  const declaration = '<dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>';
+  const xml = '<assembly><requestedExecutionLevel level="asInvoker"/>' + declaration + '</assembly>';
+  assert.equal(assertPerMonitorV2Manifest(Buffer.from(xml)), createHash('sha256').update(xml).digest('hex'));
+  for (const invalid of [xml.replace('PerMonitorV2', 'System'), xml.replace(declaration, ''), xml.replace('asInvoker', 'requireAdministrator'), xml.replace(declaration, declaration + declaration), xml.replace('/2016/', '/2005/')]) {
+    assert.throws(() => assertPerMonitorV2Manifest(Buffer.from(invalid)), /PerMonitorV2\/asInvoker/);
   }
 });

@@ -27,7 +27,7 @@ jobs:
       - name: Set up pinned Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
           cache: npm
 
       - name: Set up pinned Python build host
@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/prepare-signpath-runtimes.ps1
-          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci"
+          ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci" -RequireVerifiedNodeShasums
           $dist = Join-Path $PWD 'packaging/windows/dist'
           $runtime = Join-Path $dist 'runtime-root-ci'
           $readerTestRoot = Join-Path $dist 'application-stage-r103'
@@ -76,11 +76,48 @@ jobs:
 
       - name: Inventory staged executable and script files
         shell: pwsh
-        run: ./scripts/inventory-binaries.ps1 -Root ./packaging/windows/dist/application-stage-ci -OutputPath ./packaging/windows/dist/application-stage-ci.signing-inventory.json
+        run: ./scripts/inventory-binaries.ps1 -Root ./packaging/windows/dist/application-stage-ci -OutputPath ./packaging/windows/dist/application-stage-ci.signing-inventory.json -FoundationReview
 
       - name: Build unsigned installer candidate
         shell: pwsh
-        run: ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+        run: |
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/candidate
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/signing-input -PrepareExternalSigning
+          # Compile the production-shaped bootstrapper without signing or publishing the preview.
+          ./scripts/build-windows-installer.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/external-preview -PreviewExternalInstaller
+          # Validate the portable package without signing or uploading it.
+          ./scripts/build-portable-zip.ps1 -StagePath ./packaging/windows/dist/application-stage-ci -OutputDirectory ./packaging/windows/dist/portable-preview -PreviewExternalSigning
+          $portableInfo = Get-Content -LiteralPath './packaging/windows/dist/portable-preview/BUILD_INFO.json' -Raw | ConvertFrom-Json
+          ./scripts/verify-release-package.ps1 -PackagePath (Join-Path './packaging/windows/dist/portable-preview' $portableInfo.packageFile) -ExpectedArchiveSha256 $portableInfo.packageSha256
+          # Build the unconfigured Reader from the production-guarded staged source, without publishing it.
+          $readerStagePin = (Get-Content -LiteralPath './packaging/windows/dist/signing-input/signing-input-manifest.json' -Raw | ConvertFrom-Json).sourceStageManifestSha256
+          ./scripts/build-participant-viewer-package.ps1 -Standalone -StandaloneStagePath ./packaging/windows/dist/application-stage-ci -ExpectedStageManifestSha256 $readerStagePin -PackageName participant-viewer-standalone-preview -OutputRoot ./packaging/windows/dist/reader-preview
+          # Allow only reviewed hidden dependency metadata in the public upload.
+          $dist = (Resolve-Path -LiteralPath './packaging/windows/dist').Path
+          $allowedHidden = @(
+            'application-stage-ci/node_modules/.package-lock.json'
+          )
+          foreach ($folder in @('application-stage-ci', 'candidate', 'signing-input')) {
+            foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $dist $folder) -File -Force -Recurse -ErrorAction Stop)) {
+              $relative = [IO.Path]::GetRelativePath($dist, $file.FullName).Replace('\', '/')
+              if ($relative -match '(^|/)\.' -and $allowedHidden -cnotcontains $relative) {
+                throw 'Unexpected hidden file in release upload; review the staged inventory.'
+              }
+            }
+          }
+          $hiddenLock = Join-Path $dist 'application-stage-ci/node_modules/.package-lock.json'
+          if (Test-Path -LiteralPath $hiddenLock -PathType Leaf) {
+            $lock = Get-Content -LiteralPath $hiddenLock -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            if (-not $lock.packages) { throw 'Hidden dependency lock has no package inventory.' }
+            foreach ($entry in $lock.packages.Values) {
+              if ($entry.resolved) {
+                $uri = [Uri]$entry.resolved
+                if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.Host -ne 'registry.npmjs.org' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+                  throw 'Hidden dependency lock contains an unapproved package source.'
+                }
+              }
+            }
+          }
 
       - name: Upload unsigned candidate for SignPath setup/review
         id: unsigned_candidate
@@ -91,11 +128,14 @@ jobs:
             packaging/windows/dist/application-stage-ci
             packaging/windows/dist/application-stage-ci.signing-inventory.json
             packaging/windows/dist/candidate
+            packaging/windows/dist/signing-input
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
 
       - name: Report onboarding gate
         shell: pwsh
         run: |
           Write-Host "Unsigned candidate uploaded as ${{ steps.unsigned_candidate.outputs['artifact-id'] }}"
-          Write-Host 'No signing request is submitted by this preparatory workflow. Complete SIGNPATH_SETUP.md and configure the approved project policy before signing.'
+          Write-Host 'First-party signing input is included in the signing-input directory of the candidate artifact.'
+          Write-Host 'No signing request is submitted by this preparatory workflow. Production signing requires an approved SignPath project and signing policy.'

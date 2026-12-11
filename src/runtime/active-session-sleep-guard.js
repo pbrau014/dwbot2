@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'windows-sleep-guard.ps1');
+const MSIX_HELPER = fileURLToPath(new URL('../../DWBOTCredentialManager.exe', import.meta.url));
 
 function expectedStartTicks() {
   const unixMilliseconds = Date.now() - process.uptime() * 1000;
@@ -19,11 +20,13 @@ export function createActiveSessionSleepGuard({ platform = process.platform, spa
   let state = platform === 'win32' ? 'idle' : 'unsupported';
   let startFailure = false;
   let stopPromise = null;
+  const packaged = process.env.DWBOT_MSIX_MODE !== undefined || process.env.DWBOT_MSIX_PACKAGE_FAMILY !== undefined ||
+    process.env.DWBOT_MSIX_LAUNCHER_ROLE !== undefined;
 
   function clearChild(processChild) {
     if (child !== processChild) return;
     child = null;
-    if (state === 'active') state = startFailure ? 'unavailable' : 'idle';
+    if (state === 'active' || state === 'starting') state = startFailure ? 'unavailable' : 'idle';
   }
 
   async function setActive(active) {
@@ -37,7 +40,9 @@ export function createActiveSessionSleepGuard({ platform = process.platform, spa
     startFailure = false;
     let launched;
     try {
-      launched = spawnImpl(powershellPath, [
+      launched = packaged ? spawnImpl(MSIX_HELPER, ['--hold-system-awake'], {
+        windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
+      }) : spawnImpl(powershellPath, [
         '-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass',
         '-File', scriptPath, '-ParentProcessId', String(parentPid), '-ParentStartUtcTicks', parentStartTicks.toString(),
       ], { windowsHide: true, stdio: 'ignore' });
@@ -47,7 +52,12 @@ export function createActiveSessionSleepGuard({ platform = process.platform, spa
     }
     child = launched;
     state = 'starting';
-    launched.once('spawn', () => { if (child === launched) state = 'active'; });
+    if (packaged) {
+      launched.stdin.on('error', () => {});
+      launched.stdout.on('data', () => { if (child === launched) state = 'active'; });
+    } else {
+      launched.once('spawn', () => { if (child === launched) state = 'active'; });
+    }
     launched.once('error', () => { startFailure = true; state = 'unavailable'; clearChild(launched); });
     launched.once('exit', (code) => {
       if (!stopPromise && code !== 0) { startFailure = true; state = 'unavailable'; }
@@ -74,10 +84,16 @@ export function createActiveSessionSleepGuard({ platform = process.platform, spa
         stopPromise = null;
         resolve(getStatus());
       };
-      const timer = setTimeout(finish, 3000);
+      const timer = setTimeout(() => {
+        if (packaged) { try { current.kill(); } catch {} }
+        finish();
+      }, 3000);
       timer.unref?.();
       current.once('exit', finish);
-      try { current.kill(); } catch { finish(); }
+      try {
+        if (packaged) current.stdin.end();
+        else current.kill();
+      } catch { finish(); }
     });
     return stopPromise;
   }
