@@ -3599,6 +3599,14 @@
         ],
         "externalIncomingEdges": 2,
         "externalIncomingEdgesAllMacOSOnly": true,
+        "windowsNoticeDisposition": {
+          "cargoLockSha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
+          "lockedPackagesExamined": 366,
+          "decision": "Exclude block, malloc_buf, objc-foundation and objc_id from the Windows binary notice inventory for this locked dependency graph. Retain their source archive and attribution records for redistribution review.",
+          "basis": "The Cargo.lock extracted from librsvg-2.63.2 matches the repository lock byte for byte. Its only incoming edges from outside the five-crate group are locale_config 0.3.0 to objc and objc-foundation. The checksum-verified locale_config manifest gates both on macOS and selects winapi on Windows.",
+          "appliesToSourceArchiveRedistribution": false,
+          "historicalCompilerInputsVerified": false
+        },
         "workspaceDirectGroupDependencies": 0,
         "manifestHashes": {
           "locale_config": "c485513f59b62ad34dbb9aff643d8813625d145f352beb281cd79407235e33c6",
