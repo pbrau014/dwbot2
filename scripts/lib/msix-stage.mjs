@@ -135,6 +135,9 @@ export async function verifyCanonicalApplicationStage({ root, expectedManifestSh
   for (const relative of MUST_HAVE) if (rows.get(key(relative))?.path !== relative) throw new Error('Required canonical stage file missing: ' + relative);
   const files = await verifyMsixInventory({ root, files: [...rows.values(), { path: STAGE_MANIFEST, bytes: raw.length, sha256: expectedManifestSha256 }] });
   const runtime = JSON.parse((await readBounded(root, 'runtime-stage-manifest.json')).toString('utf8'));
+  if (runtime.runtimeLockSha256 !== rows.get('packaging/windows/runtime-lock.json').sha256) {
+    throw new Error('The runtime stage was verified against a different runtime lock.');
+  }
   if (runtime.packageKind !== 'runtime-root-staging-only' || runtime.replayAdapterSmokeProbe?.status !== 'passed' || runtime.node?.officialShasumsSignatureIndependentlyVerified !== true || runtime.node.executableSha256 !== rows.get('node/node.exe').sha256 || runtime.python?.executableSha256 !== rows.get('python/python.exe').sha256 || manifest.dependencies?.packageLockSha256 !== rows.get('package-lock.json').sha256 || manifest.dependencies?.runtimeLockSha256 !== rows.get('packaging/windows/runtime-lock.json').sha256) throw new Error('Canonical runtime provenance evidence is incomplete or inconsistent.');
   const applicationVersion = JSON.parse((await readBounded(root, 'package.json')).toString('utf8')).version;
   return Object.freeze({ root, sourceRevision: expectedSourceRevision, manifestSha256: expectedManifestSha256, applicationVersion, sourceComplianceLedgerSha256: manifest.sourceComplianceLedgerSha256 ?? null, files });
