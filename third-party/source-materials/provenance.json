@@ -136,6 +136,16 @@
       "healthEvidenceSha256": "89d189d288186931fad1c234e865ec66b1229d53249902bd15edc31ef7a96d17",
       "wackReportSha256": "564a4c26d66a649f67bf15cd06ad091958bb2ffb399ce737329f454683daa496"
     },
+    "publicCandidateSupplement": {
+      "sourceRevision": "2cbc292b90d478bfc0d11dbce8cdadb5f09eb77f",
+      "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-0.1.14/DWBOT-0.1.14-candidate-source-supplement-2cbc292.zip",
+      "assetId": 868536677,
+      "bytes": 712392,
+      "sha256": "b8a483de018e3e889e4015bb6ba625a328cf61c58022dfbc57cddf370be52579",
+      "anonymousDownloadMatchedGitHubDigest": true,
+      "filesMatchedToGitBlobs": 129,
+      "scope": "Updated candidate notices, ledger, runtime lock and selected build inputs. Use with the original public source archive and linked project revision. Production acceptance remains open."
+    },
     "hostedCandidateReconstruction": {
       "sourceRevision": "dd8edd4af326d02aa3b3cc33434cab0063869a35",
       "job": "https://github.com/pbrau014/dwbot2/actions/runs/48928640642/job/150485739828",
