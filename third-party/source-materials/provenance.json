@@ -172,6 +172,21 @@
     "unsignedDevelopmentPackageReview": {
       "sourceRevision": "bfddb9252c51c02d71a1182c23ee9a3a797100b0",
       "packageSha256": "16737399122030f66e817d8a6642123d90210c5ae4726c20eb545511e1504825",
+      "hostedPackageComparison": {
+        "sourceRevision": "283665073c02e1e7d94e43a797906e07290b98d1",
+        "workflowRunId": 48931192061,
+        "artifactId": 16599380035,
+        "artifactSha256": "5b6b59b582eb57f76bec65351406b2b236511872e6e879a7deeabd67743e1b2c",
+        "packageSha256": "923dc8d0d8886a76047fbf9eb9b073794fcc730e2890871ac369ca2bc17a2006",
+        "sameMemberPaths": 1233,
+        "identicalMemberContents": 1225,
+        "differences": [
+          "DWBOT.exe, DWBOTParticipantReader.exe, DWBOTCredentialManager.exe and DWBOTStartupTask.exe differ only within PE timestamps and the 16-byte CLR GUID heap.",
+          "runtime-stage-manifest.json differs in stagedAtUtc. The replay parser RECORD differs in the hash and size of wowsreplay.exe, excluded from both packages.",
+          "The block map reflects these six differences. Content type declarations match after ordering."
+        ],
+        "scope": "Unsigned development MSIX packages. All packaged third-party binaries and license files matched byte for byte."
+      },
       "windowsSdkValidated": true,
       "stageNativeExtensionsMatchedToCandidateWheel": 7,
       "packagedNativeExtensionsMatchedToCandidateWheel": 6,
