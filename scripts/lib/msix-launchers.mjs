@@ -86,7 +86,9 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
   const runtimeAssembly = path.join(programFiles, 'Reference Assemblies', 'Microsoft', 'Framework', '.NETFramework', 'v4.8', 'Facades', 'System.Runtime.dll');
   const manifestTool = path.join(programFiles, 'Windows Kits', '10', 'bin', sdkVersion, 'x64', 'mt.exe');
   const webAssembly = path.join(framework, 'System.Web.Extensions.dll');
-  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly, manifestTool, CREDENTIAL_SOURCE, webAssembly];
+  const formsAssembly = path.join(framework, 'System.Windows.Forms.dll');
+  const drawingAssembly = path.join(framework, 'System.Drawing.dll');
+  const inputs = [SOURCE, STARTUP_SOURCE, compiler, systemAssembly, metadata, winrtAssembly, runtimeAssembly, manifestTool, CREDENTIAL_SOURCE, webAssembly, formsAssembly, drawingAssembly];
   await Promise.all(inputs.map(assertRegularFile));
   const inputHashes = await Promise.all(inputs.map(async filename => sha256(await readFile(filename))));
   const sourceHash = inputHashes[0];
@@ -126,7 +128,7 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
       const args = ['/noconfig', '/nologo', '/target:exe', '/platform:x64', '/optimize+', '/debug-', '/utf8output',
         '/reference:' + systemAssembly, '/win32manifest:' + nativeManifest, '/out:' + filename,
         ...(role === 'reader' ? ['/define:READER'] : []),
-        ...(role === 'credentialManager' ? ['/reference:' + webAssembly] : []), source];
+        ...(role === 'credentialManager' ? ['/reference:' + webAssembly] : ['/reference:' + formsAssembly, '/reference:' + drawingAssembly]), source];
       execFileSync(compiler, args, { cwd: temporary, shell: false, windowsHide: true, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
       await assertRegularFile(filename);
       const bytes = await readFile(filename);
@@ -152,7 +154,7 @@ export async function buildMsixLaunchers({ outputDirectory, sdkVersion } = {}) {
     await assertMissing(output);
     await rename(temporary, output);
     published = true;
-    return Object.freeze({ outputDirectory: output, sourceSha256: sourceHash, compilerSha256: compilerHash, startupSourceSha256: inputHashes[1], sdkVersion, metadataSha256: inputHashes[4], winrtAssemblySha256: inputHashes[5], runtimeAssemblySha256: inputHashes[6], systemAssemblySha256: inputHashes[3], manifestToolSha256: inputHashes[7], dpiAwarenessVerified: true, files: Object.freeze(files) });
+    return Object.freeze({ outputDirectory: output, sourceSha256: sourceHash, compilerSha256: compilerHash, startupSourceSha256: inputHashes[1], sdkVersion, metadataSha256: inputHashes[4], winrtAssemblySha256: inputHashes[5], runtimeAssemblySha256: inputHashes[6], systemAssemblySha256: inputHashes[3], manifestToolSha256: inputHashes[7], formsAssemblySha256: inputHashes[10], drawingAssemblySha256: inputHashes[11], dpiAwarenessVerified: true, files: Object.freeze(files) });
   } finally {
     if (!published) await rm(temporary, { recursive: true, force: true });
   }

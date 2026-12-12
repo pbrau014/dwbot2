@@ -619,12 +619,31 @@
       "payloadFilesRehashed": 1232,
       "payloadHashMismatches": 0,
       "launcherMatchesAfterCoffTimestampAndMvidNormalization": 4,
+      "workflowRunId": 49018299662,
+      "windowsTests": { "passed": 1274, "failed": 0, "skipped": 42 },
+      "localCertification": {
+        "reportSha256": "a9b8a764fbc1a034259b9453e58da5ec44fb0f09edf903a36ab166c0d57929d9",
+        "kit": "10.0.26100.9457",
+        "overallResult": "PASS",
+        "partialRun": false,
+        "passedTests": 23,
+        "optionalTestFailed": "Blocked executables",
+        "processApiReferences": 10,
+        "blockedNameReferences": 14,
+        "zeroFindings": false
+      },
       "scope": "Unsigned DevTest package. The public Store package requires separate verification."
     },
     "store": {
       "publishedAudience": "Private",
       "previouslyPublishedX64Version": "1.1.14.0",
       "nextX64Version": "1.1.15.0",
+      "firstLaunchAgreement": {
+        "scope": "MSIX DWBOT and Participant Reader, before either launches the packaged runtime.",
+        "receipt": "Per Windows user, package family and SHA-256 of the bundled Microsoft terms. Development and Store families are isolated.",
+        "disposableLauncherChecks": "Compiled launcher dialogs rejected decline, close, absent and invalid terms. Nonbinding test text exercised acceptance, reuse in both directions and prompting after a text change. The actual recorded terms were displayed in both dialogs and dismissed without accepting.",
+        "installedStoreFlowVerified": false
+      },
       "acquisitionVerified": false,
       "recipientAgreementVerified": false
     },

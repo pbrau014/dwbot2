@@ -14,6 +14,7 @@ import { isMsixBuildMetadataPath, isUnusedMsixReplayModule, stageMsixPayload, ve
 
 const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const DIGEST = /^[a-f0-9]{64}$/;
+const MICROSOFT_TERMS = 'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt';
 const LICENSES = ['LGPL-2.1', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'APACHE-2.0', 'MPL-1.1', 'LIBVIPS-LICENSE', 'NODEJS-LICENSE', 'PYTHON-LICENSE'];
 const PROVENANCE = 'third-party/source-materials/provenance.json';
 const FOOTPRINT = ['AppxBlockMap.xml', '[Content_Types].xml'];
@@ -60,7 +61,7 @@ export async function verifyMsixStoreMetadata({ root, files }) {
 async function verifyStoreInputs(canonical, env, privateTest) {
   const privacyUrl = publicHttps(env.DWBOT_MSIX_PRIVACY_URL, 'Public privacy URL');
   const sourceUrl = publicHttps(env.DWBOT_MSIX_SOURCE_URL, 'Corresponding-source URL');
-  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', 'node/LICENSE', 'python/LICENSE.txt',
+  const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', 'node/LICENSE', 'python/LICENSE.txt', MICROSOFT_TERMS,
     'licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md', ...LICENSES.map(name => 'licenses/' + name + '.txt')];
   const byPath = new Map(canonical.files.map(row => [row.path, row]));
   for (const relative of required) if (!byPath.get(relative)?.bytes) throw new Error('Production compliance file missing or empty: ' + relative);
@@ -97,12 +98,14 @@ async function verifyStoreInputs(canonical, env, privateTest) {
       provenance.legalReviewVerified !== true || !Array.isArray(provenance.openItems) || provenance.openItems.length !== 0))) {
     throw new Error('Corresponding-source collection and legal release review are incomplete.');
   }
+  const terms = provenance.windowsPythonRedistributionReview?.proposedRecipientTerms;
+  if (terms?.path !== MICROSOFT_TERMS || !DIGEST.test(terms.sha256) || byPath.get(MICROSOFT_TERMS).sha256 !== terms.sha256)
+    throw new Error('The packaged Microsoft terms must match the exact recorded recipient terms.');
   if (privateTest) {
-    const terms = provenance.windowsPythonRedistributionReview?.proposedRecipientTerms;
     const draft = terms?.storeMsix?.privateDraft;
     if (draft?.productId !== '9NSSNWPV16DV' || draft.audience !== 'Private' || draft.testerCount < 1 ||
-        draft.englishAdditionalLicenseTermsSavedAndReadBack !== true || draft.pricingAndAvailabilityComplete !== true ||
-        byPath.get(terms.path)?.sha256 !== terms.sha256) throw new Error('Private Store test requires the recorded private audience and exact redistribution terms.');
+        draft.englishAdditionalLicenseTermsSavedAndReadBack !== true || draft.pricingAndAvailabilityComplete !== true)
+      throw new Error('Private Store test requires the recorded private audience and exact redistribution terms.');
   }
   return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, legalReviewVerified: !privateTest, privateTestOnly: privateTest });
 }
@@ -138,6 +141,11 @@ async function verifyUnpacked(root, files, signed) {
 export async function buildMsix(options, env = process.env) {
   if (!options['validate-only'] && process.platform !== 'win32') throw new Error('MSIX packaging requires Windows. Use --validate-only on Linux.');
   const canonical = await verifyCanonicalApplicationStage({ root: options.stage, expectedManifestSha256: options['stage-sha256'], expectedSourceRevision: options['source-revision'] });
+  const termsRow = canonical.files.find(row => row.path === MICROSOFT_TERMS);
+  if (!termsRow?.bytes) throw new Error('Microsoft terms are missing from the application stage.');
+  const termsText = await readText(canonical.root, termsRow);
+  if (!termsText.trim() || termsText.includes('\0') || !Buffer.from(termsText, 'utf8').equals(await readFile(path.join(canonical.root, MICROSOFT_TERMS))))
+    throw new Error('Microsoft terms must contain readable UTF-8 text.');
   if (!canonical.files.some(row => row.path === 'src/runtime/msix-startup-preference.mjs')) throw new Error('Canonical stage predates the MSIX runtime adapter.');
   const manifest = renderMsixManifest({ mode: options.mode, env, applicationVersion: canonical.applicationVersion });
   const compliance = options.mode === 'dev' ? null : await verifyStoreInputs(canonical, env, options.mode === 'private-store-test');
@@ -185,6 +193,8 @@ export async function buildMsix(options, env = process.env) {
     }
     const payload = await stageMsixPayload({ canonicalRoot: canonical.root, expectedManifestSha256: canonical.manifestSha256, expectedSourceRevision: canonical.sourceRevision, overlayRoot: overlay, overlayFiles: [...launchers.files, ...branding.files], outputDirectory: path.join(work, 'payload'), mode: options.mode, env });
     const payloadManifest = payload.files.find(row => row.path === 'AppxManifest.xml');
+    if (payload.files.find(row => row.path === MICROSOFT_TERMS)?.sha256 !== termsRow.sha256)
+      throw new Error('The MSIX payload must preserve the verified Microsoft terms.');
     if (!payloadManifest || assertMsixSingleApplication(await readText(payload.outputDirectory, payloadManifest), manifest.readerAlias) !== 1 ||
         !payload.files.some(row => row.path === 'DWBOTParticipantReader.exe') ||
         !launchers.dpiAwarenessVerified || launchers.files.length !== 4 ||
