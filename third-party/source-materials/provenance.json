@@ -15,6 +15,13 @@
     "lxmlSourceModifiedStaticRelinkingVerified": true,
     "lxmlOriginalNativeExtensionsReproduced": false,
     "lxmlOriginalWheelReproduced": false,
+    "developmentMsixLicenseInventory": {
+      "packageSha256": "d83434b6a24446a85adf60d7adeb0930b45fcf72cf8f816dd3e16835b859c325",
+      "nodePackagesWithLicenseFiles": 6,
+      "pythonWheelsMatchedToRuntimeLock": 4,
+      "pythonWheelLicenseFilesMatchedByteForByte": 6,
+      "scope": "The package contains license files for all six shipped Node packages. The Python comparison covers license files in the four original wheel distribution metadata directories."
+    },
     "lxmlDevelopmentMsixReconciliation": {
       "sourceRevision": "5dd3ec84befc6ca5142a69eb01211772e3b2a795",
       "packageSha256": "d83434b6a24446a85adf60d7adeb0930b45fcf72cf8f816dd3e16835b859c325",
