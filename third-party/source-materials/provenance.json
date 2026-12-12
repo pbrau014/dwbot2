@@ -506,9 +506,11 @@
         "licenseToCustomerReference": "https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement",
         "privateDraft": {
           "productId": "9NSSNWPV16DV",
-          "submissionStatus": "In certification",
+          "submissionStatus": "In Microsoft Store",
           "submissionDate": "2026-12-12",
           "certificationPhaseAtVerification": "Pre-processing",
+          "publishedSubmissionVerified": true,
+          "publishedPackageVersion": "1.1.14.0",
           "publishAfterCertification": true,
           "audience": "Private",
           "testerGroup": "DWBOT Private Acquisition Test",
