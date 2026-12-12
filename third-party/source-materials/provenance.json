@@ -6,6 +6,18 @@
   "publicSourceUrlVerified": false,
   "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
   "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
+  "sourceReviewBundleVerification": {
+    "collectionRevision": "aed9a7aca3d4914bb18c731de22534d5f10b1e48",
+    "collectionWorkflowRunId": 48907124537,
+    "archiveCount": 506,
+    "noticeFileCount": 1166,
+    "localReviewBundleSha256": "c03e376c69f1aab301b2223232395390259e957961e96d22c7afc21d88e7e8a1",
+    "lxmlSourceModifiedStaticRelinkingVerified": true,
+    "lxmlOriginalNativeExtensionsReproduced": false,
+    "lxmlOriginalWheelReproduced": false,
+    "completeCorrespondingSource": false,
+    "legalReviewVerified": false
+  },
   "replayParserWheelVerification": {
     "dateUtc": "2026-12-12",
     "wheel": "wows_replay_parser-0.1.4-py3-none-any.whl",
