@@ -506,6 +506,20 @@
         "licenseToCustomerReference": "https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement",
         "decision": "Partner Center accepts additional license terms. The Store agreement provides standard terms if the publisher supplies none. Verify the actual listing and acquisition behavior before claiming recipient agreement."
       },
+      "desktopVmEvidence": {
+        "sourceRevision": "988ea64bcde045931e044555cbd0394cf49cc7c1",
+        "environment": "Windows 11 disposable VM, unsigned development artifacts",
+        "exeSha256": "5e7151e69845a6ce659d722c5b0ae541a10cd77c54378a703ceb8dfedd6c65b4",
+        "portableZipSha256": "f773fbc13830a654c60f4fa182060dcf60e48deb29a9fd364134251ccf960f2c",
+        "exeDeclineCaptureSha256": "a4c411cc4f3c79dd0ea99c8e28b6ba9f25b703dcd63ebafb103436ed249e0ad4",
+        "exeInstalledCaptureSha256": "aa0798bf60264c4edfeb03f85158deabb168de066b24537d8e9e7cc6637554a6",
+        "exeConnectedCaptureSha256": "32daeb938374ac48794ca5bd3af2fb176443c5c24a9e3dcb9e1f17a3f3f66ba4",
+        "portablePromptCaptureSha256": "a050252317f6de9dcc64f1a806bb3e8e1ca78d0d6d7fe9b6ea4bfaef48bd1a28",
+        "portableConnectedCaptureSha256": "ab35664bd55f45597a0f6e8b21c81a67e7c6398e6661ed08bcb9805c64ccd792",
+        "exeResult": "No was the default. Decline stopped setup. Yes reached the AutoStart decision and completed installation with AutoStart off. The bootstrapper reported a first-launch process exit, then the app connected on localhost.",
+        "portableResult": "The extracted ZIP displayed the terms with No selected by default. After Yes, DWBOT launched and connected on localhost using a disposable data directory.",
+        "storeAcquisition": "Publisher confirmed no acquirable test listing exists. No Store agreement behavior could be observed."
+      },
       "deliveryAcceptanceVerified": false
     },
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
