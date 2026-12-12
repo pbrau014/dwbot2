@@ -679,6 +679,31 @@
       "supplementalFilesVerified": 9,
       "scope": "Rehashed all collection entries for retained archives, including metadata and source excerpts. For the seven retained crates without a nonempty named notice, the eight RUST-* files and MPL-2.0.txt matched the public archive, repository and installed Store package byte for byte. These checks establish file correspondence, not legal sufficiency."
     },
+    "storeSourceReview": {
+      "date": "2026-12-12",
+      "scope": "Private submission 2, Store x64 1.1.15.0 only. The reference is store.submittedUnsignedMsixSha256 and the installed manifest digest in store.payloadComparison.",
+      "inputMap": "DWBOT-0.1.14-release-inputs-276c383.zip/SOURCE-INPUTS.json",
+      "supplementFileDigestsMatched": 579,
+      "distinctSourceArchiveDigestsMatched": 28,
+      "windowsArchiveReceiptReconciliation": {
+        "uniqueReceiptPins": 506,
+        "retainedArchiveDigestsMatched": 502,
+        "unmappedRetainedArchives": 0,
+        "missingBeyondIntentionalOmissions": 0,
+        "scope": "All archives/ members compared with native, Rust, toolchain, additional Cargo and repository source receipts. The four absent pins are exactly currentWindowsArchive.excludedCrates."
+      },
+      "installedExeDllNodePydFiles": 101,
+      "matchesToSubmittedPayload": 101,
+      "matchesToPublishedInventory": 97,
+      "changedFirstPartyFiles": [
+        "DWBOT.exe", "DWBOTParticipantReader.exe", "DWBOTCredentialManager.exe", "DWBOTStartupTask.exe"
+      ],
+      "firstPartyReview": "All four executable hashes match the submission launcher receipt. The public 9047b4d tree contains Launcher.cs, CredentialManager.cs, StartupTaskControl.cs and scripts/lib/msix-launchers.mjs. The four binaries have identical managed disassembly to their DevTest counterparts after excluding comments and blank lines. This is not a claim of bit-reproducible compiler output.",
+      "libvips": "The installed DLL equals originalDllSha256 in the public libvips-relink-lab/REBUILD-RECEIPT.json. The sharp sources, Windows MXE build, MXE fork, libvips recipe and libvips sources match the five published input pins.",
+      "lxml": "The selected wheel matches baselineWheelSha256 in source-built-lxml/LXML-RELINK-RECEIPT.json. All six installed lxml extensions matched the wheel. The historical PyPI wheel is not the basis of this comparison.",
+      "binaryInputMappingComplete": true,
+      "limitation": "This verifies the installed binary inventory and named source inputs. It does not extend to a rebuilt package, establish every third-party grant, or change the release-wide corresponding-source decision."
+    },
     "developmentWackReview": {
       "sourceRevision": "9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4",
       "package": "DWBOT.DevTest 1.1.14.0 x64",
@@ -706,8 +731,31 @@
         "etree.cp315-win_amd64.pyd": ["reg", "cMd"]
       },
       "assessment": "Both launchers start the bundled Node executable with shell execution disabled. The other seven binaries match across DevTest, the installed private package and the Node ZIP, embedded Python ZIP, Sharp archive or source-built lxml wheel. None of the flagged executable names is shipped as an executable. Static references alone do not establish whether a command is executed.",
-      "scope": "Store submission 2 passed private certification. This local report covers DevTest only. No finding was suppressed, waived or removed.",
+      "scope": "The report is a DevTest run. Store submission 2 passed private certification. Microsoft has not issued a waiver.",
+      "engineeringDisposition": {
+        "decision": "accepted-with-residual-risk",
+        "date": "2026-12-12",
+        "authorization": "Publisher authorized engineering acceptance of these optional findings subject to preserving DWBOT and Reader functionality.",
+        "devMsixSha256": "a0a57b175262d4a7731d2127b8cda4d94aec3cc7c3c1a0c0d4ef743f2fdeca08",
+        "storeSubmissionSha256": "a66fd5f3ed075890ff1753d46bc575854b7d70ff33feb3efbac8b7670257bdba",
+        "acceptedApiReferences": 10,
+        "acceptedNameReferences": 14,
+        "basis": "Accept only the enumerated optional test 88 results for these artifacts. The complete local run passed overall. No blocked executable is included. Removing the two fixed Node launches would disable both entry points. Editing the other seven matched runtime binaries would invalidate their reviewed provenance.",
+        "controlReview": "Launcher.cs selects a fixed package-relative Node path and start.js or participant-viewer.js, disables shell execution, removes runtime overrides and restricts PATH. Both applications use launcher.js to query browser associations with reg.exe and argument arrays. Browser launch is constrained to a validated per-launch loopback URL. The packaged startup setting selects createMsixStartupPreference instead of the unpackaged reg.exe write path.",
+        "residualRisk": "The runtimes retain process-launch capabilities and browser discovery uses a system utility. The review does not classify all string matches as false positives or guarantee future certification.",
+        "reopenWhen": "Any different package digest, changed process-launch behavior, new or changed WACK result, mandatory failure, runtime integrity mismatch or Microsoft objection requires fresh review. Do not suppress the test or transfer acceptance to a rebuild."
+      },
       "zeroFindings": false
+    },
+    "distributionRightsReview": {
+      "date": "2026-12-12",
+      "storeAgreement": "https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement",
+      "storeAgreementSha256": "323b949d365455d7f9581282ab33f7ab8352c70202633b2dc37993fb413127df",
+      "storeFindings": "Pages 10 and 12 assign third-party rights and customer licensing to the publisher. The Store listing and first-launch receipt evidence customer presentation and one acceptance. They do not prove that downstream distributors have agreed.",
+      "visualStudio": "The Community license document digest matched microsoftRuntime.communityLicenseDocumentSha256. The publisher reported individual development. The installed Community edition is on VisualStudio.18.Release. The publisher's distribution obligations include protective terms and an indemnity with an exception for claims based solely on Distributable Code. This review does not accept contractual obligations on the publisher's behalf.",
+      "libraryRights": "Reviewed LGPL-2.1 section 6 and LGPL-3.0 section 4. The Microsoft terms apply only to Microsoft code and preserve separate modification and relinking rights. The public offer supplies modified-library recipes and separate-identity installation instructions. The private Store test used the original libraries. It did not prove that all effective distribution terms permit modification and debugging, or that every required installation input is available.",
+      "noticeStatus": "The installed THIRD-PARTY-NOTICES.md still labels production redistribution unapproved. The source evidence does not supersede that notice or the historical archive's unresolved rights.",
+      "decision": "Production legal acceptance remains open. No public release authorization follows from WACK risk acceptance."
     },
     "microsoftRuntime": {
       "communityLicenseDocumentSha256": "02ac07637f4a513a807cd3721c7620433fc483bc049d25784b0c10c54b05e1fb",
@@ -2314,10 +2362,10 @@
     "completeCorrespondingSource": false
   },
   "openItems": [
-    "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
+    "For distributions outside the reviewed Store binary inventory, reconcile the native and Rust archives, patches and toolchain materials with their exact binaries. Preserve the separate historical archive review.",
     "Finish per-component notice and redistribution review, including distributor obligations and the sufficiency of first-launch terms for Microsoft code. The four MIT crates are excluded from the Windows offer but remain in the separately available historical archive.",
     "Assess the published relinking and installation instructions against each delivery channel and its license terms. The installed modified-library trial used a separate development identity. Standalone and event Reader inventories were assessed separately.",
-    "The installed private 1.1.15.0 payload comparison is recorded in publicStorePreparation.store. Reconcile any different production binaries with the public inputs before qualifying them."
+    "Resolve the production status in the shipped third-party notices against the final rights decision. Recheck public correspondence and WACK for any replacement package."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
