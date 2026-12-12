@@ -20,3 +20,5 @@ Admiralty_Series_Complete_Collection/Admiralty_Series_and_Others/Admiralty_Books
 /licenses/** -text
 /third-party/source-materials/** -text
 /third-party/source-materials/provenance.json text eol=lf
+# The Windows runtime lock pins the CRLF requirements file, independent of core.autocrlf.
+/packaging/windows/replay-parser-requirements.txt text eol=crlf
