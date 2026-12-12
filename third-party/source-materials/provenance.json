@@ -506,7 +506,10 @@
         "licenseToCustomerReference": "https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement",
         "privateDraft": {
           "productId": "9NSSNWPV16DV",
-          "submissionStatus": "Draft",
+          "submissionStatus": "In certification",
+          "submissionDate": "2026-12-12",
+          "certificationPhaseAtVerification": "Pre-processing",
+          "publishAfterCertification": true,
           "audience": "Private",
           "testerGroup": "DWBOT Private Acquisition Test",
           "testerCount": 1,
@@ -521,7 +524,7 @@
             "partnerCenterPackagesComplete": true,
             "capabilityApprovalPending": ["runFullTrust", "unvirtualizedResources"]
           },
-          "pendingSubmissionSections": ["Properties", "Age ratings", "Store listings"]
+          "pendingSubmissionSections": []
         },
         "decision": "Partner Center accepts additional license terms. The Store agreement provides standard terms if the publisher supplies none. Verify the actual listing and acquisition behavior before claiming recipient agreement."
       },
