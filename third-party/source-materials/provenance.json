@@ -170,6 +170,20 @@
       "testsFailed": 0,
       "scope": "Integrated unsigned development pack and unpack only. The workflow did not publish a production MSIX or perform local Windows certification."
     },
+    "unsignedPortableReplayReview": {
+      "sourceRevision": "455f6373e4e568c6b29934186e935fe427f86fbf",
+      "archiveSha256": "eced0caf404eda436c21bc0a0d7c6b2527cb39b7016f3335f58f89f93f57983d",
+      "archiveBytes": 73911410,
+      "applicationStageFiles": 1222,
+      "filesIdenticalToHostedExeStage": 1220,
+      "differingStageFiles": ["python/Lib/site-packages/wows_replay_parser-0.1.4.dist-info/RECORD", "runtime-stage-manifest.json"],
+      "modifiedWheelSha256": "a85a79dbc36e40997b6b9d3260b396eb01fbfadfea846f3e092b3f3f28d6e54a",
+      "replacedAndLoadedLxmlExtensions": 7,
+      "labEncodingAcceptedBeforeDuringAfter": [false, true, false],
+      "ordinaryXmlPassedAllThreeRuns": true,
+      "originalPythonFilesRestoredByteForByte": true,
+      "scope": "Unsigned portable preview checked by verify-release-package and disposable replay parser extraction. The package verifier did not run Defender or runtime health checks. Production acceptance remains open."
+    },
     "hostedUnsignedExeReview": {
       "sourceRevision": "e4ba335199aadcda3e7c6e2f7d286689fefbf3a5",
       "workflowRunId": 48929886314,
