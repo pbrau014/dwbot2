@@ -514,7 +514,14 @@
           "testPriceUsd": 0,
           "englishAdditionalLicenseTermsSavedAndReadBack": true,
           "acquisitionVerified": false,
-          "pendingSubmissionSections": ["Properties", "Age ratings", "Packages", "Store listings"]
+          "package": {
+            "sourceRevision": "e1dbc1dd619d2fb7d664e1821c1a88542ce8d794",
+            "name": "DWBOT-1.1.14.0-x64-private-store-test.msix",
+            "sha256": "7e7ad99d77a158deef77ae95ae9a7e46fe05ad95202b76fef96a6463076cd3b5",
+            "partnerCenterPackagesComplete": true,
+            "capabilityApprovalPending": ["runFullTrust", "unvirtualizedResources"]
+          },
+          "pendingSubmissionSections": ["Properties", "Age ratings", "Store listings"]
         },
         "decision": "Partner Center accepts additional license terms. The Store agreement provides standard terms if the publisher supplies none. Verify the actual listing and acquisition behavior before claiming recipient agreement."
       },
