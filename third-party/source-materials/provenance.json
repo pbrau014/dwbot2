@@ -3471,6 +3471,11 @@
         "nativeSourceFilesScanned": 67,
         "unmatchedHolderTextVariants": 10,
         "copyingMatchesRetainedLicenseBytes": true,
+        "developmentMsixLibvipsEvidence": {
+          "dllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+          "embeddedPixmanSourceFileNames": ["pixman-access.c", "pixman-bits-image.c", "pixman-image.c", "pixman-implementation.c", "pixman-matrix.c"],
+          "scope": "Source file names found as strings in the packaged DLL. The pixman-bits-image.c hit supports review of its per-file attribution. Missing strings do not exclude a file or crate from the compiled payload."
+        },
         "commonSourceAndHeaderReviewCandidates": ["pixman-bits-image.c", "pixman-combine-float.c", "pixman-combine-float.h", "pixman-filter.c", "pixman-glyph.c", "pixman-riscv.c", "pixman-solid-fill.c", "pixman.h"],
         "architectureConditionalReviewCandidates": ["pixman-arm-neon-asm-bilinear.S", "pixman-arm-neon.c", "pixman-arm-simd-asm.S", "pixman-arm-simd-asm.h", "pixman-arma64-neon-asm-bilinear.S", "pixman-ssse3.c"],
         "scope": "Holder-text comparison against COPYING and source classification using upstream pixman/meson.build. The count includes name variants. This does not establish exact Windows compiler inputs or final notice coverage."
