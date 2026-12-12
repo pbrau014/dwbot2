@@ -213,6 +213,13 @@ jobs:
           needle='  make gendef $PKGS '
           assert s.count(needle)==1
           p.write_text(s.replace(needle,'  cp /data/dwbot-source-cache/*.tar.* /usr/local/mxe/pkg/ && '+chr(92)+'\n'+needle))
+          # MXE removes the build tree after installation. Preserve Cargo feature and dependency records first.
+          p=Path('build/overrides.mk')
+          before, marker, after=p.read_text().partition('define librsvg_BUILD')
+          recipe, end, rest=after.partition('\nendef')
+          assert marker and end and recipe.count('$(MXE_NINJA)')==1
+          collect="""    cd '$(BUILD_DIR)/target' && find . -type f \\( -path '*/.fingerprint/*/*.json' -o -path '*/deps/*.d' \\) -print0 | tar -czf /tmp/librsvg-cargo.tar.gz --null -T -"""
+          p.write_text(before+marker+recipe+'\n'+collect+end+rest)
           PY
           git diff --check
           ./build.sh vips-web -t x86_64-w64-mingw32.static
@@ -223,6 +230,9 @@ jobs:
           echo 'Exact original libvips DLL reproduced; modified-library execution and distribution relinking still required.'
           lab="$RUNNER_TEMP/dwbot-relink-lab"
           mkdir "$lab"
+          docker run --rm --network none --entrypoint /bin/cat libvips-build-win-mxe /tmp/librsvg-cargo.tar.gz > "$lab/librsvg-cargo.tar.gz"
+          tar -tzf "$lab/librsvg-cargo.tar.gz" | grep -Ec '^\./x86_64-pc-windows-gnullvm/[^/]+/\.fingerprint/[^/]+/lib-[^/]+\.json$'
+          sha256sum "$lab/librsvg-cargo.tar.gz"
           mv "$archive" "$work/original.zip"
           cat > build/patches/vips-999-dwbot-lab.patch <<'PATCH'
           --- a/libvips/iofuncs/init.c
