@@ -61,8 +61,17 @@
   },
   "supplementalNativeSourceNotices": {
     "path": "licenses/NATIVE-SOURCE-NOTICES.txt",
-    "sha256": "a9d3805914dff3237a4a8fa016abc8043d8082d150ab2f09645576bcd82c481a",
-    "bytes": 199196,
+    "sha256": "19f5e5d5013ac444880f9c97fbe38ecccfcf8a122819dd63a9d813bdb159b9b4",
+    "bytes": 1697771,
+    "sourceHeaderSupplement": {
+      "priorBytes": 199196,
+      "priorSha256": "a9d3805914dff3237a4a8fa016abc8043d8082d150ab2f09645576bcd82c481a",
+      "nativeArchivesRehashed": 32,
+      "sourceMembersInspected": 10815,
+      "membersWithAdditionalNotices": 2349,
+      "distinctAdditionalHeaders": 1055,
+      "scope": "First 32 KiB of selected source, header and build input files. Preserves copyright and permission blocks including alternate platforms, examples and tests. Groups equivalent text after comment formatting, case and whitespace normalization. This supplement postdates the 276c383 input inventory."
+    },
     "sourceArchiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
     "archivesCheckedAgainstReceipt": 32,
     "membersMatchingExistingLicenseTexts": 82,
@@ -3893,6 +3902,13 @@
       }
     },
     "rustIdentificationCount": 11,
+    "rustNoticeComparison": {
+      "lockedRegistryArchivesRehashed": 357,
+      "namedNoticeMembers": 653,
+      "matchingNamedTextsAndPaths": 641,
+      "alternativeUnlicenseTexts": 12,
+      "decision": "Use the included LICENSE-MIT text for each of the twelve dual-licensed crates with an alternate UNLICENSE file. The source archives preserve both choices. Seven additional crates have retained license texts tracked under noticeIdentifications. Four macOS-only manifest exceptions remain separately tracked."
+    },
     "rustMissingFullNotice": [
       "block-0.1.6",
       "malloc_buf-0.0.6",
