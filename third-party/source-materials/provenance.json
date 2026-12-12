@@ -23,6 +23,18 @@
     "jurisdiction": "Wisconsin, United States",
     "publicNoticeVerified": true
   },
+  "supplementalNativeSourceNotices": {
+    "path": "licenses/NATIVE-SOURCE-NOTICES.txt",
+    "sha256": "a9d3805914dff3237a4a8fa016abc8043d8082d150ab2f09645576bcd82c481a",
+    "bytes": 199196,
+    "sourceArchiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
+    "archivesCheckedAgainstReceipt": 32,
+    "membersMatchingExistingLicenseTexts": 82,
+    "additionalMembers": 53,
+    "distinctAdditionalTexts": 47,
+    "emptyMember": "pixman-0.46.4/AUTHORS",
+    "scope": "Resolved members of the partial-native-notices receipt. Identical texts grouped after BOM, newline and trailing whitespace normalization. lcms2-2.19.1/AUTHORS decoded as Latin-1. Includes upstream tests and examples. Individual source headers require separate review."
+  },
   "sourceBuiltLxmlCandidate": {
     "wheel": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
     "wheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
