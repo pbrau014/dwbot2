@@ -2,6 +2,12 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+function Get-PinnedNodeReleaseFile {
+  param([string]$Uri, [string]$Destination)
+
+  & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 300 --output $Destination $Uri
+  if ($LASTEXITCODE -ne 0) { throw "Node release download failed for $Uri (curl exit $LASTEXITCODE)." }
+}
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $distRoot = Join-Path $projectRoot 'packaging\windows\dist'
 if (-not (Test-Path -LiteralPath $distRoot -PathType Container)) { New-Item -ItemType Directory -Path $distRoot -Force | Out-Null }
@@ -34,12 +40,12 @@ try {
   $verifiedChecksums=Join-Path $work 'SHASUMS256.verified.txt'
   $gpgHome=Join-Path $work 'gnupg'
   New-Item -ItemType Directory -Path $gpgHome -ErrorAction Stop | Out-Null
-  Invoke-WebRequest -Uri ('https://raw.githubusercontent.com/nodejs/release-keys/'+$pin.commit+'/gpg/pubring.kbx') -OutFile $keyring
+  Get-PinnedNodeReleaseFile -Uri ('https://raw.githubusercontent.com/nodejs/release-keys/'+$pin.commit+'/gpg/pubring.kbx') -Destination $keyring
   $actualBlob=((& $git.Source hash-object --no-filters -- $keyring) -join '').Trim()
   if ($LASTEXITCODE -ne 0 -or $actualBlob -cne $pin.gitBlobSha1 -or (Get-Item -LiteralPath $keyring).Length -ne [long]$pin.bytes) { throw 'Node release keyring differs from its pinned upstream Git blob.' }
   $keyringSha256=(Get-FileHash -LiteralPath $keyring -Algorithm SHA256).Hash.ToLowerInvariant()
-  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt.sig') -OutFile $signedChecksums
-  Invoke-WebRequest -Uri ($releaseBase+'/SHASUMS256.txt') -OutFile $verifiedChecksums
+  Get-PinnedNodeReleaseFile -Uri ($releaseBase+'/SHASUMS256.txt.sig') -Destination $signedChecksums
+  Get-PinnedNodeReleaseFile -Uri ($releaseBase+'/SHASUMS256.txt') -Destination $verifiedChecksums
   if ((Get-Item -LiteralPath $signedChecksums).Length -gt 1MB -or (Get-Item -LiteralPath $verifiedChecksums).Length -gt 1MB) { throw 'Unexpectedly large Node checksum or signature file.' }
   # Use gpgv's isolated default keyring and relative paths, compatible with both
   # native Windows GnuPG and the MSYS build supplied by Git for Windows.
@@ -72,7 +78,7 @@ try {
   if ($signingFingerprint -cne [string]$candidate.signerFingerprint -or $shasumsEvidence.signedChecksumsSha256 -cne [string]$candidate.signedChecksumsSha256 -or $shasumsEvidence.verifiedChecksumsSha256 -cne [string]$candidate.verifiedChecksumsSha256) { throw 'Node release signature evidence differs from the authenticated candidate.' }
   Write-Output ('Official Node release checksum signature verified; signer='+$signingFingerprint+'; keyring='+$pin.commit)
   $archive = Join-Path $work 'node-runtime.zip'
-  Invoke-WebRequest -Uri ([string]$lock.runtime.packageUrl) -OutFile $archive
+  Get-PinnedNodeReleaseFile -Uri ([string]$lock.runtime.packageUrl) -Destination $archive
   $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($archiveHash -ne [string]$lock.runtime.archiveSha256FromOfficialSignedShasums) { throw 'Node.js archive hash does not match runtime-lock.json.' }
   $nodeExtract = Join-Path $work 'node-extracted'
