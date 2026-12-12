@@ -9,7 +9,7 @@ DWBOT includes separately licensed third-party software. The DWBOT project licen
 
 ## Windows image-processing stack
 
-The historical verified Windows application stage includes Sharp 0.35.5 and @img/sharp-win32-x64 0.35.5 (Apache-2.0 and LGPL-3.0-or-later for the native package). The Sharp libvips 1.3.4 Windows build recipe selects the libvips 8.18.7 static-web Windows archive. This recipe is evidence of intended upstream provenance; exact native binary correspondence still requires verification.
+The Windows MSIX development package includes Sharp 0.35.5 and @img/sharp-win32-x64 0.35.5 (Apache-2.0 and LGPL-3.0-or-later for the native package). The Sharp libvips 1.3.4 Windows build recipe selects the libvips 8.18.7 static-web archive. The verified rebuild reproduced the shipped libvips DLL byte for byte. The provenance ledger records the scope of the source-modified replacement tests and the remaining distribution checks.
 
 The upstream native notice is preserved verbatim in `licenses/SHARP-LIBVIPS-UPSTREAM-NOTICES.md`. The libvips license is in `licenses/LIBVIPS-LICENSE.txt`. GPL and LGPL texts and MPL 1.1 are in `licenses/`.
 
@@ -48,7 +48,7 @@ The exact copyright notices, additional transitive dependencies and applicable l
 
 ## Other bundled runtimes and dependencies
 
-The historical application stage includes Node.js 26.13.1, CPython 3.15.2, Construct 2.10.70, lxml 6.1.3, PyCryptodome 4.4.0, wows-replay-parser 0.1.4, @img/colour 1.1.0, detect-libc 2.1.2 and semver 7.8.5. Preserve the original Node.js and Python runtime licenses and each installed package's original license notices. Versions must be reconciled again after any runtime security update.
+The Windows MSIX development package includes Node.js 26.15.0, CPython 3.15.2, Construct 2.10.70, lxml 6.1.3, PyCryptodome 4.4.0 and wows-replay-parser 0.1.4. It also includes @img/colour 1.1.0 (MIT), detect-libc 2.1.2 (Apache-2.0), semver 7.8.5 (ISC) and adm-zip 0.6.1 (MIT). The runtime payload retains the original license files. Reconcile these versions and notices after a runtime or dependency update.
 
 The lxml wheel notices identify GNU libiconv under LGPL 2.1. The general lxml 6.1.3 upstream build configuration specifies libiconv 1.18, libxml2 2.14.6, libxslt 1.1.43 and zlib 1.3.2. The separate Windows configuration specifies libiconv 1.17.1, libxml2 2.11.9, libxslt 1.1.45 and zlib 1.3.2. The actual locked Windows extensions report compiled and loaded libxml2 2.11.9 and libxslt 1.1.45; the Windows prebuilt-library selection is release/cache dependent, and exact binary linkage is not yet established. This is a distinct corresponding-source and relinking review item.
 
