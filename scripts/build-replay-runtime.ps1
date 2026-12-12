@@ -2,7 +2,8 @@
 param(
   [Parameter(Mandatory=$true)]
   [string]$OutputDirectory,
-  [string]$RuntimeArchivePath
+  [string]$RuntimeArchivePath,
+  [string]$VerifiedWheelDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -94,8 +95,16 @@ try {
 
   $wheelDirectory = Join-Path $workPath 'wheels'
   New-Item -ItemType Directory -Path $wheelDirectory | Out-Null
-  & $bootstrap -3.15 -m pip download --disable-pip-version-check --no-input --only-binary=:all: --index-url https://pypi.org/simple --dest $wheelDirectory -r $requirementsFile
-  if ($LASTEXITCODE -ne 0) { throw 'Pinned replay parser wheels could not be downloaded from PyPI.' }
+  if ($PSBoundParameters.ContainsKey('VerifiedWheelDirectory')) {
+    $offlineDirectory = Get-Item -LiteralPath $VerifiedWheelDirectory -ErrorAction Stop
+    if (-not $offlineDirectory.PSIsContainer) { throw 'VerifiedWheelDirectory must be a directory.' }
+    foreach ($wheelName in $expectedWheelHashes.Keys) {
+      Copy-Item -LiteralPath (Join-Path $offlineDirectory.FullName $wheelName) -Destination $wheelDirectory -ErrorAction Stop
+    }
+  } else {
+    & $bootstrap -3.15 -m pip download --disable-pip-version-check --no-input --only-binary=:all: --index-url https://pypi.org/simple --dest $wheelDirectory -r $requirementsFile
+    if ($LASTEXITCODE -ne 0) { throw 'Pinned replay parser wheels could not be downloaded from PyPI.' }
+  }
   $wheels = @(Get-ChildItem -LiteralPath $wheelDirectory -Filter '*.whl' -File)
   if ($wheels.Count -ne $expectedWheelHashes.Count) { throw 'The downloaded wheel set does not match runtime-lock.json.' }
   foreach ($wheel in $wheels) {

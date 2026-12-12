@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$VerifiedWheelDirectory)
 
 $ErrorActionPreference = 'Stop'
 function Get-PinnedNodeReleaseFile {
@@ -107,7 +107,11 @@ try {
   }
   [IO.File]::WriteAllText((Join-Path $nodeOutput 'dwbot-node-runtime-manifest.json'), ($manifest | ConvertTo-Json -Depth 6) + "`r`n", [Text.UTF8Encoding]::new($false))
 
-  & (Join-Path $PSScriptRoot 'build-replay-runtime.ps1') -OutputDirectory $pythonOutput
+  $replayBuild = @{ OutputDirectory = $pythonOutput }
+  if ($PSBoundParameters.ContainsKey('VerifiedWheelDirectory')) {
+    $replayBuild.VerifiedWheelDirectory = $VerifiedWheelDirectory
+  }
+  & (Join-Path $PSScriptRoot 'build-replay-runtime.ps1') @replayBuild
   $createdPython = $true
   Write-Output 'Pinned Node.js and Python runtime artifacts prepared and hash checked.'
 } catch {
