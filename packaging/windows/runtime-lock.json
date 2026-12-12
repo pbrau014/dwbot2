@@ -68,7 +68,7 @@
       "verifiedOn": "2026-11-10",
       "runtimePackageBuilt": true,
       "runtimeArtifactPath": "packaging/windows/dist/replay-runtime",
-      "runtimeManifestSha256": "3d5c9ed9e8f77c67d5cd77ee17799519ec8915696177d8aaeb812b4a6bbfdaaa",
+      "runtimeManifestSha256": "11285ad0dfb7687d3364df695d4ea94160b6498964417d3815412f049d9ea493",
       "sourceArchiveSha256": "d012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62",
       "offlineSampleVerification": {
         "date": "2026-11-11",
@@ -112,7 +112,7 @@
       },
       {
         "file": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
-        "sha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad"
+        "sha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb"
       },
       {
         "file": "pycryptodome-4.4.0-cp39-abi3-win_amd64.whl",
