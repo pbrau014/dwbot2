@@ -367,7 +367,24 @@
       "scope": "Byte comparisons of the unsigned development payload against repository notices, runtime originals, staged Node licenses and four locked wheels. Does not establish legal sufficiency or production acceptance.",
       "productionQualified": false
     },
-    "productionRuntimeLockAdopted": false,
+    "productionRuntimeLockAdopted": true,
+    "productionRuntimeSelection": {
+      "utcDate": "2026-12-12",
+      "applicationVersion": "0.1.14",
+      "releaseBranchRevision": "29319936c8f2666d27645f882a7d849dc9bad2f3",
+      "runtimeLock": "packaging/windows/runtime-lock.json",
+      "gitBlobSha1": "95bcc8db6b09de189111db765b97f9b66af01c1b",
+      "gitAndPublicSupplementSha256": "df304304f7f1017c0acbc056034a7da9cdf8f56a8ea0730ad32d4ecb73d2a2f1",
+      "windowsStageSha256": "50f2d383741c61d2492ce9398f33dfe9bcc7c5c4b74f6c3a88fe757e7531e620",
+      "onlyLockDifference": "Windows checkout uses CRLF in place of LF.",
+      "selectedWheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
+      "extensionInventoryFormat": "Sorted wheel-relative path, tab, lowercase SHA-256, LF, UTF-8.",
+      "hostedExeStageAndPortableExtensions": 7,
+      "hostedExeStageAndPortableInventorySha256": "61512da91b38c2f7456ea0421f988c198ecbe6e3ff39d1de0b6ebc6c709f14dd",
+      "hostedDevelopmentMsixExtensions": 6,
+      "hostedDevelopmentMsixInventorySha256": "71dbe22690aec6fa0cc22c79848ea68d35bc09afb9147ae794b7255087319752",
+      "scope": "Adopt only the pinned source-built lxml wheel for 0.1.14 production inputs. All shipped extensions in the reviewed unsigned candidates matched the selected wheel. The MSIX stage excludes objectify. The primary archive's reference lock is historical and superseded by the public supplement. No production package, signing or legal acceptance is implied."
+    },
     "legalReviewVerified": false
   },
   "sourceReviewBundleVerification": {
@@ -2014,7 +2031,6 @@
   },
   "openItems": [
     "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
-    "Confirm production use of the source-built lxml wheel verified on the compliance branch. Resolve the earlier PyPI wheel separately if distributing that build.",
     "Finish per-component copyright and license review against the actual payload, including the Rust target and feature inventory, four missing crate notices and source headers. AOM patent terms and supplemental Pixman notices have been collected.",
     "Review EXE, portable, both Reader variants and installed MSIX separately for applicable LGPL components, usable replacement or relinking, distribution terms and any required installation information. Record any non-applicability against the actual inventories.",
     "Complete and independently verify corresponding source for all production distributions; the published archive currently covers the source-built development candidate only."
