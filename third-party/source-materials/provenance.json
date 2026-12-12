@@ -538,7 +538,7 @@
           },
           "pendingSubmissionSections": []
         },
-        "decision": "Partner Center accepts additional license terms. The Store agreement provides standard terms if the publisher supplies none. Verify the actual listing and acquisition behavior before claiming recipient agreement."
+        "decision": "The privateDraft trial records submission 1. Submission 2 installed through the Store and captured affirmative agreement on first launch. See publicStorePreparation.store. The Store Get action itself did not capture separate affirmative consent."
       },
       "desktopVmEvidence": {
         "sourceRevision": "988ea64bcde045931e044555cbd0394cf49cc7c1",
@@ -552,12 +552,13 @@
         "portableConnectedCaptureSha256": "ab35664bd55f45597a0f6e8b21c81a67e7c6398e6661ed08bcb9805c64ccd792",
         "exeResult": "No was the default. Decline stopped setup. Yes reached the AutoStart decision and completed installation with AutoStart off. The bootstrapper reported a first-launch process exit, then the app connected on localhost.",
         "portableResult": "The extracted ZIP displayed the terms with No selected by default. After Yes, DWBOT launched and connected on localhost using a disposable data directory.",
-        "storeAcquisition": "Publisher confirmed no acquirable test listing exists. No Store agreement behavior could be observed."
+        "storeAcquisition": "No Store listing existed during this desktop VM trial. See publicStorePreparation.store for the subsequent private acquisition."
       },
-      "deliveryAcceptanceVerified": false
+      "deliveryAcceptanceScope": "Observed desktop VM EXE and extracted portable ZIP prompts and private Store 1.1.15.0 first launch. This verifies the recipient interaction only. It does not establish distributor assent or legal sufficiency.",
+      "deliveryAcceptanceVerified": true
     },
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
-    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. The publisher confirmed individual development and testing. This supports the individual-use basis. Recipient agreement requirements for each distribution remain unverified.",
+    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. The publisher confirmed individual development and testing. This supports the individual-use basis. Recipient interactions are recorded separately from the review of redistribution rights.",
     "communityLicenseTerms": "https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/",
     "eligibilityReference": "https://www.microsoft.com/licensing/guidance/Visual-Studio"
   },
@@ -637,21 +638,82 @@
     "store": {
       "publishedAudience": "Private",
       "previouslyPublishedX64Version": "1.1.14.0",
-      "nextX64Version": "1.1.15.0",
+      "publishedX64Version": "1.1.15.0",
+      "submission": 2,
+      "verifiedOn": "2026-12-12",
+      "sourceRevision": "9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4",
+      "submittedUnsignedMsixSha256": "a66fd5f3ed075890ff1753d46bc575854b7d70ff33feb3efbac8b7670257bdba",
+      "packageFamily": "dwbot.dwbot_nm40pedy35taa",
+      "signatureKind": "Store",
+      "installedStatus": "Ok",
+      "payloadComparison": {
+        "sourceComparisonSha256": "30dd0fa82cbf5093ecfd6e70a61946e022361448dd84f855995be8290ad24933",
+        "submittedPayloadFiles": 1232,
+        "installedByteMatches": 1231,
+        "installedManifestSha256": "982988bf701fa2107bfcdec205ab0f06591784c3a49b7545e2bc9a3d73a4ee8a",
+        "manifestDifference": "The installed manifest adds PhoneIdentity. All submitted element names, attributes and text were present.",
+        "matchesTo276c383Inventory": 1220,
+        "otherFiles": "The seven publicInputs.differences entries other than application-stage-manifest.json, four generated Windows executables and AppxManifest.xml.",
+        "publicInputsVerified": "All three publicInputs download digests matched the GitHub release assets using the anonymous copy of the supplement. The release links revision 9047b4d. Its launcher source, launcher build module, identity module, build-msix module and provenance ledger matched GitHub after newline normalization."
+      },
       "firstLaunchAgreement": {
         "scope": "MSIX DWBOT and Participant Reader, before either launches the packaged runtime.",
         "receipt": "Per Windows user, package family and SHA-256 of the bundled Microsoft terms. Development and Store families are isolated.",
         "disposableLauncherChecks": "Compiled launcher dialogs rejected decline, close, absent and invalid terms. Nonbinding test text exercised acceptance, reuse in both directions and prompting after a text change. The actual recorded terms were displayed in both dialogs and dismissed without accepting.",
-        "installedStoreFlowVerified": false
+        "installedStoreFlowVerified": true,
+        "observedEntryPoint": "DWBOT.exe",
+        "termsSha256": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
+        "result": "The tester chose I agree after installation. The dialog closed and the package user registry hive contained the string accepted under the SHA-256 of the installed terms. Reader shares the check. There was no separate Store Reader launch."
       },
-      "acquisitionVerified": false,
-      "recipientAgreementVerified": false
+      "acquisitionVerified": true,
+      "recipientAgreementVerified": true
+    },
+    "windowsArchiveReconciliation": {
+      "assetId": 869189780,
+      "verifiedOn": "2026-12-12",
+      "nativeArchivesMatchingCollectionDigests": 32,
+      "rustArchivesMatchingCollectionDigests": 353,
+      "intentionalOmissions": "Exactly the four excludedCrates in publicSourceOfferVerification.currentWindowsArchive. The embedded historical Rust receipt still describes 357 inputs.",
+      "nativeNoticeCollectionEntriesVerified": 136,
+      "rustNoticeCollectionEntriesVerified": 1019,
+      "supplementalFilesVerified": 9,
+      "scope": "Rehashed all collection entries for retained archives, including metadata and source excerpts. For the seven retained crates without a nonempty named notice, the eight RUST-* files and MPL-2.0.txt matched the public archive, repository and installed Store package byte for byte. These checks establish file correspondence, not legal sufficiency."
+    },
+    "developmentWackReview": {
+      "sourceRevision": "9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4",
+      "package": "DWBOT.DevTest 1.1.14.0 x64",
+      "reportSha256": "fbe618c23afafda580bce120a196eaef3c73971e10bc2b808c9f23319e192efc",
+      "kit": "10.0.26100.9457",
+      "overallResult": "PASS",
+      "partialRun": false,
+      "test": "88 Blocked executables",
+      "optional": true,
+      "testResult": "FAIL",
+      "processApiReferences": {
+        "DWBOT.exe": ["System.Diagnostics.Process.Start"],
+        "DWBOTParticipantReader.exe": ["System.Diagnostics.Process.Start"],
+        "node.exe": ["CreateProcessA", "CreateProcessW", "CreateProcessAsUserA", "WinExec", "ShellExecuteEx"],
+        "python315.dll": ["CreateProcessW", "ShellExecuteW"],
+        "libvips-42.dll": ["CreateProcessW"]
+      },
+      "blockedNameReferences": {
+        "node.exe": ["dNx", "Reg", "CSI", "cmd", "cmd.exe", "bash", "CdB"],
+        "libvips-42.dll": ["reg"],
+        "libcrypto-3.dll": ["cmd"],
+        "libssl-3.dll": ["cmd"],
+        "python315.dll": ["cmd"],
+        "_socket.pyd": ["cmd"],
+        "etree.cp315-win_amd64.pyd": ["reg", "cMd"]
+      },
+      "assessment": "Both launchers start the bundled Node executable with shell execution disabled. The other seven binaries match across DevTest, the installed private package and the Node ZIP, embedded Python ZIP, Sharp archive or source-built lxml wheel. None of the flagged executable names is shipped as an executable. Static references alone do not establish whether a command is executed.",
+      "scope": "Store submission 2 passed private certification. This local report covers DevTest only. No finding was suppressed, waived or removed.",
+      "zeroFindings": false
     },
     "microsoftRuntime": {
       "communityLicenseDocumentSha256": "02ac07637f4a513a807cd3721c7620433fc483bc049d25784b0c10c54b05e1fb",
       "version": "14.51.36247.0",
       "validAuthenticodeSignatures": ["python/vcruntime140.dll", "python/vcruntime140_1.dll"],
-      "review": "The Windows Python license and Visual Studio Community terms require protective terms for distributors and end users. Store terms were visible. The observed Get action did not establish affirmative consent."
+      "review": "Both installed DLLs matched windowsPythonRedistributionReview.runtimeSha256 and had valid Authenticode signatures. The installed Python license requires protective terms for distributors and external end users. The tester accepted on first launch. This does not establish acceptance by distributors or recipients who redistribute before launch."
     }
   },
   "observedHistoricalStage": {
@@ -2253,9 +2315,9 @@
   },
   "openItems": [
     "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
-    "Finish per-component notice and redistribution review for the delivery channels, including the Windows Python Microsoft Distributable Code terms and source-only redistribution of four MIT crates. The four crates were absent from the verified Windows build.",
-    "Review actual EXE, portable and installed MSIX delivery terms and any required installation information. Standalone and event Reader inventories were assessed separately for lxml and libvips.",
-    "Verify the exact distributions against the published 276c383 input map, account for any changed binaries and ensure the corresponding materials remain publicly accessible."
+    "Finish per-component notice and redistribution review, including distributor obligations and the sufficiency of first-launch terms for Microsoft code. The four MIT crates are excluded from the Windows offer but remain in the separately available historical archive.",
+    "Assess the published relinking and installation instructions against each delivery channel and its license terms. The installed modified-library trial used a separate development identity. Standalone and event Reader inventories were assessed separately.",
+    "The installed private 1.1.15.0 payload comparison is recorded in publicStorePreparation.store. Reconcile any different production binaries with the public inputs before qualifying them."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
