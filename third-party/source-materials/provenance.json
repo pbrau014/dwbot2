@@ -2066,7 +2066,7 @@
   },
   "openItems": [
     "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
-    "Finish per-component copyright and license review against the actual payload, including the Rust target and feature inventory, four missing crate notices and source headers. AOM patent terms and supplemental Pixman notices have been collected.",
+    "Finish per-component notice and redistribution review for the delivery channels, including the Windows Python Microsoft Distributable Code terms and source-only redistribution of four MIT crates. The four crates were absent from the verified Windows build.",
     "Review actual EXE, portable and installed MSIX delivery terms and any required installation information. Standalone and event Reader inventories were assessed separately for lxml and libvips.",
     "Verify the exact distributions against the published 276c383 input map, account for any changed binaries and ensure the corresponding materials remain publicly accessible."
   ],
@@ -2144,7 +2144,26 @@
       "sha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
       "identicalToRepositoryLock": true
     },
-    "actualWindowsBuildFeaturesReconciled": false,
+    "actualWindowsBuildFeaturesReconciled": true,
+    "windowsRebuild": {
+      "revision": "aa23b4508e411f8de0117cb072065d3340e1298b",
+      "run": 48938244969,
+      "jobsPassed": 8,
+      "artifactId": 16603129473,
+      "artifactSha256": "f61ff6b08d616dc53db46fa55fffa24aa89e88794db35b4ce8a812b828cb8959",
+      "cargoTarSha256": "82884d4f4493917a8e19977eaa40878ea2b96124b8e4873e7d236008e0783787",
+      "target": "x86_64-pc-windows-gnullvm",
+      "targetFingerprints": 175,
+      "hostFingerprints": 86,
+      "targetDependencyRecords": 147,
+      "hostDependencyRecords": 48,
+      "librsvgAndCWrapperFeatures": ["capi"],
+      "extraRegistrySources": ["cc-1.4.3", "cfg-if-1.0.4", "find-msvc-tools-0.1.11", "rustc-demangle-0.1.28", "rustc-literal-escaper-0.0.8"],
+      "publicAssetId": 869133958,
+      "publicUrl": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-0.1.14/DWBOT-0.1.14-Cargo-aa23b45.zip",
+      "anonymousDownloadSha256": "d114556cd08936e762ccb2c50ffbecc83968a2bc0d992e12bb8670adf49ca922",
+      "decision": "The reproduced DLL matched the pinned original. Neither target nor host records contain block, malloc_buf, objc-foundation or objc_id. Exclude those four from Windows binary notice requirements for this graph. Their historical source archives remain separately reviewable. The five extra crate archives matched registry checksums and each includes MIT and Apache license texts."
+    },
     "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components.",
     "collectionReceipt": {
       "sourceRevision": "a95eb10a8df6cfddd754c712e181f4cd55f47d58",
@@ -3416,6 +3435,18 @@
       "portable": false,
       "reader": true,
       "msix": false
+    },
+    "installedParserTrial": {
+      "package": "DWBOT.ParserLab_1.1.14.0_x64__w2e5zegf5s5b2",
+      "packageSha256": "e6c31825ab79203439a2cda30682549da6043f95217a33256af24a569fad2175",
+      "executionCaptureSha256": "264884f19ec3930d77282d62b5e91fd598c1a5e3447f5cc94c152e6e4b6bbf88",
+      "modifiedWheelSha256": "a85a79dbc36e40997b6b9d3260b396eb01fbfadfea846f3e092b3f3f28d6e54a",
+      "modifiedExtensions": 6,
+      "result": "In the installed Windows 11 lab package, AliasRegistry.from_file returned ENTITY_ID for ordinary UTF-8 and the DWBOT-LAB-UTF8 variant. Separate development identity and test certificate only.",
+      "distributionJob": 150532914724,
+      "imageExecutionsAcrossThreePayloads": 198,
+      "originalInventoriesRestored": true,
+      "scope": "The job verified unsigned EXE and portable payloads and the unpacked development MSIX. It explicitly did not certify final distribution acceptance."
     },
     "readerApplicability": {
       "revision": "276c383ebe1c3b5d6255db64fbe4cc34f71845ef",
