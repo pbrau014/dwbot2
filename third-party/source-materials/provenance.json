@@ -24,7 +24,33 @@
     "uploadedAssetDigestMatchedLocalSha256": true,
     "nativeRecipeArchivesRehashedAgainstPins": 32,
     "librsvgCargoRegistryArchivesRehashedAgainstLock": 357,
-    "scope": "Source-built lxml development candidate only; full production corresponding-source and legal acceptance remain incomplete."
+    "releaseInputs": {
+      "revision": "276c383ebe1c3b5d6255db64fbe4cc34f71845ef",
+      "utcDate": "2026-12-12",
+      "assetId": 868782352,
+      "url": "https://github.com/pbrau014/dwbot2/releases/download/third-party-source-0.1.14/DWBOT-0.1.14-release-inputs-276c383.zip",
+      "bytes": 5222417,
+      "sha256": "25e764ca2c463aec4941681bad79609ad01ec37e4382cd1a85446930f6b2b8d6",
+      "sourceInputsJsonSha256": "380ebe76324857e68ed4e3cec8d3bb49a359efda941eda50d7f89e99802d56e0",
+      "releasePageHttpStatus": 200,
+      "anonymousProjectTreeHttpStatus": 200,
+      "anonymousDownloadHttpStatus": 200,
+      "verifiedZipEntries": 580,
+      "exactGitBlobs": 575,
+      "additionalUpstreamSourceTrees": 4,
+      "additionalUpstreamGitBlobs": 269,
+      "inventoryPaths": 1238,
+      "inputGroups": 20,
+      "stageManifestSha256": "cf4be0c55bd5bb992d239e0f30bf532740cca2a6e2c023497e1ee6c411a29b29",
+      "upstreamNativeAndCatalogFiles": 99,
+      "upstreamInventorySha256": "da6236e1d550c75a3d0173f23638c871adbc9d19e2989101e3ded5c3cd6d72c0",
+      "exeAndPortableNativeBinariesEach": 98,
+      "developmentMsixNativeBinaries": 101,
+      "rebuiltLaunchersMatchingExceptCoffTimestampAndModuleId": 4,
+      "exactRegeneratedBrandingAssets": 7,
+      "scope": "Published with the original archive and immutable project revision. All four inventories are mapped to inputs. Common runtime differences are staging time and the RECORD row for an omitted wowsreplay.exe. No claim of a final signed payload match, reproducibility of every upstream binary or legal approval."
+    },
+    "scope": "Public release inputs and unsigned comparison payloads. Use the selected lock at 276c383 instead of the original archive's historical reference lock."
   },
   "publicPrivacyNoticeVerification": {
     "url": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
@@ -2032,8 +2058,8 @@
   "openItems": [
     "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
     "Finish per-component copyright and license review against the actual payload, including the Rust target and feature inventory, four missing crate notices and source headers. AOM patent terms and supplemental Pixman notices have been collected.",
-    "Review EXE, portable, both Reader variants and installed MSIX separately for applicable LGPL components, usable replacement or relinking, distribution terms and any required installation information. Record any non-applicability against the actual inventories.",
-    "Complete and independently verify corresponding source for all production distributions; the published archive currently covers the source-built development candidate only."
+    "Review actual EXE, portable and installed MSIX delivery terms and any required installation information. Standalone and event Reader inventories were assessed separately for lxml and libvips.",
+    "Verify the exact distributions against the published 276c383 input map, account for any changed binaries and ensure the corresponding materials remain publicly accessible."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
@@ -3379,10 +3405,33 @@
     "acceptance": {
       "exe": false,
       "portable": false,
-      "reader": false,
+      "reader": true,
       "msix": false
     },
-    "instructionsStatus": "Original libvips DLL reproduced bit-for-bit and source-modified DLL executed successfully using isolated runtime inputs. Distribution-specific relinking/installation and exact lxml wheel correspondence remain outstanding.",
+    "readerApplicability": {
+      "revision": "276c383ebe1c3b5d6255db64fbe4cc34f71845ef",
+      "standaloneFiles": 52,
+      "eventFiles": 53,
+      "standaloneManifestSha256": "b947ef87ced669a6951bb213293cf4940a2a842a43f6ee6aaa95b7b9c3f0fe2b",
+      "eventManifestSha256": "914737949826dcdc09298616ed446f85150820ac62f70ad5274f32ae15830170",
+      "archiveMembersExaminedPerVariant": 201,
+      "onlyNativeExecutable": "node/node.exe",
+      "nodeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+      "originalNodeAndApplicationLicenseBytesMatched": true,
+      "independentJob": "https://github.com/pbrau014/dwbot2/actions/runs/48931929560/job/150512638001",
+      "decision": "Neither standalone nor event Reader includes Python, lxml, Sharp or libvips. The lxml and libvips relinking requirement is inapplicable to these two inventories. This does not cover the full MSIX, Node redistribution generally, event content or legal release approval."
+    },
+    "integratedPayloadChecks": {
+      "sourceRevision": "29319936c8f2666d27645f882a7d849dc9bad2f3",
+      "workflowRunId": 48931929560,
+      "successfulJobs": 8,
+      "nativeInventoryMatchedReleaseInputs": true,
+      "originalLibvipsReproduced": true,
+      "imageExecutionsPerPayload": 66,
+      "verifiedOriginalModifiedRestored": ["exeEmbeddedPayload", "portablePreview", "unpackedDevelopmentMsix"],
+      "scope": "The matching source-built variant produced equal image results in all three payloads. These disposable checks cover application files before installation."
+    },
+    "instructionsStatus": "The public release identifies the selected source-built lxml recipe, modified-library checks, EXE payload extraction, portable paths and separate development identity for Windows sideload tests. Final delivery conditions and installed modification rights remain under review.",
     "automatedVerification": {
       "module": "scripts/verify-msix-linkage.mjs",
       "workflow": ".github/workflows/release-msix.yml",
