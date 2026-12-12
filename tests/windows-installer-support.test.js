@@ -9,6 +9,19 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+async function agreementFilesForIsolatedInstall(registryRoot) {
+  assert.match(registryRoot, /^HKCU:\\Software\\DWBOT-Install-Test-[A-Za-z0-9_-]+$/);
+  const termsPath = 'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt';
+  const scriptPath = 'scripts/launch-location.ps1';
+  const terms = await readFile(path.join(projectRoot, termsPath));
+  const digest = createHash('sha256').update(terms).digest('hex');
+  const receiptKey = registryRoot.replace('HKCU:', 'HKCU') + '\\DWBOT\\MicrosoftDistributableCodeAgreement';
+  const receipt = spawnSync(path.join(process.env.WINDIR, 'System32', 'reg.exe'),
+    ['add', receiptKey, '/v', digest, '/t', 'REG_SZ', '/d', 'accepted', '/f'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(receipt.status, 0, receipt.error?.message || receipt.stderr || receipt.stdout);
+  return { [termsPath]: terms, [scriptPath]: await readFile(path.join(projectRoot, scriptPath)) };
+}
+
 test('Windows installer stages its uninstaller and commits the staged folder atomically', async () => {
   const script = await readFile(path.join(projectRoot, 'packaging/windows/install-dwbot.ps1'), 'utf8');
   assert.match(script, /\$uninstallerSource\s*=\s*Join-Path\s+\$PSScriptRoot\s+'uninstall-dwbot\.ps1'/i);
@@ -140,6 +153,7 @@ test('malformed existing instance lock fails closed and preserves the installed 
     const entries = [];
     const stagedFiles = {
       'package.json': '{"name":"synthetic-dwbot","version":"0.0.2"}\n',
+      ...await agreementFilesForIsolatedInstall(registryRoot),
       'run-dwbot.cmd': '@echo off\r\necho synthetic\r\n',
       'src/runtime/start.js': 'synthetic start file\n',
       'node/node.exe': 'synthetic node runtime',
@@ -196,6 +210,7 @@ test('missing, invalid, or unverifiable instance PIDs fail closed without replac
     const installerSource = await readFile(path.join(projectRoot, 'packaging/windows/install-dwbot.ps1'), 'utf8');
     const stagedFiles = {
       'package.json': '{"name":"synthetic-dwbot","version":"0.0.4"}\n',
+      ...await agreementFilesForIsolatedInstall(registryRoot),
       'run-dwbot.cmd': '@echo off\r\necho synthetic\r\n',
       'src/runtime/start.js': 'synthetic start file\n',
       'node/node.exe': 'synthetic node runtime',
@@ -278,6 +293,7 @@ test('confirmed active DWBOT process blocks replacement without stopping it or c
     const entries = [];
     const stagedFiles = {
       'package.json': '{"name":"synthetic-dwbot","version":"0.0.3"}\n',
+      ...await agreementFilesForIsolatedInstall(registryRoot),
       'run-dwbot.cmd': '@echo off\r\necho synthetic\r\n',
       'src/runtime/start.js': 'synthetic start file\n',
       'node/node.exe': 'synthetic node runtime',
@@ -329,8 +345,8 @@ test('confirmed active DWBOT process blocks replacement without stopping it or c
 
 test('Windows installer installs and reinstalls an isolated profile without losing synthetic user data', { skip: process.platform !== 'win32' }, async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dwbot-install-success-'));
+  const registryRoot = `HKCU:\\Software\\DWBOT-Install-Test-${path.basename(root)}`;
   t.after(async () => {
-    const registryRoot = `HKCU:\\Software\\DWBOT-Install-Test-${path.basename(root)}`;
     spawnSync('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Remove-Item -LiteralPath '${registryRoot}' -Recurse -Force -ErrorAction SilentlyContinue`], { encoding: 'utf8' });
     await rm(root, { recursive: true, force: true });
   });
@@ -345,6 +361,7 @@ test('Windows installer installs and reinstalls an isolated profile without losi
   const entries = [];
   const stagedFiles = {
     'package.json': '{"name":"synthetic-dwbot","version":"0.0.1"}\n',
+    ...await agreementFilesForIsolatedInstall(registryRoot),
     'run-dwbot.cmd': '@echo off\r\necho synthetic\r\n',
     'src/runtime/start.js': 'synthetic start file\n',
     'node/node.exe': 'synthetic node runtime',
@@ -368,7 +385,6 @@ test('Windows installer installs and reinstalls an isolated profile without losi
   const zipResult = spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Compress-Archive -Path '${stage}\\*' -DestinationPath '${payload}' -Force`], { encoding: 'utf8' });
   assert.equal(zipResult.status, 0, zipResult.stderr || zipResult.stdout);
   const logPath = path.join(root, 'setup.log');
-  const registryRoot = `HKCU:\\Software\\DWBOT-Install-Test-${path.basename(root)}`;
   const env = { ...process.env, LOCALAPPDATA: localAppData, APPDATA: appData, TEMP: temp, TMP: temp };
   const setupResult = spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(setupDirectory, 'install-dwbot.ps1'), '-PayloadArchive', payload, '-LogPath', logPath, '-TestRegistrySoftwareRoot', registryRoot, '-TestDesktopPath', desktop, '-SkipFirstLaunch'], { encoding: 'utf8', env, timeout: 30000 });
 
@@ -423,6 +439,7 @@ test('Windows installer records an early first-launch exit and its startup logs 
 
   const stagedFiles = {
     'package.json': Buffer.from('{"name":"synthetic-dwbot","version":"0.0.1"}\n'),
+    ...await agreementFilesForIsolatedInstall(registryRoot),
     'run-dwbot.cmd': Buffer.from('@echo off\r\npowershell.exe -NoProfile -File "%~dp0synthetic-startup.ps1"\r\n'),
     'src/runtime/start.js': Buffer.from('synthetic start file\n'),
     'synthetic-startup.ps1': Buffer.from("[Console]::Out.WriteLine('synthetic startup output')\n[Console]::Error.WriteLine('synthetic startup error')\nexit 23\n"),

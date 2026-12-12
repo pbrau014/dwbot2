@@ -26,6 +26,8 @@ async function makeStage(dir) {
     'node/node.exe': Buffer.from('synthetic node runtime'),
     'python/python.exe': Buffer.from('synthetic python runtime'),
     'application.txt': Buffer.from('synthetic payload\n'),
+    'scripts/launch-location.ps1': await fs.readFile(path.join(root, 'scripts/launch-location.ps1')),
+    'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt': await fs.readFile(path.join(root, 'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt')),
   };
   const records = [];
   for (const [name, bytes] of Object.entries(files)) {
@@ -52,9 +54,7 @@ function runBuilder(stage, output) {
 }
 
 test('Windows installer builder creates a verifiable unsigned self-extracting development package', { skip: process.platform !== 'win32' }, async (t) => {
-  const localTestRoot = path.join(root, '.dwbot-test-tmp');
-  await fs.mkdir(localTestRoot, { recursive: true });
-  const base = await fs.mkdtemp(path.join(localTestRoot, 'installer-build-'));
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'installer-build-'));
   const registryRoot = `HKCU:\\Software\\DWBOT-Install-Test-${path.basename(base)}`;
   t.after(async () => {
     spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Remove-Item -LiteralPath '${registryRoot}' -Recurse -Force -ErrorAction SilentlyContinue`], { encoding: 'utf8' });
@@ -106,9 +106,30 @@ test('Windows installer builder creates a verifiable unsigned self-extracting de
     DWBOT_INSTALL_TEST_DESKTOP_PATH: desktop,
     DWBOT_INSTALL_TEST_SKIP_FIRST_LAUNCH: '1',
   };
+  const terms = await fs.readFile(path.join(stage, 'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt'));
+  const termsHash = hash(terms);
+  assert.match(registryRoot, /^HKCU:\\Software\\DWBOT-Install-Test-[A-Za-z0-9_-]+$/);
+  const receiptKey = registryRoot.replace('HKCU:', 'HKCU') + '\\DWBOT\\MicrosoftDistributableCodeAgreement';
+  function setTestReceipt(digest, value) {
+    const receipt = spawnSync(path.join(process.env.WINDIR, 'System32', 'reg.exe'),
+      ['add', receiptKey, '/v', digest, '/t', 'REG_SZ', '/d', value, '/f'], { encoding: 'utf8', windowsHide: true });
+    assert.equal(receipt.status, 0, receipt.error?.message || receipt.stderr || receipt.stdout);
+  }
+  async function expectAgreementRequired() {
+    const blocked = spawnSync(installer, [], { encoding: 'utf8', env: installEnvironment, timeout: 30000 });
+    assert.equal(blocked.status, 1, blocked.error?.message || blocked.stderr || blocked.stdout);
+    assert.match(blocked.stderr + blocked.stdout, /no matching Microsoft terms receipt/i);
+    await assert.rejects(fs.stat(path.join(localAppData, 'Programs', 'DWBOT')), { code: 'ENOENT' });
+  }
+  await expectAgreementRequired();
+  setTestReceipt(hash(Buffer.concat([terms, Buffer.from('\n')])), 'accepted');
+  setTestReceipt(termsHash, 'declined');
+  await expectAgreementRequired();
+  setTestReceipt(termsHash, 'accepted');
   const installed = spawnSync(installer, [], { encoding: 'utf8', env: installEnvironment, timeout: 60000 });
   assert.equal(installed.status, 0, installed.error?.message || installed.stderr || installed.stdout || 'The generated installer did not run.');
   const installedRoot = path.join(localAppData, 'Programs', 'DWBOT');
+  assert.equal(hash(await fs.readFile(path.join(installedRoot, 'licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt'))), termsHash);
   assert.ok((await fs.stat(path.join(installedRoot, 'run-dwbot.cmd'))).isFile());
   assert.ok((await fs.stat(path.join(installedRoot, 'uninstall-dwbot.ps1'))).isFile());
   assert.ok((await fs.stat(path.join(desktop, 'DWBOT.lnk'))).isFile());

@@ -36,7 +36,7 @@ Use a password-protected Windows account, keep Windows and DWBOT updated, restri
 
 ## Contact and release review
 
-The Microsoft Store publisher display name is `dwbot`. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. For privacy questions, requests concerning personal information, or technical support, email dwbot.support@gmail.com. Do not include passwords, bot tokens, or private event records in an initial message. Before public release, verify the updated notice at its public URL, applicable retention, jurisdiction, legal entity (where applicable), and actual MSIX data persistence and uninstall behavior. This notice remains under release review.
+The Microsoft Store publisher display name is `dwbot`. The individual publisher is Patrick J Brault, located in Wisconsin, United States. The publisher's Store listing is https://apps.microsoft.com/detail/9NSSNWPV16DV. The Store listing is not itself a privacy-policy or support contact URL. For privacy questions, requests concerning personal information, or technical support, email dwbot.support@gmail.com. Do not include passwords, bot tokens, or private event records in an initial message. Actual MSIX data persistence and uninstall behavior remain under release review.
 
 **Public privacy policy:** https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md
 

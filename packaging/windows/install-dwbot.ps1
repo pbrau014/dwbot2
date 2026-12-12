@@ -147,7 +147,7 @@ try {
     }
   }
   . (Join-Path $staged $agreementScript)
-  Confirm-DwbotMicrosoftDistributableCodeTerms -TermsPath (Join-Path $staged $agreementTerms)
+  Confirm-DwbotMicrosoftDistributableCodeTerms -TermsPath (Join-Path $staged $agreementTerms) -RegistrySoftwareRoot $registrySoftwareRoot
   Copy-Item -LiteralPath $uninstallerSource -Destination (Join-Path $staged 'uninstall-dwbot.ps1') -Force
   [IO.File]::WriteAllText((Join-Path $staged '.dwbot-install-payload.sha256'),$payloadSha256+"`r`n",[Text.Encoding]::ASCII)
   if($promptAutoStart){
