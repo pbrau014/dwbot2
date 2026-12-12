@@ -45,7 +45,7 @@ function requireLiteral(value, field, maximumLength) {
 
 export function resolveMsixIdentity({ mode, env = process.env } = {}) {
   if (mode === 'dev') return DEV_IDENTITY;
-  if (mode !== 'prod') throw new Error('MSIX mode must be explicitly dev or prod.');
+  if (mode !== 'prod' && mode !== 'private-store-test') throw new Error('MSIX mode must be explicitly dev, private-store-test or prod.');
   if (!env || typeof env !== 'object' || Array.isArray(env)) throw new TypeError('MSIX environment must be an object.');
   for (const [field, variable] of Object.entries(STORE_IDENTITY_ENV)) {
     if (Object.hasOwn(env, variable) && env[variable] !== STORE_IDENTITY[field]) {
@@ -91,7 +91,7 @@ export function renderMsixIdentity({ mode, env = process.env, applicationVersion
   const packageVersion = resolveMsixPackageVersion(applicationVersion);
   const identityXml = `<Identity Name="${escapeXml(identity.name)}" Publisher="${escapeXml(identity.publisher)}" Version="${packageVersion}" ProcessorArchitecture="x64" />`;
   const publisherDisplayNameXml = `<PublisherDisplayName>${escapeXml(identity.publisherDisplayName)}</PublisherDisplayName>`;
-  if (mode === 'prod') {
+  if (mode !== 'dev') {
     assertNoUnresolvedInputs(identityXml, 'MSIX Identity');
     assertNoUnresolvedInputs(publisherDisplayNameXml, 'MSIX PublisherDisplayName');
   }

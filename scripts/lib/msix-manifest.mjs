@@ -46,7 +46,7 @@ function renderApplication(app, { displayName, description, startup = false, rea
 // Windows 11 honors the narrow exclusions over the Windows 10 fallback.
 export function renderMsixManifest({ mode, env = process.env, applicationVersion } = {}) {
   const rendered = renderMsixIdentity({ mode, env, applicationVersion });
-  const production = mode === 'prod';
+  const production = mode === 'prod' || mode === 'private-store-test';
   const name = production ? 'DWBOT' : 'DWBOT Development';
   const readerAlias = production ? 'DWBOTParticipantReader.exe' : 'DWBOTParticipantReaderDev.exe';
   const storage = production ? [

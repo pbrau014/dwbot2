@@ -28,7 +28,7 @@ export function parseMsixArgs(args) {
     if (!name || Object.hasOwn(values, name)) throw new Error('Unknown, empty or duplicate MSIX argument.');
     values[name] = flag ? true : match[2];
   }
-  if (!['dev', 'prod'].includes(values.mode) || !values.stage || !path.isAbsolute(values.stage) || !DIGEST.test(values['stage-sha256'] ?? '') || !/^[a-f0-9]{40}$/.test(values['source-revision'] ?? '')) throw new Error('Explicit mode, absolute stage path, stage SHA-256 and source revision are required.');
+  if (!['dev', 'private-store-test', 'prod'].includes(values.mode) || !values.stage || !path.isAbsolute(values.stage) || !DIGEST.test(values['stage-sha256'] ?? '') || !/^[a-f0-9]{40}$/.test(values['source-revision'] ?? '')) throw new Error('Explicit mode, absolute stage path, stage SHA-256 and source revision are required.');
   if (values['validate-only']) {
     if (['output', 'sdk-version', 'sign-dev', 'cert-sha1'].some(name => Object.hasOwn(values, name))) throw new Error('Validation-only cannot compile, sign or publish files.');
   } else {
@@ -57,7 +57,7 @@ export async function verifyMsixStoreMetadata({ root, files }) {
   return verifyRuntimePayloadMetadata({ root, files });
 }
 
-export async function verifyProductionInputs(canonical, env = process.env) {
+async function verifyStoreInputs(canonical, env, privateTest) {
   const privacyUrl = publicHttps(env.DWBOT_MSIX_PRIVACY_URL, 'Public privacy URL');
   const sourceUrl = publicHttps(env.DWBOT_MSIX_SOURCE_URL, 'Corresponding-source URL');
   const required = ['PRIVACY.md', 'THIRD-PARTY-NOTICES.md', 'node/LICENSE', 'python/LICENSE.txt',
@@ -92,12 +92,23 @@ export async function verifyProductionInputs(canonical, env = process.env) {
   if (!notices.includes(sourceUrl)) throw new Error('Corresponding-source URL must appear in third-party notices.');
   if (!privacy.includes(privacyUrl)) throw new Error('Public privacy URL must appear in the privacy notice.');
   if (provenance?.schemaVersion !== 1 || provenance.applicationVersion !== canonical.applicationVersion ||
-      provenance.completeCorrespondingSource !== true || provenance.publicSourceUrlVerified !== true ||
-      provenance.legalReviewVerified !== true || provenance.publicSourceUrl !== sourceUrl ||
-      provenance.publicPrivacyUrl !== privacyUrl || !Array.isArray(provenance.openItems) || provenance.openItems.length !== 0) {
+      provenance.publicSourceUrlVerified !== true || provenance.publicSourceUrl !== sourceUrl ||
+      provenance.publicPrivacyUrl !== privacyUrl || (!privateTest && (provenance.completeCorrespondingSource !== true ||
+      provenance.legalReviewVerified !== true || !Array.isArray(provenance.openItems) || provenance.openItems.length !== 0))) {
     throw new Error('Corresponding-source collection and legal release review are incomplete.');
   }
-  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, legalReviewVerified: true });
+  if (privateTest) {
+    const terms = provenance.windowsPythonRedistributionReview?.proposedRecipientTerms;
+    const draft = terms?.storeMsix?.privateDraft;
+    if (draft?.productId !== '9NSSNWPV16DV' || draft.audience !== 'Private' || draft.testerCount < 1 ||
+        draft.englishAdditionalLicenseTermsSavedAndReadBack !== true || draft.pricingAndAvailabilityComplete !== true ||
+        byPath.get(terms.path)?.sha256 !== terms.sha256) throw new Error('Private Store test requires the recorded private audience and exact redistribution terms.');
+  }
+  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, legalReviewVerified: !privateTest, privateTestOnly: privateTest });
+}
+
+export async function verifyProductionInputs(canonical, env = process.env) {
+  return verifyStoreInputs(canonical, env, false);
 }
 
 function run(executable, args, cwd) {
@@ -129,7 +140,7 @@ export async function buildMsix(options, env = process.env) {
   const canonical = await verifyCanonicalApplicationStage({ root: options.stage, expectedManifestSha256: options['stage-sha256'], expectedSourceRevision: options['source-revision'] });
   if (!canonical.files.some(row => row.path === 'src/runtime/msix-startup-preference.mjs')) throw new Error('Canonical stage predates the MSIX runtime adapter.');
   const manifest = renderMsixManifest({ mode: options.mode, env, applicationVersion: canonical.applicationVersion });
-  const compliance = options.mode === 'prod' ? await verifyProductionInputs(canonical, env) : null;
+  const compliance = options.mode === 'dev' ? null : await verifyStoreInputs(canonical, env, options.mode === 'private-store-test');
   const applicationCount = assertMsixSingleApplication(manifest.manifest, manifest.readerAlias);
   const metadataPreflight = await verifyMsixStoreMetadata({ root: canonical.root, files: canonical.files.filter(row => !isMsixBuildMetadataPath(row.path) && !isUnusedMsixReplayModule(row.path)) });
   const packageJson = JSON.parse(await readText(canonical.root, canonical.files.find(row => row.path === 'package.json')));
@@ -212,7 +223,7 @@ export async function buildMsix(options, env = process.env) {
     await verifyMsixInventory({ root: payload.outputDirectory, files: payload.files });
     await verifyMsixInventory({ root: canonical.root, files: canonical.files });
     if ((await digestFile(makeappx)).sha256 !== makeappxPin.sha256 || (signPin && (await digestFile(signtool)).sha256 !== signPin.sha256)) throw new Error('Windows SDK tool changed during packaging.');
-    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true, unpackedLauncherDpiAwarenessVerified: true };
+    const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options.mode === 'private-store-test' ? 'unsigned-private-store-test' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true, unpackedLauncherDpiAwarenessVerified: true };
     await rm(work, { recursive: true, force: true });
     receipt.excludedReplayModules = payload.excludedReplayModules;
     await writeFile(path.join(output, 'MSIX-BUILD-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
