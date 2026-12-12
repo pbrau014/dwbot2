@@ -15,6 +15,15 @@
     "lxmlSourceModifiedStaticRelinkingVerified": true,
     "lxmlOriginalNativeExtensionsReproduced": false,
     "lxmlOriginalWheelReproduced": false,
+    "lxmlDevelopmentMsixReconciliation": {
+      "sourceRevision": "5dd3ec84befc6ca5142a69eb01211772e3b2a795",
+      "packageSha256": "d83434b6a24446a85adf60d7adeb0930b45fcf72cf8f816dd3e16835b859c325",
+      "relinkReceiptSha256": "29efaa47ff61595129c06214c09ded2bd90da32763b75df0ab8001b670996a16",
+      "nativeExtensionsMatchedToOriginalWheel": 6,
+      "originalWheelNativeExtensions": 7,
+      "excludedNativeExtension": "lxml/objectify.cp315-win_amd64.pyd",
+      "sourceToBinaryCorrespondenceVerified": false
+    },
     "completeCorrespondingSource": false,
     "legalReviewVerified": false
   },
