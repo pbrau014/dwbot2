@@ -481,7 +481,8 @@
     "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
     "distributionTermsVerified": false,
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
-    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. Publisher eligibility and terms for each distribution remain unverified.",
+    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. The publisher confirmed individual development and testing. This supports the individual-use basis. Recipient agreement requirements for each distribution remain unverified.",
+    "communityLicenseTerms": "https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/",
     "eligibilityReference": "https://www.microsoft.com/licensing/guidance/Visual-Studio"
   },
   "historicalRustNoticeFollowup": {
