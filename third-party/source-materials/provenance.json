@@ -2,6 +2,55 @@
   "schemaVersion": 1,
   "applicationVersion": "0.1.14",
   "status": "incomplete",
+  "statusScope": "Release-wide qualification for new builds and all delivery channels. See storeDistributionAcceptance for the exact existing Store package.",
+  "storeDistributionAcceptance": {
+    "productId": "9NSSNWPV16DV",
+    "packageFamily": "dwbot.dwbot_nm40pedy35taa",
+    "version": "1.1.15.0",
+    "architecture": "x64",
+    "submission": 2,
+    "sourceRevision": "9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4",
+    "submittedUnsignedMsixSha256": "a66fd5f3ed075890ff1753d46bc575854b7d70ff33feb3efbac8b7670257bdba",
+    "date": "2026-12-12",
+    "reviewerRole": "Publisher",
+    "decision": "The publisher confirmed completing the review and finding the Microsoft distributor and recipient terms, LGPL modification and installation rights and public source offer sufficient for public Store distribution of this package.",
+    "completeCorrespondingSource": true,
+    "legalReviewVerified": true,
+    "openItems": [],
+    "scope": "Only the unchanged Microsoft Store package identified here, including its bundled Reader. Excludes other distribution channels, separate historical archives, new builds and any change of terms. The root gates remain applicable to new production builds.",
+    "noticeClarification": "The review status in the bundled THIRD-PARTY-NOTICES.md predates this decision. This decision supersedes only that status for the identified package. All applicable license terms and notices remain in force.",
+    "sourceOffer": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
+    "payloadMap": {
+      "base": "DWBOT-0.1.14-release-inputs-276c383.zip/SOURCE-INPUTS.json",
+      "baseZipSha256": "25e764ca2c463aec4941681bad79609ad01ec37e4382cd1a85446930f6b2b8d6",
+      "instructions": "Take inventory entries by path and sha256, remove omitFromInputMap, then apply submittedDigestOverrides. Sort paths by Unicode code point and hash UTF-8 lines of lowercase SHA-256, two spaces, path and LF. Store signing adds container metadata and changes AppxManifest.xml as described in publicStorePreparation.store.payloadComparison.",
+      "files": 1232,
+      "submittedInventorySha256": "72c715bf871ce316fb611dc296a22a6178b57593d60bbeff4eb20e849dbe9761",
+      "omitFromInputMap": [
+        "APPLICATION-STAGE.md",
+        "AppxBlockMap.xml",
+        "[Content_Types].xml",
+        "application-stage-manifest.json",
+        "python/Lib/site-packages/Crypto/Util/RFC1751.py",
+        "python/Lib/site-packages/lxml/objectify.cp315-win_amd64.pyd",
+        "run-dwbot.cmd"
+      ],
+      "submittedDigestOverrides": {
+        "AppxManifest.xml": "aa8858b512c4a3a75064d3d2c52ee4e4fb53525f78d7cea8c6abbc61d1f1e1cf",
+        "DWBOT.exe": "9b4ec587d4099ea8ea7de08f4da710ecb9cc928606d57287710fb82589acf962",
+        "DWBOTCredentialManager.exe": "9e1803fdc1d43823630acfe371b25dfff4b6c61184857a45b8b580b9a3a7b323",
+        "DWBOTParticipantReader.exe": "4e49a2b5baa9b54fe7f8b55b0d737f31c541ea43e0657ad320ea950d6eef71c4",
+        "DWBOTStartupTask.exe": "e99f52e93005b72a370b3beaeab61aa19ef8d6c3cb6199a744ae57867e4c4e5d",
+        "PRIVACY.md": "ce9cc4c519636b8dc2947136b137e6880c710c0ee3d8e180849bf460798350bc",
+        "launch-dwbot.ps1": "62be7863f6a8f49553caac78edaf82ceaaaed7d7d93ad0f74b1301bc6eee99b4",
+        "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
+        "licenses/NATIVE-SOURCE-NOTICES.txt": "19f5e5d5013ac444880f9c97fbe38ecccfcf8a122819dd63a9d813bdb159b9b4",
+        "python/Lib/site-packages/wows_replay_parser-0.1.4.dist-info/RECORD": "a6139798adeba1e497cbb29b4f96fcff307349312c19c31f0cbb29b133ad9f30",
+        "runtime-stage-manifest.json": "cbbefd5ed77127ac657da28431ab4931425f9e6d290cdc1b26784a7a7716ee3b",
+        "scripts/launch-location.ps1": "72bb24f1582aa35670ff813762c03a965383d44c85fed90cc58967fdf5c1e4cb"
+      }
+    }
+  },
   "completeCorrespondingSource": false,
   "publicSourceUrlVerified": true,
   "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
@@ -754,8 +803,8 @@
       "storeFindings": "Pages 10 and 12 assign third-party rights and customer licensing to the publisher. The Store listing and first-launch receipt evidence customer presentation and one acceptance. They do not prove that downstream distributors have agreed.",
       "visualStudio": "The Community license document digest matched microsoftRuntime.communityLicenseDocumentSha256. The publisher reported individual development. The installed Community edition is on VisualStudio.18.Release. The publisher's distribution obligations include protective terms and an indemnity with an exception for claims based solely on Distributable Code. This review does not accept contractual obligations on the publisher's behalf.",
       "libraryRights": "Reviewed LGPL-2.1 section 6 and LGPL-3.0 section 4. The Microsoft terms apply only to Microsoft code and preserve separate modification and relinking rights. The public offer supplies modified-library recipes and separate-identity installation instructions. The private Store test used the original libraries. It did not prove that all effective distribution terms permit modification and debugging, or that every required installation input is available.",
-      "noticeStatus": "The installed THIRD-PARTY-NOTICES.md still labels production redistribution unapproved. The source evidence does not supersede that notice or the historical archive's unresolved rights.",
-      "decision": "Production legal acceptance remains open. No public release authorization follows from WACK risk acceptance."
+      "noticeStatus": "The installed notice records the earlier review state. See storeDistributionAcceptance for the subsequent publisher decision and its limits.",
+      "decision": "The publisher completed the Store-specific review separately from WACK risk acceptance. Other channels and historical archive rights are outside this decision."
     },
     "microsoftRuntime": {
       "communityLicenseDocumentSha256": "02ac07637f4a513a807cd3721c7620433fc483bc049d25784b0c10c54b05e1fb",
@@ -2363,9 +2412,9 @@
   },
   "openItems": [
     "For distributions outside the reviewed Store binary inventory, reconcile the native and Rust archives, patches and toolchain materials with their exact binaries. Preserve the separate historical archive review.",
-    "Finish per-component notice and redistribution review, including distributor obligations and the sufficiency of first-launch terms for Microsoft code. The four MIT crates are excluded from the Windows offer but remain in the separately available historical archive.",
-    "Assess the published relinking and installation instructions against each delivery channel and its license terms. The installed modified-library trial used a separate development identity. Standalone and event Reader inventories were assessed separately.",
-    "Resolve the production status in the shipped third-party notices against the final rights decision. Recheck public correspondence and WACK for any replacement package."
+    "Finish notice and redistribution review for other channels and the historical archive. The four excluded MIT crates are absent from the Windows offer.",
+    "Review modification rights and installation instructions separately for any distribution outside storeDistributionAcceptance.",
+    "Update the bundled review status in any replacement package and recheck source correspondence, applicable terms and WACK before release."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
