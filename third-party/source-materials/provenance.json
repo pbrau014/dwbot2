@@ -154,6 +154,12 @@
       "sha256": "b8a483de018e3e889e4015bb6ba625a328cf61c58022dfbc57cddf370be52579",
       "anonymousDownloadMatchedGitHubDigest": true,
       "filesMatchedToGitBlobs": 129,
+      "complianceBranchComparison": {
+        "revision": "29319936c8f2666d27645f882a7d849dc9bad2f3",
+        "matchingGitBlobs": 128,
+        "differingFiles": ["third-party/source-materials/provenance.json"],
+        "scope": "All 129 public supplement files matched the advertised revision. At the integrated compliance revision only the evidence ledger differed within that selection. This comparison does not cover files outside the supplement."
+      },
       "scope": "Updated candidate notices, ledger, runtime lock and selected build inputs. Use with the original public source archive and linked project revision. Production acceptance remains open."
     },
     "hostedCandidateReconstruction": {
@@ -2008,9 +2014,9 @@
   },
   "openItems": [
     "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
-    "Resolve historical lxml PyPI wheel correspondence for the earlier package, or limit distribution to the source-built candidate after acceptance review.",
-    "Collect complete per-component copyright and license notices, including AOM patent terms and all native dependencies.",
-    "Verify LGPL replacement/relinking and any necessary installation-information path for EXE, portable, Reader and MSIX packages.",
+    "Confirm production use of the source-built lxml wheel verified on the compliance branch. Resolve the earlier PyPI wheel separately if distributing that build.",
+    "Finish per-component copyright and license review against the actual payload, including the Rust target and feature inventory, four missing crate notices and source headers. AOM patent terms and supplemental Pixman notices have been collected.",
+    "Review EXE, portable, both Reader variants and installed MSIX separately for applicable LGPL components, usable replacement or relinking, distribution terms and any required installation information. Record any non-applicability against the actual inventories.",
     "Complete and independently verify corresponding source for all production distributions; the published archive currently covers the source-built development candidate only."
   ],
   "historicalRuntimeLicenseEvidence": [
@@ -3794,6 +3800,22 @@
           "previousDevelopmentNoticeSha256": "ab90666ca6466f82b19477ece3b4ce3bee96ec7dcc3847f12b1512c3121a1025"
         },
         "unmatchedHolderTextVariants": 10,
+        "developmentNoticeComparison": {
+          "utcDate": "2026-12-12",
+          "matchingCCommentOccurrences": 60,
+          "distinctMatchingCComments": 41,
+          "additionalLicenseHeaders": ["meson.build", "solaris-hwcap.mapfile"],
+          "reviewCandidatesWithDetectedNoticesRetained": 14,
+          "reviewCandidatesWithDetectedNoticesMissing": 0,
+          "exactSupplementalNoticeMatches": [
+            "publicCandidateSupplement",
+            "unsignedDevelopmentPackageReview.hostedPackageComparison",
+            "hostedUnsignedExeReview application-stage-ci",
+            "unsignedPortableReplayReview",
+            "DWBOT.ParserLab_1.1.14.0_x64__w2e5zegf5s5b2"
+          ],
+          "scope": "All eight common and six architecture-conditional candidates retain their detected notice blocks in the supplemental file. Compared source blocks after trimming line-end whitespace and compared the packaged file byte for byte. The ten holder variants describe differences from upstream COPYING alone. This check does not determine which files were compiled or approve production distribution."
+        },
         "copyingMatchesRetainedLicenseBytes": true,
         "developmentMsixLibvipsEvidence": {
           "dllSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
