@@ -30,6 +30,23 @@
     "compilerVersion": "14.52.37025",
     "sourceModifiedStaticRelinkingVerified": true,
     "isolatedReplayAdapterSmokeProbePassed": true,
+    "localDistributionVerification": {
+      "sourceRevision": "20fa79bc2e0ca59f6eb6cd95b39d8f899778fe4a",
+      "receiptJsonlSha256": "6600fc06223beb3fd2c9e1111cf428fb234091cc84fee17b082ed81514fbc3d8",
+      "canonicalStageManifestSha256": "8b9abbd2452516a3b709d4eb5926c7f5e775b261a373c6b29e64fa66102e824f",
+      "upstreamNativeInventorySha256": "da6236e1d550c75a3d0173f23638c871adbc9d19e2989101e3ded5c3cd6d72c0",
+      "scope": "Local Windows run of the CI distribution verifier using disposable unsigned payloads and the source-modified libvips DLL from GitHub Actions artifact 16589501769.",
+      "modifiedLibvipsSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "unsignedPayloadReplacementVerified": ["extracted EXE payload", "extracted portable ZIP", "unpacked development MSIX"],
+      "imageExecutionsPerDistribution": 66,
+      "readerNodeAndApplicationLicensesMatched": true,
+      "readerLibvipsAndLxmlAbsent": true,
+      "eventSpecificReaderAcceptance": true,
+      "exeAcceptance": false,
+      "portableAcceptance": false,
+      "msixInstalledAcceptance": false,
+      "productionQualified": false
+    },
     "publicArchiveRebuildVerification": {
       "sourceArchiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
       "rebuildReceiptSha256": "31f074f921be69cb111cbdb5a87d86b2f67670e1a5fb7513d3c6c164b7834768",
