@@ -479,7 +479,19 @@
     "microsoftTermsReference": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files",
     "redistListReference": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
     "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
-    "distributionTermsVerified": false
+    "distributionTermsVerified": false,
+    "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
+    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. Publisher eligibility and terms for each distribution remain unverified."
+  },
+  "intendedWindowsStageSourceComparison": {
+    "sourceRevision": "c83f631698e625e5f2853ad7998afc974e9a1abc",
+    "inventoryRevision": "276c383ebe1c3b5d6255db64fbe4cc34f71845ef",
+    "stageManifestSha256": "d3182476759821fe6669036e1b0d52aad84b1ab0557d2734cdcfd518b4527136",
+    "filesCompared": 1223,
+    "exactInventoryMatches": 1221,
+    "differences": ["application-stage-manifest.json", "licenses/NATIVE-SOURCE-NOTICES.txt"],
+    "updatedNoticeMatchedPublicRevision": true,
+    "scope": "All stage paths matched the public inventory. The changed notice matched the bytes downloaded anonymously from the superseding public revision. Comparison covers application-stage inputs."
   },
   "observedHistoricalStage": {
     "workflowRunId": 47998613420,
