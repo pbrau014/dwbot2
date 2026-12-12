@@ -1,0 +1,27 @@
+Microsoft Distributable Code in DWBOT for Windows
+
+These terms apply to the Microsoft Distributable Code included with the
+Windows Python build in DWBOT, including its Microsoft Visual C++ runtime.
+By affirmatively accepting these terms, you agree to the following.
+
+You may use the included Microsoft Distributable Code with DWBOT on
+Microsoft operating systems, runtimes, or application platforms. You may
+redistribute it in unmodified form as part of DWBOT for those platforms
+only if you require your distributors and external end users to agree to
+terms at least as protective of that code as these terms.
+
+You must preserve the copyright, trademark, and patent notices in the
+Microsoft Distributable Code. You must not use Microsoft's trademarks to
+suggest sponsorship or endorsement, or distribute the code with malicious,
+deceptive, or unlawful programs. You must not modify or distribute its
+source in a way that would require disclosure or source distribution of
+that Microsoft code, or grant others the right to modify it.
+
+These terms govern the Microsoft Distributable Code only. DWBOT, Python,
+and other separately licensed components remain under their respective
+licenses, including applicable rights to modify, replace, or relink
+those components.
+
+See the Windows binary conditions in PYTHON-LICENSE.txt and the Visual
+Studio Community license at
+https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/

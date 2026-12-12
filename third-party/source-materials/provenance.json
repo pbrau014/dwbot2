@@ -8,6 +8,18 @@
   "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
   "publicSourceOfferVerification": {
     "releaseId": 479091280,
+    "currentWindowsArchive": {
+      "assetId": 869189780,
+      "name": "DWBOT-0.1.14-Windows-third-party-source.zip",
+      "bytes": 1235540491,
+      "sha256": "a5e38764e06057b7fa6b42e4a0e5f5cb2026b0eb5c4ec455f375e126dca373ec",
+      "anonymousDownloadHttpStatus": 200,
+      "anonymousSha256MatchedGitHubDigest": true,
+      "retainedMembersMatchedOriginalSha256": 1865,
+      "removedMembers": 15,
+      "excludedCrates": ["block-0.1.6", "malloc_buf-0.0.6", "objc-foundation-0.1.1", "objc_id-0.1.1"],
+      "scope": "The public offer links to the Windows archive for current build inputs. The original archive remains available as historical evidence."
+    },
     "assetName": "DWBOT-0.1.14-third-party-source.zip",
     "publicReleasePageVerified": true,
     "anonymousAssetHeadHttpStatus": 200,
@@ -480,6 +492,13 @@
     "redistListReference": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
     "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
     "distributionTermsVerified": false,
+    "proposedRecipientTerms": {
+      "path": "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt",
+      "sha256": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
+      "scope": "Separately scoped terms for the Microsoft code. An included copy alone does not capture recipient agreement.",
+      "acceptanceVerifiedFor": [],
+      "deliveryReview": ["EXE delivery", "portable ZIP delivery", "Microsoft Store MSIX acquisition"]
+    },
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
     "scopeOfEditionCheck": "Installer inventory confirms Community is installed. The publisher confirmed individual development and testing. This supports the individual-use basis. Recipient agreement requirements for each distribution remain unverified.",
     "communityLicenseTerms": "https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/",
