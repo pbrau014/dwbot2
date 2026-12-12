@@ -467,6 +467,20 @@
     "scope": "PyPI verification passed for the downloaded wheel against the publisher repository. This does not establish a reproducible source build."
   },
   "legalReviewVerified": false,
+  "windowsPythonRedistributionReview": {
+    "scope": "Windows Python embedded runtime in the EXE, portable and MSIX application stages.",
+    "stageRevision": "c83f631698e625e5f2853ad7998afc974e9a1abc",
+    "runtimeVersion": "14.51.36247.0",
+    "runtimeSha256": {
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+    },
+    "pythonLicensePath": "licenses/PYTHON-LICENSE.txt",
+    "microsoftTermsReference": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files",
+    "redistListReference": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
+    "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
+    "distributionTermsVerified": false
+  },
   "observedHistoricalStage": {
     "workflowRunId": 47998613420,
     "artifactId": 16141566107,
