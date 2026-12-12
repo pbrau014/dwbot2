@@ -40,6 +40,9 @@
     "wheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
     "reviewBundleSha256": "586c2ac25270ab0d6c34b71abc26f3b9a22b861cb49ae935274fc2e856055124",
     "compilerVersion": "14.52.37025",
+    "compilerSha256": "87b094e4fb3c646247b8eb515b5daa4fd73f991fe7cc42e98c0c9e3d3805d6fb",
+    "msbuildSha256": "2b6db2db3cd988c8d385266f952ecf970084f729a14573e5671866a3c800faab",
+    "platformToolset": "v145",
     "sourceModifiedStaticRelinkingVerified": true,
     "isolatedReplayAdapterSmokeProbePassed": true,
     "localDistributionVerification": {
