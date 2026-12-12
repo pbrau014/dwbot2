@@ -3599,6 +3599,16 @@
         ],
         "externalIncomingEdges": 2,
         "externalIncomingEdgesAllMacOSOnly": true,
+        "lockedSourceNoticeCollection": {
+          "path": "licenses/LIBRSVG-RUST-NOTICES.txt",
+          "sha256": "fc86b5f1485409c8ce4437b294ec75da43e596071c743dfd74032a5ffb9b099e",
+          "bytes": 540754,
+          "registryArchivesVerifiedAgainstCargoLock": 357,
+          "archivesWithNamedNotices": 346,
+          "namedNoticeMembersVerifiedAgainstArchiveAndReceipt": 641,
+          "distinctTexts": 195,
+          "scope": "Named notices from the Rust collection receipt, including build, test and platform-specific dependencies. Grouped by matching UTF-8 text after BOM, line ending and trailing whitespace normalization. Crates without named notices and embedded source notices require separate review."
+        },
         "windowsNoticeDisposition": {
           "cargoLockSha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
           "lockedPackagesExamined": 366,
