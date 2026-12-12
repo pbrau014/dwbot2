@@ -13,6 +13,14 @@
     "compilerVersion": "14.52.37025",
     "sourceModifiedStaticRelinkingVerified": true,
     "isolatedReplayAdapterSmokeProbePassed": true,
+    "windows11InstalledDevelopmentVerification": {
+      "sourceRevision": "b23fc8d1a5787753cdc3959d9c57461b204b7e35",
+      "unsignedMsixSha256": "83aba2468ed916208bcfefb45377a40c2a24f964216bd9b4e93a2493907d0a90",
+      "signedMsixSha256": "382a4df4663f78c130a9bc7b290d8604afe8b8512568ef377ac1bf02b969d3ec",
+      "installedReplayParserState": "ready",
+      "healthEvidenceSha256": "89d189d288186931fad1c234e865ec66b1229d53249902bd15edc31ef7a96d17",
+      "wackReportSha256": "564a4c26d66a649f67bf15cd06ad091958bb2ffb399ce737329f454683daa496"
+    },
     "productionRuntimeLockAdopted": false,
     "legalReviewVerified": false
   },
