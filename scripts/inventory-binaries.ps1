@@ -156,8 +156,7 @@ if ($FoundationReview) {
   try { $inventoryHash = ([BitConverter]::ToString($algorithm.ComputeHash($canonical))).Replace('-', '').ToLowerInvariant() }
   finally { $algorithm.Dispose() }
   # The original 99-row inventory authenticates Node 26.13.1. Preserve its digest
-  # and prove that the independently authenticated 26.15.0 ZIP executable is the
-  # only changed row; never infer approval from the current staged inventory.
+  # and reconstruct it using the authenticated Node and lxml transitions.
   $historicalInventoryHash = $inventoryHash
   if ($runtimeLock.runtime.version -ceq '26.15.0') {
     if ($lock.sha256 -cne 'b482722deae5caf34b715d826147dbed77524413f1c3cb909c4aeb34edaa497c' -or [int]$lock.fileCount -ne 99 -or
@@ -173,7 +172,32 @@ if ($FoundationReview) {
     }
     $currentNodeLine = 'node/node.exe' + [char]9 + '99943752' + [char]9 + '0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73'
     $historicalNodeLine = 'node/node.exe' + [char]9 + '100089160' + [char]9 + 'f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb'
-    $historicalLines = [string[]]@($lines | ForEach-Object {
+    $wheel = @($runtimeLock.replayParser.wheels | Where-Object { $_.file -ceq 'lxml-6.1.3-cp315-cp315-win_amd64.whl' })
+    if ($wheel.Count -ne 1) { throw 'Expected exactly one pinned lxml wheel.' }
+    $expectedInventory = 'ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa'
+    $comparisonLines = $lines
+    if ($wheel[0].sha256 -ceq '05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb') {
+      $expectedInventory = 'da6236e1d550c75a3d0173f23638c871adbc9d19e2989101e3ded5c3cd6d72c0'
+      # Original PyPI wheel sizes and hashes for historical inventory reconstruction only.
+      $originalExtensions = @{
+        'python/Lib/site-packages/lxml/_elementpath.cp315-win_amd64.pyd' = '149504|3486e45f4ff0c38b68e372bdce5a90be724b56923fc78ffc96e7639af3c6291f'
+        'python/Lib/site-packages/lxml/builder.cp315-win_amd64.pyd' = '88576|1768b3bca330f79999541f476b49f6f3f5fcbddca28d1e2f0fe9d4f7e06edea7'
+        'python/Lib/site-packages/lxml/etree.cp315-win_amd64.pyd' = '4092416|6e3eb27de606b089503048fe60be537a1c1cc0c5d98c91973eafc5b4a4070605'
+        'python/Lib/site-packages/lxml/html/_difflib.cp315-win_amd64.pyd' = '376832|b4680f67cefc6b4a011b460910b838a7379b454512d73332de58821f2f318cff'
+        'python/Lib/site-packages/lxml/html/diff.cp315-win_amd64.pyd' = '239104|4c8004fd351a66e56a644d64369b75980b0b2597cd7660d126847aedb6023b3d'
+        'python/Lib/site-packages/lxml/objectify.cp315-win_amd64.pyd' = '1754624|ef07d1cd57e5e1a767a3335976fb4278967547e0e7fea00822b5d7bb795a0f67'
+        'python/Lib/site-packages/lxml/sax.cp315-win_amd64.pyd' = '121344|f6001eeedf78402e6efa8f9ef7106019ec90f1a6f307436106a3f698e72d9367'
+      }
+      $comparisonLines = foreach ($line in $lines) {
+        $filePath = $line.Split([char]9)[0]
+        if ($originalExtensions.ContainsKey($filePath)) {
+          $filePath + [char]9 + $originalExtensions[$filePath].Replace([char]'|', [char]9)
+        } else { $line }
+      }
+    } elseif ($wheel[0].sha256 -cne '33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad') {
+      throw 'Unrecognized lxml wheel for upstream inventory.'
+    }
+    $historicalLines = [string[]]@($comparisonLines | ForEach-Object {
       if ($_ -ceq $currentNodeLine) { $historicalNodeLine } else { $_ }
     })
     [Array]::Sort($historicalLines, [StringComparer]::Ordinal)
@@ -181,8 +205,8 @@ if ($FoundationReview) {
     $historicalAlgorithm = [Security.Cryptography.SHA256]::Create()
     try { $historicalInventoryHash = ([BitConverter]::ToString($historicalAlgorithm.ComputeHash($historicalCanonical))).Replace('-', '').ToLowerInvariant() }
     finally { $historicalAlgorithm.Dispose() }
-    if ($historicalInventoryHash -cne $lock.sha256 -or $inventoryHash -cne 'ff443d4adf175a34bf2961dc8330adf22b70ceec1e97e5a090350cbf611ddafa') {
-      throw 'Upstream native inventory differs beyond the exact authenticated Node 26.15.0 transition.'
+    if ($historicalInventoryHash -cne $lock.sha256 -or $inventoryHash -cne $expectedInventory) {
+      throw 'Upstream native inventory differs from the pinned Node and lxml inventory.'
     }
   } elseif ($inventoryHash -cne $lock.sha256) {
     throw 'Upstream native file paths, sizes or hashes differ from the committed inventory.'
