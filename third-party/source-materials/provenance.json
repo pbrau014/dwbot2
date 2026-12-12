@@ -166,6 +166,20 @@
       "runtimeLicenseAliasesMatched": 2,
       "nodeLicenseFilesMatchedToStage": 6,
       "wheelDistInfoLicenseAndNoticeFilesMatched": 7,
+      "publicArchivePayloadComparison": {
+        "archiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
+        "libvipsMatchedOriginalRebuildReceiptSha256": "06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f",
+        "pythonPackageFilesExcludingDistInfo": 495,
+        "exactSourceMatches": {"construct": 11, "wows_replay_parser": 32, "Crypto": 2, "lxml": 84, "lxmlWinLibsHeaders": 74},
+        "crlfNormalizationOnly": {"Crypto": 226, "lxml": 4},
+        "configurationHeadersMatchedToTemplates": [
+          "lxml/includes/libexslt/exsltconfig.h",
+          "lxml/includes/libxml/xmlversion.h",
+          "lxml/includes/libxslt/xsltconfig.h"
+        ],
+        "nativeExtensionsMatchedToLockedWheels": {"Crypto": 53, "lxml": 6},
+        "scope": "Compared the four installed package trees with the public source distributions and WinLibs snapshots. The three generated headers differ from their .in templates only at consistent substitution fields after line ending normalization. Native extensions were checked against SHA-256 pinned wheel members. PyCryptodome binary reproduction is unverified."
+      },
       "pixmanSourceNoticesSha256": "9ef0de60ef0dbbfaa0f07a9b01dfa15236276e0b3dfde03d7e64cc7e0c21f778",
       "scope": "Byte comparisons of the unsigned development payload against repository notices, runtime originals, staged Node licenses and four locked wheels. Does not establish legal sufficiency or production acceptance.",
       "productionQualified": false
