@@ -136,6 +136,30 @@
       "healthEvidenceSha256": "89d189d288186931fad1c234e865ec66b1229d53249902bd15edc31ef7a96d17",
       "wackReportSha256": "564a4c26d66a649f67bf15cd06ad091958bb2ffb399ce737329f454683daa496"
     },
+    "hostedCandidateReconstruction": {
+      "sourceRevision": "dd8edd4af326d02aa3b3cc33434cab0063869a35",
+      "job": "https://github.com/pbrau014/dwbot2/actions/runs/48928640642/job/150485739828",
+      "candidateCompilerAndMsbuildMatch": true,
+      "baselineBeforeTimestampRestorationSha256": "5f67f8f94786c1bdaafd935b3eaf96bb235d38f63fce191f88e1f916636c9f3c",
+      "verifiedRuntimeWheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
+      "sourceModifiedStaticRelinkingVerified": true,
+      "scope": "Hosted lxml job only. The source-built wheel matched the candidate lock after timestamp restoration and RECORD updates. Historical PyPI wheel correspondence remains separate."
+    },
+    "unsignedDevelopmentPackageReview": {
+      "sourceRevision": "bfddb9252c51c02d71a1182c23ee9a3a797100b0",
+      "packageSha256": "16737399122030f66e817d8a6642123d90210c5ae4726c20eb545511e1504825",
+      "windowsSdkValidated": true,
+      "stageNativeExtensionsMatchedToCandidateWheel": 7,
+      "packagedNativeExtensionsMatchedToCandidateWheel": 6,
+      "excludedNativeExtension": "lxml/objectify.cp315-win_amd64.pyd",
+      "trackedLicenseFilesMatched": 109,
+      "runtimeLicenseAliasesMatched": 2,
+      "nodeLicenseFilesMatchedToStage": 6,
+      "wheelDistInfoLicenseAndNoticeFilesMatched": 7,
+      "pixmanSourceNoticesSha256": "9ef0de60ef0dbbfaa0f07a9b01dfa15236276e0b3dfde03d7e64cc7e0c21f778",
+      "scope": "Byte comparisons of the unsigned development payload against repository notices, runtime originals, staged Node licenses and four locked wheels. Does not establish legal sufficiency or production acceptance.",
+      "productionQualified": false
+    },
     "productionRuntimeLockAdopted": false,
     "legalReviewVerified": false
   },
