@@ -182,7 +182,14 @@
       "labEncodingAcceptedBeforeDuringAfter": [false, true, false],
       "ordinaryXmlPassedAllThreeRuns": true,
       "originalPythonFilesRestoredByteForByte": true,
-      "scope": "Unsigned portable preview checked by verify-release-package and disposable replay parser extraction. The package verifier did not run Defender or runtime health checks. Production acceptance remains open."
+      "defenderScan": {
+        "verifiedUtcDate": "2026-12-12",
+        "archiveExtractionPassed": true,
+        "verifiedStageFiles": 1222,
+        "nodeRuntimeSha256": "0f5adbd4ce3862a1e2105a32f0eeef8343ce57292547ca2e41b2f82ffb86dc73",
+        "archiveScanPassed": true
+      },
+      "scope": "Unsigned portable preview checked by verify-release-package with Defender and disposable replay parser extraction. The verifier requires a separate clean-machine startup check for this external signing preview. Production acceptance remains open."
     },
     "hostedUnsignedExeReview": {
       "sourceRevision": "e4ba335199aadcda3e7c6e2f7d286689fefbf3a5",
