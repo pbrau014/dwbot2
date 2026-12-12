@@ -6,7 +6,8 @@ import { resolveReplayPythonExecutable } from './runtime-path.js';
 const MAX_BRIDGE_OUTPUT_BYTES = 16 * 1024 * 1024;
 const MAX_BRIDGE_ERROR_BYTES = 8 * 1024;
 const DEFAULT_TIMEOUT_MS = 45_000;
-const RUNTIME_PROBE_TIMEOUT_MS = 3_000;
+// A first launch from WindowsApps can take longer while Windows scans the runtime.
+const RUNTIME_PROBE_TIMEOUT_MS = 30_000;
 const MAX_RUNTIME_PROBE_BYTES = 4 * 1024;
 const EXPECTED_PARSER_VERSION = '0.1.4';
 const EXPECTED_PYTHON_VERSION = '3.15.2';
