@@ -30,6 +30,24 @@
     "compilerVersion": "14.52.37025",
     "sourceModifiedStaticRelinkingVerified": true,
     "isolatedReplayAdapterSmokeProbePassed": true,
+    "publicArchiveRebuildVerification": {
+      "sourceArchiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
+      "rebuildReceiptSha256": "31f074f921be69cb111cbdb5a87d86b2f67670e1a5fb7513d3c6c164b7834768",
+      "rebuiltWheelSha256": "1bdcf163d3f18d1dcca2f36ca05d06e471a2a8bf4805250ba3b8bea61ccdfa92",
+      "cachedHistoricalWheelAndSetuptoolsVerifiedAgainstPublishedPins": true,
+      "sourceModifiedStaticRelinkingVerified": true,
+      "nativeExtensionCount": 7,
+      "nativeExtensionBytesMatchExceptCoffTimestamp": true,
+      "otherDifferingWheelMembers": ["lxml-6.1.3.dist-info/RECORD"],
+      "wheelByteForByteReproduced": false,
+      "historicalPypiWheelCorrespondenceVerified": false,
+      "developmentMsix": {
+        "sourceRevision": "b55f1b3842c1a6990e67ee397a7ce9c8a531818a",
+        "sha256": "872d2a287583a3e17eb17429384b6986cfefccc0857fd4145d39ab092ce4cc63",
+        "packagedNativeExtensionCount": 6,
+        "allPackagedLxmlNativeExtensionsMatchPinnedCandidateWheel": true
+      }
+    },
     "windows11InstalledDevelopmentVerification": {
       "sourceRevision": "b23fc8d1a5787753cdc3959d9c57461b204b7e35",
       "unsignedMsixSha256": "83aba2468ed916208bcfefb45377a40c2a24f964216bd9b4e93a2493907d0a90",
