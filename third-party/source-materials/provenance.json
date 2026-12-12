@@ -155,6 +155,20 @@
       "sourceModifiedStaticRelinkingVerified": true,
       "scope": "Hosted lxml job only. The source-built wheel matched the candidate lock after timestamp restoration and RECORD updates. Historical PyPI wheel correspondence remains separate."
     },
+    "hostedDistributionReplacement": {
+      "sourceRevision": "dd8edd4af326d02aa3b3cc33434cab0063869a35",
+      "job": "https://github.com/pbrau014/dwbot2/actions/runs/48928640642/job/150495522950",
+      "modifiedLibvipsSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "unpackedDevelopmentMsixArchiveSha256": "d3b38003d1554f30e903af580736c4dddfe220d2979994367860ca92a4b29065",
+      "portableArchiveSha256": "0083dc9f22784c81689fe09b57328bc0b41e0fbe0e3dfe975fc40e84918b5778",
+      "exeEmbeddedPayloadSha256": "9733c887dc46ccf2f6678da8a15e44a3a91f83d34906055dbcdfcd8922c50942",
+      "matchingImageExecutionsPerDistribution": 66,
+      "originalInventoriesRestored": true,
+      "standaloneReaderFiles": 52,
+      "eventReaderFiles": 53,
+      "bothReaderInventoriesExcludeLibvipsAndLxml": true,
+      "scope": "Unsigned development payload checks. Reader Node and application license checks passed. Installed package and production acceptance remain open."
+    },
     "unsignedDevelopmentPackageReview": {
       "sourceRevision": "bfddb9252c51c02d71a1182c23ee9a3a797100b0",
       "packageSha256": "16737399122030f66e817d8a6642123d90210c5ae4726c20eb545511e1504825",
@@ -162,6 +176,18 @@
       "stageNativeExtensionsMatchedToCandidateWheel": 7,
       "packagedNativeExtensionsMatchedToCandidateWheel": 6,
       "excludedNativeExtension": "lxml/objectify.cp315-win_amd64.pyd",
+      "unpackedReplayParserRelink": {
+        "publicRecipe": "source-built-lxml/local-relink-recipe.py",
+        "sourcePatchSha256": "94775490f07429a18f0d63fa890156ad2c3965c65ccaf404bcc5d5252ef7154d",
+        "modifiedWheelSha256": "a85a79dbc36e40997b6b9d3260b396eb01fbfadfea846f3e092b3f3f28d6e54a",
+        "replacedAndLoadedNativeExtensions": 6,
+        "parserVersion": "0.1.4",
+        "probe": "wows_replay_parser.gamedata.alias_registry.AliasRegistry.from_file",
+        "ordinaryXmlPassedAllThreeRuns": true,
+        "labEncodingAcceptedBeforeDuringAfter": [false, true, false],
+        "originalPythonFilesRestoredByteForByte": true,
+        "scope": "Disposable copy of the unpacked development MSIX Python tree. The public recipe used cached hash-checked wheel inputs and retained the modified wheel for the experiment. Only the six shipped extensions were replaced. No installation, signing or production acceptance."
+      },
       "trackedLicenseFilesMatched": 109,
       "runtimeLicenseAliasesMatched": 2,
       "runtimeArchiveReconciliation": {
