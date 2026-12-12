@@ -2,6 +2,15 @@ name: MSIX pinned upstream source collection
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      runtime_only:
+        type: boolean
+        required: true
+    outputs:
+      wheel_artifact:
+        description: Source-built lxml wheel verified against the runtime lock
+        value: ${{ jobs.exercise-lxml-static-relink.outputs.artifact }}
   push:
     branches:
       - release/0.1.14-source-compliance
@@ -23,6 +32,7 @@ permissions:
 
 jobs:
   collect-pinned-source:
+    if: inputs.runtime_only != true
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
@@ -77,6 +87,7 @@ jobs:
           retention-days: 14
 
   collect-pinned-rust:
+    if: inputs.runtime_only != true
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
@@ -439,6 +450,7 @@ jobs:
           retention-days: 14
 
   collect-pinned-build-toolchain:
+    if: inputs.runtime_only != true
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -965,7 +977,8 @@ jobs:
                   wheel_source='candidate'
               with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as stream:
                   print('wheel='+wheel_source,file=stream)
-                  print('artifact=dwbot-lxml-wheel-'+os.environ['GITHUB_SHA']+'-'+os.environ['GITHUB_RUN_ATTEMPT'],file=stream)
+                  if wheel_source=='candidate':
+                      print('artifact=dwbot-lxml-wheel-'+os.environ['GITHUB_SHA']+'-'+os.environ['GITHUB_RUN_ATTEMPT'],file=stream)
               receipt={'check':'lxml-source-modified-static-relink','sourceRevision':os.environ['GITHUB_SHA'],'historicalStaticLibraryAssets':asset_receipts,'originalWheelSha256':sha(original_wheel),'baselineWheelSha256':sha(baseline),'modifiedWheelSha256':sha(modified),'originalIconvStaticLibrarySha256':sha(original_lib),'modifiedIconvStaticLibrarySha256':sha(newlib),'originalIconvSourceSha256':iconv_pin['originalMemberSha256'],'modifiedIconvSourceSha256':sha(source),'sourcePatchSha256':sha(output/'libiconv-lab.patch'),'original':first,'baseline':base_result,'modified':variant,'restored':restored,'originalNativeExtensionsBitForBitReproduced':first['native']==base_result['native'],'originalWheelBitForBitReproduced':sha(original_wheel)==sha(baseline),'sourceModifiedStaticRelinkingVerified':True,'originalInputsUnchanged':True,'actualWheelCorrespondenceVerified':first['native']==base_result['native'],'completeCorrespondingSource':False,'legalReviewVerified':False,'productionQualified':False}
           receipt['isolatedProfileRemoved']=True
           receipt['candidateCompilerAndMsbuildMatch']=candidate_tools_match

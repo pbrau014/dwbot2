@@ -15,7 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rebuild-lxml:
+    uses: ./.github/workflows/collect-msix-source.yml
+    with:
+      runtime_only: true
+
   build-candidate:
+    needs: rebuild-lxml
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -38,10 +44,20 @@ jobs:
       - name: Install locked Node dependencies
         run: npm ci
 
+      - name: Fetch the verified source-built lxml wheel from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.rebuild-lxml.outputs.wheel_artifact || 'missing-source-built-wheel' }}
+          path: ${{ runner.temp }}/verified-wheels
+
       - name: Prepare pinned test runtimes
         shell: pwsh
         run: |
-          ./scripts/prepare-signpath-runtimes.ps1
+          $wheelDir = Join-Path $env:RUNNER_TEMP 'verified-wheels'
+          $deps = @(Get-Content packaging/windows/replay-parser-requirements.txt | Where-Object { $_ -cne 'lxml==6.1.3' })
+          python -I -m pip --isolated download --disable-pip-version-check --no-input --no-deps --only-binary=:all: --index-url https://pypi.org/simple --dest $wheelDir @deps
+          if ($LASTEXITCODE) { throw 'Pinned replay dependency download failed.' }
+          ./scripts/prepare-signpath-runtimes.ps1 -VerifiedWheelDirectory $wheelDir
           ./scripts/stage-windows-runtime-root.ps1 -OutputDirectory "$PWD/packaging/windows/dist/runtime-root-ci" -RequireVerifiedNodeShasums
           $dist = Join-Path $PWD 'packaging/windows/dist'
           $runtime = Join-Path $dist 'runtime-root-ci'
