@@ -178,6 +178,38 @@
           "lxml/includes/libxslt/xsltconfig.h"
         ],
         "nativeExtensionsMatchedToLockedWheels": {"Crypto": 53, "lxml": 6},
+        "pycryptodomeUpstreamBuild": {
+          "sourceRevision": "3a016ab7269b9a43cd14016989011c5051487b77",
+          "windowsJob": "https://github.com/Legrandin/pycryptodome/actions/runs/42360285658/job/128367018095",
+          "windowsArtifactId": 13571121277,
+          "windowsArtifactSha256": "d101b3c5c60b683dcb7e8f03002718e5b6e590b57010632740b0a2d1bfbf2cd3",
+          "lockedWheelSha256": "c5571df4f386ff4cdc0d5d0d040af9c0bdfc59ad587bf224063d873e07acbe61",
+          "sourceArtifactId": 13569307696,
+          "sourceArtifactSha256": "651c83eb628a4b00d6c819825a6e1918111edb10ee36b4d6f320840a760a8a9b",
+          "publicSourceDistributionSha256": "eab7620c60c85f3fa251d026ec06e094f036d96187bebb9752e46fbcebabbb55",
+          "upstreamArtifactMembersMatchedPyPiAndCandidateInputs": true,
+          "sourceDistributionGitBlobMatches": 600,
+          "sourceDistributionGitBlobMatchesUnderSrc": 219,
+          "unmatchedDistributionMetadata": ["PKG-INFO", "lib/pycryptodome.egg-info/PKG-INFO", "lib/pycryptodome.egg-info/SOURCES.txt", "lib/pycryptodome.egg-info/dependency_links.txt", "lib/pycryptodome.egg-info/requires.txt", "lib/pycryptodome.egg-info/top_level.txt", "setup.cfg"],
+          "additionalUpstreamSourceUrl": "https://github.com/Legrandin/pycryptodome/tree/3a016ab7269b9a43cd14016989011c5051487b77/src",
+          "verifiedUpstreamBlobsOutsideSourceDistribution": {
+            "src/KECCAK_K12.txt": "9fc7ec0779c89b2d8d5cab58ca44e83ef3daeeef",
+            "src/Makefile": "dcbceda5ec1c30da7dc423bcfa80e19f0ccebc4f",
+            "src/make_des_tables.py": "e8fe067af47701de22dc52d44fe3f9979d11b495",
+            "src/make_ed25519_table.py": "8434ebfc7a69659866733e68245907b9c573cab9"
+          },
+          "packagedLicenseTextsMatchedAfterLineEndingNormalization": 3,
+          "upstreamWindowsToolchain": "CPython 3.9 x64, setuptools 82.0.1, clang-cl 20.1.8, MSVC linker 14.51.36231",
+          "localRebuild": {
+            "toolchain": "CPython 3.15.2 x64, setuptools 84.2.1, MSVC 14.52.37025",
+            "wheelSha256": "e025122fc96239b7e7304a8e543a9c1985c7c96fd3b63c1ab4fbaaaae032c597",
+            "nativeExtensionsBuilt": 45,
+            "matchingNativeCodeSections": 0,
+            "missingOptimizedExtensions": 8,
+            "usedForDistribution": false
+          },
+          "scope": "The upstream release run produced both exact inputs. PyPI returned no attestations for either file. The local MSVC build omitted eight optimized extensions and did not independently reproduce the upstream wheel."
+        },
         "scope": "Compared the four installed package trees with the public source distributions and WinLibs snapshots. The three generated headers differ from their .in templates only at consistent substitution fields after line ending normalization. Native extensions were checked against SHA-256 pinned wheel members. PyCryptodome binary reproduction is unverified."
       },
       "pixmanSourceNoticesSha256": "9ef0de60ef0dbbfaa0f07a9b01dfa15236276e0b3dfde03d7e64cc7e0c21f778",
