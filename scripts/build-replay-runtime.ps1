@@ -68,7 +68,8 @@ try {
     }
     Copy-Item -LiteralPath ([IO.Path]::GetFullPath($RuntimeArchivePath)) -Destination $zipPath
   } else {
-    Invoke-WebRequest -Uri $runtimeUrl -OutFile $zipPath -UseBasicParsing
+    & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 300 --output $zipPath $runtimeUrl
+    if ($LASTEXITCODE -ne 0) { throw "Python runtime download failed (curl exit $LASTEXITCODE)." }
   }
   $actualSha256 = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($actualSha256 -ne $runtimeSha256) { throw 'Downloaded official Python runtime hash did not match the pinned release.' }
