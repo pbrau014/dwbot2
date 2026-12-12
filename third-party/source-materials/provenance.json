@@ -22,6 +22,13 @@
       "nativeExtensionsMatchedToOriginalWheel": 6,
       "originalWheelNativeExtensions": 7,
       "excludedNativeExtension": "lxml/objectify.cp315-win_amd64.pyd",
+      "pypiWheelSha256": "33cadd956b667997e4de1635fce9541f2e8ede2038fcde8cf55aa14d571d1bad",
+      "pypiWheelMatchesHistoricalRelinkingInput": true,
+      "pypiPublisherAttestation": {
+        "verifier": "pypi-attestations 0.0.32",
+        "expectedRepository": "https://github.com/lxml/lxml",
+        "result": "Publisher provenance was not found for the exact wheel."
+      },
       "sourceToBinaryCorrespondenceVerified": false
     },
     "completeCorrespondingSource": false,
