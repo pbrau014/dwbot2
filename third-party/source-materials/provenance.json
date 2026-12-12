@@ -583,6 +583,58 @@
     "updatedNoticeMatchedPublicRevision": true,
     "scope": "All stage paths matched the public inventory. The changed notice matched the bytes downloaded anonymously from the superseding public revision. Comparison covers application-stage inputs."
   },
+  "publicStorePreparation": {
+    "date": "2026-12-12",
+    "sourceRevision": "d69a9d62fc4bf2ad863266adac80918ab004090e",
+    "inventoryRevision": "276c383ebe1c3b5d6255db64fbe4cc34f71845ef",
+    "stageManifestSha256": "fda72f83f11df01d2930c2f991930d2974da046d06af1df1d3041983b93a9ec8",
+    "sourceLedgerSha256": "eb62677401bfa84859c91149d23bf7ea54c564e11bf4688fa1394051c673232e",
+    "publicInputs": {
+      "anonymousDownloadsMatchedSha256": [
+        "DWBOT-0.1.14-Windows-third-party-source.zip",
+        "DWBOT-0.1.14-release-inputs-276c383.zip",
+        "DWBOT-0.1.14-candidate-source-supplement-2cbc292.zip"
+      ],
+      "anonymousGitBlobsVerified": 17,
+      "stageFilesIncludingManifest": 1224,
+      "exactInventoryMatches": 1216,
+      "nativeFilesMatchingInventory": 98,
+      "removedPaths": 0,
+      "differences": {
+        "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt": "Added recipient terms matching the recorded SHA-256.",
+        "licenses/NATIVE-SOURCE-NOTICES.txt": "Updated copyright notices matching the published revision.",
+        "PRIVACY.md": "Matches the publisher notice on main at c8745eb after line-ending normalization.",
+        "launch-dwbot.ps1": "Generated launch script now requires Microsoft terms acceptance.",
+        "scripts/launch-location.ps1": "Includes the digest-specific receipt check and isolated installer test profile.",
+        "python/Lib/site-packages/wows_replay_parser-0.1.4.dist-info/RECORD": "Only the hash of the omitted wowsreplay.exe console script changed.",
+        "runtime-stage-manifest.json": "Only stagedAtUtc changed.",
+        "application-stage-manifest.json": "Regenerated for this revision, source ledger and stage contents."
+      }
+    },
+    "developmentMsix": {
+      "version": "1.1.14.0",
+      "sha256": "4dc26b6b00be78655b073e344f11d6594bae957de7636fd5a397ddc8c8c8e451",
+      "windowsSdkVersion": "10.0.26100.0",
+      "windowsSdkValidated": true,
+      "payloadFilesRehashed": 1232,
+      "payloadHashMismatches": 0,
+      "launcherMatchesAfterCoffTimestampAndMvidNormalization": 4,
+      "scope": "Unsigned DevTest package. The public Store package requires separate verification."
+    },
+    "store": {
+      "publishedAudience": "Private",
+      "previouslyPublishedX64Version": "1.1.14.0",
+      "nextX64Version": "1.1.15.0",
+      "acquisitionVerified": false,
+      "recipientAgreementVerified": false
+    },
+    "microsoftRuntime": {
+      "communityLicenseDocumentSha256": "02ac07637f4a513a807cd3721c7620433fc483bc049d25784b0c10c54b05e1fb",
+      "version": "14.51.36247.0",
+      "validAuthenticodeSignatures": ["python/vcruntime140.dll", "python/vcruntime140_1.dll"],
+      "review": "The Windows Python license and Visual Studio Community terms require protective terms for distributors and end users. Store terms were visible. The observed Get action did not establish affirmative consent."
+    }
+  },
   "observedHistoricalStage": {
     "workflowRunId": 47998613420,
     "artifactId": 16141566107,

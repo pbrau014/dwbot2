@@ -70,13 +70,17 @@ export function resolveMsixIdentity({ mode, env = process.env } = {}) {
 
 // Keep the application's semantic version unchanged. Offset the major component
 // consistently so even a 0.x.y release has a nonzero Store package major number.
-export function resolveMsixPackageVersion(applicationVersion) {
+export function resolveMsixPackageVersion(applicationVersion, mode = 'dev') {
   if (typeof applicationVersion !== 'string' || !/^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$/u.test(applicationVersion)) {
     throw new Error('MSIX requires a stable three-component application version.');
   }
   const [major, minor, patch] = applicationVersion.split('.').map(Number);
-  if (major >= 65535 || minor > 65535 || patch > 65535) throw new Error('Application version exceeds the Store package version range.');
-  return `${major + 1}.${minor}.${patch}.0`;
+  // Private submission 1 consumed 1.1.14.0 for dwbot.dwbot x64. Reserve that
+  // build in the 0.1 series for both Store audiences. DevTest has its own identity.
+  const store = mode === 'prod' || mode === 'private-store-test';
+  const build = store && major === 0 && minor === 1 && patch >= 14 ? patch + 1 : patch;
+  if (major >= 65535 || minor > 65535 || build > 65535) throw new Error('Application version exceeds the Store package version range.');
+  return `${major + 1}.${minor}.${build}.0`;
 }
 
 function escapeXml(value) {
@@ -88,7 +92,7 @@ function escapeXml(value) {
 // package still requires Windows SDK schema validation and Partner Center review.
 export function renderMsixIdentity({ mode, env = process.env, applicationVersion } = {}) {
   const identity = resolveMsixIdentity({ mode, env });
-  const packageVersion = resolveMsixPackageVersion(applicationVersion);
+  const packageVersion = resolveMsixPackageVersion(applicationVersion, mode);
   const identityXml = `<Identity Name="${escapeXml(identity.name)}" Publisher="${escapeXml(identity.publisher)}" Version="${packageVersion}" ProcessorArchitecture="x64" />`;
   const publisherDisplayNameXml = `<PublisherDisplayName>${escapeXml(identity.publisherDisplayName)}</PublisherDisplayName>`;
   if (mode !== 'dev') {
