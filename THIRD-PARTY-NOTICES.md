@@ -137,6 +137,41 @@ Complete copyright coverage and production redistribution remain unapproved. Bot
 
 Workflow 48238251404 at `c890ef8424bffc34bee5fb242aa788a4c47288bb` resolved all ten prior native extraction errors: nine confined internal symbolic links and the original empty Pixman AUTHORS member. The independently downloaded native notice artifact 16252716949 (ZIP SHA-256 `57c4271e653bb15646370d5bd2cdd66e6438dfab887189785ffb1e48f41596ef`) contains 133 notice files, all independently rehashed against its receipt, and all 30 archive receipt checksums match the original native pins. The empty AUTHORS record supplies no attribution; the original missing archives remain unavailable. Native source ZIP bytes were not part of the notice artifact.
 
+#### Pixman bits image notice
+
+Supplemental notice from Pixman 0.46.4, file `pixman/pixman-bits-image.c`. The original project-wide text is retained in `licenses/PIXMAN-COPYING.txt`.
+
+```text
+/*
+ * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
+ *             2005 Lars Knoll & Zack Rusin, Trolltech
+ *             2008 Aaron Plattner, NVIDIA Corporation
+ * Copyright © 2000 SuSE, Inc.
+ * Copyright © 2007, 2009 Red Hat, Inc.
+ * Copyright © 2008 André Tupinambá <andrelrt@gmail.com>
+ *
+ * Permission to use, copy, modify, distribute, and sell this software and its
+ * documentation for any purpose is hereby granted without fee, provided that
+ * the above copyright notice appear in all copies and that both that
+ * copyright notice and this permission notice appear in supporting
+ * documentation, and that the name of Keith Packard not be used in
+ * advertising or publicity pertaining to distribution of the software without
+ * specific, written prior permission.  Keith Packard makes no
+ * representations about the suitability of this software for any purpose.  It
+ * is provided "as is" without express or implied warranty.
+ *
+ * THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
+ * SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+ * FITNESS, IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+ * AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
+ * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
+ * SOFTWARE.
+ */
+```
+
+
 Rust source artifact 16254025042 and Rust notice artifact 16251789833 were independently downloaded. Their ZIP digests, all 357 individual crates against the exact retained Cargo.lock, and all 1,030 notice/metadata/source members against both their receipt and the original crate contents match. The Rust notice inventory comprises 641 named notices and 389 metadata/source files. Eleven prior identification review records and the four full-notice exceptions are not legal acceptance. Neither temporary artifact is durable source publication.
 
 Workflow 48238252155 passed Linux provenance (114 Git-sourced plus seven archive-derived files), Windows PE inspection (95 matching Sharp imports and seven lxml extensions), and Windows regression (1,270 passed, zero failed, 42 existing skips).
