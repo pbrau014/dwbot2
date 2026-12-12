@@ -3609,6 +3609,22 @@
           "distinctTexts": 195,
           "scope": "Named notices from the Rust collection receipt, including build, test and platform-specific dependencies. Grouped by matching UTF-8 text after BOM, line ending and trailing whitespace normalization. Crates without named notices and embedded source notices require separate review."
         },
+        "developmentNoticeVerification": {
+          "revision": "60eaafe11e279e9501ee0fd3366745b9e5ce6d2f",
+          "unsignedMsixSha256": "8c8567e355e8581e3794a2e3245ed7c5c01716f62819717b173239e277f0cbfe",
+          "repositoryLicenseFilesCompared": 108,
+          "repositoryLicenseFileMismatches": 0,
+          "supplementalLicenseMapping": {
+            "anes-0.1.6": ["RUST-ANES-MIT.txt", "RUST-ANES-APACHE.txt"],
+            "defmt-parser-1.0.0": ["RUST-DEFMT-PARSER-MIT.txt", "RUST-DEFMT-PARSER-APACHE.txt"],
+            "difflib-0.4.0": ["RUST-DIFFLIB-LICENSE.txt"],
+            "mutants-0.0.4": ["RUST-MUTANTS-LICENSE.txt"],
+            "selectors-0.40.0": ["MPL-2.0.txt"],
+            "winapi-i686-pc-windows-gnu-0.4.0": ["RUST-WINAPI-MIT.txt", "RUST-WINAPI-APACHE.txt"],
+            "winapi-x86_64-pc-windows-gnu-0.4.0": ["RUST-WINAPI-MIT.txt", "RUST-WINAPI-APACHE.txt"]
+          },
+          "scope": "Paths relative to licenses/ for seven crates without named archive notices. Package file verification only. The four other crates are assessed in windowsNoticeDisposition."
+        },
         "windowsNoticeDisposition": {
           "cargoLockSha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
           "lockedPackagesExamined": 366,
