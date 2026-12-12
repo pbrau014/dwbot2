@@ -165,6 +165,24 @@
       "trackedLicenseFilesMatched": 109,
       "runtimeLicenseAliasesMatched": 2,
       "nodeLicenseFilesMatchedToStage": 6,
+      "npmPayloadReconciliation": {
+        "installedPackageFiles": 142,
+        "exactLockedTarballMemberMatches": 142,
+        "registrySha512IntegritiesVerified": 6,
+        "registrySignaturesVerified": 9,
+        "sigstoreBuildAttestationsVerified": 5,
+        "verification": "Compared extracted MSIX members to npm archives pinned by package-lock.json. Verified registry signatures over package name, version and integrity with npm registry keys. For SLSA statements checked the SHA-512 subject, Git revision, expected GitHub workflow certificate identity, Actions issuer, certificate transparency and transparency log.",
+        "packages": [
+          {"name":"sharp","version":"0.35.5","files":47,"source":"lovell/sharp","revision":"51a990faa26ade5586a4934ac9673c98d8893326","sigstore":true,"gitBlobMatches":19,"generatedDistFiles":28},
+          {"name":"@img/sharp-win32-x64","version":"0.35.5","files":8,"source":"lovell/sharp","revision":"51a990faa26ade5586a4934ac9673c98d8893326","sigstore":true},
+          {"name":"@img/colour","version":"1.1.0","files":6,"source":"lovell/colour","revision":"179fa91fbdb8786b661f6bfb2b6de2885d4860f8","sigstore":true,"gitBlobMatches":6},
+          {"name":"adm-zip","version":"0.6.1","files":20,"source":"cthackers/adm-zip","revision":"cb2cf9ba4c7c865db426e2de1997cb41194d9872","sigstore":false,"gitBlobMatches":20,"registrySignaturesVerified":2},
+          {"name":"semver","version":"7.8.5","files":53,"source":"npm/node-semver","revision":"6e05b7637396ac66522cff8731f07cfe0ef49a29","sigstore":true,"gitBlobMatches":53},
+          {"name":"detect-libc","version":"2.1.2","files":8,"source":"lovell/detect-libc","revision":"98928b7d26bd5c50dee12af0e433b47825d84df0","sigstore":true,"gitBlobMatches":8}
+        ],
+        "publicSharpSnapshotGitBlobMatches": 798,
+        "scope": "The separate npm-generated node_modules/.package-lock.json lists 19 entries. All integrity values matched the repository lock. Only six package trees shipped. No build attestation was listed for adm-zip. Package attestations do not establish independent reconstruction of each native component."
+      },
       "wheelDistInfoLicenseAndNoticeFilesMatched": 7,
       "publicArchivePayloadComparison": {
         "archiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
