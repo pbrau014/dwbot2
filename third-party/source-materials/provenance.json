@@ -481,7 +481,20 @@
     "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
     "distributionTermsVerified": false,
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
-    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. Publisher eligibility and terms for each distribution remain unverified."
+    "scopeOfEditionCheck": "Installer inventory confirms Community is installed. Publisher eligibility and terms for each distribution remain unverified.",
+    "eligibilityReference": "https://www.microsoft.com/licensing/guidance/Visual-Studio"
+  },
+  "historicalRustNoticeFollowup": {
+    "originalArchivesRehashedAndInspected": 4,
+    "pinnedUpstreamTreesWithNamedNoticeFiles": 0,
+    "laterUpstreamNotice": {
+      "crate": "malloc_buf-0.0.6",
+      "revision": "d9a3e539642bd90e07df458d226b19cdfa606863",
+      "url": "https://raw.githubusercontent.com/SSheldon/malloc_buf/d9a3e539642bd90e07df458d226b19cdfa606863/LICENSE",
+      "sha256": "aced7b57e474a63edb5a724954222bf7659c01ceef0e648a03af799582991db7",
+      "scope": "Later upstream MIT notice credits Steven Sheldon in 2020. The pinned release tree does not include this text."
+    },
+    "scope": "No original full notice was located in the four exact release archives or their pinned Git trees. These crates were absent from the verified Windows build."
   },
   "intendedWindowsStageSourceComparison": {
     "sourceRevision": "c83f631698e625e5f2853ad7998afc974e9a1abc",
