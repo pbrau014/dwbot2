@@ -3,7 +3,11 @@
 **Publisher display name:** dwbot
 **Microsoft Store product:** https://apps.microsoft.com/detail/9NSSNWPV16DV (9NSSNWPV16DV)
 **Store package identity:** dwbot.dwbot
-**Status:** INCOMPLETE — not approved for production redistribution. A public source archive is available for the source-built lxml development candidate at https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14. Its publication does not establish production approval or complete corresponding-source coverage for the full application.
+**Microsoft Store 1.1.15.0 (x64)** — On December 12, 2026, the publisher completed the source and license review for public distribution of the unchanged DWBOT package and its bundled Participant Reader. This decision supersedes the earlier review status printed in that package. It applies only to the submitted MSIX with SHA-256 `a66fd5f3ed075890ff1753d46bc575854b7d70ff33feb3efbac8b7670257bdba` before Store signing.
+
+The [Windows source offer](https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14) provides the source archives and rebuilding instructions. Use [the application source](https://github.com/pbrau014/dwbot2/tree/9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4) and the [Store file map and publisher decision](https://github.com/pbrau014/dwbot2/blob/f7d6d6a1e81ad13667d19e2ea802e11671b57555/third-party/source-materials/provenance.json#L6) for this version. Earlier development and historical archive assessments below remain records of those reviews. Separate downloads and rebuilt packages require their own review.
+
+The Microsoft Distributable Code terms apply only to the covered Microsoft components. DWBOT permits modification of covered libraries, relinking and reverse engineering for debugging those modifications to the extent required by the applicable licenses. All original license grants and notices remain in force.
 
 DWBOT includes separately licensed third-party software. The DWBOT project license does not replace the licenses or copyrights of these components. Preserve the original notices distributed with each runtime and dependency. The files under `licenses/` provide additional license texts; the runtime payload retains its original component license files.
 
@@ -280,7 +284,7 @@ Seven KaRaMeL headers additionally carry this attribution: Copyright (c) INRIA a
 
 The original CPython aggregate is never overwritten or substituted by these supplemental notices. Historical assembly reproduction and upstream binary identity for the three matching DLLs do not certify the notice completeness of current EXE, Portable or MSIX distributions. The Node-only Reader does not redistribute the Python payload under its intended package contract; actual final inventory verification is required. Complete corresponding source and legal acceptance remain open.
 
-## Source-built lxml 6.1.3 development candidate
+## Historical source-built lxml 6.1.3 development candidate
 
 The source-built development candidate pins a separately built lxml wheel. Its build and source-modified relinking use the pinned lxml, libiconv, libxml2, libxslt and zlib sources recorded in the provenance ledger. All six native extensions in the development MSIX match that wheel. The Windows 11 installation reports the packaged replay parser ready. Public source availability, distribution-specific relinking instructions and legal acceptance remain pending.
 

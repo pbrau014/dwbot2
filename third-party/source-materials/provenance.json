@@ -4,6 +4,8 @@
   "status": "incomplete",
   "statusScope": "Release-wide qualification for new builds and all delivery channels. See storeDistributionAcceptance for the exact existing Store package.",
   "storeDistributionAcceptance": {
+    "status": "approved",
+    "purpose": "Production distribution through Microsoft Store of the unchanged package, including a change from private to public audience.",
     "productId": "9NSSNWPV16DV",
     "packageFamily": "dwbot.dwbot_nm40pedy35taa",
     "version": "1.1.15.0",
@@ -13,6 +15,9 @@
     "submittedUnsignedMsixSha256": "a66fd5f3ed075890ff1753d46bc575854b7d70ff33feb3efbac8b7670257bdba",
     "date": "2026-12-12",
     "reviewerRole": "Publisher",
+    "reviewBasis": "Direct publisher confirmation on 2026-12-12, separate from the recipient's first-launch agreement. Engineering evidence is recorded in publicStorePreparation.",
+    "distributionTermsVerified": true,
+    "modificationAndInstallationRightsReviewed": true,
     "decision": "The publisher confirmed completing the review and finding the Microsoft distributor and recipient terms, LGPL modification and installation rights and public source offer sufficient for public Store distribution of this package.",
     "completeCorrespondingSource": true,
     "legalReviewVerified": true,
@@ -539,7 +544,7 @@
     "pythonLicensePath": "licenses/PYTHON-LICENSE.txt",
     "microsoftTermsReference": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files",
     "redistListReference": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
-    "decision": "The official Python binary license includes conditions for further redistribution of Microsoft Distributable Code, including agreement to protective terms by distributors and external end users. Retaining the Python license preserves the notice. Closure requires evidence of applicable redistribution rights and effective terms for each delivery channel.",
+    "decision": "The publisher reviewed and accepted distributor and external end-user coverage for the exact Store build in storeDistributionAcceptance. The channel-wide result below does not extend that decision to separately distributed EXE or ZIP packages.",
     "distributionTermsVerified": false,
     "proposedRecipientTerms": {
       "path": "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt",
