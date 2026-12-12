@@ -6,6 +6,16 @@
   "publicSourceUrlVerified": false,
   "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
   "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
+  "sourceBuiltLxmlCandidate": {
+    "wheel": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
+    "wheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
+    "reviewBundleSha256": "586c2ac25270ab0d6c34b71abc26f3b9a22b861cb49ae935274fc2e856055124",
+    "compilerVersion": "14.52.37025",
+    "sourceModifiedStaticRelinkingVerified": true,
+    "isolatedReplayAdapterSmokeProbePassed": true,
+    "productionRuntimeLockAdopted": false,
+    "legalReviewVerified": false
+  },
   "sourceReviewBundleVerification": {
     "collectionRevision": "aed9a7aca3d4914bb18c731de22534d5f10b1e48",
     "collectionWorkflowRunId": 48907124537,
