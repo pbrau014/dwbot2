@@ -106,7 +106,9 @@ try {
 
   $sitePackages = Join-Path $stageRuntime 'Lib\site-packages'
   New-Item -ItemType Directory -Path $sitePackages | Out-Null
-  & $bootstrap -3.15 -m pip install --disable-pip-version-check --no-input --no-index --no-deps --no-compile --target $sitePackages @($wheels.FullName)
+  # Resolve the pinned versions from the verified local wheel directory so pip
+  # does not record machine-specific file URLs in the distributed runtime.
+  & $bootstrap -3.15 -m pip --isolated install --disable-pip-version-check --no-input --no-index --no-deps --no-compile --only-binary=:all: --find-links $wheelDirectory --target $sitePackages -r $requirementsFile
   if ($LASTEXITCODE -ne 0) { throw 'Pinned replay parser wheels could not be staged into the isolated runtime.' }
 
   $pythonExe = Join-Path $stageRuntime 'python.exe'
