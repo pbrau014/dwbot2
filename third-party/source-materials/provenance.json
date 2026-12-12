@@ -11,6 +11,16 @@
     "assetName": "DWBOT-0.1.14-third-party-source.zip",
     "publicReleasePageVerified": true,
     "anonymousAssetHeadHttpStatus": 200,
+    "anonymousDownloadRecheck": {
+      "utcDate": "2026-12-12",
+      "archiveHttpStatus": 200,
+      "archiveBytes": 1181808403,
+      "archiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
+      "supplementHttpStatus": 200,
+      "supplementBytes": 712392,
+      "supplementSha256": "b8a483de018e3e889e4015bb6ba625a328cf61c58022dfbc57cddf370be52579",
+      "bothDownloadsMatchedReleaseAssetDigests": true
+    },
     "uploadedAssetDigestMatchedLocalSha256": true,
     "nativeRecipeArchivesRehashedAgainstPins": 32,
     "librsvgCargoRegistryArchivesRehashedAgainstLock": 357,
@@ -2069,7 +2079,14 @@
     "registryPackagesWithSha256": 357,
     "gitSourcePackages": 0,
     "registryArchivesCollected": true,
-    "releaseTarballLockReconciled": false,
+    "releaseTarballLockReconciled": true,
+    "releaseTarballLockComparison": {
+      "publicArchiveMember": "archives/librsvg-2.63.2.tar.xz",
+      "sourceMember": "librsvg-2.63.2/Cargo.lock",
+      "bytes": 86466,
+      "sha256": "e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941",
+      "identicalToRepositoryLock": true
+    },
     "actualWindowsBuildFeaturesReconciled": false,
     "notice": "Lock inventory includes potential development and target-specific dependencies; not proof of actual linked components.",
     "collectionReceipt": {
