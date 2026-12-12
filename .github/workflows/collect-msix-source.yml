@@ -710,9 +710,13 @@ jobs:
                   original_inputs[file]=row['sha256']
               wheel_pin=review['lockedOriginalWheel']
               locked=next(x for x in json.loads((repo/'packaging/windows/runtime-lock.json').read_bytes())['replayParser']['wheels'] if x['file']==wheel_pin['filename'])
-              assert locked['sha256']==wheel_pin['sha256']
-              original_wheel=pypi('lxml','6.1.3',locked['file'],locked['sha256'],lab)
-              original_inputs[original_wheel]=locked['sha256']
+              candidate=ledger.get('sourceBuiltLxmlCandidate',{})
+              allowed={wheel_pin['sha256']}
+              if candidate.get('wheel')==wheel_pin['filename'] and candidate.get('sourceModifiedStaticRelinkingVerified') is True:
+                  allowed.add(candidate['wheelSha256'])
+              assert locked['sha256'] in allowed,'Runtime lock must name the original or verified source-built lxml wheel'
+              original_wheel=pypi('lxml','6.1.3',wheel_pin['filename'],wheel_pin['sha256'],lab)
+              original_inputs[original_wheel]=wheel_pin['sha256']
               build_pin=review['buildHost']
               setuptools=pypi('setuptools',build_pin['setuptoolsVersion'],'setuptools-'+build_pin['setuptoolsVersion']+'-py3-none-any.whl',build_pin['setuptoolsWheelSha256'],lab)
               run([sys.executable,'-I','-m','venv',lab/'venv'],env=env)
