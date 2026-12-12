@@ -3486,6 +3486,14 @@
       "pixmanNativeAttributionReview": {
         "archiveSha256": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c",
         "nativeSourceFilesScanned": 67,
+        "supplementalSourceNotices": {
+          "path": "licenses/PIXMAN-SOURCE-NOTICES.txt",
+          "sha256": "ab90666ca6466f82b19477ece3b4ce3bee96ec7dcc3847f12b1512c3121a1025",
+          "bytes": 56929,
+          "distinctCommentBlocks": 40,
+          "filesWithMatchingBlocks": 58,
+          "selection": "C-style comments containing copyright or permission is hereby, case insensitive, in pixman/ .c, .h and .S files across all architectures. Grouped by identical text after trimming trailing line whitespace. Source paths identify each occurrence."
+        },
         "unmatchedHolderTextVariants": 10,
         "copyingMatchesRetainedLicenseBytes": true,
         "developmentMsixLibvipsEvidence": {
