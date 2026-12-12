@@ -164,6 +164,27 @@
       "excludedNativeExtension": "lxml/objectify.cp315-win_amd64.pyd",
       "trackedLicenseFilesMatched": 109,
       "runtimeLicenseAliasesMatched": 2,
+      "runtimeArchiveReconciliation": {
+        "nodeWindowsZipSha256": "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53",
+        "exactNodeMembers": ["node.exe", "CHANGELOG.md", "LICENSE", "README.md"],
+        "pythonWindowsZipSha256": "d012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62",
+        "pythonArchiveMembers": 39,
+        "exactPythonMembers": 38,
+        "exactPythonNativeMembers": 34,
+        "pythonPathChange": "python315._pth adds Lib\\site-packages before the commented import site line. All other original lines and CRLF endings are preserved.",
+        "additionalRuntimeFiles": ["node/dwbot-node-runtime-manifest.json", "python/dwbot-runtime-manifest.json"],
+        "standardLibrary": {
+          "publicSnapshot": "archives/python-cpython-5e58eaad7c58df58dfa8ea549c87996e01dd1077.tar.gz",
+          "snapshotSha256": "fa59207f86b103380e1a7d1788207e49ba6f4f81ed46db0acab542f6179aaf11",
+          "python315ZipMembers": 618,
+          "bytecodeReproducedExactly": 593,
+          "bytecodeInputsConvertedToCrlf": 586,
+          "dataFilesExact": 5,
+          "dataFilesMatchedAfterCrlfConversion": 20,
+          "method": "CPython 3.15.2 on Windows, isolated without site, optimization 2, unchecked hash headers, backslash paths relative to Lib. Pass the compiled object directly to the bytecode serializer. Preload argparse, ctypes and xml.etree.ElementTree. Compile functools.py in a separate fresh interpreter importing only sys, marshal and _imp to match string interning."
+        },
+        "scope": "Official runtime ZIP member checks exclude separately inventoried site-packages and generated manifests. The standard library comparison establishes member contents only. Native Node and CPython executable rebuilds remain unverified."
+      },
       "nodeLicenseFilesMatchedToStage": 6,
       "npmPayloadReconciliation": {
         "installedPackageFiles": 142,
