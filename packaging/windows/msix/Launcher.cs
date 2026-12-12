@@ -79,7 +79,10 @@ internal static class Launcher
             start.UseShellExecute = false;
             start.CreateNoWindow = false;
             RemoveRuntimeOverrides(start);
-            start.EnvironmentVariables["LOCALAPPDATA"] = development ? Path.Combine(local, "DWBOT-MSIX-DevTest") : local;
+            // Use the physical development cache even before Windows redirects the first write.
+            start.EnvironmentVariables["LOCALAPPDATA"] = development
+                ? Path.Combine(local, "Packages", family, "LocalCache", "Local", "DWBOT-MSIX-DevTest")
+                : local;
             start.EnvironmentVariables["PATH"] = Path.Combine(windows, "System32") + ";" + windows;
             start.EnvironmentVariables["DWBOT_MSIX_PACKAGE_FAMILY"] = family;
             start.EnvironmentVariables["DWBOT_MSIX_MODE"] = development ? "dev" : "prod";

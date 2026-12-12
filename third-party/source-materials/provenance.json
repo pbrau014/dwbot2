@@ -4,6 +4,17 @@
   "status": "incomplete",
   "completeCorrespondingSource": false,
   "publicSourceUrlVerified": false,
+  "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
+  "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
+  "replayParserWheelVerification": {
+    "dateUtc": "2026-12-12",
+    "wheel": "wows_replay_parser-0.1.4-py3-none-any.whl",
+    "sha256": "2f2bcd009a7c8eb41a6f95177f89c48dd43764fc11626323b3203afb4ea5227a",
+    "verifier": "pypi-attestations 0.0.32",
+    "repository": "https://github.com/toalba/wows-replay-parser",
+    "attestationCryptographicallyIndependentlyVerified": true,
+    "scope": "PyPI verification passed for the downloaded wheel against the publisher repository. This does not establish a reproducible source build."
+  },
   "legalReviewVerified": false,
   "observedHistoricalStage": {
     "workflowRunId": 47998613420,
@@ -1608,7 +1619,7 @@
     "Collect complete per-component copyright and license notices, including AOM patent terms and all native dependencies.",
     "Verify LGPL replacement/relinking and any necessary installation-information path for EXE, portable, Reader and MSIX packages.",
     "Publish complete corresponding source through a durable public location and independently verify its availability.",
-    "Confirm publisher privacy contact and approved public privacy URL."
+    "Verify public availability of the owner-approved privacy notice with the confirmed publisher details."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
