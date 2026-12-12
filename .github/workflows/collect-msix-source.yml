@@ -230,7 +230,10 @@ jobs:
           echo 'Exact original libvips DLL reproduced; modified-library execution and distribution relinking still required.'
           lab="$RUNNER_TEMP/dwbot-relink-lab"
           mkdir "$lab"
-          docker run --rm --network none --entrypoint /bin/cat libvips-build-win-mxe /tmp/librsvg-cargo.tar.gz > "$lab/librsvg-cargo.tar.gz"
+          # Match build.sh's engine selection. Only read the local image built above.
+          oci_runtime=docker
+          if [ -x "$(command -v podman)" ]; then oci_runtime=podman; fi
+          "$oci_runtime" run --rm --pull=never --network none --entrypoint /bin/cat libvips-build-win-mxe:latest /tmp/librsvg-cargo.tar.gz > "$lab/librsvg-cargo.tar.gz"
           tar -tzf "$lab/librsvg-cargo.tar.gz" | grep -Ec '^\./x86_64-pc-windows-gnullvm/[^/]+/\.fingerprint/[^/]+/lib-[^/]+\.json$'
           sha256sum "$lab/librsvg-cargo.tar.gz"
           mv "$archive" "$work/original.zip"
