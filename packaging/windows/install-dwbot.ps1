@@ -138,6 +138,16 @@ try {
   foreach($required in @('run-dwbot.cmd','src\runtime\start.js','node\node.exe','python\python.exe')){
     if(-not (Test-Path -LiteralPath (Join-Path $staged $required) -PathType Leaf)){ Fail ('Required application file is missing: '+$required) }
   }
+  Set-SetupPhase 'microsoft-distributable-code-agreement'
+  $agreementScript='scripts/launch-location.ps1'
+  $agreementTerms='licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt'
+  foreach($relative in @($agreementScript,$agreementTerms)){
+    if(@($manifest.files | Where-Object { ([string]$_.path).Replace('\','/') -ceq $relative }).Count -ne 1){
+      Fail ('Required Microsoft agreement input is missing from the verified manifest: '+$relative)
+    }
+  }
+  . (Join-Path $staged $agreementScript)
+  Confirm-DwbotMicrosoftDistributableCodeTerms -TermsPath (Join-Path $staged $agreementTerms)
   Copy-Item -LiteralPath $uninstallerSource -Destination (Join-Path $staged 'uninstall-dwbot.ps1') -Force
   [IO.File]::WriteAllText((Join-Path $staged '.dwbot-install-payload.sha256'),$payloadSha256+"`r`n",[Text.Encoding]::ASCII)
   if($promptAutoStart){

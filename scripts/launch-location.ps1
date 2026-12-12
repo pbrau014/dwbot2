@@ -17,3 +17,36 @@ function Test-DwbotTemporaryLaunchPath {
     return $false
   }
 }
+
+function Confirm-DwbotMicrosoftDistributableCodeTerms {
+  param(
+    [Parameter(Mandatory=$true)][string]$TermsPath
+  )
+  $ErrorActionPreference = 'Stop'
+  $bytes = [IO.File]::ReadAllBytes($TermsPath)
+  $terms = [Text.UTF8Encoding]::new($false,$true).GetString($bytes)
+  if ([string]::IsNullOrWhiteSpace($terms)) { throw 'Microsoft Distributable Code terms are empty.' }
+  $algorithm = [Security.Cryptography.SHA256]::Create()
+  try { $digest = ([BitConverter]::ToString($algorithm.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() }
+  finally { $algorithm.Dispose() }
+
+  $keyPath = 'Software\DWBOT\MicrosoftDistributableCodeAgreement'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($keyPath)
+  if ($null -ne $key) {
+    try { if ([string]$key.GetValue($digest) -ceq 'accepted') { return } }
+    finally { $key.Dispose() }
+  }
+
+  Add-Type -AssemblyName System.Windows.Forms
+  $choice = [Windows.Forms.MessageBox]::Show(
+    ($terms + "`r`n`r`nDo you agree to these terms? Choose Yes to accept or No to decline."),
+    'DWBOT Microsoft Distributable Code Terms',
+    [Windows.Forms.MessageBoxButtons]::YesNo,
+    [Windows.Forms.MessageBoxIcon]::Information,
+    [Windows.Forms.MessageBoxDefaultButton]::Button2
+  )
+  if ($choice -ne [Windows.Forms.DialogResult]::Yes) { throw 'Microsoft Distributable Code terms were declined.' }
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($keyPath)
+  try { $key.SetValue($digest,'accepted',[Microsoft.Win32.RegistryValueKind]::String) }
+  finally { $key.Dispose() }
+}

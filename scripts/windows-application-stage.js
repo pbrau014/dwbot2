@@ -266,6 +266,10 @@ export async function stageWindowsApplication({ projectRoot, runtimeRoot, output
       "$logRoot = Join-Path $dataRoot 'logs'",
       "$locationHelper = Join-Path $root 'scripts\\launch-location.ps1'",
       'if (Test-Path -LiteralPath $locationHelper -PathType Leaf) { . $locationHelper }',
+      ...(sourceComplianceLedgerSha256 ? [
+        "try { Confirm-DwbotMicrosoftDistributableCodeTerms -TermsPath (Join-Path $root 'licenses\\MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt') }",
+        'catch { Write-Error -ErrorAction Continue $_; exit 3 }',
+      ] : []),
       "if ((Get-Command Test-DwbotTemporaryLaunchPath -ErrorAction SilentlyContinue) -and (Test-DwbotTemporaryLaunchPath -ApplicationRoot $root -TemporaryRoot ([IO.Path]::GetTempPath()))) {",
       "  Add-Type -AssemblyName System.Windows.Forms",
       "  $warning = 'Windows reports that DWBOT is running from a temporary folder. This can happen when the app is opened directly from a ZIP preview. Extract the complete ZIP to a folder you control and launch it there; temporary files can be removed by Windows. Your event data remains in %LOCALAPPDATA%\\DWBOT\\data. Continue from this temporary copy?'",

@@ -496,8 +496,17 @@
       "path": "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt",
       "sha256": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
       "scope": "Separately scoped terms for the Microsoft code. An included copy alone does not capture recipient agreement.",
-      "acceptanceVerifiedFor": [],
-      "deliveryReview": ["EXE delivery", "portable ZIP delivery", "Microsoft Store MSIX acquisition"]
+      "desktopAcceptance": {
+        "exe": "The setup script checks the staged manifest and asks for agreement before committing the installation.",
+        "portable": "The unpackaged launcher asks for agreement before starting DWBOT.",
+        "record": "HKCU per-user acceptance keyed by SHA-256 of the terms. Changed terms require a new agreement."
+      },
+      "storeMsix": {
+        "partnerCenterReference": "https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/create-app-submission",
+        "licenseToCustomerReference": "https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement",
+        "decision": "Partner Center accepts additional license terms. The Store agreement provides standard terms if the publisher supplies none. Verify the actual listing and acquisition behavior before claiming recipient agreement."
+      },
+      "deliveryAcceptanceVerified": false
     },
     "localVisualStudioEdition": "Microsoft.VisualStudio.Product.Community",
     "scopeOfEditionCheck": "Installer inventory confirms Community is installed. The publisher confirmed individual development and testing. This supports the individual-use basis. Recipient agreement requirements for each distribution remain unverified.",
