@@ -3545,17 +3545,21 @@
       "finding": "Nine exact upstream Git entries are symlinks, not regular notice files. Pixman AUTHORS had an empty or oversized extraction; actual archive type and size require metadata inspection. Use read-only Python tarfile member inspection with confined link resolution; record genuine zero-length AUTHORS as original evidence without claiming it supplies copyright.",
       "executionVerified": true,
       "resolvedLinkCount": 9,
-      "remainingMemberStatus": "Confirmed original zero-length Pixman AUTHORS member; no extraction error. Actual attribution review remains.",
+      "remainingMemberStatus": "Confirmed original zero-length Pixman AUTHORS member. Supplemental notices reconciled against the pixman/ subtree. Final package coverage and legal review remain open.",
       "pixmanNativeAttributionReview": {
         "archiveSha256": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c",
         "nativeSourceFilesScanned": 67,
         "supplementalSourceNotices": {
           "path": "licenses/PIXMAN-SOURCE-NOTICES.txt",
-          "sha256": "ab90666ca6466f82b19477ece3b4ce3bee96ec7dcc3847f12b1512c3121a1025",
-          "bytes": 56929,
-          "distinctCommentBlocks": 40,
-          "filesWithMatchingBlocks": 58,
-          "selection": "C-style comments containing copyright or permission is hereby, case insensitive, in pixman/ .c, .h and .S files across all architectures. Grouped by identical text after trimming trailing line whitespace. Source paths identify each occurrence."
+          "sha256": "9ef0de60ef0dbbfaa0f07a9b01dfa15236276e0b3dfde03d7e64cc7e0c21f778",
+          "bytes": 60636,
+          "distinctCommentBlocks": 43,
+          "filesWithMatchingBlocks": 61,
+          "subtreeRegularFilesScanned": 73,
+          "filesWithoutDetectedMarkers": 12,
+          "selection": "All regular files under pixman/ scanned for copyright, permission grants, SPDX, license, licence, redistribution, all rights reserved, copyright symbols and (c) year markers. Compared complete matching C comments after trimming trailing line whitespace, plus the license headers of meson.build and solaris-hwcap.mapfile.",
+          "supplementalScope": "meson.build generates pixman-version.h from pixman-version.h.in. Both notices and the Solaris mapfile notice are retained without assuming the Solaris file is used on Windows.",
+          "previousDevelopmentNoticeSha256": "ab90666ca6466f82b19477ece3b4ce3bee96ec7dcc3847f12b1512c3121a1025"
         },
         "unmatchedHolderTextVariants": 10,
         "copyingMatchesRetainedLicenseBytes": true,
