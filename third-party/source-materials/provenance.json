@@ -47,6 +47,18 @@
       "msixInstalledAcceptance": false,
       "productionQualified": false
     },
+    "installedDevelopmentRelinkVerification": {
+      "sourceRevision": "60eaafe11e279e9501ee0fd3366745b9e5ce6d2f",
+      "unsignedDevelopmentMsixSha256": "8c8567e355e8581e3794a2e3245ed7c5c01716f62819717b173239e277f0cbfe",
+      "signedLabMsixSha256": "902f323559983b65a875a959c32f907e05da95e75ac8acad105ad20159712f3f",
+      "packageIdentity": "DWBOT.RelinkLab_1.1.14.0_x64__w2e5zegf5s5b2",
+      "installedLibvipsSha256": "0fdded0183ae41fdc2cf2c57fa9fa762b8cc43fdd8a4b8ab70ec9dceae4835e7",
+      "installedHashCaptureSha256": "df8fd2fcc73e296fd19b855fe113a1c3fab901d567b2e2bc7b4d81b113c9f88b",
+      "executionCaptureSha256": "952f483c23b336562fdf00e643ee1dd630e6368f8f07510fdf019989991c1d02",
+      "observedVersion": "8.18.7 DWBOT-LAB-RELINK",
+      "scope": "Windows 11 side-by-side sideload with a separate identity, alias, startup task and development certificate. Only libvips changed outside manifest and packaging metadata. In package context the bundled Python loaded the modified DLL and bundled Node with Sharp encoded and read a synthetic 3 by 2 PNG.",
+      "productionQualified": false
+    },
     "publicArchiveRebuildVerification": {
       "sourceArchiveSha256": "50e1be0d9c7a2fceb1002c5081e683625a2f2268da670e96dacf0a44dd8d8fe6",
       "rebuildReceiptSha256": "31f074f921be69cb111cbdb5a87d86b2f67670e1a5fb7513d3c6c164b7834768",
