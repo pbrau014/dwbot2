@@ -3,9 +3,26 @@
   "applicationVersion": "0.1.14",
   "status": "incomplete",
   "completeCorrespondingSource": false,
-  "publicSourceUrlVerified": false,
+  "publicSourceUrlVerified": true,
   "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
   "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
+  "publicSourceOfferVerification": {
+    "releaseId": 479091280,
+    "assetName": "DWBOT-0.1.14-third-party-source.zip",
+    "publicReleasePageVerified": true,
+    "anonymousAssetHeadHttpStatus": 200,
+    "uploadedAssetDigestMatchedLocalSha256": true,
+    "nativeRecipeArchivesRehashedAgainstPins": 32,
+    "librsvgCargoRegistryArchivesRehashedAgainstLock": 357,
+    "scope": "Source-built lxml development candidate only; full production corresponding-source and legal acceptance remain incomplete."
+  },
+  "publicPrivacyNoticeVerification": {
+    "url": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
+    "mainCommit": "c8745eb0e69d5b3c6d6a98c449f75bfa68861bf8",
+    "publisher": "Patrick J Brault",
+    "jurisdiction": "Wisconsin, United States",
+    "publicNoticeVerified": true
+  },
   "sourceBuiltLxmlCandidate": {
     "wheel": "lxml-6.1.3-cp315-cp315-win_amd64.whl",
     "wheelSha256": "05b089e5ed8d5ef7c4b8925fda9d669134a3a94004a31580f56aeea6ffbb22fb",
@@ -1667,12 +1684,11 @@
     "completeCorrespondingSource": false
   },
   "openItems": [
-    "Obtain and independently verify complete source archives, all applicable patches, build toolchain and transitive Rust/native dependencies for the exact redistributed binaries.",
-    "Reconcile historical archive against a fresh canonical build and determine exact lxml wheel native linkage.",
+    "Reconcile the collected exact native and Rust archives, patches and toolchain materials with the exact distributed binaries; obtain any production inputs that remain missing.",
+    "Resolve historical lxml PyPI wheel correspondence for the earlier package, or limit distribution to the source-built candidate after acceptance review.",
     "Collect complete per-component copyright and license notices, including AOM patent terms and all native dependencies.",
     "Verify LGPL replacement/relinking and any necessary installation-information path for EXE, portable, Reader and MSIX packages.",
-    "Publish complete corresponding source through a durable public location and independently verify its availability.",
-    "Verify public availability of the owner-approved privacy notice with the confirmed publisher details."
+    "Complete and independently verify corresponding source for all production distributions; the published archive currently covers the source-built development candidate only."
   ],
   "historicalRuntimeLicenseEvidence": [
     {
@@ -2674,9 +2690,9 @@
         "upstreamRecipePath": "build/libimagequant.mk"
       }
     ],
-    "status": "Exact original compressed bytes not recovered. Seek upstream build-cache copies or other documented archival sources. No replacement checksum or repackaged archive is approved; no complete corresponding-source certification.",
+    "status": "The exact compressed bytes for all 32 pinned native recipe archives, including both listed inputs, were rehashed from the published source archive and matched their pins. The 357 librsvg Cargo.lock registry archives were also rehashed and matched. These source checks do not establish exact binary correspondence, complete copyright coverage, usable replacement or legal acceptance for the full production package.",
     "openmambaSourceRpmStatus": "Published historical package metadata lists exact member basename, but actual download returned HTTP 404.",
-    "libimagequantSourceStatus": "Tag, commit and legacy API archives have failed original byte checksum. Different ImageOptim or Rust package is not an approved substitute.",
+    "libimagequantSourceStatus": "The maintainer-provided checksum-addressed 0f.nl URL returned HTTP 200 and its 45,792-byte archive matched the pinned SHA-256; the same exact bytes are included in the public source archive. This does not establish final binary correspondence or legal acceptance.",
     "cacheLocationEvidence": {
       "upstreamRepository": "libvips/build-win64-mxe",
       "upstreamRevision": "ef19ca09af2453d127453d677c849ccb37cf5694",
