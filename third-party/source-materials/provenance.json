@@ -519,6 +519,16 @@
           "testPriceUsd": 0,
           "englishAdditionalLicenseTermsSavedAndReadBack": true,
           "acquisitionVerified": false,
+          "acquisitionTrial": {
+            "date": "2026-12-12",
+            "termsVisibleInNativeStore": true,
+            "reportedGetBehavior": "Tester reported download started without a separate acceptance prompt.",
+            "downloadCompleted": false,
+            "storeError": "0x80131500",
+            "windowsUpdateRetry": "0x80190194",
+            "fallbackResponse": "HTTP 204 No Content; StoreServicePrsUnlistedException",
+            "cacheResetAndRetryCompletedDownload": false
+          },
           "package": {
             "sourceRevision": "e1dbc1dd619d2fb7d664e1821c1a88542ce8d794",
             "name": "DWBOT-1.1.14.0-x64-private-store-test.msix",
