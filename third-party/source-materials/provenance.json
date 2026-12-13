@@ -1,8 +1,135 @@
 {
   "schemaVersion": 1,
   "applicationVersion": "0.1.14",
-  "status": "incomplete",
-  "statusScope": "Release-wide qualification for new builds and all delivery channels. See storeDistributionAcceptance for the exact existing Store package.",
+  "status": "complete",
+  "statusScope": "Production source compliance and publisher legal acceptance for the four reviewed Windows 0.1.14 channels only. The Store decision is bound to submission 2. Desktop decisions are bound to the recorded components, sources and terms. Historical results retain their original scope.",
+  "desktopDistributionAcceptance": {
+    "date": "2026-12-12",
+    "reviewerRole": "Publisher",
+    "channels": [
+      "Windows EXE installer",
+      "Windows portable ZIP",
+      "Standalone Participant Reader"
+    ],
+    "decision": "The publisher separately confirmed reviewing and accepting public redistribution through all three channels for the same reviewed components and terms. The decision covers the applicable Microsoft terms, modification and installation rights, and source offer.",
+    "completeCorrespondingSource": true,
+    "legalReviewVerified": true,
+    "openItems": [],
+    "scope": "Production source and license approval of the enumerated inputs only. Hashes of locally assembled unsigned artifacts identify the review evidence. Final signing, signature reconciliation, testing and publication are separate activities.",
+    "sourceBasis": "Use the same public SOURCE-INPUTS.json, source downloads and application revision 9047b4dc7cb75c9bf9d502c1df9c97bac6b01ca4 as storeDistributionAcceptance. Only the third-party notice changed in the application stage. The source-materials ledger is excluded from runtime files.",
+    "installerAndPortable": "The 1223 application files are identical in the EXE payload ZIP and the portable app/ tree. The EXE installer support scripts match the two corresponding external signing inputs. The eight staged differences from the published inventory do not replace any native dependency.",
+    "reader": "The Reader uses scripts/participant-viewer-package.js from the reviewed tree. It copies 47 application files, including Node and both license files. The six generated entries include a manifest and viewer HTML with the staged CSS embedded. Python, libvips and lxml are absent.",
+    "sourceRevision": "128caa652c8cbafd7e3156a2a8e5c15a4ba355f0",
+    "applicationStageManifestSha256": "f5cf170b8ac4d17128e608bcc140911d81bfc343f4f1cfb0b71cba532d6b96f9",
+    "applicationFiles": 1223,
+    "applicationInventorySha256": "a814afc653c2a81aa8bb1de20fd6053b3e84580397aaa8987c85cf35c8a6e88b",
+    "dependencyLocks": {
+      "packageLockSha256": "7b71dba7621c0942951571f6f8bd29396151795ddcdef0df8a57d568bb18bdfd",
+      "runtimeLockSha256": "50f2d383741c61d2492ce9398f33dfe9bcc7c5c4b74f6c3a88fe757e7531e620"
+    },
+    "upstreamNativeInventorySha256": "da6236e1d550c75a3d0173f23638c871adbc9d19e2989101e3ded5c3cd6d72c0",
+    "inputMap": "Apply these differences to SOURCE-INPUTS.json inventory using the same path and digest convention as storeDistributionAcceptance.payloadMap. Exclude the generated application stage manifest from the content digest.",
+    "omitFromInputMap": [
+      "AppxBlockMap.xml",
+      "AppxManifest.xml",
+      "Assets/Administrator/Square150x150Logo.png",
+      "Assets/Administrator/Square44x44Logo.png",
+      "Assets/Administrator/Wide310x150Logo.png",
+      "Assets/ParticipantReader/Square150x150Logo.png",
+      "Assets/ParticipantReader/Square44x44Logo.png",
+      "Assets/ParticipantReader/Wide310x150Logo.png",
+      "Assets/StoreLogo.png",
+      "DWBOT.exe",
+      "DWBOTCredentialManager.exe",
+      "DWBOTParticipantReader.exe",
+      "DWBOTStartupTask.exe",
+      "[Content_Types].xml",
+      "application-stage-manifest.json",
+      "participant-config.json"
+    ],
+    "applicationDigestOverrides": {
+      "launch-dwbot.ps1": "62be7863f6a8f49553caac78edaf82ceaaaed7d7d93ad0f74b1301bc6eee99b4",
+      "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
+      "licenses/NATIVE-SOURCE-NOTICES.txt": "19f5e5d5013ac444880f9c97fbe38ecccfcf8a122819dd63a9d813bdb159b9b4",
+      "PRIVACY.md": "ce9cc4c519636b8dc2947136b137e6880c710c0ee3d8e180849bf460798350bc",
+      "python/Lib/site-packages/wows_replay_parser-0.1.4.dist-info/RECORD": "a6139798adeba1e497cbb29b4f96fcff307349312c19c31f0cbb29b133ad9f30",
+      "runtime-stage-manifest.json": "cbbefd5ed77127ac657da28431ab4931425f9e6d290cdc1b26784a7a7716ee3b",
+      "scripts/launch-location.ps1": "72bb24f1582aa35670ff813762c03a965383d44c85fed90cc58967fdf5c1e4cb",
+      "THIRD-PARTY-NOTICES.md": "a7fdfd1b703097e0c5269aa0ac1ec9bd18835d9e44fce68a51cbf6018b36322d"
+    },
+    "externalSigningInputManifestSha256": "20f936cd3a40d669960ddd223231b14c1bc145763d954739dbd423598de9e464",
+    "signingInputFiles": {
+      "application-stage-ci/launch-dwbot.ps1": "62be7863f6a8f49553caac78edaf82ceaaaed7d7d93ad0f74b1301bc6eee99b4",
+      "application-stage-ci/scripts/build-participant-viewer-package.ps1": "c00e1768ecbecd883dd10adffe06159fa9819a47e10a491c3cb145f4da3c6cd0",
+      "application-stage-ci/scripts/launch-location.ps1": "72bb24f1582aa35670ff813762c03a965383d44c85fed90cc58967fdf5c1e4cb",
+      "application-stage-ci/scripts/verify-participant-viewer-package.ps1": "4cd50c455ccdf905fbec6d929c1dc0b2f4b96aa1855168beb65f8844a0f4c22c",
+      "application-stage-ci/src/runtime/windows-credential-helper.ps1": "d877d5767dbdf11b1bc3730aafe668493b37e45364ed4fde85baa9ce47b9e60d",
+      "application-stage-ci/src/runtime/windows-sleep-guard.ps1": "bdbb85e2da2bb3e8dee7655d3d3896248b690bde6fb6338245fbe20c2884748d",
+      "installer-support/install-dwbot.release.ps1": "07199d0b7bd4c205c34cf1aee327d1e119195c4dd943a3bf7a6c6ea1d2918985",
+      "installer-support/uninstall-dwbot.release.ps1": "16f85701bd93edfbfe51a076c8d7fbb292d3d890df8190a000a03d628a3cb8d5"
+    },
+    "unsignedExeSha256": "9fd61e5d1ada3ff24f17dab7bc4f60311c096fc0272f1d17242923557262456d",
+    "exePayloadSha256": "f7981ac46a94ba9e9557a2892ac194afd4c4a307c766d74f9cfed551f3a15adb",
+    "unsignedPortableZipSha256": "f61cd0ec7ec7e5f8d655e1d10409118f4b449117f9a411af66dacce6fcf59577",
+    "standaloneReaderZipSha256": "60eed77ae404a4290ea4291e45c8649370d936f305be23bbabf138d920426971",
+    "readerStageFiles": [
+      "LICENSE",
+      "node/LICENSE",
+      "node/node.exe",
+      "src/config/runtime-feature-state.js",
+      "src/domain/field-candidate-parser.js",
+      "src/domain/image-contract.js",
+      "src/domain/manual-metric-claims.js",
+      "src/domain/public-view-capabilities.js",
+      "src/domain/replay-contract.js",
+      "src/domain/replay-submission-package.js",
+      "src/domain/screenshot-evidence-package.js",
+      "src/feed/participant-operation-relay.js",
+      "src/feed/public-feed-contract.js",
+      "src/feed/public-view-policy.js",
+      "src/feed/signed-public-snapshot.js",
+      "src/participant-viewer/browser-diagnostics.js",
+      "src/participant-viewer/data-migration.js",
+      "src/participant-viewer/diagnostics-log.js",
+      "src/participant-viewer/event-profile-store.js",
+      "src/participant-viewer/event-profile.js",
+      "src/participant-viewer/evidence-policy.js",
+      "src/participant-viewer/evidence-recovery.js",
+      "src/participant-viewer/evidence-tab-sync.js",
+      "src/participant-viewer/log-score-extract.js",
+      "src/participant-viewer/package-config.js",
+      "src/participant-viewer/public-standings.js",
+      "src/participant-viewer/reader-recovery.js",
+      "src/participant-viewer/replay-upload-outbox.js",
+      "src/participant-viewer/resources/README.txt",
+      "src/participant-viewer/resources/The_YOLO_Novella.pdf",
+      "src/participant-viewer/resources/There_Is_No_Team_It_Is_A_YOLO_Slideshow_7s_Rules_and_Tactics_Controls_Fixed.html",
+      "src/participant-viewer/resources/YOLO_Decision_Architecture.html",
+      "src/participant-viewer/resources/YOLO_Participant_Reading_Materials.zip",
+      "src/participant-viewer/resources/YOLO_Scoring_Scenario.xlsm",
+      "src/participant-viewer/resources/manifest.json",
+      "src/participant-viewer/server.js",
+      "src/participant-viewer/session-recovery.js",
+      "src/participant-viewer/stable-origin-port.js",
+      "src/participant-viewer/viewer.css",
+      "src/participant-viewer/viewer.js",
+      "src/persistence/atomic-file.js",
+      "src/persistence/local-data-path.js",
+      "src/runtime/launcher.js",
+      "src/runtime/participant-viewer-host.js",
+      "src/runtime/participant-viewer.js",
+      "src/runtime/rotating-log-writer.js",
+      "src/scoring/metric-catalog.js"
+    ],
+    "readerGeneratedFiles": {
+      "package.json": "55766d0c18b17b710efe75370fcf5f4214bcc0e11ce2e318852a10590be05b20",
+      "participant-config.json": "0c9503e173ee454903bd2107565deec52e323d66df09900065df6a035de72342",
+      "participant-package-manifest.json": "b290630f2dcd49096075fb5280dba0aeac2a7a244ab65350800303f810bd747f",
+      "README.txt": "3e3fbe537ecc1fcf88c0e56f68a356b2096e530c9a06fd1e8384f1e42fdb3ca7",
+      "Start-DWBOT-Participant.cmd": "4c3b93df731dd319a2b6a5b9ab706557ea4af08223f8c4d287af7efbbf2b4e7e",
+      "src/participant-viewer/viewer.html": "7942b3204af76b9d28becbce7f9613035f7bf06ded86b291db5c314dac92ee2b"
+    }
+  },
   "storeDistributionAcceptance": {
     "status": "approved",
     "purpose": "Production distribution through Microsoft Store of the unchanged package, including a change from private to public audience.",
@@ -56,7 +183,7 @@
       }
     }
   },
-  "completeCorrespondingSource": false,
+  "completeCorrespondingSource": true,
   "publicSourceUrlVerified": true,
   "publicPrivacyUrl": "https://github.com/pbrau014/dwbot2/blob/main/PRIVACY.md",
   "publicSourceUrl": "https://github.com/pbrau014/dwbot2/releases/tag/third-party-source-0.1.14",
@@ -532,7 +659,7 @@
     "attestationCryptographicallyIndependentlyVerified": true,
     "scope": "PyPI verification passed for the downloaded wheel against the publisher repository. This does not establish a reproducible source build."
   },
-  "legalReviewVerified": false,
+  "legalReviewVerified": true,
   "windowsPythonRedistributionReview": {
     "scope": "Windows Python embedded runtime in the EXE, portable and MSIX application stages.",
     "stageRevision": "c83f631698e625e5f2853ad7998afc974e9a1abc",
@@ -544,8 +671,8 @@
     "pythonLicensePath": "licenses/PYTHON-LICENSE.txt",
     "microsoftTermsReference": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files",
     "redistListReference": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
-    "decision": "The publisher reviewed and accepted distributor and external end-user coverage for the exact Store build in storeDistributionAcceptance. The channel-wide result below does not extend that decision to separately distributed EXE or ZIP packages.",
-    "distributionTermsVerified": false,
+    "decision": "The publisher confirmed the distributor and end-user terms for the reviewed Store package, EXE and portable ZIP. The standalone Reader does not redistribute the Windows Python runtime.",
+    "distributionTermsVerified": true,
     "proposedRecipientTerms": {
       "path": "licenses/MICROSOFT-DISTRIBUTABLE-CODE-TERMS.txt",
       "sha256": "f413d90ef9fab689e266dff317f0a31c22f1ed43080b1c257b55fd5c3254171d",
@@ -809,7 +936,7 @@
       "visualStudio": "The Community license document digest matched microsoftRuntime.communityLicenseDocumentSha256. The publisher reported individual development. The installed Community edition is on VisualStudio.18.Release. The publisher's distribution obligations include protective terms and an indemnity with an exception for claims based solely on Distributable Code. This review does not accept contractual obligations on the publisher's behalf.",
       "libraryRights": "Reviewed LGPL-2.1 section 6 and LGPL-3.0 section 4. The Microsoft terms apply only to Microsoft code and preserve separate modification and relinking rights. The public offer supplies modified-library recipes and separate-identity installation instructions. The private Store test used the original libraries. It did not prove that all effective distribution terms permit modification and debugging, or that every required installation input is available.",
       "noticeStatus": "The installed notice records the earlier review state. See storeDistributionAcceptance for the subsequent publisher decision and its limits.",
-      "decision": "The publisher completed the Store-specific review separately from WACK risk acceptance. Other channels and historical archive rights are outside this decision."
+      "decision": "The Store-specific review is separate from WACK risk acceptance. See desktopDistributionAcceptance for the additional publisher decision. Neither decision applies to the excluded historical sources."
     },
     "microsoftRuntime": {
       "communityLicenseDocumentSha256": "02ac07637f4a513a807cd3721c7620433fc483bc049d25784b0c10c54b05e1fb",
@@ -2415,12 +2542,8 @@
     "verificationScope": "CI collector SHA-256 verification and GitHub upload digest, not independently downloaded ZIP verification or final binary correspondence",
     "completeCorrespondingSource": false
   },
-  "openItems": [
-    "For distributions outside the reviewed Store binary inventory, reconcile the native and Rust archives, patches and toolchain materials with their exact binaries. Preserve the separate historical archive review.",
-    "Finish notice and redistribution review for other channels and the historical archive. The four excluded MIT crates are absent from the Windows offer.",
-    "Review modification rights and installation instructions separately for any distribution outside storeDistributionAcceptance.",
-    "Update the bundled review status in any replacement package and recheck source correspondence, applicable terms and WACK before release."
-  ],
+  "openItems": [],
+  "excludedHistoricalScope": "The earlier archive containing four macOS-only MIT crates remains a separate historical rights issue. It is not part of the current Windows source selection. Retain the historical evidence and do not use that archive as the production Windows source offer.",
   "historicalRuntimeLicenseEvidence": [
     {
       "path": "node/LICENSE",
@@ -3782,10 +3905,10 @@
       "actualBinaryImportTableVerified": true
     },
     "acceptance": {
-      "exe": false,
-      "portable": false,
+      "exe": true,
+      "portable": true,
       "reader": true,
-      "msix": false
+      "msix": true
     },
     "installedParserTrial": {
       "package": "DWBOT.ParserLab_1.1.14.0_x64__w2e5zegf5s5b2",
@@ -3822,7 +3945,7 @@
       "verifiedOriginalModifiedRestored": ["exeEmbeddedPayload", "portablePreview", "unpackedDevelopmentMsix"],
       "scope": "The matching source-built variant produced equal image results in all three payloads. These disposable checks cover application files before installation."
     },
-    "instructionsStatus": "The public release identifies the selected source-built lxml recipe, modified-library checks, EXE payload extraction, portable paths and separate development identity for Windows sideload tests. Final delivery conditions and installed modification rights remain under review.",
+    "instructionsStatus": "The publisher reviewed and accepted the supplied source, modification and installation terms for these channels. The public offer describes source-built lxml, modified-library checks, EXE payload extraction, portable paths and the separate development identity for sideloading. Reader acceptance reflects absence of the covered libraries. These decisions do not assert execution against a future signed binary.",
     "automatedVerification": {
       "module": "scripts/verify-msix-linkage.mjs",
       "workflow": ".github/workflows/release-msix.yml",

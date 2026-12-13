@@ -107,7 +107,17 @@ async function verifyStoreInputs(canonical, env, privateTest) {
         draft.englishAdditionalLicenseTermsSavedAndReadBack !== true || draft.pricingAndAvailabilityComplete !== true)
       throw new Error('Private Store test requires the recorded private audience and exact redistribution terms.');
   }
-  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256, legalReviewVerified: !privateTest, privateTestOnly: privateTest });
+  const store = provenance.storeDistributionAcceptance;
+  if (!privateTest && (store?.status !== 'approved' || store.sourceOffer !== sourceUrl ||
+      store.completeCorrespondingSource !== true || store.legalReviewVerified !== true ||
+      !Array.isArray(store.openItems) || store.openItems.length !== 0 ||
+      !DIGEST.test(store.submittedUnsignedMsixSha256) ||
+      store.payloadMap?.submittedDigestOverrides?.[MICROSOFT_TERMS] !== terms.sha256)) {
+    throw new Error('The Store package requires a matching publisher review and source offer.');
+  }
+  return Object.freeze({ privacyUrl, sourceUrl, requiredFiles: required, sourceComplianceLedgerSha256: canonical.sourceComplianceLedgerSha256,
+    ...(privateTest ? {} : { reviewedStoreSha256: store.submittedUnsignedMsixSha256 }),
+    legalReviewVerified: false, privateTestOnly: privateTest });
 }
 
 export async function verifyProductionInputs(canonical, env = process.env) {
@@ -235,6 +245,12 @@ export async function buildMsix(options, env = process.env) {
     if ((await digestFile(makeappx)).sha256 !== makeappxPin.sha256 || (signPin && (await digestFile(signtool)).sha256 !== signPin.sha256)) throw new Error('Windows SDK tool changed during packaging.');
     const receipt = { ...base, status: options.mode === 'prod' ? 'unsigned-store-candidate' : options.mode === 'private-store-test' ? 'unsigned-private-store-test' : options['sign-dev'] ? 'dev-test-signed' : 'dev-unsigned', windowsSdkValidated: true, sdkVersion: options['sdk-version'], makeappx: makeappxPin, signtool: signPin, package: { path: filename, ...await digestFile(candidate) }, unsigned, signedForDevelopment: Boolean(options['sign-dev']), launcherBuild: { ...launchers, outputDirectory: undefined }, brandingBuild: { ...branding, outputDirectory: undefined }, payloadFiles: payload.files, excludedBuildMetadata: payload.excludedBuildMetadata, metadataValidation, launcherDpiAwarenessVerified: true, unpackedLauncherDpiAwarenessVerified: true };
     await rm(work, { recursive: true, force: true });
+    // Keep a changed candidate available for review without transferring the original approval.
+    if (options.mode === 'prod') {
+      const matched = unsigned.sha256 === compliance.reviewedStoreSha256;
+      receipt.compliance = { ...compliance, legalReviewVerified: matched };
+      if (!matched) receipt.status = 'unsigned-store-review-required';
+    }
     receipt.excludedReplayModules = payload.excludedReplayModules;
     await writeFile(path.join(output, 'MSIX-BUILD-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
     completed = true;
