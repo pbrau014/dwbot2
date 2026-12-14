@@ -1,5 +1,7 @@
 ***we all should be living into our hundreds with out the need of a doctor or prescription medicine***
 
+https://discord.gg/n8uye3c4BA
+
 -----------------------------------------------------------------------------
 
 Here are some links:
