@@ -1,3 +1,4 @@
+
 ***we all should be living into our hundreds with out the need of a doctor or prescription medicine***
 
 https://discord.gg/n8uye3c4BA
@@ -15,6 +16,10 @@ https://github.com/pbrau014/dwbot2/tree/main/Manual_Rules
 -----------------------------------------------------------------------------
 
 ## Overview
+
+https://github.com/user-attachments/assets/f51881e8-07b0-4a65-97da-f8fd7fcbcece
+
+
 
 DWBOT is designed to support the organization and participation of tournament events through a centralized application.
 
